@@ -41,36 +41,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: sanigest-frontend-seminario/package-lock.json
+      - name: Set up Node.js and the dependencies
+        uses: ./.github/actions/setup-node
 
-      - name: Install the dependencies and the browser
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
 
       - name: Pull the base images
         run: |
-          bash ../.github/scripts/pull-images.sh postgres:17 redis:8.2-alpine apache/kafka:4.1.1 axllent/mailpit:v1.35.1 \
+          bash ../.github/scripts/setup/pull-images.sh postgres:17 redis:8.2-alpine apache/kafka:4.1.1 axllent/mailpit:v1.35.1 \
             quay.io/keycloak/keycloak:26.8.2 python:3.12-slim maven:3.9.11-eclipse-temurin-21 \
             maven:3.9.11-eclipse-temurin-21-alpine eclipse-temurin:21-jre-alpine
 
-      # The secrets that .env.example leaves empty are random and last as long as the runner. Without a request limit:
-      # a single user does in two minutes the work of several days.
+      # Without a request limit: a single user does in two minutes the work of several days.
       - name: Build the service images
         working-directory: SaniGest-Seminario-2
         run: |
-          while IFS= read -r line; do
-            case "$line" in
-              INVITATION_ENCRYPTION_KEY=) echo "$line$(openssl rand -base64 32)" ;;
-              *_CLIENT_SECRET=) echo "$line$(openssl rand -hex 32)" ;;
-              *) echo "$line" ;;
-            esac
-          done < .env.example > .env
+          bash ../.github/scripts/setup/write-env.sh .env.example .env
           echo "GATEWAY_RATE_LIMIT_ENABLED=false" >> .env
           # No "--ansi always": it requires an interactive console, which the runner does not have.
           docker compose --progress plain build
@@ -88,7 +75,7 @@ jobs:
 
       - name: Test summary
         if: ${{ !cancelled() }}
-        run: python3 ../.github/scripts/test_report.py "Browser tests" test-results/junit.xml
+        run: python3 ../.github/scripts/report/test_report.py "Browser tests" test-results/junit.xml
 
       - name: Save the service logs
         if: ${{ failure() }}

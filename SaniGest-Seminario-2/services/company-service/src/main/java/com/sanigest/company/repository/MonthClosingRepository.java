@@ -1,6 +1,6 @@
 package com.sanigest.company.repository;
 
-import com.sanigest.company.dtos.MonthClosing;
+import com.sanigest.company.dtos.view.MonthClosing;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -29,15 +29,15 @@ public class MonthClosingRepository {
     }
 
     /** The most recent first, without the name of whoever did it. */
-    public List<MonthClosing.Event> latest(Long companyId, int limit) {
+    public List<MonthClosing.Event> findLatest(Long companyId, int limit) {
         return jdbc.sql("""
                 SELECT closed, month, reason, actor_user_id, occurred_at FROM month_closings
                 WHERE company_id = :company ORDER BY id DESC LIMIT :limit""")
             .param("company", companyId).param("limit", limit)
-            .query((rs, n) -> new MonthClosing.Event(rs.getBoolean("closed"),
-                YearMonth.from(rs.getObject("month", LocalDate.class)), rs.getString("reason"),
-                rs.getObject("actor_user_id", UUID.class), null,
-                rs.getObject("occurred_at", OffsetDateTime.class).toInstant()))
+            .query((resultSet, rowNumber) -> new MonthClosing.Event(resultSet.getBoolean("closed"),
+                YearMonth.from(resultSet.getObject("month", LocalDate.class)), resultSet.getString("reason"),
+                resultSet.getObject("actor_user_id", UUID.class), null,
+                resultSet.getObject("occurred_at", OffsetDateTime.class).toInstant()))
             .list();
     }
 

@@ -1,13 +1,14 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.TaxFilings;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.TaxForm;
+import com.sanigest.company.dtos.view.TaxFilings;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.type.TaxForm;
+import com.sanigest.company.exceptions.TaxFilingErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.TaxFilingRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -28,21 +29,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TaxFilingService {
 
-    static final String NOT_FINISHED = "month: onlyFinishedMonthFile";
-    static final String BAD_DATE = "filedOn: filingDateInvalid";
-    static final String ALREADY_FILED = "Already marked as filed";
-    static final String NOT_FILED = "Not marked as filed";
     static final int EVENTS = 24;
     private static final ZoneId ZONE = ZoneId.of("America/Santo_Domingo");
 
     private final TaxFilingRepository filings;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public TaxFilingService(TaxFilingRepository filings, CompanyRepository companies,
-            CompanyAuthorizationService authorization, AuditTrail audit, Clock clock) {
+            CompanyAuthorizationService authorization, AuditService audit, Clock clock) {
         this.filings = filings;
         this.companies = companies;
         this.authorization = authorization;
@@ -54,7 +51,7 @@ public class TaxFilingService {
     public TaxFilings get(Long companyId, UUID actorId, YearMonth month) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.REPORTS_READ);
         authorization.requirePermission(companyId, actorId, CompanyPermission.DGII_MODULES);
-        return view(companyId, month);
+        return getFilings(companyId, month);
     }
 
     @Transactional
@@ -62,18 +59,18 @@ public class TaxFilingService {
         boolean filed = lock(companyId, actorId, month, form);
         var today = LocalDate.ofInstant(clock.instant(), ZONE);
         if (!month.isBefore(YearMonth.from(today))) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NOT_FINISHED);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, TaxFilingErrors.NOT_FINISHED);
         }
         if (!filedOn.isAfter(month.atEndOfMonth()) || filedOn.isAfter(today)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, BAD_DATE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, TaxFilingErrors.BAD_DATE);
         }
-        if (filed) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_FILED);
+        if (filed) throw new ServiceException(ErrorCode.ALREADY_EXISTS, TaxFilingErrors.ALREADY_FILED);
         return record(companyId, actorId, month, form, filedOn);
     }
 
     @Transactional
     public TaxFilings undo(Long companyId, UUID actorId, YearMonth month, TaxForm form) {
-        if (!lock(companyId, actorId, month, form)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_FILED);
+        if (!lock(companyId, actorId, month, form)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, TaxFilingErrors.NOT_FILED);
         return record(companyId, actorId, month, form, null);
     }
 
@@ -82,7 +79,7 @@ public class TaxFilingService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.REPORTS_EXPORT);
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.DGII_MODULES);
         companies.findByIdForUpdate(companyId);
-        return filings.current(companyId, month).stream().anyMatch(f -> f.form() == form);
+        return filings.findCurrent(companyId, month).stream().anyMatch(event -> event.form() == form);
     }
 
     private TaxFilings record(Long companyId, UUID actorId, YearMonth month, TaxForm form, LocalDate filedOn) {
@@ -90,10 +87,11 @@ public class TaxFilingService {
             new TaxFilings.Event(form, filedOn, actorId, null, clock.instant().truncatedTo(ChronoUnit.MICROS)));
         audit.record(filedOn != null ? AuditAction.TAX_FILED : AuditAction.TAX_FILING_UNDONE, actorId, companyId, null,
             "MONTH", month, "form=" + form.code() + (filedOn != null ? ",filedOn=" + filedOn : ""));
-        return view(companyId, month);
+        return getFilings(companyId, month);
     }
 
-    private TaxFilings view(Long companyId, YearMonth month) {
-        return new TaxFilings(companyId, month, filings.current(companyId, month), filings.latest(companyId, month, EVENTS));
+    private TaxFilings getFilings(Long companyId, YearMonth month) {
+        return new TaxFilings(companyId, month, filings.findCurrent(companyId, month),
+            filings.findLatest(companyId, month, EVENTS));
     }
 }

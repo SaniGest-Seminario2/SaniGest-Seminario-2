@@ -39,14 +39,33 @@ Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el 
 
 ```
 src/
-  app/        store, router y configuración global
-  features/   auth, session, onboarding, companies, company, team, invitations
-  layouts/    layouts de página
-  pages/      páginas
-  shared/     componentes, hooks y utilidades comunes
-  styles/     estilos
-  test/       configuración de tests
+  routers/     rutas, sus guardas y el arranque de la sesión
+  store/       store de Redux; en slices/, la sesión y la empresa activa
+  layouts/     menú, cabecera y áreas de la aplicación
+  pages/       una pantalla por ruta
+  components/  ui/ (botones, campos, tablas), common/ (compartidos) y los de cada módulo
+  hooks/       common/, access/ (qué puede hacer el usuario) y los de cada módulo
+  apis/        client/ (petición, token, renovación) y los endpoints de cada módulo
+  services/    reglas y cálculos, sin React ni peticiones
+  schemas/     validación de los formularios
+  constants/   textos fijos de cada módulo
+  errors/      errores de la API: cómo se leen y qué se le dice al usuario
+  types/       contrato con el backend (schema.d.ts se genera) y tipos comunes
+  shared/      configuración, idiomas, campos de formulario y utilidades
+  mocks/       backend simulado para desarrollo y tests
+  styles/      estilos
+  test/        configuración de tests
 ```
+
+Dentro de cada carpeta hay una subcarpeta o un archivo por módulo (`components/invoices/`, `types/invoices.ts`), y cada prueba está
+junto a lo que prueba.
+
+Los imports van en una sola dirección, y lo comprueba `npm run lint` ([eslint-rules/moduleBoundaries.js](eslint-rules/moduleBoundaries.js)):
+
+- **Entre carpetas:** `routers` → `store` → `layouts` → `pages` → `components` → `hooks` → `apis` → `services`, `schemas` y `constants` →
+  `errors` → `types` → `shared`. `apis/client` y `store/slices` están por debajo de `services`.
+- **Entre módulos:** tienen un orden y cada uno solo usa los anteriores, así que no hay dos que dependan el uno del otro. Un módulo
+  nuevo se añade a ese orden. Las pantallas (`pages/`) pueden juntar varios.
 
 ## Convenciones
 

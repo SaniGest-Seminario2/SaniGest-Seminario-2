@@ -1,25 +1,24 @@
 package com.sanigest.billing.mappers;
 
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.canonicalUuid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDate;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toTimestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseUuid;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
-import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.PageResult;
-import com.sanigest.billing.dtos.QuoteCommand;
-import com.sanigest.billing.dtos.QuoteQuery;
+import com.sanigest.billing.dtos.command.QuoteCommand;
+import com.sanigest.billing.dtos.query.InvoiceQuery;
+import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
-import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.enums.status.QuoteStatus;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.policy.QuotePolicy;
-import com.sanigest.billing.service.QuoteService;
+import com.sanigest.billing.utils.time.BusinessCalendar;
 import com.sanigest.contract.billing.v1.ChangeQuoteStatusRequest;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
 import com.sanigest.contract.billing.v1.ListQuotesRequest;
@@ -27,9 +26,10 @@ import com.sanigest.contract.billing.v1.ListQuotesResponse;
 import com.sanigest.contract.billing.v1.QuoteInput;
 import com.sanigest.contract.billing.v1.QuoteResponse;
 import com.sanigest.contract.billing.v1.QuoteSummary;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.UUID;
@@ -52,9 +52,9 @@ public class QuoteGrpcMapper {
     public QuoteCommand toCommand(QuoteInput input) {
         if (input.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        var values = new QuoteCommand(input.getCompanyId(), uuid(input.getCustomerId(), "customerId", errors),
-            date(input.getValidUntil(), "validUntil", errors), blankToNull(input.getNotes()),
-            InvoiceGrpcMapper.lines(input.getLinesList(), errors));
+        var values = new QuoteCommand(input.getCompanyId(), parseUuid(input.getCustomerId(), "customerId", errors),
+            parseDate(input.getValidUntil(), "validUntil", errors), blankToNull(input.getNotes()),
+            InvoiceGrpcMapper.toLines(input.getLinesList(), errors));
         QuotePolicy.validate(values, errors);
         throwIfInvalid(errors);
         return values;
@@ -62,7 +62,7 @@ public class QuoteGrpcMapper {
 
     public UUID toIdempotencyKey(String value) {
         var errors = new ValidationErrors();
-        UUID key = uuid(value, "idempotencyKey", errors);
+        UUID key = parseUuid(value, "idempotencyKey", errors);
         if (key == null) errors.reject("idempotencyKey", "required");
         throwIfInvalid(errors);
         return key;
@@ -71,7 +71,7 @@ public class QuoteGrpcMapper {
     /** An id that is not a UUID does not identify any quote: NOT_FOUND. */
     public UUID toQuoteId(String value) {
         UUID id = canonicalUuid(value);
-        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, QuoteService.NOT_FOUND);
+        if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, QuoteErrors.NOT_FOUND);
         return id;
     }
 
@@ -103,26 +103,30 @@ public class QuoteGrpcMapper {
         return new QuoteQuery(request.getCompanyId(), request.getPage(), size, text, status, calendar.today());
     }
 
-    public QuoteResponse toResponse(Quote q) {
+    public QuoteResponse toResponse(Quote quote) {
         return QuoteResponse.newBuilder()
-            .setId(q.getId().toString()).setCompanyId(q.getCompanyId()).setNumber(q.getNumber()).setStatus(status(q))
-            .setCustomerId(q.getCustomerId().toString()).setCustomerName(q.getCustomerName())
-            .setCustomerTaxId(orEmpty(q.getCustomerTaxId()))
-            .setIssueDate(q.getIssueDate().toString()).setValidUntil(q.getValidUntil().toString())
-            .setNotes(orEmpty(q.getNotes()))
-            .addAllLines(q.getLines().stream().map(InvoiceGrpcMapper::line).toList())
-            .setSubtotal(money(q.getSubtotal())).setDiscount(money(q.getDiscount())).setItbis(money(q.getItbis()))
-            .setTotal(money(q.getTotal()))
-            .setInvoiceId(q.getInvoiceId() == null ? "" : q.getInvoiceId().toString())
-            .setInvoiceNumber(orEmpty(q.getInvoiceNumber()))
-            .setVersion(q.getVersion()).setCreatedAt(timestamp(q.getCreatedAt())).setUpdatedAt(timestamp(q.getUpdatedAt()))
+            .setId(quote.getId().toString()).setCompanyId(quote.getCompanyId()).setNumber(quote.getNumber())
+            .setStatus(toStatus(quote))
+            .setCustomerId(quote.getCustomerId().toString()).setCustomerName(quote.getCustomerName())
+            .setCustomerTaxId(orEmpty(quote.getCustomerTaxId()))
+            .setIssueDate(quote.getIssueDate().toString()).setValidUntil(quote.getValidUntil().toString())
+            .setNotes(orEmpty(quote.getNotes()))
+            .addAllLines(quote.getLines().stream().map(InvoiceGrpcMapper::toLine).toList())
+            .setSubtotal(formatMoney(quote.getSubtotal())).setDiscount(formatMoney(quote.getDiscount()))
+            .setItbis(formatMoney(quote.getItbis()))
+            .setTotal(formatMoney(quote.getTotal()))
+            .setInvoiceId(quote.getInvoiceId() == null ? "" : quote.getInvoiceId().toString())
+            .setInvoiceNumber(orEmpty(quote.getInvoiceNumber()))
+            .setVersion(quote.getVersion()).setCreatedAt(toTimestamp(quote.getCreatedAt()))
+            .setUpdatedAt(toTimestamp(quote.getUpdatedAt()))
             .build();
     }
 
-    public QuoteSummary toSummary(Quote q) {
-        return QuoteSummary.newBuilder().setId(q.getId().toString()).setNumber(q.getNumber()).setStatus(status(q))
-            .setCustomerName(q.getCustomerName()).setIssueDate(q.getIssueDate().toString())
-            .setValidUntil(q.getValidUntil().toString()).setTotal(money(q.getTotal())).build();
+    public QuoteSummary toSummary(Quote quote) {
+        return QuoteSummary.newBuilder().setId(quote.getId().toString()).setNumber(quote.getNumber())
+            .setStatus(toStatus(quote))
+            .setCustomerName(quote.getCustomerName()).setIssueDate(quote.getIssueDate().toString())
+            .setValidUntil(quote.getValidUntil().toString()).setTotal(formatMoney(quote.getTotal())).build();
     }
 
     public ListQuotesResponse toListResponse(PageResult<QuoteSummary> page) {
@@ -132,7 +136,7 @@ public class QuoteGrpcMapper {
             .build();
     }
 
-    private com.sanigest.contract.billing.v1.QuoteStatus status(Quote q) {
-        return proto(com.sanigest.contract.billing.v1.QuoteStatus.class, STATUS, q.statusOn(calendar.today()));
+    private com.sanigest.contract.billing.v1.QuoteStatus toStatus(Quote quote) {
+        return toProto(com.sanigest.contract.billing.v1.QuoteStatus.class, STATUS, quote.statusOn(calendar.today()));
     }
 }

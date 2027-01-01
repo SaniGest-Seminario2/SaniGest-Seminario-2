@@ -30,10 +30,10 @@ class CompanyPermissionClient:
         self._tokens = tokens
         self._timeout = settings.company_grpc_timeout
 
-    async def require(self, company_id: int, permission: str, authorization: str,
+    async def require_permission(self, company_id: int, permission: str, authorization: str,
                       correlation_id: str | None = None) -> None:
         try:
-            service_token = await self._tokens.token()
+            service_token = await self._tokens.get_token()
         except ServiceTokenError:
             raise PermissionCheckUnavailable from None
         metadata = [("authorization", authorization), ("x-service-authorization", f"Bearer {service_token}")]
@@ -44,15 +44,15 @@ class CompanyPermissionClient:
                 company_pb2.CheckPermissionsRequest(company_id=company_id, permissions=[permission]),
                 metadata=metadata, timeout=self._timeout,
             )
-        except grpc.aio.AioRpcError as e:
-            if e.code() == grpc.StatusCode.UNAUTHENTICATED:
+        except grpc.aio.AioRpcError as error:
+            if error.code() == grpc.StatusCode.UNAUTHENTICATED:
                 raise Unauthenticated from None
-            if e.code() in (grpc.StatusCode.PERMISSION_DENIED, grpc.StatusCode.NOT_FOUND,
+            if error.code() in (grpc.StatusCode.PERMISSION_DENIED, grpc.StatusCode.NOT_FOUND,
                             grpc.StatusCode.INVALID_ARGUMENT):
                 raise PermissionDenied from None
             raise PermissionCheckUnavailable from None
         # Only an explicit decision for this permission counts.
-        if not any(d.permission == permission and d.allowed for d in response.decisions):
+        if not any(decision.permission == permission and decision.allowed for decision in response.decisions):
             raise PermissionDenied
 
     async def close(self) -> None:

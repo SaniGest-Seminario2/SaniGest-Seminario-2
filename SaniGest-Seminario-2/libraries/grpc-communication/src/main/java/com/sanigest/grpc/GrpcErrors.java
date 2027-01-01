@@ -1,6 +1,6 @@
 package com.sanigest.grpc;
 
-import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.mappers.ErrorMapper;
 import io.grpc.StatusRuntimeException;
 
 /** Compatibility facade for the shared error mapper. */

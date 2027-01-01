@@ -1,5 +1,6 @@
 package com.sanigest.notification.service;
 
+import com.sanigest.notification.dtos.EmailDeliveryResult;
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
@@ -13,7 +14,6 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
 
 /**
  * Transitions of a claimed notification, each in its own short transaction. All of them require
@@ -55,7 +55,7 @@ public class NotificationDeliveryStateService {
      */
     @Transactional
     public boolean markDeliveryStarted(UUID notificationId, UUID claimId) {
-        return notifications.markDeliveryStarted(id(notificationId), claim(claimId), now());
+        return notifications.markDeliveryStarted(requireId(notificationId), claim(claimId), now());
     }
 
     /**
@@ -68,7 +68,8 @@ public class NotificationDeliveryStateService {
         Objects.requireNonNull(result, "result");
         Instant now = now();
         Instant sentAt = result.acceptedAt().truncatedTo(ChronoUnit.MICROS);
-        boolean updated = notifications.markSent(id(notificationId), claim(claimId), sentAt, messageId(result.messageId()), now);
+        boolean updated = notifications.markSent(requireId(notificationId), claim(claimId), sentAt,
+            messageId(result.messageId()), now);
         if (updated) {
             payloads.clearProtectedData(notificationId, now);
         }
@@ -84,14 +85,15 @@ public class NotificationDeliveryStateService {
     public boolean scheduleRetry(UUID notificationId, UUID claimId, Instant nextAttemptAt, String errorCode,
                                  boolean refundAttempt) {
         Objects.requireNonNull(nextAttemptAt, "nextAttemptAt");
-        return notifications.scheduleRetry(id(notificationId), claim(claimId), nextAttemptAt, sanitize(errorCode),
+        return notifications.scheduleRetry(requireId(notificationId), claim(claimId), nextAttemptAt,
+            sanitize(errorCode),
             refundAttempt, now());
     }
 
     /** PROCESSING → FAILED. It keeps the historical record; the cleanup withdraws the encrypted material on expiry. */
     @Transactional
     public boolean markFailed(UUID notificationId, UUID claimId, String errorCode) {
-        return notifications.markFailed(id(notificationId), claim(claimId), sanitize(errorCode), now());
+        return notifications.markFailed(requireId(notificationId), claim(claimId), sanitize(errorCode), now());
     }
 
     /**
@@ -101,7 +103,8 @@ public class NotificationDeliveryStateService {
     @Transactional
     public boolean markExpired(UUID notificationId, UUID claimId, String errorCode) {
         Instant now = now();
-        boolean updated = notifications.markExpired(id(notificationId), claim(claimId), sanitize(errorCode), now);
+        boolean updated = notifications.markExpired(requireId(notificationId), claim(claimId), sanitize(errorCode),
+            now);
         if (updated) {
             payloads.clearProtectedData(notificationId, now);
         }
@@ -115,7 +118,7 @@ public class NotificationDeliveryStateService {
      */
     @Transactional
     public boolean markDeliveryUnknown(UUID notificationId, UUID claimId, String errorCode) {
-        return notifications.markDeliveryUnknown(id(notificationId), claim(claimId), sanitize(errorCode), now());
+        return notifications.markDeliveryUnknown(requireId(notificationId), claim(claimId), sanitize(errorCode), now());
     }
 
     /**
@@ -126,18 +129,18 @@ public class NotificationDeliveryStateService {
     public boolean recordLateAcceptance(UUID notificationId, EmailDeliveryResult result) {
         Objects.requireNonNull(result, "result");
         String messageId = messageId(result.messageId());
-        return messageId != null && notifications.recordLateAcceptance(id(notificationId), messageId, now());
+        return messageId != null && notifications.recordLateAcceptance(requireId(notificationId), messageId, now());
     }
 
     /** Only codes with safe characters; anything else is replaced, never stored as is. */
-    static String sanitize(String errorCode) {
+    public static String sanitize(String errorCode) {
         if (errorCode == null || !SAFE_CODE.matcher(errorCode).matches()) {
             return UNKNOWN_ERROR;
         }
         return errorCode;
     }
 
-    static String messageId(String value) {
+    public static String messageId(String value) {
         return value != null && value.length() <= Notification.SMTP_MESSAGE_ID_MAX && SAFE_MESSAGE_ID.matcher(value).matches()
             ? value : null;
     }
@@ -146,7 +149,7 @@ public class NotificationDeliveryStateService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    private static UUID id(UUID notificationId) {
+    private static UUID requireId(UUID notificationId) {
         return Objects.requireNonNull(notificationId, "notificationId");
     }
 

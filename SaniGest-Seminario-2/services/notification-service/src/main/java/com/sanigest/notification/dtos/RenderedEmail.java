@@ -1,6 +1,5 @@
 package com.sanigest.notification.dtos;
 
-
 import java.util.Objects;
 import java.util.UUID;
 

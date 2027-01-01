@@ -6,7 +6,11 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.sanigest.notification.dtos.EmailDeliveryResult;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.exceptions.MailDeliveryException;
 import com.sanigest.notification.mail.ScriptedSmtpServer.Script;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -18,10 +22,6 @@ import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
  * Classification with the real SMTP protocol ({@link JavaMailSenderImpl} + Angus Mail) against
@@ -48,17 +48,17 @@ class SmtpEmailSenderProtocolTest {
 
     @Test
     void refusedConnectionIsConnectionFailed() throws Exception {
-        var e = failure(mailSender(ScriptedSmtpServer.closedPort()));
-        assertEquals(MailDeliveryFailure.MAIL_CONNECTION_FAILED, e.failure());
-        assertTrue(e.retryable());
+        var exception = failure(mailSender(ScriptedSmtpServer.closedPort()));
+        assertEquals(MailDeliveryFailure.MAIL_CONNECTION_FAILED, exception.failure());
+        assertTrue(exception.retryable());
     }
 
     @Test
     void silentGreetingIsConnectionTimeout() throws Exception {
         try (var server = new ScriptedSmtpServer(Script.SILENT_GREETING)) {
-            var e = failure(mailSender(server.port()));
-            assertEquals(MailDeliveryFailure.MAIL_CONNECTION_TIMEOUT, e.failure());
-            assertEquals("SocketTimeoutException", e.causeType());
+            var exception = failure(mailSender(server.port()));
+            assertEquals(MailDeliveryFailure.MAIL_CONNECTION_TIMEOUT, exception.failure());
+            assertEquals("SocketTimeoutException", exception.causeType());
             assertTrue(server.messages.isEmpty());
         }
     }
@@ -66,29 +66,29 @@ class SmtpEmailSenderProtocolTest {
     @Test
     void rcpt451IsTemporaryAnd550IsPermanent() throws Exception {
         try (var server = new ScriptedSmtpServer(Script.REJECT_RCPT_451)) {
-            var e = failure(mailSender(server.port()));
-            assertEquals(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, e.failure());
-            assertEquals(451, e.smtpReplyCode().getAsInt());
+            var exception = failure(mailSender(server.port()));
+            assertEquals(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, exception.failure());
+            assertEquals(451, exception.smtpReplyCode().getAsInt());
             assertTrue(server.messages.isEmpty(), "it did not reach DATA");
         }
         try (var server = new ScriptedSmtpServer(Script.REJECT_RCPT_550)) {
-            var e = failure(mailSender(server.port()));
-            assertEquals(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, e.failure());
-            assertEquals(550, e.smtpReplyCode().getAsInt());
+            var exception = failure(mailSender(server.port()));
+            assertEquals(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, exception.failure());
+            assertEquals(550, exception.smtpReplyCode().getAsInt());
         }
     }
 
     @Test
     void endOfData452IsTemporaryAnd554IsPermanent() throws Exception {
         try (var server = new ScriptedSmtpServer(Script.REJECT_DATA_452)) {
-            var e = failure(mailSender(server.port()));
-            assertEquals(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, e.failure());
-            assertEquals(452, e.smtpReplyCode().getAsInt());
+            var exception = failure(mailSender(server.port()));
+            assertEquals(MailDeliveryFailure.MAIL_TEMPORARY_REJECTION, exception.failure());
+            assertEquals(452, exception.smtpReplyCode().getAsInt());
         }
         try (var server = new ScriptedSmtpServer(Script.REJECT_DATA_554)) {
-            var e = failure(mailSender(server.port()));
-            assertEquals(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, e.failure());
-            assertEquals(554, e.smtpReplyCode().getAsInt());
+            var exception = failure(mailSender(server.port()));
+            assertEquals(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, exception.failure());
+            assertEquals(554, exception.smtpReplyCode().getAsInt());
         }
     }
 
@@ -96,9 +96,9 @@ class SmtpEmailSenderProtocolTest {
     void lostResponseAfterDataIsUnknownBecauseTheServerMayHaveAcceptedIt() throws Exception {
         try (var server = new ScriptedSmtpServer(Script.HANG_AFTER_DATA)) {
             var impl = spy(mailSender(server.port()));
-            var e = failure(impl);
-            assertEquals(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, e.failure());
-            assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, e.disposition());
+            var exception = failure(impl);
+            assertEquals(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, exception.failure());
+            assertEquals(MailDeliveryFailure.Disposition.UNKNOWN, exception.disposition());
             assertEquals(1, server.messages.size(), "the server received the whole message");
             assertEquals(1, server.connections.get(), "no automatic retries");
             verify(impl, times(1)).send(any(MimeMessage.class));

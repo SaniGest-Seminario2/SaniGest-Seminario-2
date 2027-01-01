@@ -5,17 +5,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.dtos.NotificationDeliveryData;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.InvalidEventException;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.InvoiceIssuedEventValidator;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.security.EventFingerprint;
 import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.templates.NotificationRendererRegistry;
-import com.sanigest.notification.validation.InvoiceIssuedEventValidator;
+import com.sanigest.notification.utils.registry.NotificationRendererRegistry;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -100,14 +100,15 @@ class InvoiceIssuedNotificationIntegrationTest {
 
         var all = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(InvoiceIssuedEvent.eventIdFor(invoiceId));
         assertEquals(1, all.size());
-        var n = all.getFirst();
-        assertEquals(NotificationType.INVOICE_ISSUED, n.getType());
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertEquals("compras@duarte.example", n.getRecipient());
-        assertEquals(invoiceId.toString(), n.getReferenceId());
-        assertNull(n.getExpiresAt());
+        var notification = all.getFirst();
+        assertEquals(NotificationType.INVOICE_ISSUED, notification.getType());
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        assertEquals("compras@duarte.example", notification.getRecipient());
+        assertEquals(invoiceId.toString(), notification.getReferenceId());
+        assertNull(notification.getExpiresAt());
 
-        var email = renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var email = renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
         assertEquals("Factura FAC-000007 de Ferretería <Central>", email.subject());
         assertTrue(email.textBody().contains("NCF B0100000007"));
         assertTrue(email.textBody().contains("RD$ 1,180.00"));
@@ -122,18 +123,21 @@ class InvoiceIssuedNotificationIntegrationTest {
     void optionalFieldsFallBackToNeutralTexts() {
         var invoiceId = UUID.randomUUID();
         assertEquals(InboxProcessingResult.PROCESSED, deliver(JSON.writeValueAsString(event(invoiceId, null, null))));
-        var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(InvoiceIssuedEvent.eventIdFor(invoiceId))
+        var notification =
+            notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(InvoiceIssuedEvent.eventIdFor(invoiceId))
             .getFirst();
 
-        var email = renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var email = renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
         assertTrue(email.textBody().contains("Sin comprobante fiscal"));
         assertTrue(email.textBody().contains("Gracias por su preferencia."));
     }
 
     private com.sanigest.notification.dtos.RenderedEmail delivered(InvoiceIssuedEvent event) {
         assertEquals(InboxProcessingResult.PROCESSED, deliver(JSON.writeValueAsString(event)));
-        var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId()).getFirst();
-        return renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var notification = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId()).getFirst();
+        return renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
     }
 
     @Test
@@ -213,15 +217,15 @@ class InvoiceIssuedNotificationIntegrationTest {
     @Test
     void malformedAmountIsRejectedAsIdentifiable() {
         String json = JSON.writeValueAsString(event(UUID.randomUUID(), null, null)).replace("\"1180.00\"", "\"1.180\"");
-        var e = assertThrows(InvalidEventException.class, () -> validator.validate(json, null));
-        assertEquals("INVALID_AMOUNT", e.code());
-        assertNotNull(e.identified());
+        var exception = assertThrows(InvalidEventException.class, () -> validator.validate(json, null));
+        assertEquals("INVALID_AMOUNT", exception.code());
+        assertNotNull(exception.identified());
     }
 
     @Test
     void invitationEventsAreNotAcceptedOnTheInvoiceTopic() {
-        var e = assertThrows(InvalidEventException.class, () -> validator.validate(
+        var exception = assertThrows(InvalidEventException.class, () -> validator.validate(
             "{\"eventId\":\"" + UUID.randomUUID() + "\",\"eventType\":\"company.invitation.created\"}", null));
-        assertEquals("UNSUPPORTED_EVENT_TYPE", e.code());
+        assertEquals("UNSUPPORTED_EVENT_TYPE", exception.code());
     }
 }

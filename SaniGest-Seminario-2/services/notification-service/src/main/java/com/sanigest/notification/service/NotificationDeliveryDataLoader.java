@@ -1,5 +1,8 @@
 package com.sanigest.notification.service;
 
+import com.sanigest.notification.dtos.NotificationDeliveryData;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 
@@ -11,9 +14,6 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.transaction.support.TransactionTemplate;
-import com.sanigest.notification.dtos.NotificationDeliveryData;
-import com.sanigest.notification.enums.RenderingFailure;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 /**
  * Loads, in a short (5 s) <b>read-only</b> transaction, the data a renderer needs and copies it into a

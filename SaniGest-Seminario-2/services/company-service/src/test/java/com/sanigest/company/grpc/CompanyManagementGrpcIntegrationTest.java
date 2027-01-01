@@ -6,15 +6,16 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.client.MemberProfileClient;
 import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.config.InvitationConfig;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.policy.MembershipManagementPolicy;
@@ -23,22 +24,19 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.service.AuditTrail;
+import com.sanigest.company.service.AuditService;
 import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
-import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.CompanyInvitationService;
-import com.sanigest.company.service.CompanyManagementFacade;
 import com.sanigest.company.service.CompanyQueryService;
 import com.sanigest.company.service.CompanyService;
-import com.sanigest.company.service.InvitationDeliveryOutbox;
+import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.InvitationManagementService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
 import com.sanigest.company.service.MembershipManagementService;
-import com.sanigest.company.service.OutboxEventService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
+import com.sanigest.company.utils.facade.CompanyManagementFacade;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
-import com.sanigest.company.client.MemberProfileClient;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
 import com.sanigest.contract.user.v1.UserProfile;
@@ -50,6 +48,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.*;
@@ -76,6 +75,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -102,12 +102,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    AuditService.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
+    CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class,
     CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
     com.sanigest.company.repository.MonthClosingRepository.class, com.sanigest.company.service.TaxFilingService.class,
     com.sanigest.company.repository.TaxFilingRepository.class
@@ -156,7 +160,8 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
+            mock(com.sanigest.company.service.SubscriptionBillingService.class),
+            mock(com.sanigest.company.service.CompanyActivityService.class),
             monthClosing, taxFilings);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
@@ -196,9 +201,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, mine.getCompaniesCount());
         assertEquals(CompanyRole.COMPANY_ROLE_OWNER, mine.getCompanies(0).getRole());
 
-        var me = call(owner, client::getMyMembership,
+        var response = call(owner, client::getMyMembership,
             GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(owner.id.toString(), me.getUserId(), "Internal UUID from User Service, not the Keycloak sub");
+        assertEquals(owner.id.toString(), response.getUserId(),
+            "Internal UUID from User Service, not the Keycloak sub");
 
         var permissions = call(owner, client::getMyPermissions,
             GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
@@ -239,7 +245,7 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var cashier = user("cashier");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
 
         var changed = Context.current().withValue(CorrelationId.CONTEXT_KEY, "corr-role-change-1").call(() ->
             call(owner, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
@@ -273,11 +279,11 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var cashier = user("marta");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
 
         var all = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(2, all.getMembersCount());
-        var marta = all.getMembersList().stream().filter(m -> m.getUserId().equals(cashier.id.toString()))
+        var marta = all.getMembersList().stream().filter(response -> response.getUserId().equals(cashier.id.toString()))
             .findFirst().orElseThrow();
         assertEquals("marta", marta.getFirstName());
         assertEquals("Pérez", marta.getLastName());
@@ -371,7 +377,7 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var admin = user("admin");
-        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.permission.CompanyRole.ADMIN));
 
         var result = call(owner, client::transferOwnership, TransferOwnershipRequest.newBuilder()
             .setCompanyId(company.getId()).setNewOwnerUserId(admin.id.toString()).build());
@@ -508,7 +514,7 @@ class CompanyManagementGrpcIntegrationTest {
 
     private static UpdateCompanySettingsRequest withAlertDays(long company, long version, int... days) {
         var inventory = InventorySettings.newBuilder();
-        for (int n : days) inventory.addExpiryAlertDays(n);
+        for (int alertDay : days) inventory.addExpiryAlertDays(alertDay);
         return settingsRequest(company, version).setInventory(inventory).build();
     }
 
@@ -615,10 +621,10 @@ class CompanyManagementGrpcIntegrationTest {
         var accountant = user("accountant");
         var cashier = user("cashier");
         var stranger = user("stranger");
-        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.permission.CompanyRole.ADMIN));
         memberships.saveAndFlush(new CompanyMembership(company, accountant.id,
-            com.sanigest.company.enums.CompanyRole.ACCOUNTANT));
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+            com.sanigest.company.enums.permission.CompanyRole.ACCOUNTANT));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
         var get = GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build();
 
         assertEquals(1, call(admin, client::updateCompanySettings, settingsRequest(company.getId(), 0).build()).getVersion());
@@ -643,7 +649,7 @@ class CompanyManagementGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
         var cashier = user("cashier");
         var stranger = user("stranger");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
         var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
         Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
 
@@ -699,28 +705,29 @@ class CompanyManagementGrpcIntegrationTest {
         var company = companies.saveAndFlush(new Company("Comercial del Caribe", "Comercial del Caribe SRL", "123456789",
             CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", owner.id));
-        memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.CompanyRole.OWNER));
+        memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.permission.CompanyRole.OWNER));
         return company;
     }
 
-    private <Q, R> R call(TestUser user, Rpc<Q, R> rpc, Q request) throws Exception {
-        return send("Bearer " + user.token, rpc, request).get(30, TimeUnit.SECONDS);
+    private <Q, R> R call(TestUser user, Rpc<Q, R> call, Q request) throws Exception {
+        return send("Bearer " + user.token, call, request).get(30, TimeUnit.SECONDS);
     }
 
-    private <Q, R> Status failure(TestUser user, Rpc<Q, R> rpc, Q request) {
-        return failure("Bearer " + user.token, rpc, request);
+    private <Q, R> Status failure(TestUser user, Rpc<Q, R> call, Q request) {
+        return failure("Bearer " + user.token, call, request);
     }
 
-    private <Q, R> Status failure(String authorization, Rpc<Q, R> rpc, Q request) {
-        var error = assertThrows(ExecutionException.class, () -> send(authorization, rpc, request).get(30, TimeUnit.SECONDS));
+    private <Q, R> Status failure(String authorization, Rpc<Q, R> call, Q request) {
+        var error = assertThrows(ExecutionException.class,
+            () -> send(authorization, call, request).get(30, TimeUnit.SECONDS));
         return Status.fromThrowable(error.getCause());
     }
 
-    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> rpc, Q request) {
+    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> call, Q request) {
         var result = new CompletableFuture<R>();
-        rpc.invoke(request, authorization, new StreamObserver<>() {
+        call.invoke(request, authorization, new StreamObserver<>() {
             @Override public void onNext(R value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;
@@ -762,11 +769,13 @@ class CompanyManagementGrpcIntegrationTest {
                 String query = request.getQuery().toLowerCase(java.util.Locale.ROOT);
                 var response = GetUserProfilesResponse.newBuilder();
                 users.values().stream()
-                    .filter(u -> request.getUserIdsList().contains(u.getId()))
-                    .filter(u -> (u.getFirstName() + " " + u.getLastName()).toLowerCase(java.util.Locale.ROOT).contains(query)
-                        || u.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
-                    .forEach(u -> response.addProfiles(UserProfile.newBuilder().setId(u.getId())
-                        .setFirstName(u.getFirstName()).setLastName(u.getLastName()).setEmail(u.getEmail())));
+                    .filter(userResponse -> request.getUserIdsList().contains(userResponse.getId()))
+                    .filter(userResponse -> (userResponse.getFirstName() + " " + userResponse.getLastName())
+                        .toLowerCase(java.util.Locale.ROOT).contains(query)
+                        || userResponse.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
+                    .forEach(userResponse -> response.addProfiles(UserProfile.newBuilder().setId(userResponse.getId())
+                        .setFirstName(userResponse.getFirstName()).setLastName(userResponse.getLastName())
+                        .setEmail(userResponse.getEmail())));
                 observer.onNext(response.build());
                 observer.onCompleted();
             }

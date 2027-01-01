@@ -4,22 +4,22 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.dtos.UpdateProductCommand;
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
-import com.sanigest.catalog.inventory.dtos.StockAdjustment;
-import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
-import com.sanigest.catalog.inventory.dtos.StockLotQuery;
-import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
-import com.sanigest.catalog.inventory.dtos.StockReservation;
-import com.sanigest.catalog.inventory.dtos.StockShortage;
-import com.sanigest.catalog.inventory.dtos.StockTransfer;
-import com.sanigest.catalog.inventory.dtos.StockTransferAction;
-import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.UpdateProductCommand;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.SaveStockTransferCommand;
+import com.sanigest.catalog.inventory.dtos.query.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockLotQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockMovementQuery;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.view.StockReservation;
+import com.sanigest.catalog.inventory.dtos.view.StockShortage;
+import com.sanigest.catalog.inventory.dtos.view.StockTransfer;
+import com.sanigest.catalog.inventory.dtos.view.StockTransferAction;
+import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
@@ -27,8 +27,8 @@ import com.sanigest.contract.inventory.event.StockMovementEvent.Direction;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Lot;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -71,8 +71,8 @@ class StockLotIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private UUID milk;
-    private UUID a;
-    private UUID b;
+    private UUID mainWarehouse;
+    private UUID branchWarehouse;
 
     /** 5 units of the lot that expires in March and 10 of the one that expires in May. */
     @BeforeEach
@@ -81,8 +81,8 @@ class StockLotIntegrationTest {
             + " stock_adjustment_sequences, stock_transfers, stock_transfer_sequences, outbox_events CASCADE");
         jdbc.update("TRUNCATE stock_movements, stock_reservations CASCADE");
         milk = products.create(byLot(10, "Leche", "LEC-1"), ACTOR).getId();
-        a = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
-        b = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        mainWarehouse = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
+        branchWarehouse = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
         count(line("MAY", MAY, "0", "10"), line("MAR", MARCH, "0", "5"));
     }
 
@@ -95,17 +95,19 @@ class StockLotIntegrationTest {
 
     @Test
     void aSaleTakesFirstWhatExpiresFirstAndAReturnGoesBackToItsLots() {
-        assertEquals("MAR 5, MAY 10", stock(a));
+        assertEquals("MAR 5, MAY 10", stock(mainWarehouse));
         UUID invoice = sell("7");
-        assertEquals("MAY 8", stock(a));
+        assertEquals("MAY 8", stock(mainWarehouse));
         assertEquals("SALE MAR -5 MAY -2", history().getFirst());
 
-        movements.apply(movement(SourceType.SALES_INVOICE, Direction.IN, invoice, UUID.randomUUID(), "6", a));
-        assertEquals("MAR 5, MAY 9", stock(a));
+        movements.apply(movement(SourceType.SALES_INVOICE, Direction.IN, invoice, UUID.randomUUID(), "6",
+            mainWarehouse));
+        assertEquals("MAR 5, MAY 9", stock(mainWarehouse));
         assertEquals("CUSTOMER_RETURN MAR 5 MAY 1", history().getFirst());
         // What is left of the invoice, and then what it never took.
-        movements.apply(movement(SourceType.SALES_INVOICE, Direction.IN, invoice, UUID.randomUUID(), "3", a));
-        assertEquals("MAR 5, MAY 10,  2", stock(a));
+        movements.apply(movement(SourceType.SALES_INVOICE, Direction.IN, invoice, UUID.randomUUID(), "3",
+            mainWarehouse));
+        assertEquals("MAR 5, MAY 10,  2", stock(mainWarehouse));
     }
 
     /** The invoice takes the lots that were set aside for it, not those that other invoices left free in the meantime. */
@@ -113,49 +115,54 @@ class StockLotIntegrationTest {
     void whatIsSetAsideIsWhatLeaves() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
-        assertEquals(Map.of(), reserve(first, a, "5", false));
-        assertEquals(Map.of(), reserve(second, a, "4", false));
-        assertEquals("MAR 5/5, MAY 10/4", reserved(a));
+        assertEquals(Map.of(), reserve(first, mainWarehouse, "5", false));
+        assertEquals(Map.of(), reserve(second, mainWarehouse, "4", false));
+        assertEquals("MAR 5/5, MAY 10/4", reserved(mainWarehouse));
         reservations.release(10, first);
-        movements.apply(movement(SourceType.SALES_INVOICE, Direction.OUT, UUID.randomUUID(), second, "4", a));
-        assertEquals("MAR 5/0, MAY 6/0", reserved(a));
+        movements.apply(movement(SourceType.SALES_INVOICE, Direction.OUT, UUID.randomUUID(), second, "4",
+            mainWarehouse));
+        assertEquals("MAR 5/0, MAY 6/0", reserved(mainWarehouse));
     }
 
     @Test
     void anExpiredLotCanBeNeitherSoldNorSetAsideNorSent() {
         expire("MAR");
-        assertEquals("10", plain(reserve(UUID.randomUUID(), a, "11", false).get(milk)));
-        assertEquals("10", plain(reserve(UUID.randomUUID(), a, "11", true).get(milk)), "not even if the company sells what it does not have");
-        var draft = transfers.create(new SaveStockTransferCommand(10, a, b, null, List.of(new SaveStockTransferCommand.Line(milk, dec("11")))),
+        assertEquals("10", plain(reserve(UUID.randomUUID(), mainWarehouse, "11", false).get(milk)));
+        assertEquals("10", plain(reserve(UUID.randomUUID(), mainWarehouse, "11", true).get(milk)),
+            "not even if the company sells what it does not have");
+        var draft = transfers.create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
+            List.of(new SaveStockTransferCommand.Line(milk, dec("11")))),
             UUID.randomUUID(), ACTOR);
         rejected("lines[0].quantity: transferNotAvailable(available=10)", () -> transfers.send(action(draft), ACTOR));
 
-        var level = levels.page(new StockLevelQuery(10, a, milk, "", null, false, 0, 20)).items().getFirst();
+        var level = levels.listStockLevels(new StockLevelQuery(10, mainWarehouse, milk, "", null, false, 0, 20)).items()
+            .getFirst();
         assertEquals("15 5 10", plain(level.onHand()) + " " + plain(level.expired()) + " " + plain(level.available()));
         assertEquals(ProductTracking.LOT, level.tracking());
         // On the day it expires it can still be sold.
         jdbc.update("UPDATE product_lots SET expires_on = ? WHERE lot = 'MAR'", TODAY);
-        assertEquals(Map.of(), reserve(UUID.randomUUID(), a, "11", false));
+        assertEquals(Map.of(), reserve(UUID.randomUUID(), mainWarehouse, "11", false));
     }
 
     /** An invoice from before the units ran out: what is missing is recorded, and no lot owes units. */
     @Test
     void aProductByLotNeverGoesBelowZero() {
         movements.apply(new StockMovementEvent(UUID.randomUUID(), StockMovementEvent.EVENT_TYPE, 1, Instant.now(), 10,
-            new Source(SourceType.SALES_INVOICE, UUID.randomUUID(), "FAC-1"), Direction.OUT, List.of(new StockMovementEvent.Line(milk, dec("20"), a)),
+            new Source(SourceType.SALES_INVOICE, UUID.randomUUID(), "FAC-1"), Direction.OUT,
+            List.of(new StockMovementEvent.Line(milk, dec("20"), mainWarehouse)),
             true, null, null, null, null));
-        assertEquals("", stock(a));
+        assertEquals("", stock(mainWarehouse));
         assertEquals("5", jdbc.queryForObject("SELECT trim_scale(missing)::text FROM stock_movements WHERE kind = 'SALE'", String.class));
     }
 
     @Test
     void aTransferCarriesItsLotsAndLosesFromThem() {
         var sent = transfers.send(action(draft("7")), ACTOR);
-        assertEquals("MAY 8", stock(a));
+        assertEquals("MAY 8", stock(mainWarehouse));
         var partly = transfers.receive(action(sent), List.of(new SaveStockTransferCommand.Line(milk, dec("4"))), ACTOR);
-        assertEquals("MAR 4", stock(b));
+        assertEquals("MAR 4", stock(branchWarehouse));
         transfers.close(action(partly), "Se rompieron", ACTOR);
-        assertEquals("MAY 8", stock(a));
+        assertEquals("MAY 8", stock(mainWarehouse));
         assertEquals(List.of("ADJUSTMENT MAY -2", "ADJUSTMENT MAR -1", "TRANSFER_IN MAR 1 MAY 2", "TRANSFER_IN MAR 4", "TRANSFER_OUT MAR -5 MAY -2"),
             history().subList(0, 5));
     }
@@ -163,10 +170,10 @@ class StockLotIntegrationTest {
     @Test
     void whatIsReturnedToASupplierIsWhatItBrought() {
         UUID purchase = UUID.randomUUID();
-        movements.apply(movement(SourceType.PURCHASE, Direction.IN, purchase, UUID.randomUUID(), "3", a));
-        assertEquals("MAR 5, MAY 10,  3", stock(a));
-        movements.apply(movement(SourceType.PURCHASE, Direction.OUT, purchase, UUID.randomUUID(), "2", a));
-        assertEquals("MAR 5, MAY 10,  1", stock(a));
+        movements.apply(movement(SourceType.PURCHASE, Direction.IN, purchase, UUID.randomUUID(), "3", mainWarehouse));
+        assertEquals("MAR 5, MAY 10,  3", stock(mainWarehouse));
+        movements.apply(movement(SourceType.PURCHASE, Direction.OUT, purchase, UUID.randomUUID(), "2", mainWarehouse));
+        assertEquals("MAR 5, MAY 10,  1", stock(mainWarehouse));
     }
 
     /** Several receptions of a purchase, each one with its lots; what is returned leaves from them. */
@@ -175,12 +182,13 @@ class StockLotIntegrationTest {
         UUID purchase = UUID.randomUUID();
         var juneAndMarch = List.of(new Lot("JUN", MAY.plusDays(30), dec("4")), new Lot("MAR", MARCH.plusDays(1), dec("1")));
         movements.apply(movement(SourceType.PURCHASE, Direction.IN, purchase, UUID.randomUUID(),
-            new StockMovementEvent.Line(milk, dec("6"), a, null, juneAndMarch)));
-        assertEquals("MAR 6, MAY 10, JUN 4,  1", stock(a));
-        assertEquals(List.of("MAR 6 " + (MARCH.plusDays(1))), page(new StockLotQuery(10, a, milk, "mar", null, 0, 20)));
+            new StockMovementEvent.Line(milk, dec("6"), mainWarehouse, null, juneAndMarch)));
+        assertEquals("MAR 6, MAY 10, JUN 4,  1", stock(mainWarehouse));
+        assertEquals(List.of("MAR 6 " + (MARCH.plusDays(1))),
+            page(new StockLotQuery(10, mainWarehouse, milk, "mar", null, 0, 20)));
 
-        movements.apply(movement(SourceType.PURCHASE, Direction.OUT, purchase, UUID.randomUUID(), "5", a));
-        assertEquals("MAR 5, MAY 10,  1", stock(a));
+        movements.apply(movement(SourceType.PURCHASE, Direction.OUT, purchase, UUID.randomUUID(), "5", mainWarehouse));
+        assertEquals("MAR 5, MAY 10,  1", stock(mainWarehouse));
     }
 
     @Test
@@ -188,15 +196,15 @@ class StockLotIntegrationTest {
         UUID invoice = UUID.randomUUID();
         UUID event = UUID.randomUUID();
         assertEquals(List.of(), reserve(event, "4", new LotQuantity("MAY", dec("3"))));
-        assertEquals("MAR 5/1, MAY 10/3", reserved(a));
+        assertEquals("MAR 5/1, MAY 10/3", reserved(mainWarehouse));
         movements.apply(movement(SourceType.SALES_INVOICE, Direction.OUT, invoice, event,
-            new StockMovementEvent.Line(milk, dec("4"), a, null, List.of(new Lot("MAY", null, dec("3"))))));
-        assertEquals("MAR 4, MAY 7", stock(a));
+            new StockMovementEvent.Line(milk, dec("4"), mainWarehouse, null, List.of(new Lot("MAY", null, dec("3"))))));
+        assertEquals("MAR 4, MAY 7", stock(mainWarehouse));
 
         // The credit note of the line that did not choose, together with a part of the one that did.
         movements.apply(movement(SourceType.SALES_INVOICE, Direction.IN, invoice, UUID.randomUUID(),
-            new StockMovementEvent.Line(milk, dec("3"), a, null, List.of(new Lot("MAY", null, dec("2"))))));
-        assertEquals("MAR 5, MAY 9", stock(a));
+            new StockMovementEvent.Line(milk, dec("3"), mainWarehouse, null, List.of(new Lot("MAY", null, dec("2"))))));
+        assertEquals("MAR 5, MAY 9", stock(mainWarehouse));
     }
 
     @Test
@@ -204,11 +212,12 @@ class StockLotIntegrationTest {
         expire("MAR");
         assertEquals("[MAR 0 true, MAY 10 false, NEW 0 false]", reserve(UUID.randomUUID(), "14", new LotQuantity("MAR", dec("1")),
             new LotQuantity("MAY", dec("11")), new LotQuantity("NEW", dec("1"))).stream()
-            .map(s -> s.lot() + " " + plain(s.available()) + " " + s.expired()).sorted().toList().toString());
+            .map(stockShortage -> stockShortage.lot() + " " + plain(stockShortage.available()) + " "
+                + stockShortage.expired()).sorted().toList().toString());
         // The lot has it, but not the rest of the product.
         var shortage = reserve(UUID.randomUUID(), "11", new LotQuantity("MAY", dec("2"))).getFirst();
         assertEquals("null 10", shortage.lot() + " " + plain(shortage.available()));
-        assertEquals("MAR 5/0, MAY 10/0", reserved(a));
+        assertEquals("MAR 5/0, MAY 10/0", reserved(mainWarehouse));
     }
 
     @Test
@@ -216,9 +225,9 @@ class StockLotIntegrationTest {
         var draft = draft(new SaveStockTransferCommand.Line(milk, dec("6"), "MAY"));
         assertEquals("MAY", draft.lines().getFirst().lot());
         var sent = transfers.send(action(draft), ACTOR);
-        assertEquals("MAR 5, MAY 4", stock(a));
+        assertEquals("MAR 5, MAY 4", stock(mainWarehouse));
         transfers.receive(action(sent), List.of(new SaveStockTransferCommand.Line(milk, dec("6"))), ACTOR);
-        assertEquals("MAY 6", stock(b));
+        assertEquals("MAY 6", stock(branchWarehouse));
 
         var tooMany = draft(new SaveStockTransferCommand.Line(milk, dec("5"), "MAY"));
         rejected("lines[0].quantity: transferNotAvailable(available=4)", () -> transfers.send(action(tooMany), ACTOR));
@@ -231,11 +240,12 @@ class StockLotIntegrationTest {
 
     @Test
     void eachLotIsCountedOnItsOwn() {
-        movements.apply(movement(SourceType.PURCHASE, Direction.IN, UUID.randomUUID(), UUID.randomUUID(), "3", a));
+        movements.apply(movement(SourceType.PURCHASE, Direction.IN, UUID.randomUUID(), UUID.randomUUID(), "3",
+            mainWarehouse));
         // What entered without a lot goes to one.
         var result = count(line("", null, "3", "0"), line("JUN", null, "0", "3"), line("MAR", null, "5", "5"));
         assertEquals("1 1", result.counted() + " " + result.changed());
-        assertEquals("MAR 5, MAY 10, JUN 3", stock(a));
+        assertEquals("MAR 5, MAY 10, JUN 3", stock(mainWarehouse));
 
         rejected("lines[0].lot: lotRequired", () -> count(line("", null, "0", "1")));
         rejected("lines[0].countedStock: stockChanged(stock=5)", () -> count(line("MAR", null, "15", "4")));
@@ -260,7 +270,7 @@ class StockLotIntegrationTest {
         rejected("lines[0].lot: lotNotExpired", () -> adjust(StockAdjustmentReason.EXPIRED, "Vencida", line("NEW", null, "0", "0")));
         expire("MAR");
         adjust(StockAdjustmentReason.EXPIRED, "Vencida", line("MAR", null, "5", "0"));
-        assertEquals("MAY 10", stock(a));
+        assertEquals("MAY 10", stock(mainWarehouse));
         assertEquals("EXPIRED", jdbc.queryForObject("SELECT reason FROM stock_adjustments ORDER BY created_at DESC LIMIT 1", String.class));
     }
 
@@ -271,14 +281,15 @@ class StockLotIntegrationTest {
             List.of(new AdjustStockCommand.Line(other, "MAR", MAY, dec("0"), dec("9")))), ACTOR);
 
         assertEquals(List.of("MAR 5 " + MARCH, "MAY 10 " + MAY), page(new StockLotQuery(10, null, null, "", null, 0, 20)));
-        assertEquals(List.of("MAR 5 " + MARCH), page(new StockLotQuery(10, a, milk, "", MARCH, 0, 20)));
-        assertEquals(List.of(), page(new StockLotQuery(10, a, milk, "", MARCH.minusDays(1), 0, 20)));
+        assertEquals(List.of("MAR 5 " + MARCH), page(new StockLotQuery(10, mainWarehouse, milk, "", MARCH, 0, 20)));
+        assertEquals(List.of(), page(new StockLotQuery(10, mainWarehouse, milk, "", MARCH.minusDays(1), 0, 20)));
         assertEquals(List.of("MAY 10 " + MAY), page(new StockLotQuery(10, null, null, "may", null, 0, 20)));
-        assertEquals(List.of(), page(new StockLotQuery(10, b, null, "", null, 0, 20)));
+        assertEquals(List.of(), page(new StockLotQuery(10, branchWarehouse, null, "", null, 0, 20)));
         assertEquals(List.of(), page(new StockLotQuery(10, null, other, "", null, 0, 20)));
         // The date of a lot of another company did not change this one's.
         assertEquals(List.of("MAR 9 " + MAY), page(new StockLotQuery(20, null, null, "", null, 0, 20)));
-        rejected("warehouseId: warehouseNotFound", () -> page(new StockLotQuery(20, a, null, "", null, 0, 20)));
+        rejected("warehouseId: warehouseNotFound",
+            () -> page(new StockLotQuery(20, mainWarehouse, null, "", null, 0, 20)));
     }
 
     @Test
@@ -290,7 +301,8 @@ class StockLotIntegrationTest {
 
         count(line("MAR", null, "5", "0"), line("MAY", null, "10", "0"));
         assertEquals(ProductTracking.NONE, edit(ProductTracking.NONE));
-        movements.apply(movement(SourceType.PURCHASE, Direction.IN, UUID.randomUUID(), UUID.randomUUID(), "3", a));
+        movements.apply(movement(SourceType.PURCHASE, Direction.IN, UUID.randomUUID(), UUID.randomUUID(), "3",
+            mainWarehouse));
         rejected("tracking: trackingHasStock", () -> edit(ProductTracking.LOT));
     }
 
@@ -298,12 +310,13 @@ class StockLotIntegrationTest {
     void simultaneousInvoicesDoNotSetAsideTheSameLot() throws Exception {
         try (var pool = Executors.newFixedThreadPool(8)) {
             var attempts = java.util.stream.IntStream.range(0, 8)
-                .mapToObj(i -> (Callable<Boolean>) () -> reserve(UUID.randomUUID(), a, "3", true).isEmpty()).toList();
+                .mapToObj(index -> (Callable<Boolean>) () -> reserve(UUID.randomUUID(), mainWarehouse, "3", true)
+                    .isEmpty()).toList();
             int done = 0;
             for (var result : pool.invokeAll(attempts)) if (result.get()) done++;
             assertEquals(5, done);
         }
-        assertEquals("MAR 5/5, MAY 10/10", reserved(a));
+        assertEquals("MAR 5/5, MAY 10/10", reserved(mainWarehouse));
         jdbc.update("DELETE FROM stock_reservations");
     }
 
@@ -317,8 +330,8 @@ class StockLotIntegrationTest {
     private UUID sell(String quantity) {
         UUID invoice = UUID.randomUUID();
         UUID event = UUID.randomUUID();
-        assertEquals(Map.of(), reserve(event, a, quantity, false));
-        movements.apply(movement(SourceType.SALES_INVOICE, Direction.OUT, invoice, event, quantity, a));
+        assertEquals(Map.of(), reserve(event, mainWarehouse, quantity, false));
+        movements.apply(movement(SourceType.SALES_INVOICE, Direction.OUT, invoice, event, quantity, mainWarehouse));
         return invoice;
     }
 
@@ -336,7 +349,8 @@ class StockLotIntegrationTest {
     }
 
     private List<StockShortage> reserve(UUID id, String quantity, LotQuantity... chosen) {
-        return reservations.reserve(new StockReservation(10, a, id, Map.of(milk, dec(quantity)), Map.of(milk, List.of(chosen))), true);
+        return reservations.reserve(new StockReservation(10, mainWarehouse, id, Map.of(milk, dec(quantity)),
+            Map.of(milk, List.of(chosen))), true);
     }
 
     private StockTransfer draft(String quantity) {
@@ -344,7 +358,8 @@ class StockLotIntegrationTest {
     }
 
     private StockTransfer draft(SaveStockTransferCommand.Line line) {
-        return transfers.create(new SaveStockTransferCommand(10, a, b, null, List.of(line)), UUID.randomUUID(), ACTOR);
+        return transfers.create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null, List.of(line)),
+            UUID.randomUUID(), ACTOR);
     }
 
     private static StockTransferAction action(StockTransfer transfer) {
@@ -360,7 +375,8 @@ class StockLotIntegrationTest {
     }
 
     private StockAdjustment adjust(StockAdjustmentReason reason, String notes, AdjustStockCommand.Line... lines) {
-        return adjustments.adjust(new AdjustStockCommand(10, a, UUID.randomUUID(), reason, notes, List.of(lines)), ACTOR);
+        return adjustments.adjust(new AdjustStockCommand(10, mainWarehouse, UUID.randomUUID(), reason, notes,
+            List.of(lines)), ACTOR);
     }
 
     private void expire(String lot) {
@@ -385,13 +401,15 @@ class StockLotIntegrationTest {
 
     /** From most recent to oldest. */
     private List<String> history() {
-        return movements.history(new StockMovementQuery(10, milk, 0, 20)).items().stream().map(m -> m.kind() + m.lots().stream()
+        return movements.listHistory(new StockMovementQuery(10, milk, 0, 20)).items().stream()
+            .map(stockMovement -> stockMovement.kind() + stockMovement.lots().stream()
             .map(lot -> " " + lot.lot() + " " + plain(lot.quantity())).collect(Collectors.joining())).toList();
     }
 
     private List<String> page(StockLotQuery query) {
-        return levels.lots(query).items().stream()
-            .map(l -> l.stock().lot() + " " + plain(l.stock().onHand()) + " " + l.stock().expiresOn()).toList();
+        return levels.listLots(query).items().stream()
+            .map(stockLot -> stockLot.stock().lot() + " " + plain(stockLot.stock().onHand()) + " " + stockLot.stock()
+                .expiresOn()).toList();
     }
 
     private static CreateProductCommand byLot(long companyId, String name, String sku) {

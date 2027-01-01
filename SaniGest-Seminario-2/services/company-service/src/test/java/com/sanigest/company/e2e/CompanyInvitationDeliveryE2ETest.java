@@ -3,36 +3,29 @@ package com.sanigest.company.e2e;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.config.KafkaConfiguration;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.service.OutboxClaimService;
-import com.sanigest.company.service.OutboxEventService;
-import com.sanigest.company.metrics.OutboxMetrics;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
-import com.sanigest.company.messaging.OutboxPublisher;
-import com.sanigest.company.service.OutboxStateService;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
+import com.sanigest.outbox.worker.OutboxRelay;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -69,6 +62,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -92,7 +86,7 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * §38: full flow Company Service → Outbox → Kafka → Inbox → Notification → Delivery Worker → Mailpit, without test
- * endpoints. Company runs in this JVM with its real use case and Outbox Publisher; Notification Service runs from its
+ * endpoints. Company runs in this JVM with its real use case and outbox publisher; Notification Service runs from its
  * real Docker image with {@code config-data/notification-service.yml}, the worker enabled and, as its only SMTP, an
  * ephemeral Mailpit on the test's network (alias {@code mailpit}, no relay, no published SMTP ports).
  * Dummy recipient at example.com; encryption key for TESTS ONLY.
@@ -104,15 +98,18 @@ import org.testcontainers.utility.MountableFile;
 @EnabledIfSystemProperty(named = "sanigest.e2e.notification-image", matches = ".+")
 @DataJpaTest(properties = {
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
-    InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
+    InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY,
+    // The test launches the rounds.
+    "sanigest.outbox.enabled=true", "sanigest.outbox.poll-interval=1h"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, OutboxPayloadSerializer.class,
-    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class,
-    OutboxPublisher.class, KafkaConfiguration.class, CompanyInvitationDeliveryE2ETest.Beans.class
+    InvitationTokenEncryptionService.class, com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class,
+    com.sanigest.company.service.AuditService.class, CompanyInvitationDeliveryE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -149,7 +146,7 @@ class CompanyInvitationDeliveryE2ETest {
 
     /** Only the API/UI (8025) is published to the host for inspection; the SMTP (1025) is only reachable on the network. */
     @Container
-    static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:latest")
+    static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
         .withNetwork(NETWORK).withNetworkAliases("mailpit")
         .withExposedPorts(8025)
         .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025).forStatusCode(200));
@@ -159,7 +156,7 @@ class CompanyInvitationDeliveryE2ETest {
 
     @DynamicPropertySource
     static void kafka(DynamicPropertyRegistry registry) {
-        registry.add("company.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("sanigest.outbox.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     }
 
     @BeforeAll
@@ -209,22 +206,17 @@ class CompanyInvitationDeliveryE2ETest {
         Clock clock() {
             return Clock.systemUTC();
         }
-
-        @Bean
-        SimpleMeterRegistry meterRegistry() {
-            return new SimpleMeterRegistry();
-        }
     }
 
     @Autowired private CompanyInvitationService invitations;
     @Autowired private CompanyRepository companies;
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private InvitationTokenGenerator tokens;
-    @Autowired private OutboxPublisher publisher;
+    @Autowired private OutboxRelay publisher;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.sanigest.company.repository.CompanyInvitationRepository invitationRows;
-    @Autowired private com.sanigest.company.service.InvitationDeliveryOutbox deliveryOutbox;
-    @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
+    @Autowired private com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox deliveryOutbox;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
 
     // First: it checks absolute offsets of the topic.
     @Test
@@ -243,11 +235,10 @@ class CompanyInvitationDeliveryE2ETest {
         UUID eventId = jdbc.queryForObject("SELECT id FROM outbox_events WHERE aggregate_id = ?", UUID.class,
             invitation.invitationId().toString());
 
-        // 2. Real Outbox Publisher → Kafka.
+        // 2. Real outbox publisher → Kafka.
         publisher.publishAvailableEvents();
         await("OutboxEvent PUBLISHED", () -> "PUBLISHED".equals(
-            jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId))
-            && publisher.inFlight() == 0);
+            jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId)));
 
         // 3. Inbox → Notification; 4. Delivery Worker → Mailpit.
         String where = " FROM notifications WHERE source_event_id = '" + eventId + "'";
@@ -357,7 +348,7 @@ class CompanyInvitationDeliveryE2ETest {
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         UUID invitationId = invitations.createInvitation(
             new CreateCompanyInvitationCommand(company.getId(), recipient, CompanyRole.CASHIER), owner).invitationId();
-        tx.executeWithoutResult(status -> {
+        transactions.executeWithoutResult(status -> {
             var invitation = invitationRows.findByIdForUpdate(invitationId).orElseThrow();
             java.time.Instant now = java.time.Instant.now();
             invitation.markRevoked(ownerId, now);
@@ -393,7 +384,7 @@ class CompanyInvitationDeliveryE2ETest {
     private static long committedOffsets() throws Exception {
         try (var admin = AdminClient.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
             return admin.listConsumerGroupOffsets(NOTIFICATION_GROUP).partitionsToOffsetAndMetadata().get(30, TimeUnit.SECONDS)
-                .values().stream().filter(java.util.Objects::nonNull).mapToLong(o -> o.offset()).sum();
+                .values().stream().filter(java.util.Objects::nonNull).mapToLong(offset -> offset.offset()).sum();
         }
     }
 
@@ -404,9 +395,9 @@ class CompanyInvitationDeliveryE2ETest {
 
     private List<JsonNode> messagesTo(String address) throws Exception {
         var found = new ArrayList<JsonNode>();
-        for (JsonNode m : mailpit("/api/v1/messages?limit=500").get("messages")) {
-            for (JsonNode to : m.get("To")) {
-                if (address.equals(to.get("Address").asText())) found.add(m);
+        for (JsonNode message : mailpit("/api/v1/messages?limit=500").get("messages")) {
+            for (JsonNode to : message.get("To")) {
+                if (address.equals(to.get("Address").asText())) found.add(message);
             }
         }
         return found;
@@ -421,9 +412,10 @@ class CompanyInvitationDeliveryE2ETest {
     }
 
     private static String notificationQuery(String sql) throws Exception {
-        try (var c = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service", NOTIFICATION_DB_PASSWORD);
-             var s = c.createStatement(); var rs = s.executeQuery(sql)) {
-            return rs.next() ? rs.getString(1) : null;
+        try (var connection = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service",
+            NOTIFICATION_DB_PASSWORD);
+             var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
+            return resultSet.next() ? resultSet.getString(1) : null;
         }
     }
 

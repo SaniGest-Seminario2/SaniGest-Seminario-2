@@ -8,31 +8,31 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import com.sanigest.notification.config.ClockConfig;
-import com.sanigest.notification.config.FrontendProperties;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
 import com.sanigest.notification.config.MailConfiguration;
-import com.sanigest.notification.enums.MailDeliveryMode;
-import com.sanigest.notification.config.NotificationMailProperties;
 import com.sanigest.notification.config.NotificationTemplateConfiguration;
-import com.sanigest.notification.config.NotificationTemplateProperties;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.config.properties.FrontendProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.config.properties.NotificationTemplateProperties;
 import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.mail.EmailSender;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.mail.SmtpEmailSender;
-import com.sanigest.notification.templates.InvitationLinkBuilder;
 import com.sanigest.notification.dtos.NotificationDeliveryData;
 import com.sanigest.notification.dtos.RenderedEmail;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.mail.EmailSender;
+import com.sanigest.notification.mail.SmtpEmailSender;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.security.ConfiguredDecryptionKeyProvider;
 import com.sanigest.notification.security.SecurityTestAccess;
 import com.sanigest.notification.support.ConsumedInvitations;
 import com.sanigest.notification.support.InvitationEventFixtures;
-import com.sanigest.notification.templates.CompanyInvitationEmailRenderer;
 import com.sanigest.notification.templates.NotificationTemplateCatalog;
 import com.sanigest.notification.templates.NotificationTemplateEngine;
-import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.templates.renderer.CompanyInvitationEmailRenderer;
+import com.sanigest.notification.utils.builder.InvitationLinkBuilder;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -105,21 +105,22 @@ class MailpitEmailIntegrationTest {
 
     final HttpClient http = HttpClient.newHttpClient();
     MeterRegistry registry;
-    String run;
+    String runId;
 
     @BeforeEach
     void setUp() {
         registry = new SimpleMeterRegistry();
-        run = UUID.randomUUID().toString().substring(0, 8);
+        runId = UUID.randomUUID().toString().substring(0, 8);
     }
 
     // ---------- TC-01 ----------
 
     @Test
     void tc01CapturesAMultipartAlternativeUtf8Message() throws Exception {
-        String subject = "Invitación de prueba a SaniGest " + run;
-        String html = "<!DOCTYPE html>\n<html lang=\"es\"><body><h1>Prueba " + run + "</h1><p>Contenido HTML</p></body></html>";
-        String text = "Prueba " + run + "\nContenido de texto plano\n";
+        String subject = "Invitación de prueba a SaniGest " + runId;
+        String html = "<!DOCTYPE html>\n<html lang=\"es\"><body><h1>Prueba " + runId
+            + "</h1><p>Contenido HTML</p></body></html>";
+        String text = "Prueba " + runId + "\nContenido de texto plano\n";
         RenderedEmail email = new RenderedEmail(UUID.randomUUID(), template(), "accountant@example.com", subject, html, text);
 
         EmailDeliveryResult result = sender(mailpitSender(), props(true)).send(email);
@@ -200,7 +201,7 @@ class MailpitEmailIntegrationTest {
     @Test
     void tc03SpecialCharactersArriveIntact() throws Exception {
         String company = "Ñandú & \"Hermanos\" Distribuciones — Café Ü 東京 💼";
-        String subject = "Invitación a " + company + " · € 1.250,00 · RD$ " + run;
+        String subject = "Invitación a " + company + " · € 1.250,00 · RD$ " + runId;
         String html = "<!DOCTYPE html>\n<html lang=\"es\"><body><p>" + company.replace("&", "&amp;").replace("\"", "&quot;")
             + "</p><p>Total: € 1.250,00 — RD$ 3.500 — ¥ — £ — ñ Ñ á é í ó ú ü</p></body></html>";
         String text = company + "\nTotal: € 1.250,00 — RD$ 3.500 — ¥ — £ — ñ Ñ á é í ó ú ü\n";
@@ -223,15 +224,16 @@ class MailpitEmailIntegrationTest {
     void tc04UnavailableSmtpIsAControlledTransientFailureWithoutRetriesOrFallback() throws Exception {
         int before = total();
         int closedPort;
-        try (var s = new ServerSocket(0)) {
-            closedPort = s.getLocalPort();
+        try (var serverSocket = new ServerSocket(0)) {
+            closedPort = serverSocket.getLocalPort();
         }
         var impl = spy(mailSender(MAILPIT.getHost(), closedPort));
 
-        var e = assertThrows(MailDeliveryException.class, () -> sender(impl, props(true)).send(syntheticEmail("cashier@example.com")));
+        var exception = assertThrows(MailDeliveryException.class,
+            () -> sender(impl, props(true)).send(syntheticEmail("cashier@example.com")));
 
-        assertEquals(MailDeliveryFailure.MAIL_CONNECTION_FAILED, e.failure());
-        assertTrue(e.retryable());
+        assertEquals(MailDeliveryFailure.MAIL_CONNECTION_FAILED, exception.failure());
+        assertTrue(exception.retryable());
         verify(impl, times(1)).send(any(MimeMessage.class));
         assertEquals(closedPort, impl.getPort(), "the server is not changed");
         assertEquals(MAILPIT.getHost(), impl.getHost());
@@ -246,9 +248,9 @@ class MailpitEmailIntegrationTest {
     void tc05DisabledSendingOpensNoSmtpConnection() throws Exception {
         int before = total();
         var impl = spy(mailpitSender());
-        var e = assertThrows(MailDeliveryException.class,
+        var exception = assertThrows(MailDeliveryException.class,
             () -> sender(impl, props(false)).send(syntheticEmail("admin@example.com")));
-        assertEquals(MailDeliveryFailure.MAIL_DISABLED, e.failure());
+        assertEquals(MailDeliveryFailure.MAIL_DISABLED, exception.failure());
         verify(impl, never()).createMimeMessage();
         verify(impl, never()).send(any(MimeMessage.class));
         assertEquals(before, total());
@@ -259,24 +261,26 @@ class MailpitEmailIntegrationTest {
     @Test
     void tc06ExternalSmtpConfigurationIsRejectedBeforeConnecting() throws Exception {
         var impl = spy(mailSender("smtp.example.com", 587));
-        var e = assertThrows(MailDeliveryException.class,
+        var exception = assertThrows(MailDeliveryException.class,
             () -> sender(impl, props(true)).send(syntheticEmail("admin@example.com")));
-        assertEquals(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, e.failure());
+        assertEquals(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION, exception.failure());
         verify(impl, never()).send(any(MimeMessage.class));
 
         // Startup: Spring Boot's autoconfiguration with an external host does not bring up the context.
         bootRunner().withPropertyValues("spring.mail.host=smtp.example.com", "spring.mail.port=587")
-            .run(ctx -> assertNotNull(ctx.getStartupFailure()));
+            .run(context -> assertNotNull(context.getStartupFailure()));
     }
 
     @Test
     void springBootAutoconfiguredSenderDeliversToMailpit() throws Exception {
         bootRunner().withPropertyValues("spring.mail.host=" + MAILPIT.getHost(),
                 "spring.mail.port=" + MAILPIT.getMappedPort(1025))
-            .run(ctx -> {
-                assertNull(ctx.getStartupFailure());
-                assertInstanceOf(JavaMailSenderImpl.class, ctx.getBean(JavaMailSender.class), "auto-configured JavaMailSender");
-                EmailDeliveryResult result = ctx.getBean(EmailSender.class).send(syntheticEmail("accountant@example.com"));
+            .run(context -> {
+                assertNull(context.getStartupFailure());
+                assertInstanceOf(JavaMailSenderImpl.class, context.getBean(JavaMailSender.class),
+                    "auto-configured JavaMailSender");
+                EmailDeliveryResult result = context.getBean(EmailSender.class)
+                    .send(syntheticEmail("accountant@example.com"));
                 assertNotNull(awaitMessage(result.messageId()));
             });
     }
@@ -376,10 +380,11 @@ class MailpitEmailIntegrationTest {
         var metrics = new RenderingMetrics(registry);
         var links = new InvitationLinkBuilder(new FrontendProperties("http://localhost:3000", "/invitations/accept"), metrics);
         var catalog = new NotificationTemplateCatalog();
-        ClassLoader cl = getClass().getClassLoader();
+        ClassLoader classLoader = getClass().getClassLoader();
         var engine = new NotificationTemplateEngine(catalog,
-            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, cl),
-            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, cl), cl, metrics);
+            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, classLoader),
+            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, classLoader), classLoader,
+            metrics);
         return new CompanyInvitationEmailRenderer(resolver, links, engine, catalog,
             new NotificationTemplateProperties("es-DO", "America/Santo_Domingo", false), metrics, clock);
     }
@@ -389,17 +394,17 @@ class MailpitEmailIntegrationTest {
     }
 
     RenderedEmail syntheticEmail(String recipient) {
-        return new RenderedEmail(UUID.randomUUID(), template(), recipient, "Prueba SaniGest " + run,
-            "<!DOCTYPE html>\n<html><body><p>Prueba " + run + "</p></body></html>", "Prueba " + run + "\n");
+        return new RenderedEmail(UUID.randomUUID(), template(), recipient, "Prueba SaniGest " + runId,
+            "<!DOCTYPE html>\n<html><body><p>Prueba " + runId + "</p></body></html>", "Prueba " + runId + "\n");
     }
 
     JsonNode awaitMessage(String messageId) throws Exception {
         String bare = messageId.substring(1, messageId.length() - 1);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
         while (System.nanoTime() < deadline) {
-            for (JsonNode m : get("/api/v1/messages?limit=500").get("messages")) {
-                if (bare.equals(m.get("MessageID").stringValue())) {
-                    return m;
+            for (JsonNode message : get("/api/v1/messages?limit=500").get("messages")) {
+                if (bare.equals(message.get("MessageID").stringValue())) {
+                    return message;
                 }
             }
             TimeUnit.MILLISECONDS.sleep(100);
@@ -431,7 +436,7 @@ class MailpitEmailIntegrationTest {
         return node == null || node.isNull() || node.isEmpty();
     }
 
-    static String normalize(String s) {
-        return s.replace("\r\n", "\n").strip();
+    static String normalize(String text) {
+        return text.replace("\r\n", "\n").strip();
     }
 }

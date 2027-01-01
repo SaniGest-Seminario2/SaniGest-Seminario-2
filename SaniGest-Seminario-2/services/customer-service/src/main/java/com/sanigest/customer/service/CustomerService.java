@@ -1,22 +1,25 @@
 package com.sanigest.customer.service;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.dtos.CustomerPage;
-import com.sanigest.customer.dtos.CustomerQuery;
-import com.sanigest.customer.dtos.ImportResult;
-import com.sanigest.customer.dtos.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.page.CustomerPage;
+import com.sanigest.customer.dtos.query.CustomerQuery;
+import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerSort;
+import com.sanigest.customer.enums.sort.CustomerSort;
+import com.sanigest.customer.exceptions.CustomerErrors;
 import com.sanigest.customer.repository.CustomerRepository;
-import com.sanigest.customer.repository.CustomerSpecifications;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.utils.facade.CustomerFacade;
+import com.sanigest.customer.utils.specification.CustomerSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -33,12 +36,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "customerNotFound";
-    static final String DUPLICATE_TAX_ID = "There is already a customer with that document in the company";
-
-    static final String VERSION_CONFLICT = "The customer was changed by another user";
-
     private final CustomerRepository repository;
 
     public CustomerService(CustomerRepository repository) {
@@ -53,12 +50,12 @@ public class CustomerService {
     @Transactional
     public Customer create(CreateCustomerCommand command, UUID actorId) {
         if (command.taxId() != null && repository.existsByCompanyIdAndTaxId(command.companyId(), command.taxId())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
         try {
             return repository.saveAndFlush(Customer.create(command, actorId));
-        } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
     }
 
@@ -95,7 +92,8 @@ public class CustomerService {
     /** The ones that have any of the documents (digits only) or of the names (ignoring case). */
     @Transactional(readOnly = true)
     public List<Customer> find(long companyId, List<String> taxIds, List<String> names) {
-        return repository.findMatching(companyId, taxIds, names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
+        return repository.findMatching(companyId, taxIds,
+            names.stream().map(name -> name.toLowerCase(Locale.ROOT)).toList());
     }
 
     private static String nameKey(CreateCustomerCommand row) {
@@ -107,30 +105,32 @@ public class CustomerService {
     public Customer update(UpdateCustomerCommand command) {
         var values = command.values();
         var customer = repository.findByCompanyIdAndIdForUpdate(values.companyId(), command.customerId())
-            .orElseThrow(CustomerService::notFound);
+            .orElseThrow(CustomerErrors::notFound);
         if (customer.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.VERSION_CONFLICT);
         }
         if (values.taxId() != null && repository.existsByCompanyIdAndTaxIdAndIdNot(values.companyId(), values.taxId(),
                 command.customerId())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
         customer.update(values);
         try {
             return repository.saveAndFlush(customer);
-        } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
+    }
+
+    /** Where to send a customer's payment reminders; empty if it does not exist or has no email. */
+    @Transactional(readOnly = true)
+    public Optional<String> reminderEmail(long companyId, UUID customerId) {
+        return repository.findByCompanyIdAndId(companyId, customerId).map(Customer::getEmail);
     }
 
     @Transactional(readOnly = true)
     public Customer get(long companyId, UUID customerId) {
         return repository.findByCompanyIdAndId(companyId, customerId)
-            .orElseThrow(CustomerService::notFound);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+            .orElseThrow(CustomerErrors::notFound);
     }
 
     /** Page already converted with {@code mapper} within the transaction. It breaks ties by {@code id}. */

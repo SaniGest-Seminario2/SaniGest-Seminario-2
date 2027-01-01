@@ -4,15 +4,12 @@ import com.sanigest.contract.user.v1.BootstrapUserRequest;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
-
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.security.grpc.GrpcTestContext;
-
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.enums.UserStatus;
-import com.sanigest.user.services.UserService;
+import com.sanigest.user.service.UserService;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;

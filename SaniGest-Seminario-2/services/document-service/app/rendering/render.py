@@ -46,11 +46,11 @@ _PDF = "application/pdf"
 _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 _TEMPLATES = {
-    Template.INVOICE: (data.Invoice, builders.invoice),
-    Template.QUOTE: (data.Quote, builders.quote),
-    Template.PURCHASE_ORDER: (data.PurchaseOrder, builders.purchase_order),
-    Template.STATEMENT: (data.Statement, builders.statement),
-    Template.REPORT_TABLE: (data.ReportTable, builders.report_table),
+    Template.INVOICE: (data.Invoice, builders.build_invoice),
+    Template.QUOTE: (data.Quote, builders.build_quote),
+    Template.PURCHASE_ORDER: (data.PurchaseOrder, builders.build_purchase_order),
+    Template.STATEMENT: (data.Statement, builders.build_statement),
+    Template.REPORT_TABLE: (data.ReportTable, builders.build_report_table),
 }
 
 
@@ -61,6 +61,6 @@ def render(job: Job, max_pages: int) -> File:
     document = build(data.parse(model, job.data), job.language)
     name = re.sub(r"[^\w .,()-]+", "-", document.file_name).strip(" .-")[:100] or "SaniGest"
     if job.format is Format.XLSX:
-        return File(f"{name}.xlsx", _XLSX, xlsx.workbook(document))
-    draw = pdf.ticket if job.format is Format.TICKET else pdf.letter
+        return File(f"{name}.xlsx", _XLSX, xlsx.render_workbook(document))
+    draw = pdf.render_ticket if job.format is Format.TICKET else pdf.render_letter
     return File(f"{name}.pdf", _PDF, draw(document, max_pages))

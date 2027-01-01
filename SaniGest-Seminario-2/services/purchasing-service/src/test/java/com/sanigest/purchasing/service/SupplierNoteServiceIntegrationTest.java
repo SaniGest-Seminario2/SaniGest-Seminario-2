@@ -7,26 +7,27 @@ import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierNoteRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.entity.PurchaseTaxes;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceptionStatus;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.exceptions.SupplierNoteErrors;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
@@ -108,18 +109,21 @@ class SupplierNoteServiceIntegrationTest {
         return create(purchase(10, supplier, PurchaseStatus.REGISTERED, condition, ReceptionStatus.COMPLETE));
     }
 
-    private Purchase reload(Purchase p) {
-        return purchases.get(p.getCompanyId(), p.getId());
+    private Purchase reload(Purchase purchase) {
+        return purchases.get(purchase.getCompanyId(), purchase.getId());
     }
 
-    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+    private RegisterSupplierNoteCommand note(Purchase purchase, SupplierNoteKind kind, String ncf, String goods,
+        String itbis,
             CashPayment settlement, ReceptionLineCommand... returned) {
-        return note(p, kind, ncf, goods, itbis, AddedTaxes.NONE, settlement, returned);
+        return note(purchase, kind, ncf, goods, itbis, AddedTaxes.NONE, settlement, returned);
     }
 
-    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+    private RegisterSupplierNoteCommand note(Purchase purchase, SupplierNoteKind kind, String ncf, String goods,
+        String itbis,
             AddedTaxes taxes, CashPayment settlement, ReceptionLineCommand... returned) {
-        return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
+        return new RegisterSupplierNoteCommand(purchase.getCompanyId(), purchase.getId(), reload(purchase).getVersion(),
+            kind, ncf,
             DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
             taxes, List.of(returned), settlement, UUID.randomUUID(), null, false);
     }
@@ -138,9 +142,10 @@ class SupplierNoteServiceIntegrationTest {
         return error.getMessage();
     }
 
-    private void pay(Purchase p, String amount) {
-        payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), DATE.plusDays(2),
-            SupplierPaymentMethod.CASH, ACCOUNT, null, null, reload(p).getVersion(), UUID.randomUUID()),
+    private void pay(Purchase purchase, String amount) {
+        payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount),
+            DATE.plusDays(2),
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, reload(purchase).getVersion(), UUID.randomUUID()),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Carla Contable", TODAY);
     }
 
@@ -305,11 +310,16 @@ class SupplierNoteServiceIntegrationTest {
     /** They go apart from the amount but inside the total, and a credit one does not return more than what the purchase carried. */
     @Test
     void theAddedTaxesAreInTheTotalUpToWhatIsLeftOfEach() {
-        var p = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT, ReceptionStatus.COMPLETE);
-        var purchase = create(new PurchaseCommand(p.companyId(), p.type(), p.supplierId(), p.documentDate(),
-            p.supplierInvoiceNumber(), p.receiptType(), p.ncf(), p.paymentCondition(), p.dueDate(), p.notes(), p.status(),
-            p.lines(), p.receptionStatus(), p.warehouse(), p.assetCategory(), p.expense(), p.cashPayment(), p.costType(),
-            p.servicesAmount(), p.withholding(), new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
+        var command = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT,
+            ReceptionStatus.COMPLETE);
+        var purchase = create(new PurchaseCommand(command.companyId(), command.type(), command.supplierId(),
+            command.documentDate(),
+            command.supplierInvoiceNumber(), command.receiptType(), command.ncf(), command.paymentCondition(),
+            command.dueDate(), command.notes(), command.status(),
+            command.lines(), command.receptionStatus(), command.warehouse(), command.assetCategory(), command.expense(),
+            command.cashPayment(), command.costType(),
+            command.servicesAmount(), command.withholding(),
+            new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
                 BigDecimal.ZERO, null, null), null));
         assertMoney("234.00", purchase.getTotal());
 
@@ -323,8 +333,8 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("12.00", events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst()
             .data().extraCost());
 
-        assertEquals("taxes.legalTip: " + SupplierNoteService.OVER_TAX.formatted("0.00") + "; taxes.selectiveTax: "
-            + SupplierNoteService.OVER_TAX.formatted("8.00"), rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
+        assertEquals("taxes.legalTip: " + SupplierNoteErrors.OVER_TAX.formatted("0.00") + "; taxes.selectiveTax: "
+            + SupplierNoteErrors.OVER_TAX.formatted("8.00"), rejected(note(purchase, SupplierNoteKind.CREDIT, "B0400000002",
                 "10.00", "1.80", taxes("8.01", "1.60", "1"), NO_MONEY)));
         // A debit one may carry what the invoice did not have, and leaves more to be returned.
         register(note(purchase, SupplierNoteKind.DEBIT, "B0300000001", "10.00", "1.80", taxes("0", "0", "1.00"), NO_MONEY));
@@ -349,10 +359,10 @@ class SupplierNoteServiceIntegrationTest {
     @Test
     void onlyARegisteredDocumentWithNcfAdmitsNotes() {
         var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
-        assertEquals(SupplierNoteService.DRAFT,
+        assertEquals(SupplierNoteErrors.DRAFT,
             rejected(note(draft, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", NO_MONEY)));
         var expense = create(expense(10, supplier, PurchaseStatus.REGISTERED));
-        assertEquals(SupplierNoteService.WITHOUT_NCF,
+        assertEquals(SupplierNoteErrors.WITHOUT_NCF,
             rejected(note(expense, SupplierNoteKind.CREDIT, "B0400000001", "1.00", "0.00", PAID)));
         var purchase = registered(PaymentCondition.CREDIT);
         assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class,

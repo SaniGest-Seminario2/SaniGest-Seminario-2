@@ -158,7 +158,7 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-billing.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${BILLING_CURRENT_USER_CACHE_TTL:60s}
 
 # Transactional Outbox (libraries/outbox): stock movements to Catalog Service. Kafka is not part of

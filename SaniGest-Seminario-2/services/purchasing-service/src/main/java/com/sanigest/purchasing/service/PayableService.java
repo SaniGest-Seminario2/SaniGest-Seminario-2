@@ -1,24 +1,27 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.PageResult;
-import com.sanigest.purchasing.dtos.PayableDetail;
-import com.sanigest.purchasing.dtos.PayablePage;
-import com.sanigest.purchasing.dtos.PayableQuery;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.dtos.SupplierAgingPage;
-import com.sanigest.purchasing.dtos.SupplierPaymentResult;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.page.PayablePage;
+import com.sanigest.purchasing.dtos.page.SupplierAgingPage;
+import com.sanigest.purchasing.dtos.query.PayableQuery;
+import com.sanigest.purchasing.dtos.result.SupplierPaymentResult;
+import com.sanigest.purchasing.dtos.view.PayableDetail;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierPayment;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PayableErrors;
+import com.sanigest.purchasing.messaging.outbox.SupplierPaymentOutbox;
 import com.sanigest.purchasing.policy.SupplierPaymentPolicy;
-import com.sanigest.purchasing.repository.PayableSpecifications;
-import com.sanigest.purchasing.repository.PayableTotalsQuery;
 import com.sanigest.purchasing.repository.PurchaseRepository;
-import com.sanigest.purchasing.repository.SupplierPaymentNumberSequence;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
+import com.sanigest.purchasing.repository.query.PayableTotalsQuery;
+import com.sanigest.purchasing.repository.sequence.SupplierPaymentNumberSequence;
+import com.sanigest.purchasing.utils.facade.PayableFacade;
+import com.sanigest.purchasing.utils.specification.PayableSpecifications;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
@@ -42,11 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class PayableService {
-
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The payable does not exist in the company";
-    static final String ALREADY_PAID = "The purchase is already paid";
-    static final String VERSION_CONFLICT = "The purchase changed";
 
     private final PurchaseRepository purchases;
     private final SupplierPaymentRepository payments;
@@ -76,28 +74,28 @@ public class PayableService {
         };
         var page = purchases.findAll(PayableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new PayablePage<>(PageResult.of(page, mapper), totals.totals(query));
+        return new PayablePage<>(PageResult.of(page, mapper), totals.calculateTotals(query));
     }
 
     /** Aging of balances per supplier: the page and the total of all of them. */
     @Transactional(readOnly = true)
     public SupplierAgingPage bySupplier(PayableQuery query) {
-        return new SupplierAgingPage(totals.bySupplier(query), totals.balances(query), query.today());
+        return new SupplierAgingPage(totals.bySupplier(query), totals.calculateBalances(query), query.today());
     }
 
     @Transactional(readOnly = true)
     public PayableDetail get(long companyId, UUID purchaseId, LocalDate today) {
-        var purchase = payable(purchases.findByCompanyIdAndId(companyId, purchaseId));
+        var purchase = requirePayable(purchases.findByCompanyIdAndId(companyId, purchaseId));
         return new PayableDetail(purchase,
             payments.findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(companyId, purchaseId), today,
-            withholdings.withholdable(purchase));
+            withholdings.calculateWithholdable(purchase));
     }
 
     @Transactional(readOnly = true)
     public Optional<SupplierPaymentResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return payments.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(p -> result(p,
-                purchases.findByCompanyIdAndId(companyId, p.getPurchaseId()).orElseThrow()));
+            .map(supplierPayment -> toPaymentResult(supplierPayment,
+                purchases.findByCompanyIdAndId(companyId, supplierPayment.getPurchaseId()).orElseThrow()));
     }
 
     /**
@@ -111,18 +109,19 @@ public class PayableService {
             UUID actorId, String actorName, LocalDate today) {
         var existing = payments.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return result(existing.get(),
+            return toPaymentResult(existing.get(),
                 purchases.findByCompanyIdAndId(command.companyId(), existing.get().getPurchaseId()).orElseThrow());
         }
-        var purchase = payable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
+        var purchase = requirePayable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(),
+            command.purchaseId()));
         if (!visibleTypes.contains(purchase.getType())) {
-            throw PayableFacade.denied();
+            throw PayableErrors.denied();
         }
         if (purchase.getBalance().signum() == 0) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_PAID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.ALREADY_PAID);
         }
         if (purchase.getVersion() != command.purchaseVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.VERSION_CONFLICT);
         }
         var errors = new ValidationErrors();
         if (command.amount().compareTo(purchase.getBalance()) > 0) {
@@ -133,7 +132,8 @@ public class PayableService {
         } else if (command.paymentDate().isAfter(today)) {
             errors.reject("paymentDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
         }
-        var withholding = withholdings.withhold(command.withholding(), purchase, command.paymentDate(), errors);
+        var withholding = withholdings.createWithholding(command.withholding(), purchase, command.paymentDate(),
+            errors);
         if (withholding.getTotal().compareTo(command.amount()) >= 0) {
             errors.reject("amount", SupplierPaymentPolicy.WITHHELD_OVER_AMOUNT);
         }
@@ -148,24 +148,20 @@ public class PayableService {
         SupplierPaymentResult result;
         try {
             // The saved instance is the one that carries createdAt.
-            result = result(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+            result = toPaymentResult(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        outbox.registered(result.payment(), purchase);
+        outbox.appendPayment(result.payment(), purchase);
         return result;
     }
 
-    private SupplierPaymentResult result(SupplierPayment payment, Purchase purchase) {
-        return new SupplierPaymentResult(payment, purchase, withholdings.withholdable(purchase));
+    private SupplierPaymentResult toPaymentResult(SupplierPayment payment, Purchase purchase) {
+        return new SupplierPaymentResult(payment, purchase, withholdings.calculateWithholdable(purchase));
     }
 
     /** Only a document on credit is a payable; any other responds as nonexistent. */
-    private static Purchase payable(Optional<Purchase> purchase) {
-        return purchase.filter(Purchase::isPayable).orElseThrow(PayableService::notFound);
-    }
-
-    static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+    private static Purchase requirePayable(Optional<Purchase> purchase) {
+        return purchase.filter(Purchase::isPayable).orElseThrow(PayableErrors::notFound);
     }
 }

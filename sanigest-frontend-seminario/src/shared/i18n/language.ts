@@ -8,7 +8,7 @@ const KEY = 'sanigest.language'
 
 /** `"en-US"` → `"en"`; `null` if it is not a language of the interface (or the user has not chosen yet). */
 export function languageOf(locale: string | null | undefined): Language | null {
-  return (Object.keys(LOCALES) as Language[]).find((l) => LOCALES[l] === locale) ?? null
+  return (Object.keys(LOCALES) as Language[]).find((line) => LOCALES[line] === locale) ?? null
 }
 
 function readLanguage(): Language {

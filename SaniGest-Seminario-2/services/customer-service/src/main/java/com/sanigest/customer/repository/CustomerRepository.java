@@ -1,6 +1,7 @@
 package com.sanigest.customer.repository;
 
 import com.sanigest.customer.entity.Customer;
+import com.sanigest.customer.utils.specification.CustomerSpecifications;
 
 import jakarta.persistence.LockModeType;
 

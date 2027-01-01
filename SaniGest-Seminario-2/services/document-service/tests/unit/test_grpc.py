@@ -44,9 +44,9 @@ async def call(stub, message, token=None):
 
 
 async def failure(stub, message, token=None) -> grpc.aio.AioRpcError:
-    with pytest.raises(grpc.aio.AioRpcError) as e:
+    with pytest.raises(grpc.aio.AioRpcError) as raised:
         await call(stub, message, token)
-    return e.value
+    return raised.value
 
 
 async def test_sends_the_file_in_parts(rpc):
@@ -69,10 +69,10 @@ async def test_only_known_services_can_call(rpc, token, code):
 
 
 async def test_without_a_credential_nobody_gets_in(rpc):
-    with pytest.raises(grpc.aio.AioRpcError) as e:
+    with pytest.raises(grpc.aio.AioRpcError) as raised:
         async for _ in rpc.RenderDocument(request()):
             pass
-    assert e.value.code() == grpc.StatusCode.UNAUTHENTICATED
+    assert raised.value.code() == grpc.StatusCode.UNAUTHENTICATED
 
 
 async def test_limits_have_a_message_for_the_user(rpc):

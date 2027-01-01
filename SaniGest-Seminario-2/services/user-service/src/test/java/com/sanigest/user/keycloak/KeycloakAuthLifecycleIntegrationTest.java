@@ -130,10 +130,10 @@ class KeycloakAuthLifecycleIntegrationTest {
     void anExpiredAccessTokenIsRejectedByTheServiceValidator() throws Exception {
         var user = TestUser.create();
         Tokens tokens = new Browser().login(user.email, user.password);
-        Instant exp = Instant.ofEpochSecond(((Number) claims(tokens.access()).get("exp")).longValue());
+        Instant expiresAt = Instant.ofEpochSecond(((Number) claims(tokens.access()).get("exp")).longValue());
 
         // Beyond the exp + 60 s of tolerance of Spring's validator.
-        var afterExpiry = Clock.fixed(exp.plus(Duration.ofSeconds(61)), ZoneOffset.UTC);
+        var afterExpiry = Clock.fixed(expiresAt.plus(Duration.ofSeconds(61)), ZoneOffset.UTC);
         assertThrows(JwtException.class, () -> decoder(afterExpiry).decode(tokens.access()));
     }
 
@@ -335,7 +335,7 @@ class KeycloakAuthLifecycleIntegrationTest {
             }
             var relaxed = new LinkedHashMap<String, List<String>>();
             headers.forEach((name, values) -> relaxed.put(name, name != null && name.equalsIgnoreCase("Set-Cookie")
-                ? values.stream().map(v -> v.replaceAll("(?i);\\s*Secure", "")).toList()
+                ? values.stream().map(candidate -> candidate.replaceAll("(?i);\\s*Secure", "")).toList()
                 : values));
             delegate.put(uri, relaxed);
         }
@@ -405,9 +405,9 @@ class KeycloakAuthLifecycleIntegrationTest {
                 var message = http.send(HttpRequest.newBuilder(URI.create(mailpit + "/api/v1/message/" + id)).GET()
                     .build(), HttpResponse.BodyHandlers.ofString());
                 String text = (String) json(message.body()).get("Text");
-                Matcher m = Pattern.compile("https?://\\S*" + Pattern.quote(marker) + "\\S*").matcher(text);
-                if (m.find()) {
-                    return m.group();
+                Matcher matcher = Pattern.compile("https?://\\S*" + Pattern.quote(marker) + "\\S*").matcher(text);
+                if (matcher.find()) {
+                    return matcher.group();
                 }
             }
             Thread.sleep(250);
@@ -443,9 +443,9 @@ class KeycloakAuthLifecycleIntegrationTest {
     }
 
     static String link(String html, String containing) {
-        Matcher m = Pattern.compile("href=\"([^\"]*" + Pattern.quote(containing) + "[^\"]*)\"").matcher(html);
-        assertTrue(m.find(), "no link " + containing);
-        return unescape(m.group(1));
+        Matcher matcher = Pattern.compile("href=\"([^\"]*" + Pattern.quote(containing) + "[^\"]*)\"").matcher(html);
+        assertTrue(matcher.find(), "no link " + containing);
+        return unescape(matcher.group(1));
     }
 
     static String absolute(String url) {
@@ -458,15 +458,16 @@ class KeycloakAuthLifecycleIntegrationTest {
 
     static String form(Map<String, String> fields) {
         return new LinkedHashMap<>(fields).entrySet().stream()
-            .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
-                + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
+            .map(entry -> URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8) + "="
+                + URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8))
             .collect(Collectors.joining("&"));
     }
 
     static Map<String, String> query(String raw) {
-        return java.util.Arrays.stream(raw.split("&")).map(p -> p.split("=", 2))
-            .collect(Collectors.toMap(p -> p[0], p -> URLDecoder.decode(p.length > 1 ? p[1] : "", StandardCharsets.UTF_8),
-                (a, b) -> a));
+        return java.util.Arrays.stream(raw.split("&")).map(part -> part.split("=", 2))
+            .collect(Collectors.toMap(parameter -> parameter[0],
+                parameter -> URLDecoder.decode(parameter.length > 1 ? parameter[1] : "", StandardCharsets.UTF_8),
+                (left, right) -> left));
     }
 
     static String password() {
@@ -474,9 +475,9 @@ class KeycloakAuthLifecycleIntegrationTest {
     }
 
     static String randomUrlSafe(int bytes) {
-        byte[] b = new byte[bytes];
-        RANDOM.nextBytes(b);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+        byte[] randomBytes = new byte[bytes];
+        RANDOM.nextBytes(randomBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
     }
 
     static {

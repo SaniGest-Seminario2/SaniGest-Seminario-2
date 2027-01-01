@@ -4,16 +4,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.entity.Company;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.dtos.*;
-import com.sanigest.company.service.CompanyService;
-import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.entity.Company;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.grpc.*;
+import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import io.grpc.*;
 import io.grpc.stub.MetadataUtils;
 import jakarta.validation.Validation;
@@ -21,7 +22,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jwt.*;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 class CompanyGrpcIntegrationTest {
     private static final UUID INTERNAL_ID = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -59,7 +59,7 @@ class CompanyGrpcIntegrationTest {
         try (var validator = Validation.buildDefaultValidatorFactory();
                 var server = new GrpcServer(0, InsecureServerCredentials.create(),
                         ServerInterceptors.intercept(new CompanyGrpcService(service, validator.getValidator(), resolver,
-                                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper()),
+                                mock(com.sanigest.company.utils.facade.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper()),
                                 new GrpcAuthenticationInterceptor(decoder)))) {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
@@ -124,7 +124,7 @@ class CompanyGrpcIntegrationTest {
                 var created = validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build());
                 assertEquals(INTERNAL_ID.toString(), created.getOwnerId());
                 assertNotEquals("owner-123", created.getOwnerId(), "It must not use the Keycloak subject");
-                var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
+                var captured = org.mockito.ArgumentCaptor.forClass(CreateCompanyCommand.class);
                 verify(service).create(captured.capture(), eq(INTERNAL_ID));
                 // Invalid requests are rejected before querying User Service.
                 verify(resolver, times(1)).resolve();
@@ -134,8 +134,8 @@ class CompanyGrpcIntegrationTest {
         }
     }
 
-    private static String description(StatusRuntimeException e) {
-        var description = e.getStatus().getDescription();
+    private static String description(StatusRuntimeException exception) {
+        var description = exception.getStatus().getDescription();
         assertNotNull(description);
         return description;
     }

@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyType;
 
 import jakarta.persistence.EntityManager;
 
@@ -101,18 +101,21 @@ class CompanyMembershipRepositoryTest {
     @Test
     void userCanBelongToSeveralCompaniesWithDifferentRoles() {
         var userId = UUID.randomUUID();
-        var a = company("A");
-        var b = company("B");
-        var c = company("C");
+        var firstCompany = company("A");
+        var secondCompany = company("B");
+        var company = company("C");
         memberships.saveAllAndFlush(List.of(
-            new CompanyMembership(a, userId, CompanyRole.OWNER),
-            new CompanyMembership(b, userId, CompanyRole.CASHIER),
-            new CompanyMembership(c, userId, CompanyRole.ACCOUNTANT)));
+            new CompanyMembership(firstCompany, userId, CompanyRole.OWNER),
+            new CompanyMembership(secondCompany, userId, CompanyRole.CASHIER),
+            new CompanyMembership(company, userId, CompanyRole.ACCOUNTANT)));
         entityManager.clear();
 
-        assertEquals(CompanyRole.OWNER, memberships.findByCompanyIdAndUserId(a.getId(), userId).orElseThrow().getRole());
-        assertEquals(CompanyRole.CASHIER, memberships.findByCompanyIdAndUserId(b.getId(), userId).orElseThrow().getRole());
-        assertEquals(CompanyRole.ACCOUNTANT, memberships.findByCompanyIdAndUserId(c.getId(), userId).orElseThrow().getRole());
+        assertEquals(CompanyRole.OWNER,
+            memberships.findByCompanyIdAndUserId(firstCompany.getId(), userId).orElseThrow().getRole());
+        assertEquals(CompanyRole.CASHIER,
+            memberships.findByCompanyIdAndUserId(secondCompany.getId(), userId).orElseThrow().getRole());
+        assertEquals(CompanyRole.ACCOUNTANT,
+            memberships.findByCompanyIdAndUserId(company.getId(), userId).orElseThrow().getRole());
         assertEquals(3, memberships.findActiveByUserId(userId).size());
     }
 
@@ -183,7 +186,8 @@ class CompanyMembershipRepositoryTest {
         assertEquals(3, first.getTotalPages());
         assertEquals(2, first.getContent().size());
         assertEquals(1, last.getContent().size());
-        assertTrue(first.getContent().stream().allMatch(m -> m.getCompany().getId().equals(company.getId())));
+        assertTrue(first.getContent().stream()
+            .allMatch(membership -> membership.getCompany().getId().equals(company.getId())));
     }
 
     private Company company(String name) {

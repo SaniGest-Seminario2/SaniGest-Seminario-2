@@ -3,7 +3,7 @@ package com.sanigest.catalog.mappers;
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.catalog.dtos.ProductDetail;
+import com.sanigest.catalog.dtos.view.ProductDetail;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
@@ -13,8 +13,8 @@ import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.validation.Validation;
 
@@ -144,13 +144,14 @@ class ProductGrpcMapperTest {
     /** {@code UNSPECIFIED} and {@code UNRECOGNIZED} do not exist in the domain. */
     @Test
     void everyContractEnumHasItsDomainValue() {
-        assertEquals(ProductType.values().length - 2, com.sanigest.catalog.enums.ProductType.values().length);
-        assertEquals(ProductCategory.values().length - 2, com.sanigest.catalog.enums.ProductCategory.values().length);
-        assertEquals(ProductUnit.values().length - 2, com.sanigest.catalog.enums.ProductUnit.values().length);
-        assertEquals(StockStatus.values().length - 2, com.sanigest.catalog.enums.StockStatus.values().length);
-        for (var unit : com.sanigest.catalog.enums.ProductUnit.values()) ProductUnit.valueOf("PRODUCT_UNIT_" + unit);
-        for (var c : com.sanigest.catalog.enums.ProductCategory.values()) ProductCategory.valueOf("PRODUCT_CATEGORY_" + c);
-        for (var s : com.sanigest.catalog.enums.StockStatus.values()) StockStatus.valueOf("STOCK_STATUS_" + s);
+        assertEquals(ProductType.values().length - 2, com.sanigest.catalog.enums.type.ProductType.values().length);
+        assertEquals(ProductCategory.values().length - 2, com.sanigest.catalog.enums.category.ProductCategory.values().length);
+        assertEquals(ProductUnit.values().length - 2, com.sanigest.catalog.enums.type.ProductUnit.values().length);
+        assertEquals(StockStatus.values().length - 2, com.sanigest.catalog.enums.status.StockStatus.values().length);
+        for (var unit : com.sanigest.catalog.enums.type.ProductUnit.values()) ProductUnit.valueOf("PRODUCT_UNIT_" + unit);
+        for (var productCategory : com.sanigest.catalog.enums.category.ProductCategory.values()) ProductCategory.valueOf("PRODUCT_CATEGORY_" + productCategory);
+        for (var stockStatus : com.sanigest.catalog.enums.status.StockStatus.values()) StockStatus.valueOf("STOCK_STATUS_"
+            + stockStatus);
     }
 
     private static CreateProductRequest.Builder valid() {
@@ -160,8 +161,8 @@ class ProductGrpcMapperTest {
     }
 
     private static void assertInvalid(String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 }

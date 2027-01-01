@@ -38,8 +38,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI):
         pool = create_pool(settings)
         await pool.open(wait=True, timeout=settings.db_startup_timeout)
-        async with pool.connection() as conn:
-            await migrate(conn)
+        async with pool.connection() as connection:
+            await migrate(connection)
 
         tokens = ServiceTokenProvider(settings)
         permissions = CompanyPermissionClient(settings, tokens)

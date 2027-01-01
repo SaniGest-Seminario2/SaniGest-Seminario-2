@@ -1,17 +1,18 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.config.ElectronicInvoicing;
-import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
-import com.sanigest.billing.dtos.ElectronicInvoiceResult;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.entity.ElectronicInvoice;
+import com.sanigest.billing.client.provider.ElectronicInvoicing;
+import com.sanigest.billing.dtos.integration.ElectronicInvoiceDocument;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.result.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.ElectronicInvoice;
 import com.sanigest.billing.entity.FiscalDocument;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.messaging.InvoiceMailOutbox;
+import com.sanigest.billing.messaging.outbox.InvoiceMailOutbox;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.worker.ElectronicInvoiceSender;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -71,13 +72,13 @@ public class ElectronicInvoiceService {
 
     /** In the issue's transaction: an electronic invoice is never left unsent. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void issued(Invoice invoice, String issuerTaxId, InvoiceMailing mailing) {
+    public void registerIssued(Invoice invoice, String issuerTaxId, InvoiceMailing mailing) {
         repository.save(new ElectronicInvoice(invoice, issuerTaxId, electronic.simulated(), mailing, now()));
     }
 
     /** The same for a credit note. It sends no email. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public void issued(CreditNote note, String issuerTaxId) {
+    public void registerIssued(CreditNote note, String issuerTaxId) {
         repository.save(new ElectronicInvoice(note, issuerTaxId, electronic.simulated(), null, now()));
     }
 
@@ -95,7 +96,7 @@ public class ElectronicInvoiceService {
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> due(int limit) {
+    public List<UUID> findDue(int limit) {
         return repository.findDue(now(), Limit.of(limit));
     }
 
@@ -103,15 +104,17 @@ public class ElectronicInvoiceService {
     @Transactional
     public Optional<ElectronicInvoiceDocument> claim(UUID invoiceId) {
         var row = repository.findForUpdate(invoiceId)
-            .filter(e -> e.getNextAttemptAt() != null && !e.getNextAttemptAt().isAfter(now()));
-        return row.map(e -> {
-            e.claim(now().plus(LEASE));
-            return new ElectronicInvoiceDocument(e.getIssuerTaxId(), document(e), e.getTrackId());
+            .filter(electronicInvoice -> electronicInvoice.getNextAttemptAt() != null
+                && !electronicInvoice.getNextAttemptAt().isAfter(now()));
+        return row.map(electronicInvoice -> {
+            electronicInvoice.claim(now().plus(LEASE));
+            return new ElectronicInvoiceDocument(electronicInvoice.getIssuerTaxId(), loadDocument(electronicInvoice),
+                electronicInvoice.getTrackId());
         });
     }
 
     /** With the lines loaded: it is used outside the transaction. */
-    private FiscalDocument document(ElectronicInvoice row) {
+    private FiscalDocument loadDocument(ElectronicInvoice row) {
         if (row.isCreditNote()) {
             var note = creditNotes.findByCompanyIdAndId(row.getCompanyId(), row.getInvoiceId()).orElseThrow();
             note.getLines().size();
@@ -133,14 +136,15 @@ public class ElectronicInvoiceService {
         if (row.getStatus().isAccepted()) {
             var mailing = row.takeMailing();
             if (mailing != null) {
-                mailOutbox.issued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(), mailing, row);
+                mailOutbox.appendIssued(invoices.findByCompanyIdAndId(row.getCompanyId(), invoiceId).orElseThrow(),
+                    mailing, row);
             }
         }
     }
 
     /** No answer: it waits twice as long each time, up to {@code max-backoff}. */
     @Transactional
-    public void postpone(UUID invoiceId) {
+    public void postponeDelivery(UUID invoiceId) {
         var row = repository.findForUpdate(invoiceId).orElseThrow();
         if (row.getStatus().isFinal()) {
             return;

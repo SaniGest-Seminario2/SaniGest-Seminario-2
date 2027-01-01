@@ -1,8 +1,11 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.dtos.CustomerBalance;
+import com.sanigest.billing.dtos.summary.CustomerBalance;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.repository.custom.InvoiceTotalsRepository;
+import com.sanigest.billing.utils.specification.InvoiceSpecifications;
+import com.sanigest.billing.utils.specification.ReceivableSpecifications;
 
 import jakarta.persistence.LockModeType;
 
@@ -34,11 +37,11 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
      * {@link ReceivableSpecifications}. A customer without a balance does not appear.
      */
     @Query("""
-        SELECT new com.sanigest.billing.dtos.CustomerBalance(i.customerId, SUM(i.balance)) FROM Invoice i
+        SELECT new com.sanigest.billing.dtos.summary.CustomerBalance(i.customerId, SUM(i.balance)) FROM Invoice i
         WHERE i.companyId = :companyId AND i.customerId IN :customerIds
-          AND i.status IN (com.sanigest.billing.enums.InvoiceStatus.ISSUED,
-            com.sanigest.billing.enums.InvoiceStatus.OPENING_BALANCE)
-          AND i.paymentCondition = com.sanigest.billing.enums.PaymentCondition.CREDIT
+          AND i.status IN (com.sanigest.billing.enums.status.InvoiceStatus.ISSUED,
+            com.sanigest.billing.enums.status.InvoiceStatus.OPENING_BALANCE)
+          AND i.paymentCondition = com.sanigest.billing.enums.type.PaymentCondition.CREDIT
           AND i.balance > 0
         GROUP BY i.customerId""")
     List<CustomerBalance> outstandingByCustomer(@Param("companyId") long companyId,
@@ -48,9 +51,9 @@ public interface InvoiceRepository extends JpaRepository<Invoice, UUID>, JpaSpec
     @Query("""
         SELECT i FROM Invoice i
         WHERE i.companyId = :companyId AND i.dueDate IN :dueDates
-          AND i.status IN (com.sanigest.billing.enums.InvoiceStatus.ISSUED,
-            com.sanigest.billing.enums.InvoiceStatus.OPENING_BALANCE)
-          AND i.paymentCondition = com.sanigest.billing.enums.PaymentCondition.CREDIT
+          AND i.status IN (com.sanigest.billing.enums.status.InvoiceStatus.ISSUED,
+            com.sanigest.billing.enums.status.InvoiceStatus.OPENING_BALANCE)
+          AND i.paymentCondition = com.sanigest.billing.enums.type.PaymentCondition.CREDIT
           AND i.balance > 0
         ORDER BY i.dueDate, i.number, i.id""")
     List<Invoice> findOutstandingDueOn(@Param("companyId") long companyId, @Param("dueDates") Collection<LocalDate> dueDates);

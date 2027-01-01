@@ -2,7 +2,7 @@ package com.sanigest.billing.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Arrays;

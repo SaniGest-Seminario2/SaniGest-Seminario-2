@@ -6,11 +6,11 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import com.sanigest.messaging.kafka.contract.MessagingService;
-import com.sanigest.notification.enums.MailDeliveryMode;
-import com.sanigest.notification.config.NotificationMailProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
 import com.sanigest.notification.mail.EmailSender;
 import com.sanigest.notification.mail.SmtpEmailSender;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
 import com.sanigest.notification.repository.NotificationRepository;
 
 import java.net.URI;
@@ -96,8 +96,8 @@ class NotificationServiceApplicationTest {
         assertEquals(0, context.getBeanNamesForType(MessagingService.class).length);
         assertFalse(ClassUtils.isPresent("org.springframework.kafka.annotation.KafkaListener", null),
             "without spring-kafka: consumption goes through kafka-messaging");
-        assertFalse(Arrays.stream(context.getBeanDefinitionNames()).anyMatch(n ->
-            n.equals("org.springframework.context.annotation.internalScheduledAnnotationProcessor")),
+        assertFalse(Arrays.stream(context.getBeanDefinitionNames()).anyMatch(beanName ->
+            beanName.equals("org.springframework.context.annotation.internalScheduledAnnotationProcessor")),
             "without @EnableScheduling");
     }
 

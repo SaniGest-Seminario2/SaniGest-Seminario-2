@@ -3,8 +3,8 @@ package com.sanigest.notification.templates;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.validation.Languages;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -29,7 +29,7 @@ class EmailTemplatesTest {
     @ParameterizedTest
     @EnumSource(NotificationType.class)
     void eachTemplateIsInEveryLanguageWithTheSameVariables(NotificationType type) throws IOException {
-        var definition = new NotificationTemplateCatalog().definition(type).orElseThrow();
+        var definition = new NotificationTemplateCatalog().findDefinition(type).orElseThrow();
         assertEquals(LANGUAGES, new TreeSet<>(definition.languages()));
         for (int version : definition.versions()) {
             Path folder = ROOT.resolve(definition.key()).resolve("v" + version);

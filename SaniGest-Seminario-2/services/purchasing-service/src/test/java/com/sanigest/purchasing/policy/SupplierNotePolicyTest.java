@@ -2,12 +2,12 @@ package com.sanigest.purchasing.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.entity.AddedTaxes;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

@@ -1,7 +1,7 @@
 package com.sanigest.billing.repository;
 
 import com.sanigest.billing.entity.CashSession;
-import com.sanigest.billing.enums.CashSessionStatus;
+import com.sanigest.billing.enums.status.CashSessionStatus;
 
 import jakarta.persistence.LockModeType;
 
@@ -34,6 +34,6 @@ public interface CashSessionRepository extends JpaRepository<CashSession, UUID>,
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
         SELECT s FROM CashSession s WHERE s.companyId = :companyId AND s.cashierId = :cashierId
-          AND s.status = com.sanigest.billing.enums.CashSessionStatus.OPEN""")
+          AND s.status = com.sanigest.billing.enums.status.CashSessionStatus.OPEN""")
     Optional<CashSession> findOpenForUpdate(@Param("companyId") long companyId, @Param("cashierId") UUID cashierId);
 }

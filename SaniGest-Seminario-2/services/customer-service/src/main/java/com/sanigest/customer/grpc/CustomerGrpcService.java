@@ -11,14 +11,14 @@ import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
-import com.sanigest.errors.CommonErrors;
 import com.sanigest.customer.mappers.CustomerGrpcMapper;
 import com.sanigest.customer.metrics.CustomerOperationMetrics;
-import com.sanigest.customer.service.CustomerFacade;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.customer.utils.facade.CustomerFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import io.grpc.stub.StreamObserver;
 
@@ -63,7 +63,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     public void createCustomer(CreateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
-            return mapper.toResponse(customers.create(command, bearer()));
+            return mapper.toResponse(customers.create(command, currentAuthorization()));
         }, writeListener(CREATE));
     }
 
@@ -71,7 +71,8 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     @Override
     public void updateCustomer(UpdateCustomerRequest request, StreamObserver<CustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer,
-            () -> mapper.toResponse(customers.update(mapper.toCommand(request), bearer())), writeListener(UPDATE));
+            () -> mapper.toResponse(customers.update(mapper.toCommand(request), currentAuthorization())),
+            writeListener(UPDATE));
     }
 
     /** The response is emitted after the commit. */
@@ -79,7 +80,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     public void importCustomers(ImportCustomersRequest request, StreamObserver<ImportCustomersResponse> observer) {
         GrpcUnaryHandler.unary(log, IMPORT, observer, () -> {
             var result = customers.importAll(request.getCompanyId(), mapper.toCommands(request),
-                request.getValidateOnly(), bearer());
+                request.getValidateOnly(), currentAuthorization());
             if (!request.getValidateOnly()) {
                 log.info("{}: companyId={}, new={}, existing={}", IMPORT, request.getCompanyId(), result.newCount(),
                     result.existing().size());
@@ -93,21 +94,22 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
         GrpcUnaryHandler.unary(log, FIND, observer, () -> {
             mapper.validate(request);
             var taxIds = request.getTaxIdsList().stream().map(DominicanTaxId::normalize).filter(Objects::nonNull).toList();
-            return mapper.toResponse(customers.find(request.getCompanyId(), taxIds, request.getFullNamesList(), bearer()));
+            return mapper.toResponse(customers.find(request.getCompanyId(), taxIds, request.getFullNamesList(),
+                currentAuthorization()));
         }, readListener(FIND));
     }
 
     private GrpcUnaryHandler.Listener<CustomerResponse> writeListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(CustomerResponse response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(CustomerResponse response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
                 log.info("{}: companyId={}, customerId={}", operation, response.getCompanyId(), response.getId());
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }
@@ -120,7 +122,7 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
                 throw CommonErrors.invalidCompanyId();
             }
             var customer = customers.get(request.getCompanyId(), mapper.toCustomerId(request.getCustomerId()),
-                bearer());
+                currentAuthorization());
             return mapper.toResponse(customer);
         }, readListener(GET));
     }
@@ -130,11 +132,11 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     public void listCustomers(ListCustomersRequest request, StreamObserver<ListCustomersResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
             var query = mapper.toQuery(request);
-            return mapper.toListResponse(customers.list(query, bearer(), mapper::toSummary));
+            return mapper.toListResponse(customers.list(query, currentAuthorization(), mapper::toSummary));
         }, readListener(LIST));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
@@ -142,13 +144,13 @@ public class CustomerGrpcService extends CustomerServiceGrpc.CustomerServiceImpl
     private <T> GrpcUnaryHandler.Listener<T> readListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

@@ -6,23 +6,23 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.client.CurrentUserResolver;
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.AcceptedCompanyInvitation;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.AcceptedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.metrics.InvitationAcceptanceMetrics;
 import com.sanigest.company.service.AcceptInvitationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -69,7 +69,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             grpc = new CompanyGrpcService(companyService, factory.getValidator(), resolver,
                 new CompanyInvitationFacade(resolver, invitationService, acceptService, new InvitationAcceptanceMetrics(meters)),
-                new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+                new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         }
     }
 
@@ -225,7 +225,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         // never publishes to Kafka, sends email or encrypts. The only outbox collaborator allowed is
         // InvitationDeliveryOutbox.
         for (var field : AcceptInvitationService.class.getDeclaredFields()) {
-            if (field.getType() == com.sanigest.company.service.InvitationDeliveryOutbox.class) {
+            if (field.getType() == com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class) {
                 continue;
             }
             String type = field.getType().getName().toLowerCase();
@@ -254,8 +254,8 @@ class CompanyGrpcServiceAcceptInvitationTest {
         AcceptInvitationResponse value;
         Throwable failure;
 
-        @Override public void onNext(AcceptInvitationResponse v) { events.add("next"); value = v; }
-        @Override public void onError(Throwable t) { events.add("error"); failure = t; }
+        @Override public void onNext(AcceptInvitationResponse response) { events.add("next"); value = response; }
+        @Override public void onError(Throwable throwable) { events.add("error"); failure = throwable; }
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {

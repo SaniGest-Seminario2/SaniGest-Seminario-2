@@ -28,7 +28,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
     "company.grpc.port=0",
     "user.grpc.target=127.0.0.1:1",
-    "company.kafka.bootstrap-servers=127.0.0.1:1",
+    "sanigest.outbox.enabled=true",
+    "sanigest.outbox.kafka.bootstrap-servers=127.0.0.1:1",
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,

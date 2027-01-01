@@ -1,9 +1,17 @@
 package com.sanigest.notification.mail;
 
-import com.sanigest.notification.config.NotificationMailProperties;
-import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
-import com.sanigest.notification.enums.NotificationChannel;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.dtos.EmailDeliveryResult;
 import com.sanigest.notification.dtos.RenderedEmail;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.policy.EmailSubjectPolicy;
+import com.sanigest.notification.policy.RecipientPolicy;
+import com.sanigest.notification.policy.SmtpTargetPolicy;
+import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
+import com.sanigest.notification.utils.classifier.SmtpFailureClassifier;
 
 import jakarta.activation.DataHandler;
 import jakarta.mail.MessagingException;
@@ -32,13 +40,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
-import com.sanigest.notification.policy.EmailSubjectPolicy;
-import com.sanigest.notification.policy.RecipientPolicy;
-import com.sanigest.notification.policy.SmtpTargetPolicy;
 
 /**
  * {@link EmailSender} on top of {@link JavaMailSender} (Jakarta Mail, autoconfigured by Spring Boot from
@@ -104,16 +105,18 @@ public class SmtpEmailSender implements EmailSender {
         long start = System.nanoTime();
         try {
             EmailDeliveryResult result = doSend(email);
-            metrics.accepted(result.mode(), elapsed(start));
+            metrics.recordAccepted(result.mode(), elapsedSince(start));
             log.info("Email accepted by the SMTP server: notificationId={}, template={}, mode={}, messageId={}",
                 email.notificationId(), email.template(), result.mode(), result.messageId());
             return result;
-        } catch (MailDeliveryException e) {
-            metrics.failure(e.failure(), elapsed(start));
+        } catch (MailDeliveryException exception) {
+            metrics.recordFailure(exception.failure(), elapsedSince(start));
             log.warn("Email not accepted by the SMTP server: notificationId={}, template={}, reason={}, disposition={}, "
-                    + "smtpReplyCode={}, cause={}", email.notificationId(), email.template(), e.failure(), e.disposition(),
-                e.smtpReplyCode().isPresent() ? e.smtpReplyCode().getAsInt() : null, e.causeType());
-            throw e;
+                    + "smtpReplyCode={}, cause={}", email.notificationId(), email.template(), exception.failure(),
+                    exception.disposition(),
+                exception.smtpReplyCode().isPresent() ? exception.smtpReplyCode().getAsInt() : null,
+                exception.causeType());
+            throw exception;
         }
     }
 
@@ -124,18 +127,18 @@ public class SmtpEmailSender implements EmailSender {
         switch (properties.mode()) {
             case CAPTURE -> requireCaptureTarget();
         }
-        InternetAddress recipient = recipient(email.recipient());
-        String subject = subject(email.subject());
+        InternetAddress recipient = toRecipient(email.recipient());
+        String subject = encodeSubject(email.subject());
         requireContent(email.htmlBody(), email.textBody());
 
-        InternetAddress replyTo = email.replyTo() == null ? null : recipient(email.replyTo());
+        InternetAddress replyTo = email.replyTo() == null ? null : toRecipient(email.replyTo());
 
         String messageId = newMessageId();
         MimeMessage message = prepare(recipient, replyTo, subject, email, messageId);
         try {
             mailSender.send(message);
-        } catch (RuntimeException e) {
-            throw SmtpFailureClassifier.classify(e).toException();
+        } catch (RuntimeException exception) {
+            throw SmtpFailureClassifier.classify(exception).toException();
         }
         return new EmailDeliveryResult(messageId, clock.instant(), properties.mode());
     }
@@ -145,8 +148,8 @@ public class SmtpEmailSender implements EmailSender {
     private void requireCaptureTarget() {
         try {
             SmtpTargetPolicy.requireCaptureTarget(currentTarget(), properties.allowedSmtpHosts());
-        } catch (IllegalStateException e) {
-            log.error("SMTP configuration rejected before connecting: {}", e.getMessage());
+        } catch (IllegalStateException exception) {
+            log.error("SMTP configuration rejected before connecting: {}", exception.getMessage());
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_MAIL_CONFIGURATION);
         }
     }
@@ -155,7 +158,8 @@ public class SmtpEmailSender implements EmailSender {
     private SmtpTarget currentTarget() {
         if (mailSender instanceof JavaMailSenderImpl impl) {
             Map<String, String> props = new HashMap<>();
-            impl.getJavaMailProperties().forEach((k, v) -> props.put(String.valueOf(k), String.valueOf(v)));
+            impl.getJavaMailProperties().forEach((propertyName,
+                propertyValue) -> props.put(String.valueOf(propertyName), String.valueOf(propertyValue)));
             return new SmtpTarget(impl.getHost(), impl.getProtocol(), impl.getUsername(), impl.getPassword(), null, props);
         }
         return new SmtpTarget(mailProperties.getHost(), mailProperties.getProtocol(), mailProperties.getUsername(),
@@ -165,9 +169,9 @@ public class SmtpEmailSender implements EmailSender {
     // ---------- email validation ----------
 
     /** A single recipient, already canonical ({@code Notification.recipient}); it is never normalized or replaced. */
-    static InternetAddress recipient(String value) {
+    static InternetAddress toRecipient(String value) {
         if (value == null || value.isEmpty() || value.length() > RecipientPolicy.EMAIL_MAX_LENGTH
-            || FORBIDDEN_IN_RECIPIENT.matcher(value).find() || !value.chars().allMatch(c -> c < 0x80)
+            || FORBIDDEN_IN_RECIPIENT.matcher(value).find() || !value.chars().allMatch(character -> character < 0x80)
             || value.indexOf('@') != value.lastIndexOf('@')) {
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_RECIPIENT);
         }
@@ -181,13 +185,13 @@ public class SmtpEmailSender implements EmailSender {
                 throw new MailDeliveryException(MailDeliveryFailure.INVALID_RECIPIENT);
             }
             return parsed[0];
-        } catch (IllegalArgumentException | AddressException e) {
+        } catch (IllegalArgumentException | AddressException exception) {
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_RECIPIENT);
         }
     }
 
     /** Same policy as the renderer ({@link EmailSubjectPolicy}): it is rejected, never sanitized. */
-    static String subject(String value) {
+    static String encodeSubject(String value) {
         if (value == null || value.isBlank() || value.length() > EmailSubjectPolicy.MAX_LENGTH
             || !EmailSubjectPolicy.isSafeFragment(value)) {
             throw new MailDeliveryException(MailDeliveryFailure.INVALID_SUBJECT);
@@ -246,8 +250,9 @@ public class SmtpEmailSender implements EmailSender {
             message.setContent(alternative);
             message.setHeader("Message-ID", messageId);
             return message;
-        } catch (MessagingException | UnsupportedEncodingException | RuntimeException e) {
-            throw new MailDeliveryException(MailDeliveryFailure.MAIL_PREPARATION_FAILED, null, e.getClass().getSimpleName());
+        } catch (MessagingException | UnsupportedEncodingException | RuntimeException exception) {
+            throw new MailDeliveryException(MailDeliveryFailure.MAIL_PREPARATION_FAILED, null,
+                exception.getClass().getSimpleName());
         }
     }
 
@@ -277,7 +282,7 @@ public class SmtpEmailSender implements EmailSender {
         return "<" + UUID.randomUUID() + "@" + domain + ">";
     }
 
-    private static Duration elapsed(long start) {
+    private static Duration elapsedSince(long start) {
         return Duration.ofNanos(System.nanoTime() - start);
     }
 }

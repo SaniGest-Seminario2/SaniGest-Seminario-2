@@ -43,7 +43,7 @@ class SchemaMigrationTest {
     void upgradesAnExistingDatabaseToTheSameSchemaAsANewOneWithoutLosingRows() throws Exception {
         execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
         var before = rows("existing");
-        assertEquals(15, before.size());
+        assertEquals(16, before.size());
 
         startService("fresh");
         startService("existing");
@@ -79,7 +79,6 @@ class SchemaMigrationTest {
             "--spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/certs",
             "--company.grpc.port=0",
             "--user.grpc.target=127.0.0.1:1",
-            "--company.kafka.bootstrap-servers=127.0.0.1:1",
             "--" + InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
             "--" + InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
         ).close();
@@ -95,7 +94,10 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
-    /** Without the columns V2, V3 and V4 add, but only with their expected value: another one would show up as a difference. */
+    /**
+     * Without the columns V2, V3 and V4 add, but only with their expected value: another one would show up as a difference.
+     * Without the outbox version either, which V5 drops.
+     */
     private static List<String> rows(String database) {
         var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
         var jdbc = new JdbcTemplate(source);
@@ -105,7 +107,8 @@ class SchemaMigrationTest {
             rows.addAll(jdbc.queryForList("SELECT '" + table + " ' || to_jsonb(t)::text FROM " + table + " t ORDER BY 1",
                 String.class));
         }
-        return rows.stream().map(row -> row.replace("\"allow_negative_stock\": false, ", "")
+        return rows.stream().map(row -> row.startsWith("outbox_events ") ? row.replaceFirst("\"version\": \\d+, ", "") : row)
+            .map(row -> row.replace("\"allow_negative_stock\": false, ", "")
             .replace("\"country\": \"DO\", ", "").replace("\"expiry_alert_days\": \"30,15,7\", ", "")).toList();
     }
 

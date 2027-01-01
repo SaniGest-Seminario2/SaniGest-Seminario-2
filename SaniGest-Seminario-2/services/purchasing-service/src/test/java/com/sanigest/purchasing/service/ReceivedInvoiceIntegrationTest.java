@@ -3,25 +3,26 @@ package com.sanigest.purchasing.service;
 import static com.sanigest.purchasing.support.SupplierCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.client.ReceivedInvoiceProvider;
-import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
-import com.sanigest.purchasing.config.ElectronicReception;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.client.provider.ElectronicReception;
+import com.sanigest.purchasing.client.provider.ReceivedInvoiceProvider;
+import com.sanigest.purchasing.client.provider.SimulatedReceivedInvoiceProvider;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
-import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.query.ReceivedInvoiceQuery;
+import com.sanigest.purchasing.dtos.view.ReceivedInvoiceView;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
-import com.sanigest.purchasing.enums.SimulatedInvoiceKind;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.enums.type.SimulatedInvoiceKind;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.ReceivedInvoiceRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.PurchaseCommands;
+import com.sanigest.purchasing.worker.ReceivedInvoiceResponder;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -65,18 +66,22 @@ class ReceivedInvoiceIntegrationTest {
 
     private ReceivedInvoiceView received(long companyId) {
         return service.receive(companyId,
-            SimulatedReceivedInvoiceProvider.invoice(SimulatedInvoiceKind.SUPPLIES, RNC, "Distribuidora Sol SRL", TODAY));
+            SimulatedReceivedInvoiceProvider.buildInvoice(SimulatedInvoiceKind.SUPPLIES, RNC, "Distribuidora Sol SRL",
+                TODAY));
     }
 
     private List<ReceivedInvoiceView> list(String text, ReceivedInvoiceStatus status) {
-        return service.list(new ReceivedInvoiceQuery(10, 0, 20, text, status), v -> v).items();
+        return service.list(new ReceivedInvoiceQuery(10, 0, 20, text, status),
+            receivedInvoiceView -> receivedInvoiceView).items();
     }
 
     private String register(UUID supplierId, String ncf, PurchaseStatus status) {
-        var e = PurchaseCommands.expense(10, supplierId, status);
-        return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, e.type(), supplierId, e.documentDate(),
-            null, e.receiptType(), ncf, e.paymentCondition(), null, null, status, List.of(), null, null, null, e.expense(),
-            e.cashPayment(), null, null), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
+        var command = PurchaseCommands.expense(10, supplierId, status);
+        return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, command.type(), supplierId,
+            command.documentDate(),
+            null, command.receiptType(), ncf, command.paymentCondition(), null, null, status, List.of(), null, null,
+            null, command.expense(),
+            command.cashPayment(), null, null), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
     }
 
     @Test
@@ -131,9 +136,10 @@ class ReceivedInvoiceIntegrationTest {
         assertEquals(number, list("", null).getFirst().purchase().number());
         assertEquals(number, service.get(10, invoice.getId()).purchase().number());
 
-        var e = assertThrows(ServiceException.class, () -> service.respond(10, invoice.getId(), "No es mía", ACTOR, "Ana"));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains(number));
+        var exception = assertThrows(ServiceException.class,
+            () -> service.respond(10, invoice.getId(), "No es mía", ACTOR, "Ana"));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains(number));
         assertEquals(ReceivedInvoiceStatus.APPROVED,
             service.respond(10, invoice.getId(), null, ACTOR, "Ana").invoice().getStatus());
     }
@@ -188,6 +194,6 @@ class ReceivedInvoiceIntegrationTest {
     }
 
     private static List<UUID> ids(List<ReceivedInvoiceView> views) {
-        return views.stream().map(v -> v.invoice().getId()).toList();
+        return views.stream().map(receivedInvoiceView -> receivedInvoiceView.invoice().getId()).toList();
     }
 }

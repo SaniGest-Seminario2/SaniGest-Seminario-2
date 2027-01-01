@@ -1,25 +1,28 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.AttachSupportCommand;
-import com.sanigest.billing.dtos.CashFlow;
-import com.sanigest.billing.dtos.MovementPage;
-import com.sanigest.billing.dtos.MovementQuery;
-import com.sanigest.billing.dtos.PageResult;
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.dtos.VoidMovementCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.dtos.command.VoidMovementCommand;
+import com.sanigest.billing.dtos.page.MovementPage;
+import com.sanigest.billing.dtos.query.MovementQuery;
+import com.sanigest.billing.dtos.report.CashFlow;
 import com.sanigest.billing.entity.ManualMovement;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.MovementErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
-import com.sanigest.billing.repository.MovementNumberSequence;
 import com.sanigest.billing.repository.MovementRepository;
-import com.sanigest.billing.repository.MovementSpecifications;
-import com.sanigest.billing.repository.MovementSummaryQuery;
 import com.sanigest.billing.repository.MovementSupportRepository;
 import com.sanigest.billing.repository.ReconciledMovementRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.query.MovementSummaryQuery;
+import com.sanigest.billing.repository.sequence.MovementNumberSequence;
+import com.sanigest.billing.utils.facade.MovementFacade;
+import com.sanigest.billing.utils.specification.MovementSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.Clock;
 import java.time.LocalDate;
@@ -44,12 +47,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MovementService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The movement does not exist in the company";
-    static final String ALREADY_VOIDED = "The movement is already voided";
-    static final String ONLY_MANUAL = "onlyManualMovement";
-    static final String RECONCILED = "reason: movementReconciled";
-    static final String NO_SUPPORT = "The movement has no document";
     /** The same limit as the other exports (the frontend's {@code CSV_MAX_ROWS}). */
     static final int MAX_EXPORT = 5000;
     /** From most recent to oldest; within a day, the last one recorded first. Stable order. */
@@ -83,7 +80,7 @@ public class MovementService {
     public <T> MovementPage<T> list(MovementQuery query, Function<Movement, T> mapper) {
         var page = movements.findAll(MovementSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), NEWEST_FIRST));
-        return new MovementPage<>(PageResult.of(page, mapper), summaries.summary(query),
+        return new MovementPage<>(PageResult.of(page, mapper), summaries.calculateSummary(query),
             accounts.balancesForTotals(query.companyId(), query.from(), query.to()));
     }
 
@@ -94,13 +91,13 @@ public class MovementService {
 
     @Transactional(readOnly = true)
     public Movement get(long companyId, UUID movementId) {
-        return movements.findByCompanyIdAndId(companyId, movementId).orElseThrow(MovementService::notFound);
+        return movements.findByCompanyIdAndId(companyId, movementId).orElseThrow(MovementErrors::notFound);
     }
 
     @Transactional(readOnly = true)
     public Optional<Movement> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return manual.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(m -> get(companyId, m.getId()));
+            .map(manualMovement -> get(companyId, manualMovement.getId()));
     }
 
     /** Records a manual movement already validated by {@code MovementPolicy}; what is missing here is the date and that the accounts are valid. */
@@ -118,8 +115,8 @@ public class MovementService {
         var movement = ManualMovement.create(command, numbers.next(command.companyId()), actorId, actorName);
         try {
             manual.saveAndFlush(movement);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
         return get(command.companyId(), movement.getId());
     }
@@ -128,7 +125,7 @@ public class MovementService {
     @Transactional
     public Movement voidMovement(VoidMovementCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
-        if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, RECONCILED);
+        if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.RECONCILED);
         movement.voidIt(command.reason(), actorId, actorName, clock.instant());
         manual.saveAndFlush(movement);
         return get(command.companyId(), command.movementId());
@@ -136,7 +133,7 @@ public class MovementService {
 
     /** Saves or replaces the supporting document. Locking the movement prevents two simultaneous first uploads. */
     @Transactional
-    public Movement attach(AttachSupportCommand command, UUID actorId, String actorName) {
+    public Movement attachSupport(AttachSupportCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
         var support = supports.findById(movement.getId()).orElseGet(() -> MovementSupport.of(movement));
         support.replace(command.fileName(), command.contentType(), command.content(), actorId, actorName, clock.instant());
@@ -145,9 +142,9 @@ public class MovementService {
     }
 
     @Transactional(readOnly = true)
-    public MovementSupport support(long companyId, UUID movementId) {
+    public MovementSupport getSupport(long companyId, UUID movementId) {
         return supports.findByCompanyIdAndMovementId(companyId, movementId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_SUPPORT));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, MovementErrors.NO_SUPPORT));
     }
 
     /** The whole filter, in the list's order, up to {@link #MAX_EXPORT} rows. */
@@ -166,12 +163,8 @@ public class MovementService {
     private ManualMovement manualForUpdate(long companyId, UUID movementId) {
         var movement = manual.findForUpdate(companyId, movementId).orElseThrow(() ->
             movements.findByCompanyIdAndId(companyId, movementId).isPresent()
-                ? new ServiceException(ErrorCode.INVALID_ARGUMENT, ONLY_MANUAL) : notFound());
-        if (movement.isVoided()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_VOIDED);
+                ? new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.ONLY_MANUAL) : MovementErrors.notFound());
+        if (movement.isVoided()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, MovementErrors.ALREADY_VOIDED);
         return movement;
-    }
-
-    public static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

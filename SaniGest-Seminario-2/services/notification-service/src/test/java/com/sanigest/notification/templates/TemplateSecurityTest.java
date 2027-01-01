@@ -4,11 +4,14 @@ import static com.sanigest.notification.templates.TemplateTestSupport.COMPANY_IN
 import static com.sanigest.notification.templates.TemplateTestSupport.variables;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.config.FrontendProperties;
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
+import com.sanigest.notification.config.properties.FrontendProperties;
+import com.sanigest.notification.dtos.CompanyInvitationTemplateData;
 import com.sanigest.notification.dtos.RenderedEmail;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
+import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -21,9 +24,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.notification.dtos.CompanyInvitationTemplateData;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 /**
  * §33. Synthetic untrusted data. These tests do not replace a full security audit. The log and exception tests of the
@@ -81,9 +81,9 @@ class TemplateSecurityTest {
 
     @Test
     void tc03TheInvitationLinkIsAttributeEscapedToo() {
-        var v = variables("Empresa Demo");
-        v.put("invitationLink", "https://app.example.com/invitations/accept#a=1&b=\"><script>x</script>");
-        String html = engine.renderHtml(COMPANY_INVITATION_V1, v);
+        var value = variables("Empresa Demo");
+        value.put("invitationLink", "https://app.example.com/invitations/accept#a=1&b=\"><script>x</script>");
+        String html = engine.renderHtml(COMPANY_INVITATION_V1, value);
         assertSameStructure(html);
         assertTrue(html.contains("href=\"https://app.example.com/invitations/accept#a=1&amp;b=&quot;&gt;&lt;script&gt;x&lt;/script&gt;\""));
     }
@@ -99,19 +99,19 @@ class TemplateSecurityTest {
     @ValueSource(strings = {"../../../../application", "..%2F..%2Fapplication", "file:/etc/passwd", "http://evil.example/x"})
     void tc05PathTraversalIsRejected(String key) {
         assertThrows(IllegalArgumentException.class, () -> new TemplateIdentifier(key, 1, TemplateTestSupport.ES_DO));
-        var e = assertThrows(NotificationRenderingException.class, () -> new NotificationTemplateCatalog()
+        var exception = assertThrows(NotificationRenderingException.class, () -> new NotificationTemplateCatalog()
             .identify(NotificationType.COMPANY_INVITATION, key, 1, TemplateTestSupport.ES_DO));
-        assertEquals(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER, e.failure());
+        assertEquals(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER, exception.failure());
     }
 
     @ParameterizedTest
     @ValueSource(strings = {"Empresa\r\nBcc: victima@example.com", "Empresa\nX-Header: 1", "Empresa\rX", "Empresa\u0000",
         "Empresa\u0085X", "Empresa\u2028X", "Empresa\u2029X", "Empresa\u202Egnp.exe", "Empresa\tX", "Empresa\u2066X"})
     void tc06HeaderInjectionInTheSubjectIsRejected(String companyName) {
-        var e = assertThrows(NotificationRenderingException.class,
+        var exception = assertThrows(NotificationRenderingException.class,
             () -> EmailSubjectPolicy.requireSafe("Has sido invitado a " + companyName + " en SaniGest"));
-        assertEquals(RenderingFailure.INVALID_EMAIL_SUBJECT, e.failure());
-        assertFalse(e.getMessage().contains("Empresa"), "the message does not repeat the subject");
+        assertEquals(RenderingFailure.INVALID_EMAIL_SUBJECT, exception.failure());
+        assertFalse(exception.getMessage().contains("Empresa"), "the message does not repeat the subject");
         assertFalse(EmailSubjectPolicy.isSafeFragment(companyName));
     }
 
@@ -130,9 +130,10 @@ class TemplateSecurityTest {
         String secretLink = TemplateTestSupport.DEMO_LINK;
         var email = new RenderedEmail(UUID.randomUUID(), COMPANY_INVITATION_V1, "demo@example.com", "Asunto secreto",
             "<p>" + secretLink + "</p>", secretLink);
-        String s = email.toString();
-        assertFalse(s.contains(secretLink) || s.contains("demo@example.com") || s.contains("Asunto") || s.contains("<p>"));
-        assertTrue(s.contains("REDACTED"));
+        String text = email.toString();
+        assertFalse(text.contains(secretLink) || text.contains("demo@example.com") || text.contains("Asunto")
+            || text.contains("<p>"));
+        assertTrue(text.contains("REDACTED"));
         assertFalse(java.io.Serializable.class.isAssignableFrom(RenderedEmail.class));
         assertFalse(RenderedEmail.class.isAnnotationPresent(jakarta.persistence.Entity.class));
         // A JSON serializer finds no properties (without JavaBean getters).
@@ -149,8 +150,8 @@ class TemplateSecurityTest {
         String json;
         try {
             json = JsonMapper.builder().build().writeValueAsString(value);
-        } catch (RuntimeException e) {
-            json = String.valueOf(e.getMessage());
+        } catch (RuntimeException exception) {
+            json = String.valueOf(exception.getMessage());
         }
         assertFalse(json.contains(secret) || json.contains("demo@example.com"), json);
     }

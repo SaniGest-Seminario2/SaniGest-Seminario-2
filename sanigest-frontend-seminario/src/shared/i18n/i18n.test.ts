@@ -1,17 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resources } from './index'
 
-const variables = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort()
+const variablesIn = (text: string) => [...text.matchAll(/\{\{(\w+)\}\}/g)].map((match) => match[1]).sort()
 
 describe('translations', () => {
   const { es, en } = resources
-  for (const ns of Object.keys(es) as (keyof typeof es)[]) {
-    it(`${ns}: English has the same keys and variables, and none is empty`, () => {
-      const [from, to] = [es[ns], en[ns]] as Record<string, string>[]
+  for (const namespace of Object.keys(es) as (keyof typeof es)[]) {
+    it(`${namespace}: English has the same keys and variables, and none is empty`, () => {
+      const [from, to] = [es[namespace], en[namespace]] as Record<string, string>[]
       expect(Object.keys(to).sort()).toEqual(Object.keys(from).sort())
       for (const key of Object.keys(from)) {
         expect(to[key].trim(), key).not.toBe('')
-        expect(variables(to[key]), key).toEqual(variables(from[key]))
+        expect(variablesIn(to[key]), key).toEqual(variablesIn(from[key]))
       }
     })
   }
@@ -24,7 +24,7 @@ describe('language', () => {
     store.clear()
     vi.resetModules()
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
-    vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => store.set(k, v) })
+    vi.stubGlobal('localStorage', { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => store.set(key, value) })
     vi.stubGlobal('window', { location: { reload } })
   })
   afterEach(() => {

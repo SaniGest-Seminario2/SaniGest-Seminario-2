@@ -1,29 +1,30 @@
 package com.sanigest.company.service;
 
-import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
-import com.sanigest.company.dtos.DeclinedInvitation;
-
-import com.sanigest.company.config.InvitationProperties;
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.dtos.InvitationQuery;
-import com.sanigest.company.dtos.InvitationView;
-import com.sanigest.company.dtos.MyInvitationView;
-import com.sanigest.company.dtos.PageResult;
+import com.sanigest.company.config.properties.InvitationProperties;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.query.InvitationQuery;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.DeclinedInvitation;
+import com.sanigest.company.dtos.view.InvitationView;
+import com.sanigest.company.dtos.view.MyInvitationView;
 import com.sanigest.company.entity.CompanyInvitation;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.utils.text.EmailNormalizer;
+import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -59,10 +60,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class InvitationManagementService {
 
-    static final String NOT_FOUND = "Invitation not found";
-    static final String CONCURRENT_CHANGE = "The invitation was changed by another operation";
-    static final String COOLDOWN = "resendCooldown";
-    static final String MAX_RESENDS = "resendLimit";
     static final int MAX_RECIPIENT_INVITATIONS = 100;
 
     private static final Logger log = LoggerFactory.getLogger(InvitationManagementService.class);
@@ -73,13 +70,13 @@ public class InvitationManagementService {
     private final InvitationTokenGenerator tokenGenerator;
     private final InvitationDeliveryOutbox deliveryOutbox;
     private final InvitationProperties properties;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public InvitationManagementService(CompanyInvitationRepository invitations,
             CompanyAuthorizationService authorization, MembershipManagementPolicy policy,
             InvitationTokenGenerator tokenGenerator, InvitationDeliveryOutbox deliveryOutbox,
-            InvitationProperties properties, AuditTrail audit, Clock clock) {
+            InvitationProperties properties, AuditService audit, Clock clock) {
         this.invitations = invitations;
         this.authorization = authorization;
         this.policy = policy;
@@ -100,15 +97,15 @@ public class InvitationManagementService {
         String filter = query.status() == null ? "ALL" : query.status().name();
         var pageable = PageRequest.of(query.page().page(), query.page().size(), sort(query.sort()));
         return PageResult.of(invitations.search(companyId, roles, email, filter, now, pageable),
-            i -> InvitationView.of(i, companyId, now));
+            companyInvitation -> InvitationView.of(companyInvitation, companyId, now));
     }
 
     @Transactional(readOnly = true)
     public InvitationView get(Long companyId, UUID actorId, UUID invitationId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.INVITATIONS_READ);
         return invitations.findByCompanyIdAndId(companyId, Objects.requireNonNull(invitationId, "invitationId"))
-            .map(i -> InvitationView.of(i, companyId, clock.instant()))
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .map(companyInvitation -> InvitationView.of(companyInvitation, companyId, clock.instant()))
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, InvitationErrors.NOT_FOUND));
     }
 
     /**
@@ -161,10 +158,10 @@ public class InvitationManagementService {
         }
         Duration sinceLastSend = Duration.between(invitation.getLastSentAt(), now);
         if (sinceLastSend.compareTo(properties.resendCooldown()) < 0) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, COOLDOWN);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, InvitationErrors.COOLDOWN);
         }
         if (invitation.getResendCount() >= properties.maxResends()) {
-            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, MAX_RESENDS);
+            throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, InvitationErrors.MAX_RESENDS);
         }
 
         var token = tokenGenerator.generate();
@@ -201,8 +198,9 @@ public class InvitationManagementService {
             throw CommonErrors.emailNotVerified();
         }
         CompanyInvitation invitation = invitations.findByIdForUpdate(Objects.requireNonNull(invitationId, "invitationId"))
-            .filter(i -> i.getEmail().equals(EmailNormalizer.canonical(recipient.email())))
-            .orElseThrow(() -> new ServiceException(ErrorCode.PERMISSION_DENIED, AcceptInvitationService.INVALID_INVITATION));
+            .filter(companyInvitation -> companyInvitation.getEmail()
+                .equals(EmailNormalizer.toCanonical(recipient.email())))
+            .orElseThrow(() -> new ServiceException(ErrorCode.PERMISSION_DENIED, InvitationErrors.INVALID_INVITATION));
         Long companyId = invitation.getCompany().getId();
         Instant now = clock.instant();
         if (invitation.getStatus() == InvitationStatus.DECLINED
@@ -232,24 +230,26 @@ public class InvitationManagementService {
         if (!recipient.emailVerified()) {
             throw CommonErrors.emailNotVerified();
         }
-        String email = EmailNormalizer.canonical(recipient.email());
+        String email = EmailNormalizer.toCanonical(recipient.email());
         return invitations.findPendingForRecipient(email, clock.instant(), PageRequest.of(0, MAX_RECIPIENT_INVITATIONS))
             .stream()
-            .map(i -> new MyInvitationView(i.getId(), i.getCompany().getId(), i.getCompany().getName(), i.getRole(),
-                i.getCreatedAt(), i.getExpiresAt()))
+            .map(companyInvitation -> new MyInvitationView(companyInvitation.getId(),
+                companyInvitation.getCompany().getId(), companyInvitation.getCompany().getName(),
+                companyInvitation.getRole(),
+                companyInvitation.getCreatedAt(), companyInvitation.getExpiresAt()))
             .toList();
     }
 
     private CompanyInvitation lockInvitation(Long companyId, UUID invitationId) {
         return invitations.findByCompanyIdAndIdForUpdate(companyId, Objects.requireNonNull(invitationId, "invitationId"))
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, InvitationErrors.NOT_FOUND));
     }
 
     private void save(CompanyInvitation invitation) {
         try {
             invitations.saveAndFlush(invitation);
-        } catch (OptimisticLockingFailureException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        } catch (OptimisticLockingFailureException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }
 

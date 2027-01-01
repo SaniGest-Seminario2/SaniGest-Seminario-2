@@ -1,7 +1,7 @@
 package com.sanigest.notification.exceptions;
 
 import java.util.Objects;
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
 
 /**
  * An invitation's token could not be recovered. Internal use: it is never exposed over HTTP or gRPC.

@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.WithholdingCommand;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -15,17 +15,17 @@ public final class WithholdingPolicy {
 
     private WithholdingPolicy() {}
 
-    public static void validate(WithholdingCommand c, ValidationErrors errors) {
-        tax(c.isrConcept(), c.isrBase(), true, "withholding.isr", errors);
-        tax(c.itbisConcept(), c.itbisBase(), false, "withholding.itbis", errors);
+    public static void validate(WithholdingCommand command, ValidationErrors errors) {
+        validateTax(command.isrConcept(), command.isrBase(), true, "withholding.isr", errors);
+        validateTax(command.itbisConcept(), command.itbisBase(), false, "withholding.itbis", errors);
     }
 
-    private static void tax(WithholdingConcept concept, BigDecimal base, boolean isr, String path,
+    private static void validateTax(WithholdingConcept concept, BigDecimal base, boolean isr, String path,
             ValidationErrors errors) {
         if (concept == null && base == null) return;
         if (concept == null) errors.reject(path + "Concept", CONCEPT_REQUIRED);
         else if (concept.isIsr() != isr) errors.reject(path + "Concept", WRONG_TAX);
         if (base == null) errors.reject(path + "Base", BASE_REQUIRED);
-        else PurchasePolicy.positive(base, 2, path + "Base", errors);
+        else PurchasePolicy.validatePositive(base, 2, path + "Base", errors);
     }
 }

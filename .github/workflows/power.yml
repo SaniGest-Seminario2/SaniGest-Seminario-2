@@ -18,7 +18,8 @@ permissions:
   id-token: write
 
 concurrency:
-  group: deploy-prod
+  # The same as deploy.yml: the instance is not turned off halfway through a deployment.
+  group: deploy-dev
   cancel-in-progress: false
 
 jobs:

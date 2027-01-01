@@ -15,7 +15,7 @@ public interface Inventory {
      * record's limits and location are those of that warehouse.
      *
      * @param warehouseId {@code null}: the default one
-     * @throws com.sanigest.errors.ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is
+     * @throws com.sanigest.errors.exceptions.ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is
      * inactive
      */
     void productCreated(StockSettings settings, UUID warehouseId, BigDecimal stock, Instant createdAt);

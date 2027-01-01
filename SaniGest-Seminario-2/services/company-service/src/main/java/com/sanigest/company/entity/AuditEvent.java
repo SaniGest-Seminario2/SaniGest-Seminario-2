@@ -1,6 +1,6 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.AuditAction;
+import com.sanigest.company.enums.action.AuditAction;
 
 import jakarta.persistence.*;
 

@@ -6,33 +6,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.ExpenseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.dtos.SupplierPaymentResult;
-import com.sanigest.purchasing.dtos.WithholdingCommand;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.ExpenseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.result.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.ExpenseCategory;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.enums.category.ExpenseCategory;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.WithholdingRates;
+import com.sanigest.purchasing.repository.WithholdingRateRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
 
 import java.math.BigDecimal;
@@ -71,7 +71,7 @@ class WithholdingIntegrationTest {
     @Autowired private PurchaseService purchases;
     @Autowired private PayableService payables;
     @Autowired private SupplierNoteService notes;
-    @Autowired private WithholdingRates rates;
+    @Autowired private WithholdingRateRepository rates;
     @Autowired private PurchaseRepository purchaseRepository;
     @Autowired private SupplierPaymentRepository paymentRepository;
     @Autowired private SupplierNoteRepository noteRepository;
@@ -110,9 +110,10 @@ class WithholdingIntegrationTest {
         return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(), ACTOR);
     }
 
-    private SupplierPaymentResult pay(Purchase p, String amount, LocalDate date, WithholdingCommand withholding) {
-        long version = purchases.get(10, p.getId()).getVersion();
-        return payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), date,
+    private SupplierPaymentResult pay(Purchase purchase, String amount, LocalDate date,
+        WithholdingCommand withholding) {
+        long version = purchases.get(10, purchase.getId()).getVersion();
+        return payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount), date,
             SupplierPaymentMethod.CASH, ACCOUNT, null, null, version, UUID.randomUUID(), withholding),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Ana", TODAY);
     }
@@ -228,7 +229,7 @@ class WithholdingIntegrationTest {
     @Test
     void everyConceptHasARateToday() {
         for (var concept : WithholdingConcept.values()) {
-            assertEquals(true, rates.on(concept, TODAY).isPresent(), concept.name());
+            assertEquals(true, rates.findInForce(concept, TODAY).isPresent(), concept.name());
         }
     }
 }

@@ -1,17 +1,17 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.PostedMovement;
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
-import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.inventory.policy.LotAllocation;
-import com.sanigest.catalog.inventory.repository.StockHistory;
-import com.sanigest.catalog.inventory.repository.StockLevels;
-import com.sanigest.catalog.inventory.repository.StockLots;
-import com.sanigest.catalog.inventory.repository.StockSerials;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.PostedMovement;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.StockLotRepository;
+import com.sanigest.catalog.inventory.repository.StockMovementRepository;
+import com.sanigest.catalog.inventory.repository.StockSerialRepository;
+import com.sanigest.catalog.inventory.utils.calculator.InventoryValue;
+import com.sanigest.catalog.inventory.utils.calculator.LotAllocation;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -35,12 +35,13 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(propagation = Propagation.MANDATORY)
 public class StockLedger {
 
-    private final StockLevels levels;
-    private final StockHistory history;
-    private final StockLots lots;
-    private final StockSerials serials;
+    private final StockLevelRepository levels;
+    private final StockMovementRepository history;
+    private final StockLotRepository lots;
+    private final StockSerialRepository serials;
 
-    public StockLedger(StockLevels levels, StockHistory history, StockLots lots, StockSerials serials) {
+    public StockLedger(StockLevelRepository levels, StockMovementRepository history, StockLotRepository lots,
+        StockSerialRepository serials) {
         this.levels = levels;
         this.history = history;
         this.lots = lots;
@@ -48,15 +49,15 @@ public class StockLedger {
     }
 
     /**
-     * Call it with the product locked ({@link StockLevels#lock}).
+     * Call it with the product locked ({@link StockLevelRepository#lock}).
      *
      * @param onHand units there were in the warehouse
      */
     public PostedMovement post(StockEntry entry, BigDecimal onHand, OffsetDateTime now) {
-        InventoryValue before = levels.value(entry.productId());
+        InventoryValue before = levels.findInventoryValue(entry.productId());
         BigDecimal units = entry.quantity();
-        var change = units.signum() <= 0 ? before.out(units.negate())
-            : before.in(units, entry.cost() == null ? before.costOf(units) : entry.cost());
+        var change = units.signum() <= 0 ? before.issue(units.negate())
+            : before.receive(units, entry.cost() == null ? before.costOf(units) : entry.cost());
         levels.set(entry.companyId(), entry.productId(), entry.warehouseId(), onHand.add(units), change.after(), now);
         return byLot(history.append(entry, change), now);
     }
@@ -67,7 +68,7 @@ public class StockLedger {
      */
     public PostedMovement transfer(StockEntry entry, BigDecimal onHand, OffsetDateTime now) {
         levels.move(entry.companyId(), entry.productId(), entry.warehouseId(), onHand, entry.quantity(), now);
-        return byLot(history.append(entry, levels.value(entry.productId()).unchanged()), now);
+        return byLot(history.append(entry, levels.findInventoryValue(entry.productId()).unchanged()), now);
     }
 
     /**
@@ -78,9 +79,10 @@ public class StockLedger {
      */
     public List<PostedMovement> revalue(RevalueStockCommand command, StockEntry.Document document, UUID defaultWarehouseId,
             Instant occurredAt, OffsetDateTime now) {
-        var units = levels.units(command.productId());
+        var units = levels.findUnitsByWarehouse(command.productId());
         if (units.isEmpty()) units.put(defaultWarehouseId, BigDecimal.ZERO);
-        var changes = levels.value(command.productId()).revalued(command.unitCost(), List.copyOf(units.values())).iterator();
+        var changes = levels.findInventoryValue(command.productId())
+            .revalued(command.unitCost(), List.copyOf(units.values())).iterator();
         var posted = new ArrayList<PostedMovement>();
         for (UUID warehouseId : units.keySet()) {
             posted.add(history.append(new StockEntry(command.companyId(), command.productId(), warehouseId,
@@ -93,22 +95,25 @@ public class StockLedger {
     private PostedMovement byLot(PostedMovement posted, OffsetDateTime now) {
         var entry = posted.entry();
         int sign = entry.quantity().signum();
-        if (sign == 0 || !lots.tracks(entry.productId())) {
+        if (sign == 0 || !lots.tracksLots(entry.productId())) {
             return posted;
         }
         var wanted = new ArrayList<>(entry.lots());
         if (entry.document().id() != null) {
-            lots.net(entry.productId(), entry.document().id()).stream().filter(lot -> lot.quantity().signum() == -sign)
-                .forEach(lot -> wanted.add(new LotQuantity(lot.lot(), lot.quantity().abs().subtract(in(entry.lots(), lot.lot())))));
+            lots.findNetQuantities(entry.productId(), entry.document().id()).stream()
+                .filter(lot -> lot.quantity().signum() == -sign)
+                .forEach(lot -> wanted.add(new LotQuantity(lot.lot(),
+                    lot.quantity().abs().subtract(quantityInLot(entry.lots(), lot.lot())))));
         }
-        boolean serialized = serials.tracks(entry.productId());
+        boolean serialized = serials.tracksSerials(entry.productId());
         if (serialized && sign > 0) wanted.replaceAll(lot -> oneUnit(entry, lot));
-        var moved = sign > 0 ? LotAllocation.in(entry.quantity(), wanted)
-            : LotAllocation.out(entry.quantity().negate(), wanted, lots.in(entry.productId(), entry.warehouseId(), now),
+        var moved = sign > 0 ? LotAllocation.allocateIncoming(entry.quantity(), wanted)
+            : LotAllocation.allocateOutgoing(entry.quantity().negate(), wanted,
+                lots.findInWarehouse(entry.productId(), entry.warehouseId(), now),
                 BusinessDay.of(now.toInstant()));
         lots.move(posted.id(), entry.productId(), entry.warehouseId(), moved, sign);
         var done = entry.withLots(moved);
-        if (serialized) serials.moved(done, now);
+        if (serialized) serials.recordMovement(done, now);
         return new PostedMovement(posted.id(), done, posted.change());
     }
 
@@ -122,7 +127,8 @@ public class StockLedger {
         return new LotQuantity(lot.lot(), repeated ? BigDecimal.ZERO : lot.quantity().min(BigDecimal.ONE));
     }
 
-    private static BigDecimal in(List<LotQuantity> lots, String lot) {
-        return lots.stream().filter(l -> l.lot().equals(lot)).map(LotQuantity::quantity).reduce(BigDecimal.ZERO, BigDecimal::add);
+    private static BigDecimal quantityInLot(List<LotQuantity> lots, String lot) {
+        return lots.stream().filter(lotQuantity -> lotQuantity.lot().equals(lot)).map(LotQuantity::quantity)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 }

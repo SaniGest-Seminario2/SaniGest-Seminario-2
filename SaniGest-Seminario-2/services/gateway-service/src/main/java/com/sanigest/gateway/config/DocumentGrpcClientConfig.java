@@ -4,7 +4,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.document.DocumentServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceCredentialsInterceptor;
+import com.sanigest.security.identity.ServiceCredentialsInterceptor;
 
 import java.time.Duration;
 
@@ -31,7 +31,7 @@ public class DocumentGrpcClientConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean

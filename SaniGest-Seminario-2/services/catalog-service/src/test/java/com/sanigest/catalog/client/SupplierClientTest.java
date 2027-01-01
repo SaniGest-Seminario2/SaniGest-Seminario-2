@@ -7,8 +7,8 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 
 import io.grpc.Status;
@@ -38,9 +38,9 @@ class SupplierClientTest {
     @Test
     void unknownSupplierIsAFieldError() {
         fail(Status.NOT_FOUND);
-        var e = assertThrows(ServiceException.class, () -> client.requireName(10, SUPPLIER, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("mainSupplierId: supplierNotFound", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> client.requireName(10, SUPPLIER, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("mainSupplierId: supplierNotFound", exception.getMessage());
     }
 
     @Test

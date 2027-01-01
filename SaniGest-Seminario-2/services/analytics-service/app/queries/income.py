@@ -40,11 +40,11 @@ class IncomeStatement:
         return self.gross_profit - self.total_expenses
 
 
-async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange) -> IncomeStatement:
-    params = {"company": company_id, "start": r.start, "end": r.end}
+async def income_statement(connection: AsyncConnection, company_id: int, date_range: DateRange) -> IncomeStatement:
+    params = {"company": company_id, "start": date_range.start, "end": date_range.end}
     # Sales are stored net of their credit notes. Here each note is added back on its invoice's date and subtracted
     # on its own: that way a refund today does not change a month already filed.
-    cur = await conn.execute(
+    cursor = await connection.execute(
         """
         SELECT coalesce(sum(subtotal), 0), coalesce(sum(discount), 0)
         FROM (
@@ -60,14 +60,14 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
         """,
         params,
     )
-    sales, discounts = await cur.fetchone()
+    sales, discounts = await cursor.fetchone()
 
     # Unit cost: weighted average of the initial stock and what was bought up to the day of the sale. That way a day's
     # cost depends neither on the requested range nor on later purchases. If it was sold without initial stock and
     # before the first purchase, that first purchase's; if it was never bought, the one in its record.
     # What was returned goes out at the same cost it was sold at. Supplier notes do not change the unit cost: they
     # carry an amount, not the products it belongs to.
-    cur = await conn.execute(
+    cursor = await connection.execute(
         """
         WITH credited AS (
             SELECT cl.product_id, c.sale_date, c.credit_date, cl.quantity, cl.subtotal - cl.discount AS net
@@ -112,10 +112,10 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
         """,
         params,
     )
-    cost, uncosted_sales, uncosted_products = await cur.fetchone()
+    cost, uncosted_sales, uncosted_products = await cursor.fetchone()
 
     # A supplier's note changes the expense on its own date, like a credit note to a customer.
-    cur = await conn.execute(
+    cursor = await connection.execute(
         """
         SELECT category, sum(net) AS total
         FROM (
@@ -132,4 +132,4 @@ async def income_statement(conn: AsyncConnection, company_id: int, r: DateRange)
     )
     # The cost is rounded here: the profits match the figures shown.
     return IncomeStatement(sales, discounts, Decimal(cost).quantize(_CENT, rounding=ROUND_HALF_UP),
-                           list(await cur.fetchall()), uncosted_sales, uncosted_products)
+                           list(await cursor.fetchall()), uncosted_sales, uncosted_products)

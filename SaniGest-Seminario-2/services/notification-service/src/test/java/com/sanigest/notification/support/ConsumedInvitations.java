@@ -6,13 +6,13 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.metrics.InboxMetrics;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.security.DecryptionKeyProvider;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.security.InvitationTokenDecryptionService;
 
 import io.micrometer.core.instrument.MeterRegistry;
@@ -39,13 +39,13 @@ public final class ConsumedInvitations {
         var payloads = mock(NotificationPayloadRepository.class);
         var savedNotification = new AtomicReference<Notification>();
         var savedPayload = new AtomicReference<NotificationPayload>();
-        when(notifications.saveAndFlush(any())).thenAnswer(inv -> {
-            savedNotification.set(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(notifications.saveAndFlush(any())).thenAnswer(invocation -> {
+            savedNotification.set(invocation.getArgument(0));
+            return invocation.getArgument(0);
         });
-        when(payloads.saveAndFlush(any())).thenAnswer(inv -> {
-            savedPayload.set(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(payloads.saveAndFlush(any())).thenAnswer(invocation -> {
+            savedPayload.set(invocation.getArgument(0));
+            return invocation.getArgument(0);
         });
         var handler = new CompanyInvitationEventHandler(notifications, payloads,
             mock(com.sanigest.notification.repository.InvitationObsolescenceRepository.class),

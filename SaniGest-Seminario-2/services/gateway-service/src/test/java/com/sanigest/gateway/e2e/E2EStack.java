@@ -130,8 +130,8 @@ public final class E2EStack implements AutoCloseable {
     /** Fixed port per run: the issuer (KC_HOSTNAME) must match for tokens issued through front and backchannel. */
     private static final int KC_PORT = freePort();
     private static int freePort() {
-        try (var s = new java.net.ServerSocket(0)) { return s.getLocalPort(); }
-        catch (java.io.IOException e) { throw new java.io.UncheckedIOException(e); }
+        try (var serverSocket = new java.net.ServerSocket(0)) { return serverSocket.getLocalPort(); }
+        catch (java.io.IOException exception) { throw new java.io.UncheckedIOException(exception); }
     }
     public String gatewayBase()   { return "http://localhost:" + gatewayPort(); }
     public String keycloakBase()  { return "http://localhost:" + keycloakPort(); }
@@ -165,7 +165,7 @@ public final class E2EStack implements AutoCloseable {
             .withEnv("KC_HTTP_PORT", String.valueOf(KC_PORT))
             .withEnv("KC_HOSTNAME", "http://localhost:" + KC_PORT)
             .withEnv("KC_HOSTNAME_BACKCHANNEL_DYNAMIC", "true")
-            .withCreateContainerCmdModifier(cmd -> cmd.getHostConfig().withPortBindings(
+            .withCreateContainerCmdModifier(createContainerCmd -> createContainerCmd.getHostConfig().withPortBindings(
                 com.github.dockerjava.api.model.PortBinding.parse("127.0.0.1:" + KC_PORT + ":" + KC_PORT),
                 com.github.dockerjava.api.model.PortBinding.parse("127.0.0.1::9000")))
             .withFileSystemBind(infraKc.resolve("realm-sanigest.json").toString(),
@@ -218,7 +218,8 @@ public final class E2EStack implements AutoCloseable {
         // It starts one JVM per call, some 200: these options save a third of its minutes.
         var provisioner = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")
             .withNetwork(network)
-            .withCreateContainerCmdModifier(cmd -> cmd.withEntrypoint("/bin/bash", "/opt/sanigest/provision-realm.sh"))
+            .withCreateContainerCmdModifier(createContainerCmd -> createContainerCmd.withEntrypoint("/bin/bash",
+                "/opt/sanigest/provision-realm.sh"))
             .withEnv("KC_OPTS", "-XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:+AutoCreateSharedArchive"
                 + " -XX:SharedArchiveFile=/tmp/kcadm.jsa -Xlog:disable -Xlog:all=off")
             .withEnv("KEYCLOAK_URL", "http://keycloak:" + KC_PORT)
@@ -358,25 +359,26 @@ public final class E2EStack implements AutoCloseable {
         try { network.close(); } catch (Exception ignored) {}
     }
 
-    private static void safeStop(GenericContainer<?> c) {
-        try { if (c != null && c.isRunning()) c.stop(); } catch (Exception ignored) {}
+    private static void safeStop(GenericContainer<?> genericContainer) {
+        try { if (genericContainer != null
+            && genericContainer.isRunning()) genericContainer.stop(); } catch (Exception ignored) {}
     }
 
     /** Dumps the container's output to target/e2e-logs/ as evidence; the service logs contain no secrets. */
-    private static void logTo(GenericContainer<?> c) {
+    private static void logTo(GenericContainer<?> genericContainer) {
         try {
-            Path dir = Path.of("target", "e2e-logs");
-            java.nio.file.Files.createDirectories(dir);
-            Path file = dir.resolve(c.getDockerImageName().replaceAll("[^a-z-]", "_") + ".log");
+            Path directory = Path.of("target", "e2e-logs");
+            java.nio.file.Files.createDirectories(directory);
+            Path file = directory.resolve(genericContainer.getDockerImageName().replaceAll("[^a-z-]", "_") + ".log");
             var out = java.nio.file.Files.newBufferedWriter(file);
-            c.withLogConsumer(frame -> {
+            genericContainer.withLogConsumer(frame -> {
                 try {
                     if (frame.getType() == org.testcontainers.containers.output.OutputFrame.OutputType.END) { out.close(); return; }
                     out.write(frame.getUtf8String()); out.flush();
                 } catch (java.io.IOException ignored) { }
             });
-        } catch (java.io.IOException e) {
-            throw new java.io.UncheckedIOException(e);
+        } catch (java.io.IOException exception) {
+            throw new java.io.UncheckedIOException(exception);
         }
     }
 }

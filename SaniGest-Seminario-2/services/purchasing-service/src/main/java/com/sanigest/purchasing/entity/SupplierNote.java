@@ -1,9 +1,11 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -138,12 +140,12 @@ public class SupplierNote {
         note.ncf = command.ncf();
         note.noteDate = command.noteDate();
         note.reason = command.reason();
-        note.goodsAmount = PurchaseCalculator.round2(command.goodsAmount());
-        note.servicesAmount = PurchaseCalculator.round2(command.servicesAmount());
-        note.itbis = PurchaseCalculator.round2(command.itbis());
+        note.goodsAmount = PurchaseCalculator.roundToCents(command.goodsAmount());
+        note.servicesAmount = PurchaseCalculator.roundToCents(command.servicesAmount());
+        note.itbis = PurchaseCalculator.roundToCents(command.itbis());
         note.taxes = command.taxes();
-        note.total = PurchaseCalculator.round2(command.total());
-        note.settled = PurchaseCalculator.round2(settled);
+        note.total = PurchaseCalculator.roundToCents(command.total());
+        note.settled = PurchaseCalculator.roundToCents(settled);
         if (settled.signum() > 0) {
             note.paymentMethod = command.settlement().method();
             note.paymentAccountId = command.settlement().accountId();

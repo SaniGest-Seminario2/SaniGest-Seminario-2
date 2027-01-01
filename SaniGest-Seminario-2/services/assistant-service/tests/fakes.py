@@ -86,8 +86,8 @@ class FakeBackends:
         if name == "check_permissions":
             return company_pb2.CheckPermissionsResponse(
                 role=f"COMPANY_ROLE_{self.role}",
-                decisions=[company_pb2.PermissionDecision(permission=p, allowed=p in self.permissions)
-                           for p in request.permissions])
+                decisions=[company_pb2.PermissionDecision(permission=permission, allowed=permission in self.permissions)
+                           for permission in request.permissions])
         if name in ("use_question", "return_question"):
             return company_pb2.AssistantUsageResponse()
         if RPC_PERMISSION[name] not in self.permissions:
@@ -95,7 +95,7 @@ class FakeBackends:
         return getattr(self, name)(request)
 
     def names(self) -> list[str]:
-        return [n for n, _ in self.requests]
+        return [name for name, _ in self.requests]
 
     def get_customer(self, _):
         return customer_pb2.CustomerResponse(id=CUSTOMER, full_name="Ana Pérez", tax_id=SECRETS[0],
@@ -103,9 +103,9 @@ class FakeBackends:
                                              notes=SECRETS[5])
 
     def list_customers(self, _):
-        c = customer_pb2.CustomerSummary(id=CUSTOMER, full_name="Ana Pérez", tax_id=SECRETS[0],
+        customer = customer_pb2.CustomerSummary(id=CUSTOMER, full_name="Ana Pérez", tax_id=SECRETS[0],
                                          primary_phone=SECRETS[1], status="CUSTOMER_STATUS_ACTIVE")
-        return customer_pb2.ListCustomersResponse(customers=[c], page={"total_elements": 1})
+        return customer_pb2.ListCustomersResponse(customers=[customer], page={"total_elements": 1})
 
     def _costs(self):
         visible = "PRODUCTS_COST_READ" in self.permissions
@@ -157,10 +157,10 @@ class FakeBackends:
                                           summary={"total": total, "count": 3, "average_ticket": "400.00"})
 
     def list_movements(self, _):
-        m = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept=SECRETS[6],
+        movement = movement_pb2.Movement(number="MOV-1", date="2026-12-02", concept=SECRETS[6],
                                   category=movement_pb2.MOVEMENT_CATEGORY_RENT,
                                   type="MOVEMENT_TYPE_EXPENSE", amount="50.00")
-        return movement_pb2.ListMovementsResponse(movements=[m], page={"total_elements": 1},
+        return movement_pb2.ListMovementsResponse(movements=[movement], page={"total_elements": 1},
                                                   summary={"income": "300.00", "expense": "50.00", "net": "250.00"})
 
     def get_summary(self, _):
@@ -191,7 +191,7 @@ def use(name: str, id_: str = "t1", **args):
 
 
 def reply(*content, stop: str | None = None):
-    calls = any(b.type == "tool_use" for b in content)
+    calls = any(block.type == "tool_use" for block in content)
     return NS(content=list(content), stop_reason=stop or ("tool_use" if calls else "end_turn"))
 
 
@@ -211,10 +211,10 @@ class FakeModel:
         return answer
 
     def tool_names(self) -> set[str]:
-        return {t["name"] for t in self.sent[0]["tools"]}
+        return {tool["name"] for tool in self.sent[0]["tools"]}
 
     def results(self) -> list[dict]:
         """Tool results the model received, in order."""
-        return [{"error": r["is_error"], **json.loads(r["content"])}
-                for m in self.sent[-1]["messages"] if isinstance(m["content"], list)
-                for r in m["content"] if isinstance(r, dict) and r.get("type") == "tool_result"]
+        return [{"error": block["is_error"], **json.loads(block["content"])}
+                for message in self.sent[-1]["messages"] if isinstance(message["content"], list)
+                for block in message["content"] if isinstance(block, dict) and block.get("type") == "tool_result"]

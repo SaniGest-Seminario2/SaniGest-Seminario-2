@@ -38,20 +38,20 @@ def month_of(day: date) -> DateRange:
 
 
 def _days(start: date, end: date) -> list[date]:
-    return [start + timedelta(days=i) for i in range((end - start).days + 1)]
+    return [start + timedelta(days=offset) for offset in range((end - start).days + 1)]
 
 
-def project(today: date, totals: Mapping[date, Decimal], first_sale: date | None) -> SalesProjection:
+def project_sales(today: date, totals: Mapping[date, Decimal], first_sale: date | None) -> SalesProjection:
     """``totals``: sales per day up to today, from the previous month or the start of the history (the earliest)."""
     month = month_of(today)
     previous = month_of(month.start - _DAY)
 
-    def total(start: date, end: date) -> Decimal:
+    def total_between(start: date, end: date) -> Decimal:
         return sum((totals.get(day, ZERO) for day in _days(start, end)), ZERO)
 
     # The days before the company's first sale are not days without sales: there is no data for them.
     history = _days(max(today - timedelta(days=HISTORY_DAYS), first_sale), today - _DAY) if first_sale else []
-    actual = total(month.start, today)
+    actual = total_between(month.start, today)
     projected = None
     if len(history) >= MIN_HISTORY_DAYS:
         average = {}
@@ -60,12 +60,12 @@ def project(today: date, totals: Mapping[date, Decimal], first_sale: date | None
             average[weekday] = sum(samples, ZERO) / len(samples)
         projected = actual + max(ZERO, average[today.weekday()] - totals.get(today, ZERO))
         projected += sum((average[day.weekday()] for day in _days(today + _DAY, month.end)), ZERO)
-    return SalesProjection(month, today, actual, projected, total(previous.start, previous.end), len(history))
+    return SalesProjection(month, today, actual, projected, total_between(previous.start, previous.end), len(history))
 
 
-async def sales_projection(conn: AsyncConnection, company_id: int, today: date) -> SalesProjection:
-    cur = await conn.execute("SELECT min(issue_date) FROM sales WHERE company_id = %s", (company_id,))
-    (first_sale,) = await cur.fetchone()
+async def sales_projection(connection: AsyncConnection, company_id: int, today: date) -> SalesProjection:
+    cursor = await connection.execute("SELECT min(issue_date) FROM sales WHERE company_id = %s", (company_id,))
+    (first_sale,) = await cursor.fetchone()
     start = min(month_of(month_of(today).start - _DAY).start, today - timedelta(days=HISTORY_DAYS))
-    days = await daily_sales(conn, company_id, DateRange(start, today))
-    return project(today, {d.day: d.total for d in days}, first_sale)
+    days = await daily_sales(connection, company_id, DateRange(start, today))
+    return project_sales(today, {day.day: day.total for day in days}, first_sale)

@@ -4,13 +4,13 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.customer.config.PostgreSqlTestConfig;
-import com.sanigest.customer.dtos.CustomerQuery;
+import com.sanigest.customer.dtos.query.CustomerQuery;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerSort;
-import com.sanigest.customer.enums.CustomerStatus;
+import com.sanigest.customer.enums.sort.CustomerSort;
+import com.sanigest.customer.enums.status.CustomerStatus;
 import com.sanigest.customer.repository.CustomerRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.List;
 import java.util.UUID;
@@ -52,8 +52,8 @@ class CustomerReadIntegrationTest {
         var customer = service.create(individual(10, CEDULA), ACTOR);
 
         assertEquals(customer.getId(), service.get(10, customer.getId()).getId());
-        var e = assertThrows(ServiceException.class, () -> service.get(11, customer.getId()));
-        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> service.get(11, customer.getId()));
+        assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
     }
 
     @Test

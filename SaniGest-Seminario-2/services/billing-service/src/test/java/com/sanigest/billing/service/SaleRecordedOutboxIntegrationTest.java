@@ -4,12 +4,12 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.event.SaleRecordedEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -79,7 +79,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals(invoice.getTotal().setScale(2).toPlainString(), data.total());
         // Products and services: the sale includes both lines.
         assertEquals(2, data.lines().size());
-        var product = data.lines().stream().filter(l -> l.productId().equals(PRODUCT)).findFirst().orElseThrow();
+        var product = data.lines().stream().filter(line -> line.productId().equals(PRODUCT)).findFirst().orElseThrow();
         assertEquals(SaleRecordedEvent.ItemType.PRODUCT, product.itemType());
         assertEquals("2", product.quantity());
         assertEquals("Resma papel carta", product.productName());

@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
 
 /**
  * Metrics of invitation decryption. Bounded labels: {@code reason} ({@link DecryptionFailure}),
@@ -32,21 +32,21 @@ public class InvitationDecryptionMetrics {
             .description("Invitation tokens recovered").register(registry);
     }
 
-    public void success(Duration duration) {
+    public void recordSuccess(Duration duration) {
         success.increment();
-        timer("SUCCESS").record(duration);
+        timerFor("SUCCESS").record(duration);
     }
 
-    public void failure(DecryptionFailure failure, Duration duration) {
+    public void recordFailure(DecryptionFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.decryption.failure")
             .description("Invitation tokens not recovered")
             .tag("reason", failure.name())
             .tag("category", failure.category().name())
             .register(registry).increment();
-        timer("FAILURE").record(duration);
+        timerFor("FAILURE").record(duration);
     }
 
-    private Timer timer(String result) {
+    private Timer timerFor(String result) {
         return Timer.builder("sanigest.notification.decryption.duration").tag("result", result).register(registry);
     }
 }

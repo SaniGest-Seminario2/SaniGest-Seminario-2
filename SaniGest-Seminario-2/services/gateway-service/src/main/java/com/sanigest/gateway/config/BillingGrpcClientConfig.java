@@ -4,16 +4,16 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.billing.CashSessionServiceClient;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.grpc.billing.MovementServiceClient;
-import com.sanigest.grpc.billing.ReconciliationServiceClient;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.billing.QuoteServiceClient;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
+import com.sanigest.grpc.billing.ReconciliationServiceClient;
 import com.sanigest.grpc.billing.RecurringInvoiceServiceClient;
 import com.sanigest.grpc.billing.SaleServiceClient;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceCredentialsInterceptor;
+import com.sanigest.security.identity.ServiceCredentialsInterceptor;
 
 import java.time.Duration;
 
@@ -39,7 +39,7 @@ public class BillingGrpcClientConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean

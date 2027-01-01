@@ -1,16 +1,15 @@
 package com.sanigest.catalog.inventory.mappers;
 
-import static com.sanigest.catalog.utils.ContractValues.*;
+import static com.sanigest.catalog.mappers.ContractValues.*;
 
-import com.sanigest.catalog.dtos.PageResult;
-import com.sanigest.catalog.dtos.ProductQuery;
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
-import com.sanigest.catalog.inventory.dtos.StockTransfer;
-import com.sanigest.catalog.inventory.dtos.StockTransferAction;
-import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
-import com.sanigest.catalog.inventory.enums.StockTransferStatus;
-import com.sanigest.catalog.inventory.service.StockTransferService;
+import com.sanigest.catalog.dtos.query.ProductQuery;
+import com.sanigest.catalog.inventory.dtos.command.SaveStockTransferCommand;
+import com.sanigest.catalog.inventory.dtos.query.StockTransferQuery;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.StockTransfer;
+import com.sanigest.catalog.inventory.dtos.view.StockTransferAction;
+import com.sanigest.catalog.inventory.enums.status.StockTransferStatus;
+import com.sanigest.catalog.inventory.exceptions.StockTransferErrors;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
 import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
@@ -19,10 +18,11 @@ import com.sanigest.contract.catalog.v1.StockTransferActionRequest;
 import com.sanigest.contract.catalog.v1.StockTransferDraft;
 import com.sanigest.contract.catalog.v1.StockTransferLine;
 import com.sanigest.contract.catalog.v1.StockTransferQuantity;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.SerialNumbers;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
 
 import jakarta.validation.Validator;
 
@@ -50,7 +50,7 @@ public class StockTransferGrpcMapper {
     public UUID toId(String value) {
         UUID id = parseUuid(value);
         if (id == null) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, StockTransferService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, StockTransferErrors.NOT_FOUND);
         }
         return id;
     }
@@ -68,10 +68,10 @@ public class StockTransferGrpcMapper {
     public SaveStockTransferCommand toCommand(long companyId, StockTransferDraft draft) {
         InventoryGrpcMapper.companyId(companyId);
         var errors = new ValidationErrors();
-        UUID from = warehouse(draft.getFromWarehouseId(), "fromWarehouseId", errors);
-        UUID to = warehouse(draft.getToWarehouseId(), "toWarehouseId", errors);
-        String notes = text(draft.getNotes(), "notes", errors);
-        var lines = lines(draft.getLinesList(), errors);
+        UUID from = parseWarehouse(draft.getFromWarehouseId(), "fromWarehouseId", errors);
+        UUID to = parseWarehouse(draft.getToWarehouseId(), "toWarehouseId", errors);
+        String notes = parseNotes(draft.getNotes(), "notes", errors);
+        var lines = toLines(draft.getLinesList(), errors);
         throwIfAny(errors);
         return new SaveStockTransferCommand(companyId, from, to, notes, lines);
     }
@@ -91,26 +91,26 @@ public class StockTransferGrpcMapper {
 
     public List<SaveStockTransferCommand.Line> toArrived(List<StockTransferQuantity> quantities) {
         var errors = new ValidationErrors();
-        var lines = lines(quantities, errors);
+        var lines = toLines(quantities, errors);
         throwIfAny(errors);
         return lines;
     }
 
     public String toReason(String value) {
         var errors = new ValidationErrors();
-        String reason = text(value, "reason", errors);
+        String reason = parseNotes(value, "reason", errors);
         if (reason == null) errors.reject("reason", REQUIRED);
         throwIfAny(errors);
         return reason;
     }
 
-    private static UUID warehouse(String value, String field, ValidationErrors errors) {
+    private static UUID parseWarehouse(String value, String field, ValidationErrors errors) {
         UUID id = parseUuid(value);
         if (id == null) errors.reject(field, value.isBlank() ? REQUIRED : "mustBeUuid");
         return id;
     }
 
-    private static String text(String value, String field, ValidationErrors errors) {
+    private static String parseNotes(String value, String field, ValidationErrors errors) {
         String text = value.strip();
         if (text.length() > SaveStockTransferCommand.MAX_NOTES) {
             errors.reject(field, "maxCharactersExceeded(max=" + SaveStockTransferCommand.MAX_NOTES + ")");
@@ -118,7 +118,8 @@ public class StockTransferGrpcMapper {
         return text.isEmpty() ? null : text;
     }
 
-    private static List<SaveStockTransferCommand.Line> lines(List<StockTransferQuantity> quantities, ValidationErrors errors) {
+    private static List<SaveStockTransferCommand.Line> toLines(List<StockTransferQuantity> quantities,
+        ValidationErrors errors) {
         if (quantities.isEmpty() || quantities.size() > SaveStockTransferCommand.MAX_LINES) {
             errors.reject("lines", "itemsBetween(min=1|max=" + SaveStockTransferCommand.MAX_LINES + ")");
         }
@@ -131,7 +132,7 @@ public class StockTransferGrpcMapper {
             else if (!seen.add(productId)) errors.reject(path + "productId", "repeated");
             BigDecimal quantity = requiredQuantity(quantities.get(i).getQuantity(), path + "quantity", errors);
             if (quantity != null && quantity.signum() == 0) errors.reject(path + "quantity", "greaterThan(min=0)");
-            String lot = InventoryGrpcMapper.lot(quantities.get(i).getLot());
+            String lot = InventoryGrpcMapper.normalizeLot(quantities.get(i).getLot());
             if (lot.length() > LotQuantity.MAX_LOT) errors.reject(path + "lot", "maxCharactersExceeded(max=" + LotQuantity.MAX_LOT + ")");
             lines.add(new SaveStockTransferCommand.Line(productId, quantity, lot.isEmpty() ? null : lot,
                 SerialNumbers.parse(quantities.get(i).getSerialsList(), path + "serials", errors)));
@@ -146,17 +147,23 @@ public class StockTransferGrpcMapper {
             .build();
     }
 
-    public com.sanigest.contract.catalog.v1.StockTransfer toResponse(StockTransfer t) {
-        var builder = com.sanigest.contract.catalog.v1.StockTransfer.newBuilder().setId(t.id().toString()).setNumber(t.number())
-            .setFromWarehouseId(t.fromWarehouseId().toString()).setToWarehouseId(t.toWarehouseId().toString())
-            .setStatus(com.sanigest.contract.catalog.v1.StockTransferStatus.valueOf(STATUS + t.status().name()))
-            .setNotes(orEmpty(t.notes())).setCloseReason(orEmpty(t.closeReason())).setAdjustmentNumber(orEmpty(t.adjustmentNumber()))
-            .setCreatedAt(timestamp(t.createdAt())).setVersion(t.version()).setLineCount(t.lineCount());
-        if (t.sentAt() != null) builder.setSentAt(timestamp(t.sentAt()));
-        if (t.receivedAt() != null) builder.setReceivedAt(timestamp(t.receivedAt()));
-        t.lines().forEach(line -> builder.addLines(StockTransferLine.newBuilder().setProductId(line.productId().toString())
+    public com.sanigest.contract.catalog.v1.StockTransfer toResponse(StockTransfer stockTransfer) {
+        var builder = com.sanigest.contract.catalog.v1.StockTransfer.newBuilder().setId(stockTransfer.id().toString())
+            .setNumber(stockTransfer.number())
+            .setFromWarehouseId(stockTransfer.fromWarehouseId().toString())
+            .setToWarehouseId(stockTransfer.toWarehouseId().toString())
+            .setStatus(com.sanigest.contract.catalog.v1.StockTransferStatus.valueOf(STATUS + stockTransfer.status()
+                .name()))
+            .setNotes(orEmpty(stockTransfer.notes())).setCloseReason(orEmpty(stockTransfer.closeReason()))
+            .setAdjustmentNumber(orEmpty(stockTransfer.adjustmentNumber()))
+            .setCreatedAt(toTimestamp(stockTransfer.createdAt())).setVersion(stockTransfer.version())
+            .setLineCount(stockTransfer.lineCount());
+        if (stockTransfer.sentAt() != null) builder.setSentAt(toTimestamp(stockTransfer.sentAt()));
+        if (stockTransfer.receivedAt() != null) builder.setReceivedAt(toTimestamp(stockTransfer.receivedAt()));
+        stockTransfer.lines().forEach(line -> builder.addLines(StockTransferLine.newBuilder()
+            .setProductId(line.productId().toString())
             .setProductName(line.productName()).setSku(line.sku()).setUnit(ProductUnit.valueOf("PRODUCT_UNIT_" + line.unit().name()))
-            .setQuantity(quantity(line.quantity())).setReceived(quantity(line.received()))
+            .setQuantity(formatQuantity(line.quantity())).setReceived(formatQuantity(line.received()))
             .setLot(orEmpty(line.lot())).addAllSerials(line.serials()).addAllReceivedSerials(line.receivedSerials())));
         return builder.build();
     }

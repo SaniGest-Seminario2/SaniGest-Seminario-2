@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
-import { openModule, pattern, test, totalOf } from './app.ts'
+import { openModule, textPattern, test, totalOf } from './app.ts'
 
 /** Of the demo data (`dev-seed/plan.py`): RD$ 325.00 with 18 % ITBIS. */
 const PRODUCT = 'Resma de papel carta'
@@ -19,15 +19,15 @@ async function addProduct(page: Page, texts: Texts) {
   await page.getByRole('textbox', { name: texts.pos.scanLabel }).fill(PRODUCT)
   await page.keyboard.press('Enter')
   await page.getByRole('list', { name: texts.pos.found }).getByRole('button', { name: PRODUCT }).click()
-  await expect(page.getByRole('textbox', { name: pattern(texts.pos.quantityOf, { name: PRODUCT }) })).toHaveValue('1')
+  await expect(page.getByRole('textbox', { name: textPattern(texts.pos.quantityOf, { name: PRODUCT }) })).toHaveValue('1')
 }
 
 async function sellInCash(page: Page, texts: Texts) {
   await addProduct(page, texts)
   await payWith(page, texts)
   await page.getByRole('textbox', { name: texts.pos.received }).fill('500')
-  await page.getByRole('button', { name: pattern(texts.pos.charge) }).click()
-  await expect(page.getByRole('heading', { name: pattern(texts.pos.recorded) })).toBeVisible()
+  await page.getByRole('button', { name: textPattern(texts.pos.charge) }).click()
+  await expect(page.getByRole('heading', { name: textPattern(texts.pos.recorded) })).toBeVisible()
 }
 
 /** Leaves a debt of RD$ 383.50 and returns the invoice's number, on the screen of the finished sale. */
@@ -37,13 +37,13 @@ async function sellOnCredit(page: Page, texts: Texts): Promise<string> {
   const dialog = page.getByRole('dialog', { name: texts.pos.creditTitle })
   await dialog.getByRole('combobox', { name: texts.documents.customer }).selectOption({ label: CUSTOMER })
   await dialog.getByRole('button', { name: texts.pos.confirmCredit }).click()
-  const title = page.getByRole('heading', { name: pattern(texts.pos.recorded) })
+  const title = page.getByRole('heading', { name: textPattern(texts.pos.recorded) })
   await expect(title).toBeVisible()
-  return pattern(texts.pos.recorded).exec(await title.innerText())![1]
+  return textPattern(texts.pos.recorded).exec(await title.innerText())![1]
 }
 
 /** Registers a purchase of 10 at RD$ 210.00: RD$ 2,478.00 with ITBIS. Returns its number. */
-async function buy(page: Page, texts: Texts, condition: 'CASH' | 'CREDIT'): Promise<string> {
+async function registerPurchase(page: Page, texts: Texts, condition: 'CASH' | 'CREDIT'): Promise<string> {
   const { purchases, documents } = texts
   await openModule(page, texts, 'purchases')
   await page.getByRole('link', { name: purchases.newAction }).click()
@@ -52,7 +52,7 @@ async function buy(page: Page, texts: Texts, condition: 'CASH' | 'CREDIT'): Prom
   await page.getByRole('textbox', { name: documents.ncfLabel }).fill(`B01${String(Date.now()).slice(-8)}`)
   await page.getByRole('combobox', { name: documents.paymentCondition }).selectOption({ label: documents[`condition_${condition}`] })
   if (condition === 'CASH') await payWith(page, texts)
-  const item = page.getByRole('group', { name: pattern(purchases.itemNumber, { number: '1' }) })
+  const item = page.getByRole('group', { name: textPattern(purchases.itemNumber, { number: '1' }) })
   await item.getByRole('combobox', { name: texts.pickers.catalogItem }).selectOption({ label: PRODUCT })
   await item.getByRole('textbox', { name: documents.quantity }).fill('10')
   await expect(item.getByRole('textbox', { name: purchases.unitCostField })).toHaveValue('210.00')
@@ -68,7 +68,7 @@ async function closeShift(page: Page, texts: Texts): Promise<void> {
   const { cash, common } = texts
   await page.getByRole('button', { name: cash.close }).click()
   const dialog = page.getByRole('dialog', { name: cash.closeTitle })
-  const prompt = pattern(cash.closePrompt)
+  const prompt = textPattern(cash.closePrompt)
   const expected = prompt.exec(await dialog.getByText(prompt).innerText())![1].replace(/[^\d.]/g, '')
   await dialog.getByRole('textbox', { name: cash.cashAmount }).fill(expected)
   await dialog.getByRole('button', { name: common.confirm }).click()
@@ -93,16 +93,16 @@ test('collect', async ({ page, texts }) => {
   const dialog = page.getByRole('dialog', { name: texts.receivables.collect })
   await payWith(dialog, texts)
   await dialog.getByRole('button', { name: texts.receivables.collect }).click()
-  await expect(page.getByText(pattern(texts.receivables.collectionRecorded))).toBeVisible()
+  await expect(page.getByText(textPattern(texts.receivables.collectionRecorded))).toBeVisible()
   await expect(row).toHaveCount(0)
 })
 
 test('buy', async ({ page, texts }) => {
-  await buy(page, texts, 'CASH')
+  await registerPurchase(page, texts, 'CASH')
 })
 
 test('pay', async ({ page, texts }) => {
-  const purchase = await buy(page, texts, 'CREDIT')
+  const purchase = await registerPurchase(page, texts, 'CREDIT')
   await openModule(page, texts, 'payables')
   await page.getByRole('searchbox').first().fill(purchase)
   const row = page.getByRole('row', { name: purchase })
@@ -111,7 +111,7 @@ test('pay', async ({ page, texts }) => {
   const dialog = page.getByRole('dialog', { name: texts.payables.pay })
   await payWith(dialog, texts)
   await dialog.getByRole('button', { name: texts.payables.pay }).click()
-  await expect(page.getByText(pattern(texts.payables.paymentRecorded))).toBeVisible()
+  await expect(page.getByText(textPattern(texts.payables.paymentRecorded))).toBeVisible()
   await expect(row).toHaveCount(0)
 })
 
@@ -120,7 +120,7 @@ test('issue a credit note', async ({ page, texts }) => {
   await sellOnCredit(page, texts)
   await page.getByRole('link', { name: pos.viewInvoice }).click()
   await page.getByRole('button', { name: invoices.creditNote }).click()
-  const dialog = page.getByRole('dialog', { name: pattern(invoices.creditNoteFor) })
+  const dialog = page.getByRole('dialog', { name: textPattern(invoices.creditNoteFor) })
   await dialog.getByRole('button', { name: invoices.creditAll }).click()
   await dialog.getByRole('textbox', { name: documents.reason }).fill('Empaque dañado')
   await expect(totalOf(dialog, documents.noteTotal)).toContainText(PRICE_WITH_ITBIS)

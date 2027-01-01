@@ -17,7 +17,7 @@ public final class TaxRules {
     private TaxRules() {}
 
     public static boolean isItbisRate(BigDecimal rate) {
-        return ITBIS_RATES.stream().anyMatch(r -> r.compareTo(rate) == 0);
+        return ITBIS_RATES.stream().anyMatch(allowedRate -> allowedRate.compareTo(rate) == 0);
     }
 
     /**

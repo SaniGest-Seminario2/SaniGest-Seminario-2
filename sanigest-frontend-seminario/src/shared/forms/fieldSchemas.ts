@@ -11,7 +11,7 @@ const t = translator('common')
 export const CREDIT_CONTACT_REQUIRED = t('creditContactRequired')
 export const CREDIT_CONTACT_HINT = t('creditContactHint')
 export const REQUIRED = t('required')
-export const maxLengthMessage = (n: number) => t('maxLength', { max: n })
+export const maxLengthMessage = (count: number) => t('maxLength', { max: count })
 
 /** Tax document: same texts in company, customers and suppliers. */
 export const RNC_MESSAGE = t('invalidRnc')
@@ -31,6 +31,6 @@ export const EMAIL_MAX = 254
 export const EMAIL_MESSAGE = t('invalidEmail')
 
 export const optionalText = (limit: number) => z.string().trim().max(limit, maxLengthMessage(limit))
-export const optionalPhone = z.string().trim().refine((v) => v === '' || PHONE_PATTERN.test(v), PHONE_MESSAGE)
+export const optionalPhone = z.string().trim().refine((value) => value === '' || PHONE_PATTERN.test(value), PHONE_MESSAGE)
 export const optionalEmail = z.string().trim().max(EMAIL_MAX, maxLengthMessage(EMAIL_MAX))
-  .refine((v) => v === '' || z.email().safeParse(v).success, EMAIL_MESSAGE)
+  .refine((value) => value === '' || z.email().safeParse(value).success, EMAIL_MESSAGE)

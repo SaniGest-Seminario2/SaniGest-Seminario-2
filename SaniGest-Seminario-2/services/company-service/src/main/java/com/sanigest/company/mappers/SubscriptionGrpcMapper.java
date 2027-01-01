@@ -1,17 +1,17 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.company.dtos.CheckoutResult;
-import com.sanigest.company.dtos.SubscriptionView;
+import com.sanigest.company.dtos.result.CheckoutResult;
+import com.sanigest.company.dtos.view.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.contract.company.v1.ConfirmSubscriptionCheckoutResponse;
 import com.sanigest.contract.company.v1.SubscriptionCheckoutResponse;
 import com.sanigest.contract.company.v1.SubscriptionPayment;
 import com.sanigest.contract.company.v1.SubscriptionPlanInfo;
 import com.sanigest.contract.company.v1.SubscriptionResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -30,46 +30,61 @@ public final class SubscriptionGrpcMapper {
     public static UUID checkoutId(String value) {
         try {
             return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "checkoutId: invalidUuid");
         }
     }
 
-    public static SubscriptionResponse toResponse(SubscriptionView v) {
-        var response = SubscriptionResponse.newBuilder().setCompanyId(v.companyId()).setPlan(v.plan().name())
-            .setNextPlan(v.nextPlan().name()).setStatus(v.status().name()).setPeriodEnd(timestamp(v.periodEnd()))
-            .setGraceUntil(timestamp(v.graceUntil())).setAutoRenew(v.autoRenew()).setCardBrand(text(v.cardBrand()))
-            .setCardLast4(text(v.cardLast4())).setPaymentsAvailable(v.paymentsAvailable()).setCurrency(v.currency())
-            .setActiveUsers(Math.toIntExact(v.activeUsers())).setAssistantQuestionsUsed(v.assistantQuestions())
-            .setUpgradePrice(v.upgradePrice() == null ? "" : v.upgradePrice().toPlainString())
-            .setComplimentary(v.complimentary()).setSuspensionReason(text(v.suspensionReason()));
-        v.prices().forEach((plan, price) -> response.addPlans(SubscriptionPlanInfo.newBuilder().setCode(plan.name())
+    public static SubscriptionResponse toResponse(SubscriptionView subscriptionView) {
+        var response = SubscriptionResponse.newBuilder().setCompanyId(subscriptionView.companyId())
+            .setPlan(subscriptionView.plan().name())
+            .setNextPlan(subscriptionView.nextPlan().name()).setStatus(subscriptionView.status().name())
+            .setPeriodEnd(toTimestamp(subscriptionView.periodEnd()))
+            .setGraceUntil(toTimestamp(subscriptionView.graceUntil())).setAutoRenew(subscriptionView.autoRenew())
+            .setCardBrand(nullToEmpty(subscriptionView.cardBrand()))
+            .setCardLast4(nullToEmpty(subscriptionView.cardLast4()))
+            .setPaymentsAvailable(subscriptionView.paymentsAvailable()).setCurrency(subscriptionView.currency())
+            .setActiveUsers(Math.toIntExact(subscriptionView.activeUsers()))
+            .setAssistantQuestionsUsed(subscriptionView.assistantQuestions())
+            .setUpgradePrice(subscriptionView.upgradePrice() == null ? "" : subscriptionView.upgradePrice()
+                .toPlainString())
+            .setComplimentary(subscriptionView.complimentary())
+            .setSuspensionReason(nullToEmpty(subscriptionView.suspensionReason()));
+        subscriptionView.prices().forEach((plan,
+            price) -> response.addPlans(SubscriptionPlanInfo.newBuilder().setCode(plan.name())
             .setPrice(price.toPlainString()).setMaxUsers(plan.maxUsers())
             .setMaxInvoicesPerMonth(plan.maxInvoicesPerMonth())
             .setAssistantQuestionsPerMonth(plan.assistantQuestionsPerMonth())));
-        v.payments().forEach(p -> response.addPayments(SubscriptionPayment.newBuilder().setId(p.getId().toString())
-            .setPlan(p.getPlan().name()).setAmount(p.getAmount().toPlainString()).setCurrency(p.getCurrency())
-            .setApproved(p.isApproved()).setDeclineReason(text(p.getDeclineReason()))
-            .setCreatedAt(timestamp(p.getCreatedAt()))));
+        subscriptionView.payments().forEach(subscriptionPayment -> response.addPayments(SubscriptionPayment.newBuilder()
+            .setId(subscriptionPayment.getId().toString())
+            .setPlan(subscriptionPayment.getPlan().name()).setAmount(subscriptionPayment.getAmount().toPlainString())
+            .setCurrency(subscriptionPayment.getCurrency())
+            .setApproved(subscriptionPayment.isApproved())
+            .setDeclineReason(nullToEmpty(subscriptionPayment.getDeclineReason()))
+            .setCreatedAt(toTimestamp(subscriptionPayment.getCreatedAt()))));
         return response.build();
     }
 
-    public static SubscriptionCheckoutResponse toResponse(SubscriptionCheckout c) {
-        return SubscriptionCheckoutResponse.newBuilder().setCheckoutId(c.getId().toString()).setPlan(c.getPlan().name())
-            .setAmount(c.getAmount().toPlainString()).setCurrency(c.getCurrency()).setProvider(c.getProvider())
-            .setExpiresAt(timestamp(c.getExpiresAt())).setUpgrade(c.isUpgrade()).build();
+    public static SubscriptionCheckoutResponse toResponse(SubscriptionCheckout subscriptionCheckout) {
+        return SubscriptionCheckoutResponse.newBuilder().setCheckoutId(subscriptionCheckout.getId().toString())
+            .setPlan(subscriptionCheckout.getPlan().name())
+            .setAmount(subscriptionCheckout.getAmount().toPlainString()).setCurrency(subscriptionCheckout.getCurrency())
+            .setProvider(subscriptionCheckout.getProvider())
+            .setExpiresAt(toTimestamp(subscriptionCheckout.getExpiresAt())).setUpgrade(subscriptionCheckout.isUpgrade())
+            .build();
     }
 
-    public static ConfirmSubscriptionCheckoutResponse toResponse(CheckoutResult r) {
-        return ConfirmSubscriptionCheckoutResponse.newBuilder().setApproved(r.approved())
-            .setDeclineReason(text(r.declineReason())).setSubscription(toResponse(r.subscription())).build();
+    public static ConfirmSubscriptionCheckoutResponse toResponse(CheckoutResult checkoutResult) {
+        return ConfirmSubscriptionCheckoutResponse.newBuilder().setApproved(checkoutResult.approved())
+            .setDeclineReason(nullToEmpty(checkoutResult.declineReason()))
+            .setSubscription(toResponse(checkoutResult.subscription())).build();
     }
 
-    private static String text(String value) {
+    private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant value) {
+    private static Timestamp toTimestamp(Instant value) {
         return Timestamp.newBuilder().setSeconds(value.getEpochSecond()).setNanos(value.getNano()).build();
     }
 }

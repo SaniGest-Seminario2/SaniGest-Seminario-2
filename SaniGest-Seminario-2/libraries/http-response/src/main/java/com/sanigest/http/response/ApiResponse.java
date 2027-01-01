@@ -18,10 +18,10 @@ public record ApiResponse<T>(boolean success, String message, T data,
      * @param data    the errors with their codes, {@code "name: required"}; it goes out with their text
      */
     public static ApiResponse<Object> error(String message, Object data) {
-        var title = message == null ? new ErrorItem(null, null, Map.of(), null) : ErrorCatalog.item(null, message);
+        var title = message == null ? new ErrorItem(null, null, Map.of(), null) : ErrorCatalog.toItem(null, message);
         if (data instanceof String details) {
             var items = ErrorCatalog.describe(details);
-            return new ApiResponse<>(false, title.message(), ErrorCatalog.text(items), items);
+            return new ApiResponse<>(false, title.message(), ErrorCatalog.joinMessages(items), items);
         }
         return new ApiResponse<>(false, title.message(), data, data != null || title.code() == null ? null : List.of(title));
     }

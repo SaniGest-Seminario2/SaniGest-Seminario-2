@@ -37,19 +37,19 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  */
 class JwtValidationAutoConfigurationTest {
 
-    @TempDir Path dir;
+    @TempDir Path directory;
 
     @Test
     void autoConfiguredDecoderEnforcesAudienceAndTokenType() throws Exception {
         KeyPair keys = keyPair();
-        Path pem = dir.resolve("public.pem");
-        Files.writeString(pem, "-----BEGIN PUBLIC KEY-----\n"
+        Path publicKeyFile = directory.resolve("public.pem");
+        Files.writeString(publicKeyFile, "-----BEGIN PUBLIC KEY-----\n"
             + Base64.getMimeEncoder().encodeToString(keys.getPublic().getEncoded()) + "\n-----END PUBLIC KEY-----\n");
 
         new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(OAuth2ResourceServerAutoConfiguration.class))
             .withUserConfiguration(JwtValidationConfig.class)
-            .withPropertyValues("spring.security.oauth2.resourceserver.jwt.public-key-location=file:" + pem)
+            .withPropertyValues("spring.security.oauth2.resourceserver.jwt.public-key-location=file:" + publicKeyFile)
             .run(context -> {
                 JwtDecoder decoder = context.getBean(JwtDecoder.class);
                 assertEquals("sub-1", decoder.decode(token(keys, "sanigest-api", "Bearer")).getSubject());
@@ -71,11 +71,12 @@ class JwtValidationAutoConfigurationTest {
     }
 
     private static String token(KeyPair keys, String audience, String type) {
-        var jwk = new RSAKey.Builder((RSAPublicKey) keys.getPublic()).privateKey((RSAPrivateKey) keys.getPrivate())
+        var signingKey = new RSAKey.Builder((RSAPublicKey) keys.getPublic())
+            .privateKey((RSAPrivateKey) keys.getPrivate())
             .keyID("k").build();
         var claims = JwtClaimsSet.builder().subject("sub-1").audience(List.of(audience)).claim("typ", type)
             .issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(300)).build();
-        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)))
+        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey)))
             .encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims)).getTokenValue();
     }
 

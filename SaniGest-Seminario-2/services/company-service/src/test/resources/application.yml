@@ -27,3 +27,7 @@ sanigest:
       client-id: sanigest-company-service
       client-secret: test-only-not-a-secret
       token-uri: http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/token
+
+# The tests do not publish, unless they turn it on: the events stay in outbox_events so they can be checked.
+sanigest.outbox:
+  enabled: false

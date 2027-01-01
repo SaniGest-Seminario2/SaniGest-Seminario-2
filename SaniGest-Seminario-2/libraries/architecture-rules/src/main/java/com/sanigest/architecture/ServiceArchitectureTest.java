@@ -27,8 +27,33 @@ public abstract class ServiceArchitectureTest {
     }
 
     @Test
+    void everyClassIsInThePackageOfItsCategory() {
+        ArchitectureRules.classesAreInTheirCategory(base).check(production);
+    }
+
+    @Test
     void policiesDoNotDependOnSpringPersistenceOrClients() {
         ArchitectureRules.policiesArePure(base).check(production);
+    }
+
+    @Test
+    void onlyRepositoriesAccessTheDatabase() {
+        ArchitectureRules.persistenceStaysInRepositories(base).check(production);
+    }
+
+    @Test
+    void onlyServicesUseRepositories() {
+        ArchitectureRules.repositoriesAreUsedByServices(base).check(production);
+    }
+
+    @Test
+    void innerLayersDoNotUseServices() {
+        ArchitectureRules.innerLayersDoNotUseServices(base).check(production);
+    }
+
+    @Test
+    void serviceMessagesAreInExceptions() {
+        ArchitectureRules.serviceMessagesAreInExceptions(base).check(production);
     }
 
     @Test

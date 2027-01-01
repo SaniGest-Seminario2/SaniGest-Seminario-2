@@ -2,14 +2,14 @@ package com.sanigest.company.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.config.InvitationEncryptionProperties;
+import com.sanigest.company.config.properties.InvitationEncryptionProperties;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenCryptoException;
 import com.sanigest.contract.company.event.InvitationTokenFormat;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 class InvitationTokenEncryptionServiceTest {
 
@@ -69,9 +68,10 @@ class InvitationTokenEncryptionServiceTest {
             @Override public Optional<InvitationEncryptionKey> findKey(String keyId) { return Optional.empty(); }
         };
 
-        var e = assertThrows(ServiceException.class, () -> new InvitationTokenEncryptionService(broken).encrypt(token, context));
-        assertEquals(ErrorCode.INTERNAL, e.getCode());
-        assertFalse(e.getMessage().contains(token));
+        var exception = assertThrows(ServiceException.class,
+            () -> new InvitationTokenEncryptionService(broken).encrypt(token, context));
+        assertEquals(ErrorCode.INTERNAL, exception.getCode());
+        assertFalse(exception.getMessage().contains(token));
     }
 
     /**
@@ -101,19 +101,26 @@ class InvitationTokenEncryptionServiceTest {
 
     @Test
     void afterRotationNewEventsUseTheNewKeyIdAndOldOnesKeepTheirs() {
-        var v1 = new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("invitation-key-v1", TEST_KEY));
-        var v2 = new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("invitation-key-v2",
+        var keyProvider =
+            new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("invitation-key-v1",
+                TEST_KEY));
+        var configuredInvitationEncryptionKeyProvider =
+            new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("invitation-key-v2",
             java.util.Base64.getEncoder().encodeToString(new byte[] {
                 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32})));
-        var before = new InvitationTokenEncryptionService(v1).encrypt(token, context);
-        var after = new InvitationTokenEncryptionService(v2).encrypt(token, context);
+        var before = new InvitationTokenEncryptionService(keyProvider).encrypt(token, context);
+        var after = new InvitationTokenEncryptionService(configuredInvitationEncryptionKeyProvider)
+            .encrypt(token, context);
 
         assertEquals("invitation-key-v1", before.keyId());
         assertEquals("invitation-key-v2", after.keyId());
         // Each material is only decrypted with the key of its keyId.
-        assertEquals(token, InvitationTokenCipher.decrypt(v1.activeKey().key(), before, context));
-        assertEquals(token, InvitationTokenCipher.decrypt(v2.activeKey().key(), after, context));
-        assertThrows(InvitationTokenCryptoException.class, () -> InvitationTokenCipher.decrypt(v2.activeKey().key(), before, context));
+        assertEquals(token, InvitationTokenCipher.decrypt(keyProvider.activeKey().key(), before, context));
+        assertEquals(token, InvitationTokenCipher.decrypt(configuredInvitationEncryptionKeyProvider.activeKey().key(),
+            after, context));
+        assertThrows(InvitationTokenCryptoException.class,
+            () -> InvitationTokenCipher.decrypt(configuredInvitationEncryptionKeyProvider.activeKey().key(), before,
+                context));
     }
 
     @Test
@@ -126,10 +133,10 @@ class InvitationTokenEncryptionServiceTest {
     @NullAndEmptySource
     @ValueSource(strings = {"   ", "no-es-base64!!", "AAECAwQFBgcICQoLDA0ODxA=", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gIQ=="})
     void providerRefusesToStartWithoutAValid256BitKey(String key) {
-        var e = assertThrows(IllegalStateException.class,
+        var exception = assertThrows(IllegalStateException.class,
             () -> new ConfiguredInvitationEncryptionKeyProvider(new InvitationEncryptionProperties("k1", key)));
         if (key != null && !key.isBlank()) {
-            assertFalse(e.getMessage().contains(key), "The message must not include the key");
+            assertFalse(exception.getMessage().contains(key), "The message must not include the key");
         }
     }
 

@@ -193,7 +193,8 @@ public record StockMovementEvent(
      */
     public static StockMovementEvent ofPart(Instant occurredAt, long companyId, Source source, UUID partId,
             String partNumber, Direction direction, List<Line> lines) {
-        return create(uuid(nameOf(source) + ":" + Objects.requireNonNull(partId, "partId")), occurredAt, companyId, source,
+        return create(requireUuid(nameOf(source) + ":" + Objects.requireNonNull(partId, "partId")), occurredAt,
+            companyId, source,
             direction, lines, partId, partNumber);
     }
 
@@ -227,14 +228,14 @@ public record StockMovementEvent(
 
     /** Stable identifier of a document's movement: the same document always produces the same id. */
     public static UUID eventIdFor(Source source) {
-        return uuid(nameOf(source));
+        return requireUuid(nameOf(source));
     }
 
     private static String nameOf(Source source) {
         return LOGICAL_NAME + ":" + source.type() + ":" + source.documentId();
     }
 
-    private static UUID uuid(String name) {
+    private static UUID requireUuid(String name) {
         return UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8));
     }
 

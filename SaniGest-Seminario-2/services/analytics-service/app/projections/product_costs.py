@@ -3,20 +3,20 @@
 from psycopg import AsyncConnection
 
 from app.contracts.product_cost import ProductCostEvent
-from app.projections.common import claim
+from app.projections.common import claim_event
 
 
-async def apply_product_cost(conn: AsyncConnection, event: ProductCostEvent) -> bool:
+async def apply_product_cost(connection: AsyncConnection, event: ProductCostEvent) -> bool:
     """Returns ``False`` if the event had already been applied.
 
     Correcting the record's cost only counts until the product's first sale, or if it had no cost before: afterwards
     it would change the profit of months already closed.
     """
-    d = event.data
-    async with conn.transaction():
-        if not await claim(conn, event.event_id, event.event_type):
+    data = event.data
+    async with connection.transaction():
+        if not await claim_event(connection, event.event_id, event.event_type):
             return False
-        await conn.execute(
+        await connection.execute(
             """
             INSERT INTO product_costs (product_id, company_id, opening_stock, unit_cost)
             VALUES (%s, %s, %s, %s)
@@ -25,6 +25,6 @@ async def apply_product_cost(conn: AsyncConnection, event: ProductCostEvent) -> 
                 SELECT 1 FROM sale_lines s
                 WHERE s.company_id = product_costs.company_id AND s.product_id = product_costs.product_id)
             """,
-            (d.product_id, d.company_id, d.opening_stock, d.unit_cost),
+            (data.product_id, data.company_id, data.opening_stock, data.unit_cost),
         )
     return True

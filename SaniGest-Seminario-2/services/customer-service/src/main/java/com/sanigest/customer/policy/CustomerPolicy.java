@@ -1,11 +1,11 @@
 package com.sanigest.customer.policy;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.validation.format.DominicanTaxId;
 
 /**
  * Business rules of creation that combine several fields. No Spring or database: it is pure, tested code.
@@ -26,13 +26,13 @@ public final class CustomerPolicy {
 
     public static CreateCustomerCommand apply(CreateCustomerCommand command) {
         if (command.paymentTerm() != PaymentTerm.CASH && command.primaryPhone() == null && command.email() == null) {
-            throw invalid("primaryPhone: contactRequiredForCredit");
+            throw invalidArgument("primaryPhone: contactRequiredForCredit");
         }
         String taxId = DominicanTaxId.normalize(command.taxId());
 
         if (taxId == null) {
             if (command.fiscalReceiptType().requiresTaxId()) {
-                throw invalid("taxId: requiredForSeries(series=" + command.fiscalReceiptType().series() + ")");
+                throw invalidArgument("taxId: requiredForSeries(series=" + command.fiscalReceiptType().series() + ")");
             }
             return command.withTaxId(null);
         }
@@ -41,14 +41,14 @@ public final class CustomerPolicy {
             ? DominicanTaxId.isValidRnc(taxId)
             : DominicanTaxId.isValid(taxId);
         if (!valid) {
-            throw invalid(command.customerType() == CustomerType.LEGAL_ENTITY
+            throw invalidArgument(command.customerType() == CustomerType.LEGAL_ENTITY
                 ? "taxId: invalidRnc"
                 : "taxId: invalidTaxId");
         }
         return command.withTaxId(taxId);
     }
 
-    private static ServiceException invalid(String details) {
+    private static ServiceException invalidArgument(String details) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
     }
 }

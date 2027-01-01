@@ -33,7 +33,11 @@ class TooManyPages(Exception):
 
 def _css_string(text: str) -> Markup:
     """For a string inside ``<style>``: every character that is not a letter, a digit or a space, by its code."""
-    return Markup("".join(c if c.isalnum() or c == " " else f"\\{ord(c):06x}" for c in text))
+    return Markup(
+        "".join(
+            character if character.isalnum() or character == " " else f"\\{ord(character):06x}" for character in text
+        )
+    )
 
 
 _templates = Environment(loader=PackageLoader("app.rendering", ""), autoescape=True, undefined=StrictUndefined,
@@ -44,31 +48,36 @@ _CSS = {name: Markup(resources.files("app.rendering").joinpath(f"{name}.css").re
         for name in ("letter", "ticket")}
 
 
-def _layout(template: str, d: Document, **extra):
-    i = d.issuer
-    issuer_lines = [i.legal_name if i.legal_name != i.name else None, tax_id(i.tax_id) if i.tax_id else None, i.address,
-                    i.phone, i.email]
-    qr = segno.make(d.seal.qr_url, error="m", micro=False).svg_data_uri(border=2) if d.seal else None
+def _layout(template: str, document: Document, **extra):
+    issuer = document.issuer
+    issuer_lines = [
+        issuer.legal_name if issuer.legal_name != issuer.name else None,
+        tax_id(issuer.tax_id) if issuer.tax_id else None,
+        issuer.address,
+        issuer.phone,
+        issuer.email,
+    ]
+    qr = segno.make(document.seal.qr_url, error="m", micro=False).svg_data_uri(border=2) if document.seal else None
     html = _templates.get_template(f"{template}.html").render(
-        d=d, t=TEXTS[d.language], lang=_LOCALES[d.language], css=_CSS[template], qr=qr,
+        document=document, texts=TEXTS[document.language], lang=_LOCALES[document.language], css=_CSS[template], qr=qr,
         issuer_lines=[line for line in issuer_lines if line], **extra)
     fetcher = URLFetcher(allowed_protocols=("data",), allow_redirects=False)
     return HTML(string=html, url_fetcher=fetcher).render(font_config=FontConfiguration())
 
 
-def letter(d: Document, max_pages: int) -> bytes:
-    if sum(len(table.rows) for table in d.tables) > max_pages * _ROWS_PER_PAGE:
+def render_letter(document: Document, max_pages: int) -> bytes:
+    if sum(len(table.rows) for table in document.tables) > max_pages * _ROWS_PER_PAGE:
         raise TooManyPages(max_pages)  # Without spending the time to lay it out
-    pages = _layout("letter", d, wide=any(len(table.columns) >= _LANDSCAPE_FROM for table in d.tables))
+    pages = _layout("letter", document, wide=any(len(table.columns) >= _LANDSCAPE_FROM for table in document.tables))
     return _write(pages, max_pages)
 
 
-def ticket(d: Document, max_pages: int) -> bytes:
+def render_ticket(document: Document, max_pages: int) -> bytes:
     """The paper is as long as what it prints: it is laid out once to measure it and again on its size."""
-    pages = _layout("ticket", d, height=_ROLL_MM)
+    pages = _layout("ticket", document, height=_ROLL_MM)
     if len(pages.pages) == 1:
         body = pages.pages[0]._page_box.children[0].children[0]
-        pages = _layout("ticket", d, height=round(body.margin_height() / _PX_PER_MM + 1, 1))
+        pages = _layout("ticket", document, height=round(body.margin_height() / _PX_PER_MM + 1, 1))
     return _write(pages, max_pages)
 
 

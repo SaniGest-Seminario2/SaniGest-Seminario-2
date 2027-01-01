@@ -5,14 +5,14 @@ name: Images
 on:
   pull_request:
     branches: [main, release-dev]
-    # Keep identical to the filter in .github/scripts/plan-images.sh.
+    # Keep identical to the filter in .github/scripts/plan/images.sh.
     paths:
       - "**/Dockerfile"
       - "**/*.dockerignore"
       - "**/pom.xml"
       - "**/pyproject.toml"
       - .github/images.json
-      - .github/scripts/plan-images.sh
+      - .github/scripts/plan/images.sh
       - .github/workflows/build-images.yml
       - .github/workflows/images.yml
   workflow_dispatch:

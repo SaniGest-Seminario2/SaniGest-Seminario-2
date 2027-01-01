@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;

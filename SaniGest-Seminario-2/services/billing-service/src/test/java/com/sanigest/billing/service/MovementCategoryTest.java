@@ -3,14 +3,14 @@ package com.sanigest.billing.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.sanigest.billing.enums.CashFlowActivity;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementConcept;
-import com.sanigest.billing.enums.MovementOrigin;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.policy.MovementTexts;
-import com.sanigest.validation.Languages;
+import com.sanigest.billing.enums.category.CashFlowActivity;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.category.MovementConcept;
+import com.sanigest.billing.enums.category.MovementOrigin;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.text.MovementTexts;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.Arrays;
 import java.util.List;
@@ -30,17 +30,19 @@ class MovementCategoryTest {
     }
 
     private static List<MovementCategory> of(CashFlowActivity activity) {
-        return Arrays.stream(MovementCategory.values()).filter(c -> c.activity() == activity).toList();
+        return Arrays.stream(MovementCategory.values())
+            .filter(movementCategory -> movementCategory.activity() == activity).toList();
     }
 
     @Test
     void everythingTheCsvWritesHasItsNameInEveryLanguage() {
         var keys = Stream.of(
-            Arrays.stream(MovementCategory.values()).map(v -> "category_" + v),
-            Arrays.stream(MovementConcept.values()).map(v -> "concept_" + v),
-            Arrays.stream(MovementType.values()).map(v -> "type_" + v),
-            Arrays.stream(MovementOrigin.values()).map(v -> "origin_" + v),
-            Arrays.stream(PaymentMethod.values()).map(v -> "method_" + v)).flatMap(s -> s).toList();
+            Arrays.stream(MovementCategory.values()).map(movementCategory -> "category_" + movementCategory),
+            Arrays.stream(MovementConcept.values()).map(movementConcept -> "concept_" + movementConcept),
+            Arrays.stream(MovementType.values()).map(movementType -> "type_" + movementType),
+            Arrays.stream(MovementOrigin.values()).map(movementOrigin -> "origin_" + movementOrigin),
+            Arrays.stream(PaymentMethod.values()).map(paymentMethod -> "method_" + paymentMethod))
+            .flatMap(methods -> methods).toList();
         for (String language : Languages.SUPPORTED) {
             keys.forEach(key -> assertFalse(MovementTexts.text(language, key).isBlank(), key));
         }

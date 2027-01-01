@@ -1,1 +1,1 @@
-com.sanigest.outbox.OutboxAutoConfiguration
+com.sanigest.outbox.config.OutboxAutoConfiguration

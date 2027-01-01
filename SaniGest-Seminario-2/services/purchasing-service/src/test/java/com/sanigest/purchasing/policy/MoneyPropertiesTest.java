@@ -3,24 +3,26 @@ package com.sanigest.purchasing.policy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sanigest.purchasing.dtos.ExpenseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseLineCommand;
-import com.sanigest.purchasing.dtos.PurchaseReceptions;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.ExpenseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
+import com.sanigest.purchasing.dtos.view.PurchaseReceptions;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.entity.PurchaseTaxes;
-import com.sanigest.purchasing.entity.Withholding;
-import com.sanigest.purchasing.enums.ExpenseCategory;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.ReceptionStatus;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
+import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.enums.category.ExpenseCategory;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
 import com.sanigest.purchasing.support.PurchaseCommands;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
+import com.sanigest.purchasing.utils.calculator.PurchaseCosts;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -46,7 +48,7 @@ class MoneyPropertiesTest {
     record Line(BigDecimal quantity, BigDecimal unitCost, BigDecimal discountPercent, BigDecimal itbisRate) {
 
         PurchaseCalculator.Amounts amounts() {
-            return PurchaseCalculator.line(quantity, unitCost, discountPercent, itbisRate);
+            return PurchaseCalculator.calculateLine(quantity, unitCost, discountPercent, itbisRate);
         }
     }
 
@@ -65,12 +67,13 @@ class MoneyPropertiesTest {
         var amounts = lines.stream().map(Line::amounts).toList();
         var sum = PurchaseCalculator.sum(amounts);
 
-        for (var a : amounts) {
-            for (var amount : List.of(a.subtotal(), a.discount(), a.itbis(), a.total())) {
+        for (var lineAmounts : amounts) {
+            for (var amount : List.of(lineAmounts.subtotal(), lineAmounts.discount(), lineAmounts.itbis(),
+                lineAmounts.total())) {
                 assertEquals(2, amount.scale());
                 assertNotNegative(amount);
             }
-            assertAtMost(a.subtotal(), a.discount());
+            assertAtMost(lineAmounts.subtotal(), lineAmounts.discount());
         }
         assertEquals(sum.total(), sum.subtotal().subtract(sum.discount()).add(sum.itbis()));
         assertEquals(sum.total(), amounts.stream().map(PurchaseCalculator.Amounts::total).reduce(ZERO, BigDecimal::add));
@@ -112,7 +115,7 @@ class MoneyPropertiesTest {
                 var left = product.ordered().subtract(before);
                 var quantity = i == deliveries.size() ? left
                     : left.multiply(BigDecimal.valueOf(deliveries.get(i))).movePointLeft(2).setScale(4, RoundingMode.DOWN);
-                var part = PurchaseCosts.received(cost, product.ordered(), before, quantity);
+                var part = PurchaseCosts.receivedCost(cost, product.ordered(), before, quantity);
                 assertNotNegative(part);
                 before = before.add(quantity);
                 received = received.add(part);
@@ -173,7 +176,7 @@ class MoneyPropertiesTest {
         return Combinators.combine(money(), percent, percent).as((invoiced, toCost, proportional) -> {
             var cost = part(invoiced, toCost);
             return new Itbis(invoiced, cost, part(invoiced.subtract(cost), proportional));
-        }).filter(i -> i.invoiced().signum() > 0);
+        }).filter(itbis -> itbis.invoiced().signum() > 0);
     }
 
     @Provide
@@ -205,19 +208,21 @@ class MoneyPropertiesTest {
     /** The first two lines repeat the product. */
     private static Purchase goods(List<Line> lines, BigDecimal tip) {
         var products = Stream.generate(UUID::randomUUID).limit(lines.size()).toList();
-        var commands = IntStream.range(0, lines.size()).mapToObj(i -> new PurchaseLineCommand(products.get(Math.max(0, i - 1)),
-            null, lines.get(i).quantity(), lines.get(i).unitCost(), lines.get(i).discountPercent(),
-            lines.get(i).itbisRate())).toList();
+        var commands = IntStream.range(0, lines.size())
+            .mapToObj(index -> new PurchaseLineCommand(products.get(Math.max(0, index - 1)),
+            null, lines.get(index).quantity(), lines.get(index).unitCost(), lines.get(index).discountPercent(),
+            lines.get(index).itbisRate())).toList();
         var command = new PurchaseCommand(10, PurchaseType.PURCHASE, UUID.randomUUID(), PurchaseCommands.DATE, null,
             ReceiptType.CREDITO_FISCAL, "B0100000001", PaymentCondition.CASH, null, null, PurchaseStatus.REGISTERED, commands,
             ReceptionStatus.PENDING, null, null, null, PurchaseCommands.PAID, null,
             null, null, new PurchaseTaxes(null, null, tip, null, null), null);
         return Purchase.create(command, "CMP-000001", "Papelera", products.stream().distinct()
-            .collect(Collectors.toMap(p -> p, p -> "Producto")), UUID.randomUUID(), UUID.randomUUID());
+            .collect(Collectors.toMap(productId -> productId, productId -> "Producto")), UUID.randomUUID(),
+            UUID.randomUUID());
     }
 
     private static BigDecimal part(BigDecimal amount, int percent) {
-        return PurchaseCalculator.round2(amount.multiply(BigDecimal.valueOf(percent)).movePointLeft(2));
+        return PurchaseCalculator.roundToCents(amount.multiply(BigDecimal.valueOf(percent)).movePointLeft(2));
     }
 
     private static void assertNotNegative(BigDecimal amount) {

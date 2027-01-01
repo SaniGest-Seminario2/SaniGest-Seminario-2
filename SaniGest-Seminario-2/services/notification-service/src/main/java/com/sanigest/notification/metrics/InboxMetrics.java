@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.InboxProcessingResult;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
 
 /**
  * Metrics of the Inbox and of the consumer. Low-cardinality labels: {@code result}, {@code reason} (prefix of the
@@ -35,11 +35,11 @@ public class InboxMetrics {
         this.notificationExpired = Counter.builder("sanigest.notification.expired").description("Notifications recorded already expired").register(registry);
     }
 
-    public void received() { received.increment(); }
+    public void recordReceived() { received.increment(); }
     public void notificationCreated() { notificationCreated.increment(); }
     public void notificationExpired() { notificationExpired.increment(); }
 
-    public void result(InboxProcessingResult result, Duration duration) {
+    public void recordResult(InboxProcessingResult result, Duration duration) {
         switch (result) {
             case PROCESSED -> processed.increment();
             case DUPLICATE -> duplicate.increment();
@@ -49,18 +49,18 @@ public class InboxMetrics {
         Timer.builder("sanigest.inbox.processing.duration").tag("result", result.name()).register(registry).record(duration);
     }
 
-    public void rejected(String errorCode) {
+    public void recordRejected(String errorCode) {
         Counter.builder("sanigest.inbox.events.rejected").description("Messages in quarantine")
-            .tag("reason", reason(errorCode)).register(registry).increment();
+            .tag("reason", reasonTag(errorCode)).register(registry).increment();
     }
 
     /** Transient failure: the offset is not committed and the record will be retried. */
-    public void failure(Throwable error) {
+    public void recordFailure(Throwable error) {
         Counter.builder("sanigest.inbox.processing.failure").description("Retryable processing failures")
             .tag("exception", error.getClass().getSimpleName()).register(registry).increment();
     }
 
-    public static String reason(String code) {
+    public static String reasonTag(String code) {
         int colon = code.indexOf(':');
         return colon < 0 ? code : code.substring(0, colon);
     }

@@ -1,11 +1,11 @@
 package com.sanigest.customer.support;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
 
 /** Valid creation commands for the tests. */
 public final class CustomerCommands {

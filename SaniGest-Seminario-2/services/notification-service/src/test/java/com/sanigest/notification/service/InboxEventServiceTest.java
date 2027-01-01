@@ -5,17 +5,27 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.dtos.ValidatedEvent;
+import com.sanigest.notification.entity.InboxEvent;
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.notification.dtos.ValidatedEvent;
-import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.entity.RejectedKafkaMessage;
-import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.enums.status.InboxStatus;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.exceptions.InboxErrors;
+import com.sanigest.notification.exceptions.UnsupportedEventException;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.handler.IncomingEventHandler;
+import com.sanigest.notification.messaging.validation.EventValidator;
+import com.sanigest.notification.metrics.InboxMetrics;
+import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
+import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 import com.sanigest.notification.support.InvitationEventFixtures;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -36,15 +46,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
-import com.sanigest.notification.entity.InboxEvent;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.enums.InboxStatus;
-import com.sanigest.notification.exceptions.UnsupportedEventException;
-import com.sanigest.notification.repository.InboxEventRepository;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.handlers.IncomingEventHandler;
-import com.sanigest.notification.metrics.InboxMetrics;
-import com.sanigest.notification.validation.EventValidator;
 
 /**
  * Logic of {@link InboxEventService} with mock repositories and a fixed clock. The transactional and concurrency
@@ -75,8 +76,8 @@ class InboxEventServiceTest {
     void setUp() {
         fixture = InvitationEventFixtures.valid(OCCURRED);
         event = validator.validate(fixture.json(), null);
-        when(notifications.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(payloads.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(notifications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(payloads.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(inbox.markProcessed(any(), any())).thenReturn(true);
     }
 
@@ -88,11 +89,11 @@ class InboxEventServiceTest {
                 event.aggregateType(), event.aggregateId(), fingerprint, event.payload()), metadata, NOW);
         if (status == InboxStatus.PROCESSED) {
             try {
-                var f = InboxEvent.class.getDeclaredField("status");
-                f.setAccessible(true);
-                f.set(row, InboxStatus.PROCESSED);
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
+                var field = InboxEvent.class.getDeclaredField("status");
+                field.setAccessible(true);
+                field.set(row, InboxStatus.PROCESSED);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
             }
         }
         return row;
@@ -125,25 +126,25 @@ class InboxEventServiceTest {
 
         var notification = ArgumentCaptor.forClass(Notification.class);
         verify(notifications).saveAndFlush(notification.capture());
-        var n = notification.getValue();
-        assertEquals(fixture.eventId(), n.getSourceEventId());
-        assertNotEquals(fixture.eventId(), n.getId(), "notificationId is not the eventId");
-        assertNotEquals(fixture.invitationId(), n.getId(), "nor the invitationId");
-        assertEquals("company-service", n.getSourceService());
-        assertEquals(42L, n.getCompanyId());
-        assertEquals(fixture.invitationId().toString(), n.getReferenceId());
-        assertEquals(NotificationType.COMPANY_INVITATION, n.getType());
-        assertEquals(NotificationChannel.EMAIL, n.getChannel());
-        assertEquals("ana@example.com", n.getRecipient());
-        assertEquals("company-invitation", n.getTemplateKey());
-        assertEquals(1, n.getTemplateVersion());
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertEquals(0, n.getAttempts());
-        assertEquals(fixture.event().data().expiresAt(), n.getExpiresAt());
+        var savedNotification = notification.getValue();
+        assertEquals(fixture.eventId(), savedNotification.getSourceEventId());
+        assertNotEquals(fixture.eventId(), savedNotification.getId(), "notificationId is not the eventId");
+        assertNotEquals(fixture.invitationId(), savedNotification.getId(), "nor the invitationId");
+        assertEquals("company-service", savedNotification.getSourceService());
+        assertEquals(42L, savedNotification.getCompanyId());
+        assertEquals(fixture.invitationId().toString(), savedNotification.getReferenceId());
+        assertEquals(NotificationType.COMPANY_INVITATION, savedNotification.getType());
+        assertEquals(NotificationChannel.EMAIL, savedNotification.getChannel());
+        assertEquals("ana@example.com", savedNotification.getRecipient());
+        assertEquals("company-invitation", savedNotification.getTemplateKey());
+        assertEquals(1, savedNotification.getTemplateVersion());
+        assertEquals(NotificationStatus.PENDING, savedNotification.getStatus());
+        assertEquals(0, savedNotification.getAttempts());
+        assertEquals(fixture.event().data().expiresAt(), savedNotification.getExpiresAt());
 
         var payload = ArgumentCaptor.forClass(NotificationPayload.class);
         verify(payloads).saveAndFlush(payload.capture());
-        assertEquals(n.getId(), payload.getValue().getNotificationId());
+        assertEquals(savedNotification.getId(), payload.getValue().getNotificationId());
         assertTrue(payload.getValue().hasProtectedData());
         verifyNoInteractions(rejected);
     }
@@ -190,7 +191,7 @@ class InboxEventServiceTest {
 
         var quarantined = ArgumentCaptor.forClass(RejectedKafkaMessage.class);
         verify(rejected).insertIfAbsent(quarantined.capture());
-        assertEquals(InboxEventService.EVENT_ID_CONFLICT, quarantined.getValue().getErrorCode());
+        assertEquals(InboxErrors.EVENT_ID_CONFLICT, quarantined.getValue().getErrorCode());
         assertEquals(fixture.eventId(), quarantined.getValue().getEventId());
         assertEquals(event.fingerprint(), quarantined.getValue().getPayloadFingerprint());
         assertEquals(42L, quarantined.getValue().getKafkaOffset());
@@ -320,7 +321,7 @@ class InboxEventServiceTest {
             // Only JdbcClient on Notification DB (closes and supersession of invitations).
             com.sanigest.notification.repository.InvitationObsolescenceRepository.class);
         for (Class<?> type : List.of(InboxEventService.class, CompanyInvitationEventHandler.class,
-                com.sanigest.notification.handlers.CompanyInvitationClosedEventHandler.class)) {
+                com.sanigest.notification.messaging.handler.CompanyInvitationClosedEventHandler.class)) {
             for (Constructor<?> constructor : type.getConstructors()) {
                 for (Class<?> parameter : constructor.getParameterTypes()) {
                     assertTrue(allowed.contains(parameter), type.getSimpleName() + " depends on " + parameter.getName());
@@ -328,6 +329,7 @@ class InboxEventServiceTest {
             }
         }
         // The handler touches no encryption API: verified in protectedDataKeepsEncryptedTokenExactlyAndNoPlainToken.
-        assertTrue(Arrays.stream(IncomingEventHandler.class.getMethods()).noneMatch(m -> m.getName().contains("send")));
+        assertTrue(Arrays.stream(IncomingEventHandler.class.getMethods())
+            .noneMatch(method -> method.getName().contains("send")));
     }
 }

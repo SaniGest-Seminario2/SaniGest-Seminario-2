@@ -33,7 +33,7 @@ class ServiceTokenValidator:
         self._jwks = jwks_client or jwt.PyJWKClient(
             settings.keycloak_jwk_set_uri, cache_keys=True, lifespan=settings.jwks_cache_seconds, timeout=5)
 
-    def validate(self, token: str) -> str:
+    def validate_token(self, token: str) -> str:
         """The calling service's client id."""
         try:
             key = self._jwks.get_signing_key_from_jwt(token)
@@ -41,8 +41,8 @@ class ServiceTokenValidator:
                 token, key.key, algorithms=["RS256"], audience=self._audience, issuer=self._issuer,
                 options={"require": ["exp", "iss", "aud"]}, leeway=30,
             )
-        except (jwt.PyJWTError, jwt.PyJWKClientError) as e:
-            raise TokenError(type(e).__name__) from None
+        except (jwt.PyJWTError, jwt.PyJWKClientError) as error:
+            raise TokenError(type(error).__name__) from None
         if claims.get("typ") != ACCESS_TOKEN_TYPE:
             raise TokenError("not an access token")
         azp = claims.get("azp")
@@ -56,10 +56,10 @@ class ServiceTokenValidator:
 
     # PyJWT's JWKS client is synchronous (urllib): outside the event loop.
     async def validate_async(self, token: str) -> str:
-        return await asyncio.to_thread(self.validate, token)
+        return await asyncio.to_thread(self.validate_token, token)
 
 
-def bearer(header: str | None) -> str | None:
+def extract_bearer_token(header: str | None) -> str | None:
     """The token of a ``Bearer <token>`` header; ``None`` if it is missing or does not have that shape."""
     if not header or not header.startswith("Bearer "):
         return None

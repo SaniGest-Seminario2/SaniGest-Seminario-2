@@ -1,9 +1,15 @@
 package com.sanigest.notification.service;
 
-import com.sanigest.notification.exceptions.InvalidEventException;
-import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.dtos.ValidatedEvent;
+import com.sanigest.notification.entity.InboxEvent;
 import com.sanigest.notification.entity.RejectedKafkaMessage;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.exceptions.InboxErrors;
+import com.sanigest.notification.exceptions.InvalidEventException;
+import com.sanigest.notification.exceptions.UnsupportedEventException;
+import com.sanigest.notification.messaging.handler.IncomingEventHandler;
+import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 
 import java.time.Clock;
@@ -18,11 +24,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.entity.InboxEvent;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.exceptions.UnsupportedEventException;
-import com.sanigest.notification.repository.InboxEventRepository;
-import com.sanigest.notification.handlers.IncomingEventHandler;
 
 /**
  * Transactional processing of the Inbox. Each call is <b>one</b> PostgreSQL transaction that includes the Inbox
@@ -40,8 +41,6 @@ public class InboxEventService {
 
     private static final Logger LOG = LoggerFactory.getLogger(InboxEventService.class);
 
-    public static final String EVENT_ID_CONFLICT = "EVENT_ID_CONFLICT";
-
     private final InboxEventRepository inbox;
     private final RejectedKafkaMessageRepository rejected;
     private final Map<String, IncomingEventHandler> handlers;
@@ -54,7 +53,7 @@ public class InboxEventService {
         this.clock = clock;
         var byKey = new HashMap<String, IncomingEventHandler>();
         for (IncomingEventHandler handler : handlers) {
-            if (byKey.put(key(handler.eventType(), handler.eventVersion()), handler) != null) {
+            if (byKey.put(handlerKey(handler.eventType(), handler.eventVersion()), handler) != null) {
                 throw new IllegalStateException("Duplicate handler for " + handler.eventType() + " v" + handler.eventVersion());
             }
         }
@@ -62,7 +61,7 @@ public class InboxEventService {
     }
 
     public boolean supports(String eventType, int eventVersion) {
-        return handlers.containsKey(key(eventType, eventVersion));
+        return handlers.containsKey(handlerKey(eventType, eventVersion));
     }
 
     /**
@@ -73,7 +72,7 @@ public class InboxEventService {
     public InboxProcessingResult process(ValidatedEvent event, KafkaRecordMetadata metadata) {
         Objects.requireNonNull(event, "event");
         Objects.requireNonNull(metadata, "metadata");
-        IncomingEventHandler handler = handlers.get(key(event.eventType(), event.eventVersion()));
+        IncomingEventHandler handler = handlers.get(handlerKey(event.eventType(), event.eventVersion()));
         if (handler == null) {
             throw new UnsupportedEventException(event.eventType(), event.eventVersion());
         }
@@ -86,7 +85,7 @@ public class InboxEventService {
             }
             return InboxProcessingResult.PROCESSED;
         }
-        return existing(event.eventId(), event.fingerprint(), metadata, now);
+        return resolveExisting(event.eventId(), event.fingerprint(), metadata, now);
     }
 
     /**
@@ -104,15 +103,16 @@ public class InboxEventService {
             rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, errorCode, event.eventId(), event.fingerprint(), now));
             return InboxProcessingResult.REJECTED;
         }
-        return existing(event.eventId(), event.fingerprint(), metadata, now);
+        return resolveExisting(event.eventId(), event.fingerprint(), metadata, now);
     }
 
-    private InboxProcessingResult existing(java.util.UUID eventId, String fingerprint, KafkaRecordMetadata metadata,
+    private InboxProcessingResult resolveExisting(java.util.UUID eventId, String fingerprint,
+        KafkaRecordMetadata metadata,
                                            Instant now) {
         InboxEvent previous = inbox.findByConsumerNameAndEventId(metadata.consumerName(), eventId)
             .orElseThrow(() -> new IllegalStateException("Inbox conflict without a visible record"));
         if (!previous.getPayloadFingerprint().equals(fingerprint)) {
-            rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, EVENT_ID_CONFLICT, eventId, fingerprint, now));
+            rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, InboxErrors.EVENT_ID_CONFLICT, eventId, fingerprint, now));
             LOG.error("Inbox: eventId {} reused with different content on {}; the original record is kept "
                 + "(status {}) and the message goes to quarantine", eventId, metadata.coordinates(), previous.getStatus());
             return InboxProcessingResult.CONFLICT;
@@ -129,7 +129,7 @@ public class InboxEventService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    private static String key(String eventType, int eventVersion) {
+    private static String handlerKey(String eventType, int eventVersion) {
         return eventType + "#" + eventVersion;
     }
 }

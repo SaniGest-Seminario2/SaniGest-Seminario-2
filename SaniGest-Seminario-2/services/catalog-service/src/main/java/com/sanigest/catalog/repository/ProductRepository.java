@@ -1,7 +1,8 @@
 package com.sanigest.catalog.repository;
 
-import com.sanigest.catalog.dtos.ProductSummary;
+import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.utils.specification.ProductSpecifications;
 
 import jakarta.persistence.LockModeType;
 
@@ -63,10 +64,10 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
 
     /** Indicators in a single query. Without a minimum it compares with 0; what does not track stock does not count. */
     @Query("""
-        SELECT new com.sanigest.catalog.dtos.ProductSummary(
+        SELECT new com.sanigest.catalog.dtos.summary.ProductSummary(
             COUNT(p),
-            COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.ProductType.PRODUCT THEN 1 END),
-            COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.ProductType.SERVICE THEN 1 END),
+            COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.type.ProductType.PRODUCT THEN 1 END),
+            COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.type.ProductType.SERVICE THEN 1 END),
             COUNT(CASE WHEN p.currentStock <= COALESCE(p.minStock, 0) THEN 1 END))
         FROM Product p WHERE p.companyId = :companyId
         """)

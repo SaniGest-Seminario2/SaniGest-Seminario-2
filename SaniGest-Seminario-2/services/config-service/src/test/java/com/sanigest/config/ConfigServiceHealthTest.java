@@ -130,8 +130,8 @@ class ConfigServiceHealthTest {
 
     /** Looks for the repository's config-data/ going up from the working directory (Maven or IDE). */
     static Path repositoryConfigData() {
-        for (Path dir = Path.of("").toAbsolutePath(); dir != null; dir = dir.getParent()) {
-            Path candidate = dir.resolve("config-data");
+        for (Path directory = Path.of("").toAbsolutePath(); directory != null; directory = directory.getParent()) {
+            Path candidate = directory.resolve("config-data");
             if (Files.isRegularFile(candidate.resolve("user-service.yml"))) {
                 return candidate.normalize();
             }

@@ -4,17 +4,18 @@ import static com.sanigest.purchasing.support.PurchaseCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.inventory.event.StockMovementEvent;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -87,8 +88,10 @@ class ReceptionServiceIntegrationTest {
         return create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH, reception));
     }
 
-    private static RegisterReceptionCommand receive(Purchase p, long version, UUID product, String quantity, UUID key) {
-        return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), "Caja golpeada",
+    private static RegisterReceptionCommand receive(Purchase purchase, long version, UUID product, String quantity,
+        UUID key) {
+        return new RegisterReceptionCommand(purchase.getCompanyId(), purchase.getId(), DATE.plusDays(1),
+            "Caja golpeada",
             List.of(new ReceptionLineCommand(product, new BigDecimal(quantity))), version, key, null);
     }
 
@@ -133,17 +136,20 @@ class ReceptionServiceIntegrationTest {
 
         var events = movements();
         assertEquals(3, events.stream().map(StockMovementEvent::eventId).distinct().count());
-        assertTrue(events.stream().allMatch(e -> e.source().documentId().equals(purchase.getId())
-            && e.source().documentNumber().equals(purchase.getNumber())
-            && e.direction() == StockMovementEvent.Direction.IN));
-        assertEquals(0, events.stream().map(e -> e.lines().getFirst().quantity()).reduce(BigDecimal.ZERO,
+        assertTrue(events.stream().allMatch(stockMovementEvent -> stockMovementEvent.source().documentId()
+            .equals(purchase.getId())
+            && stockMovementEvent.source().documentNumber().equals(purchase.getNumber())
+            && stockMovementEvent.direction() == StockMovementEvent.Direction.IN));
+        assertEquals(0, events.stream().map(stockMovementEvent -> stockMovementEvent.lines().getFirst().quantity())
+            .reduce(BigDecimal.ZERO,
             BigDecimal::add).compareTo(new BigDecimal("2")));
         // 200.00 less 10 %, by what arrives each time.
         assertEquals(List.of(new BigDecimal("45.00"), new BigDecimal("90.00"), new BigDecimal("45.00")),
-            events.stream().map(e -> e.lines().getFirst().cost()).toList());
+            events.stream().map(stockMovementEvent -> stockMovementEvent.lines().getFirst().cost()).toList());
         assertEquals(List.of("RCP-000001", "RCP-000002", "RCP-000003"),
             events.stream().map(StockMovementEvent::partNumber).toList());
-        assertTrue(events.stream().allMatch(e -> e.documentDate().equals(DATE.plusDays(1)) && e.partId() != null));
+        assertTrue(events.stream().allMatch(stockMovementEvent -> stockMovementEvent.documentDate()
+            .equals(DATE.plusDays(1)) && stockMovementEvent.partId() != null));
     }
 
     /** A line per lot: among all of them they do not exceed what is pending, and they cost what the product does. */
@@ -160,13 +166,15 @@ class ReceptionServiceIntegrationTest {
 
         var read = service.list(10, purchase.getId());
         assertEquals(List.of("MAY " + may, "JUN null"), read.receptions().getFirst().getLines().stream()
-            .map(l -> l.getLot() + " " + l.getExpiresOn()).toList());
+            .map(purchaseReceptionLine -> purchaseReceptionLine.getLot() + " " + purchaseReceptionLine.getExpiresOn())
+            .toList());
         assertEquals(0, read.products().getFirst().pending().compareTo(new BigDecimal("0.5")));
         var line = movements().getFirst().lines().getFirst();
         assertEquals(0, line.quantity().compareTo(new BigDecimal("1.5")));
         assertEquals(new BigDecimal("135.00"), line.cost());
         assertEquals(List.of("MAY " + may + " 0.5", "JUN null 1"),
-            line.lots().stream().map(l -> l.lot() + " " + l.expiresOn() + " " + l.quantity().stripTrailingZeros().toPlainString()).toList());
+            line.lots().stream().map(lot -> lot.lot() + " " + lot.expiresOn() + " " + lot.quantity()
+                .stripTrailingZeros().toPlainString()).toList());
     }
 
     @Test
@@ -178,11 +186,12 @@ class ReceptionServiceIntegrationTest {
         assertEquals(List.of("S1", "S2"),
             service.list(10, purchase.getId()).receptions().getFirst().getLines().getFirst().getSerials());
         assertEquals(List.of("S1 1", "S2 1"), movements().getFirst().lines().getFirst().lots().stream()
-            .map(l -> l.lot() + " " + l.quantity().stripTrailingZeros().toPlainString()).toList());
+            .map(lot -> lot.lot() + " " + lot.quantity().stripTrailingZeros().toPlainString()).toList());
     }
 
-    private static RegisterReceptionCommand receive(Purchase p, ReceptionLineCommand... lines) {
-        return new RegisterReceptionCommand(p.getCompanyId(), p.getId(), DATE.plusDays(1), null, List.of(lines), p.getVersion(),
+    private static RegisterReceptionCommand receive(Purchase purchase, ReceptionLineCommand... lines) {
+        return new RegisterReceptionCommand(purchase.getCompanyId(), purchase.getId(), DATE.plusDays(1), null,
+            List.of(lines), purchase.getVersion(),
             UUID.randomUUID(), null);
     }
 
@@ -220,7 +229,7 @@ class ReceptionServiceIntegrationTest {
             rejected(receive(purchase, purchase.getVersion() + 1, PRODUCT, "1", UUID.randomUUID())).getCode());
 
         var complete = registered(ReceptionStatus.COMPLETE);
-        assertEquals(ReceptionService.ALREADY_COMPLETE,
+        assertEquals(ReceptionErrors.ALREADY_COMPLETE,
             rejected(receive(complete, complete.getVersion(), PRODUCT, "1", UUID.randomUUID())).getMessage());
         var detail = service.list(10, complete.getId());
         assertTrue(detail.receptions().isEmpty());
@@ -248,8 +257,8 @@ class ReceptionServiceIntegrationTest {
                     service.register(receive(purchase, purchase.getVersion(), PRODUCT, "2", UUID.randomUUID()), ACTOR,
                         "Luis Almacén", DATE.plusDays(1));
                     return true;
-                } catch (ServiceException e) {
-                    assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+                } catch (ServiceException exception) {
+                    assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
                     return false;
                 }
             });

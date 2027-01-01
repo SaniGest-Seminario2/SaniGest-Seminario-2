@@ -1,9 +1,9 @@
 package com.sanigest.grpc.company;
 
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -27,7 +27,7 @@ public record ClosedMonths(LocalDate through) {
         if (response.getClosedThrough().isEmpty()) return NONE;
         try {
             return new ClosedMonths(LocalDate.parse(response.getClosedThrough()));
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             throw CommonErrors.internal();
         }
     }

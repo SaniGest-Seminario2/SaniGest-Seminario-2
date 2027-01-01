@@ -25,7 +25,7 @@ public class ReminderSettingsService {
     }
 
     @Transactional(readOnly = true)
-    public List<Integer> days(long companyId) {
+    public List<Integer> getReminderDays(long companyId) {
         return repository.findById(companyId).map(ReminderSettings::getDays).orElse(List.of());
     }
 
@@ -38,7 +38,7 @@ public class ReminderSettingsService {
     }
 
     @Transactional(readOnly = true)
-    public List<Long> pending(LocalDate today) {
+    public List<Long> findPendingCompanies(LocalDate today) {
         return repository.findPending(today);
     }
 
@@ -47,12 +47,12 @@ public class ReminderSettingsService {
 
     @Transactional(readOnly = true)
     public Optional<Schedule> schedule(long companyId) {
-        return repository.findById(companyId).filter(s -> !s.getDays().isEmpty())
-            .map(s -> new Schedule(s.getDays(), s.getCheckedOn()));
+        return repository.findById(companyId).filter(reminderSettings -> !reminderSettings.getDays().isEmpty())
+            .map(reminderSettings -> new Schedule(reminderSettings.getDays(), reminderSettings.getCheckedOn()));
     }
 
     @Transactional
-    public void checked(long companyId, LocalDate day) {
-        repository.findById(companyId).ifPresent(s -> s.checked(day));
+    public void markChecked(long companyId, LocalDate day) {
+        repository.findById(companyId).ifPresent(reminderSettings -> reminderSettings.markChecked(day));
     }
 }

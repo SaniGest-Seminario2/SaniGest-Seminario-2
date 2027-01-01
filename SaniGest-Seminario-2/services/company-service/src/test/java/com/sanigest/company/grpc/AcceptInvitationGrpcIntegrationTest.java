@@ -10,10 +10,10 @@ import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.metrics.InvitationAcceptanceMetrics;
 import com.sanigest.company.repository.CompanyInvitationRepository;
@@ -22,9 +22,9 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.service.AcceptInvitationService;
 import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.InvitationStatus;
@@ -37,6 +37,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.*;
@@ -71,6 +72,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -103,12 +105,13 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // The acceptance records in the outbox (same transaction) the invitation's closing: company.invitation.closed.
-@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class,
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
+@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditService.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
-    com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class,
     com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,
-    com.sanigest.company.security.InvitationTokenEncryptionService.class,
-    com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class})
+    com.sanigest.company.security.InvitationTokenEncryptionService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
 class AcceptInvitationGrpcIntegrationTest {
@@ -152,7 +155,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var facade = new CompanyInvitationFacade(resolver, mock(CompanyInvitationService.class), acceptService,
             new InvitationAcceptanceMetrics(new SimpleMeterRegistry()));
         var grpc = new CompanyGrpcService(mock(CompanyService.class), validation.getValidator(), resolver, facade,
-            new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+            new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()))).start();
         resources.add(companyServer);
@@ -412,7 +415,7 @@ class AcceptInvitationGrpcIntegrationTest {
         }
 
         assertEquals(1, responses.stream().map(AcceptInvitationResponse::getMembershipId).distinct().count());
-        assertEquals(1, responses.stream().map(r -> r.getAcceptedAt()).distinct().count());
+        assertEquals(1, responses.stream().map(response -> response.getAcceptedAt()).distinct().count());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
             Integer.class, company.getId(), recipient.id));
         assertEquals("ACCEPTED", statusOf(invitation.id));
@@ -571,7 +574,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var result = new CompletableFuture<AcceptInvitationResponse>();
         client.acceptInvitation(request, authorization, new StreamObserver<>() {
             @Override public void onNext(AcceptInvitationResponse value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;

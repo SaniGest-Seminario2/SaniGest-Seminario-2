@@ -32,7 +32,7 @@ def business_today(timezone: str) -> date:
     return datetime.now(ZoneInfo(timezone)).date()
 
 
-def resolve(start: str, end: str, *, timezone: str, default_days: int, max_days: int,
+def resolve_range(start: str, end: str, *, timezone: str, default_days: int, max_days: int,
             today: date | None = None) -> DateRange:
     """Empty = last ``default_days`` days up to today; with only one, the other is completed with ``default_days``."""
     first, last = _parse("from", start), _parse("to", end)

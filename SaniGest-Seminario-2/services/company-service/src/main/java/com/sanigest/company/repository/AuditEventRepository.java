@@ -1,7 +1,7 @@
 package com.sanigest.company.repository;
 
 import com.sanigest.company.entity.AuditEvent;
-import com.sanigest.company.enums.AuditAction;
+import com.sanigest.company.enums.action.AuditAction;
 
 import java.util.List;
 import java.util.UUID;

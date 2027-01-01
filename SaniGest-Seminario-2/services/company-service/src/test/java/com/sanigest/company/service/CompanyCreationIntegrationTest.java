@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.grpc.CompanyGrpcService;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -44,7 +47,6 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.client.CurrentUserResolver;
 
 /**
  * Company creation against a real PostgreSQL. Without @DataJpaTest's test transaction: each operation
@@ -54,7 +56,12 @@ import com.sanigest.company.client.CurrentUserResolver;
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.service.OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
+@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    com.sanigest.company.service.CompanyAuthorizationService.class,
+    com.sanigest.company.service.SubscriptionAccessService.class, com.sanigest.company.service.AuditService.class,
+    com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
 @DirtiesContext
 class CompanyCreationIntegrationTest {
 
@@ -83,8 +90,8 @@ class CompanyCreationIntegrationTest {
         jdbc.execute("DELETE FROM companies");
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(USER, "carlos@example.com", true));
         grpc = new CompanyGrpcService(companyService, validator, resolver,
-            org.mockito.Mockito.mock(com.sanigest.company.service.CompanyInvitationFacade.class),
-            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+            org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyInvitationFacade.class),
+            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
     }
 
     @Test
@@ -191,11 +198,11 @@ class CompanyCreationIntegrationTest {
             grpc.createCompany(request(name),
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { result.set(value); }
-                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onError(Throwable throwable) { error.set(throwable); }
                     @Override public void onCompleted() { }
                 });
         }
-        if (error.get() instanceof StatusRuntimeException e) throw e;
+        if (error.get() instanceof StatusRuntimeException exception) throw exception;
         assertNull(error.get());
         return result.get();
     }
@@ -214,8 +221,8 @@ class CompanyCreationIntegrationTest {
     }
 
     private static boolean causeChainContains(Throwable error, String text) {
-        for (var t = error; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(text)) return true;
+        for (var throwable = error; throwable != null; throwable = throwable.getCause()) {
+            if (throwable.getMessage() != null && throwable.getMessage().contains(text)) return true;
         }
         return false;
     }

@@ -2,9 +2,9 @@ package com.sanigest.notification.entity;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -29,50 +29,54 @@ class NotificationTest {
     }
 
     static Notification.Draft with(java.util.function.UnaryOperator<Object[]> change) {
-        var d = draft("ana@example.com");
-        Object[] f = {d.sourceEventId(), d.sourceService(), d.correlationId(), d.companyId(), d.referenceId(),
-            d.type(), d.channel(), d.recipient(), d.templateKey(), d.templateVersion(), d.expiresAt()};
-        f = change.apply(f);
-        return new Notification.Draft((UUID) f[0], (String) f[1], (String) f[2], (Long) f[3], (String) f[4],
-            (NotificationType) f[5], (NotificationChannel) f[6], (String) f[7], (String) f[8], (Integer) f[9],
-            (Instant) f[10]);
+        var draft = draft("ana@example.com");
+        Object[] fields = {draft.sourceEventId(), draft.sourceService(), draft.correlationId(), draft.companyId(),
+            draft.referenceId(),
+            draft.type(), draft.channel(), draft.recipient(), draft.templateKey(), draft.templateVersion(),
+            draft.expiresAt()};
+        fields = change.apply(fields);
+        return new Notification.Draft((UUID) fields[0], (String) fields[1], (String) fields[2], (Long) fields[3],
+            (String) fields[4],
+            (NotificationType) fields[5], (NotificationChannel) fields[6], (String) fields[7], (String) fields[8],
+            (Integer) fields[9],
+            (Instant) fields[10]);
     }
 
     static Notification.Draft set(int index, Object value) {
-        return with(f -> { f[index] = value; return f; });
+        return with(fields -> { fields[index] = value; return fields; });
     }
 
     // 1-6
     @Test
     void createsValidPendingNotification() {
-        var n = Notification.create(draft("ana@example.com"), NOW);
+        var notification = Notification.create(draft("ana@example.com"), NOW);
 
-        assertNotNull(n.getId());
-        assertNotEquals(EVENT_ID, n.getId(), "the delivery id is not the eventId");
-        assertEquals(EVENT_ID, n.getSourceEventId());
-        assertEquals("company-service", n.getSourceService());
-        assertEquals("corr-123", n.getCorrelationId());
-        assertEquals(42L, n.getCompanyId());
-        assertEquals(INVITATION_ID, n.getReferenceId());
-        assertEquals(NotificationType.COMPANY_INVITATION, n.getType());
-        assertEquals(NotificationChannel.EMAIL, n.getChannel());
-        assertEquals("company-invitation", n.getTemplateKey());
-        assertEquals(1, n.getTemplateVersion());
-        assertEquals(EXPIRES, n.getExpiresAt());
+        assertNotNull(notification.getId());
+        assertNotEquals(EVENT_ID, notification.getId(), "the delivery id is not the eventId");
+        assertEquals(EVENT_ID, notification.getSourceEventId());
+        assertEquals("company-service", notification.getSourceService());
+        assertEquals("corr-123", notification.getCorrelationId());
+        assertEquals(42L, notification.getCompanyId());
+        assertEquals(INVITATION_ID, notification.getReferenceId());
+        assertEquals(NotificationType.COMPANY_INVITATION, notification.getType());
+        assertEquals(NotificationChannel.EMAIL, notification.getChannel());
+        assertEquals("company-invitation", notification.getTemplateKey());
+        assertEquals(1, notification.getTemplateVersion());
+        assertEquals(EXPIRES, notification.getExpiresAt());
 
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertTrue(n.isPending());
-        assertFalse(n.isTerminal());
-        assertEquals(0, n.getAttempts());
-        assertEquals(NOW, n.getCreatedAt());
-        assertEquals(NOW, n.getUpdatedAt());
-        assertEquals(NOW, n.getNextAttemptAt());
-        assertNull(n.getSentAt());
-        assertNull(n.getLastErrorCode());
-        assertNull(n.getLockedBy());
-        assertNull(n.getLockedUntil());
-        assertNull(n.getClaimId());
-        assertNull(n.getVersion(), "JPA assigns the version on persisting");
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        assertTrue(notification.isPending());
+        assertFalse(notification.isTerminal());
+        assertEquals(0, notification.getAttempts());
+        assertEquals(NOW, notification.getCreatedAt());
+        assertEquals(NOW, notification.getUpdatedAt());
+        assertEquals(NOW, notification.getNextAttemptAt());
+        assertNull(notification.getSentAt());
+        assertNull(notification.getLastErrorCode());
+        assertNull(notification.getLockedBy());
+        assertNull(notification.getLockedUntil());
+        assertNull(notification.getClaimId());
+        assertNull(notification.getVersion(), "JPA assigns the version on persisting");
     }
 
     @Test
@@ -83,8 +87,8 @@ class NotificationTest {
 
     @Test
     void truncatesTimestampsToMicroseconds() {
-        var n = Notification.create(draft("ana@example.com"), NOW.plusNanos(999));
-        assertEquals(NOW, n.getCreatedAt());
+        var notification = Notification.create(draft("ana@example.com"), NOW.plusNanos(999));
+        assertEquals(NOW, notification.getCreatedAt());
     }
 
     // 7
@@ -96,10 +100,10 @@ class NotificationTest {
     @ParameterizedTest
     @ValueSource(strings = {"", "   ", "ana", "ana@", "@example.com", "ana@example", "ana perez@example.com", "a@b@c.com"})
     void rejectsInvalidEmailRecipientWithoutEchoingIt(String recipient) {
-        var e = assertThrows(IllegalArgumentException.class, () -> Notification.create(draft(recipient), NOW));
-        assertTrue(e.getMessage().startsWith("recipient"));
+        var exception = assertThrows(IllegalArgumentException.class, () -> Notification.create(draft(recipient), NOW));
+        assertTrue(exception.getMessage().startsWith("recipient"));
         if (!recipient.isBlank()) {
-            assertFalse(e.getMessage().contains(recipient.strip()), "the message must not include the value");
+            assertFalse(exception.getMessage().contains(recipient.strip()), "the message must not include the value");
         }
     }
 
@@ -158,11 +162,11 @@ class NotificationTest {
     // 11-12
     @Test
     void detectsExpirationExactlyAtExpiresAt() {
-        var n = Notification.create(draft("ana@example.com"), NOW);
-        assertFalse(n.isExpired(NOW));
-        assertFalse(n.isExpired(EXPIRES.minusNanos(1000)));
-        assertTrue(n.isExpired(EXPIRES));
-        assertTrue(n.isExpired(EXPIRES.plusSeconds(1)));
+        var notification = Notification.create(draft("ana@example.com"), NOW);
+        assertFalse(notification.isExpired(NOW));
+        assertFalse(notification.isExpired(EXPIRES.minusNanos(1000)));
+        assertTrue(notification.isExpired(EXPIRES));
+        assertTrue(notification.isExpired(EXPIRES.plusSeconds(1)));
     }
 
     // 13
@@ -177,74 +181,82 @@ class NotificationTest {
 
     @Test
     void cancelOnlyFromPending() {
-        var n = Notification.create(draft("ana@example.com"), NOW);
-        n.cancel(NOW.plusSeconds(5));
-        assertEquals(NotificationStatus.CANCELLED, n.getStatus());
-        assertTrue(n.isTerminal());
-        assertEquals(NOW.plusSeconds(5), n.getUpdatedAt());
-        assertThrows(IllegalStateException.class, () -> n.cancel(NOW.plusSeconds(6)));
-        assertThrows(IllegalStateException.class, () -> n.expire(EXPIRES));
+        var notification = Notification.create(draft("ana@example.com"), NOW);
+        notification.cancel(NOW.plusSeconds(5));
+        assertEquals(NotificationStatus.CANCELLED, notification.getStatus());
+        assertTrue(notification.isTerminal());
+        assertEquals(NOW.plusSeconds(5), notification.getUpdatedAt());
+        assertThrows(IllegalStateException.class, () -> notification.cancel(NOW.plusSeconds(6)));
+        assertThrows(IllegalStateException.class, () -> notification.expire(EXPIRES));
     }
 
     @Test
     void expireOnlyWhenPendingAndExpired() {
-        var n = Notification.create(draft("ana@example.com"), NOW);
-        assertThrows(IllegalStateException.class, () -> n.expire(EXPIRES.minusSeconds(1)));
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        n.expire(EXPIRES);
-        assertEquals(NotificationStatus.EXPIRED, n.getStatus());
-        assertThrows(IllegalStateException.class, () -> n.cancel(EXPIRES));
+        var notification = Notification.create(draft("ana@example.com"), NOW);
+        assertThrows(IllegalStateException.class, () -> notification.expire(EXPIRES.minusSeconds(1)));
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        notification.expire(EXPIRES);
+        assertEquals(NotificationStatus.EXPIRED, notification.getStatus());
+        assertThrows(IllegalStateException.class, () -> notification.cancel(EXPIRES));
     }
 
     @Test
     void transitionRejectsTimeBeforeCreation() {
-        var n = Notification.create(draft("ana@example.com"), NOW);
-        assertThrows(IllegalArgumentException.class, () -> n.cancel(NOW.minusSeconds(1)));
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
+        var notification = Notification.create(draft("ana@example.com"), NOW);
+        assertThrows(IllegalArgumentException.class, () -> notification.cancel(NOW.minusSeconds(1)));
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
     }
 
     // 14
     @Test
     void toStringHasNoPersonalOrSensitiveData() {
-        var n = Notification.create(draft("ana.perez@example.com"), NOW);
-        assertFalse(n.toString().contains("ana.perez"));
-        assertFalse(n.toString().contains("corr-123"));
+        var notification = Notification.create(draft("ana.perez@example.com"), NOW);
+        assertFalse(notification.toString().contains("ana.perez"));
+        assertFalse(notification.toString().contains("corr-123"));
         assertFalse(draft("ana.perez@example.com").toString().contains("ana.perez"));
-        assertTrue(n.toString().contains(n.getId().toString()));
+        assertTrue(notification.toString().contains(notification.getId().toString()));
     }
 
     @Test
     void createExpiredKeepsTraceabilityButIsTerminalAndNotPending() {
-        var d = draft("Ana@Example.com");
-        var expired = new Notification.Draft(d.sourceEventId(), d.sourceService(), d.correlationId(), d.companyId(),
-            d.referenceId(), d.type(), d.channel(), d.recipient(), d.templateKey(), d.templateVersion(),
+        var draft = draft("Ana@Example.com");
+        var expired = new Notification.Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(),
+            draft.companyId(),
+            draft.referenceId(), draft.type(), draft.channel(), draft.recipient(), draft.templateKey(),
+            draft.templateVersion(),
             NOW.minusSeconds(5));
-        var n = Notification.createExpired(expired, NOW);
-        assertEquals(NotificationStatus.EXPIRED, n.getStatus());
-        assertEquals(NOW.minusSeconds(5), n.getExpiresAt());
-        assertEquals("ana@example.com", n.getRecipient(), "same normalization rules as create");
-        assertFalse(n.isPending());
-        assertTrue(n.isTerminal());
-        assertTrue(n.isExpired(NOW));
+        var notification = Notification.createExpired(expired, NOW);
+        assertEquals(NotificationStatus.EXPIRED, notification.getStatus());
+        assertEquals(NOW.minusSeconds(5), notification.getExpiresAt());
+        assertEquals("ana@example.com", notification.getRecipient(), "same normalization rules as create");
+        assertFalse(notification.isPending());
+        assertTrue(notification.isTerminal());
+        assertTrue(notification.isExpired(NOW));
     }
 
     @Test
     void createExpiredRequiresAPastOrPresentExpiration() {
-        var d = draft("ana@example.com");
-        assertThrows(IllegalArgumentException.class, () -> Notification.createExpired(d, NOW), "future expiresAt");
-        var noExpiry = new Notification.Draft(d.sourceEventId(), d.sourceService(), d.correlationId(), d.companyId(),
-            d.referenceId(), d.type(), d.channel(), d.recipient(), d.templateKey(), d.templateVersion(), null);
+        var draft = draft("ana@example.com");
+        assertThrows(IllegalArgumentException.class, () -> Notification.createExpired(draft, NOW), "future expiresAt");
+        var noExpiry = new Notification.Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(),
+            draft.companyId(),
+            draft.referenceId(), draft.type(), draft.channel(), draft.recipient(), draft.templateKey(),
+            draft.templateVersion(), null);
         assertThrows(IllegalArgumentException.class, () -> Notification.createExpired(noExpiry, NOW));
-        var exactly = new Notification.Draft(d.sourceEventId(), d.sourceService(), d.correlationId(), d.companyId(),
-            d.referenceId(), d.type(), d.channel(), d.recipient(), d.templateKey(), d.templateVersion(), NOW);
+        var exactly = new Notification.Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(),
+            draft.companyId(),
+            draft.referenceId(), draft.type(), draft.channel(), draft.recipient(), draft.templateKey(),
+            draft.templateVersion(), NOW);
         assertEquals(NotificationStatus.EXPIRED, Notification.createExpired(exactly, NOW).getStatus());
-        var invalidRecipient = new Notification.Draft(d.sourceEventId(), d.sourceService(), d.correlationId(),
-            d.companyId(), d.referenceId(), d.type(), d.channel(), "no-es-correo", d.templateKey(), d.templateVersion(), NOW);
+        var invalidRecipient = new Notification.Draft(draft.sourceEventId(), draft.sourceService(),
+            draft.correlationId(),
+            draft.companyId(), draft.referenceId(), draft.type(), draft.channel(), "no-es-correo", draft.templateKey(),
+            draft.templateVersion(), NOW);
         assertThrows(IllegalArgumentException.class, () -> Notification.createExpired(invalidRecipient, NOW));
     }
 
-    private static void assertMessage(String field, Notification.Draft d) {
-        var e = assertThrows(IllegalArgumentException.class, () -> Notification.create(d, NOW));
-        assertTrue(e.getMessage().startsWith(field), () -> "unexpected message: " + e.getMessage());
+    private static void assertMessage(String field, Notification.Draft draft) {
+        var exception = assertThrows(IllegalArgumentException.class, () -> Notification.create(draft, NOW));
+        assertTrue(exception.getMessage().startsWith(field), () -> "unexpected message: " + exception.getMessage());
     }
 }

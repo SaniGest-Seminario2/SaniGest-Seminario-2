@@ -1,10 +1,11 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.QuoteCommand;
-import com.sanigest.billing.enums.QuoteStatus;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.dtos.command.QuoteCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.enums.status.QuoteStatus;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -138,15 +139,17 @@ public class Quote implements Persistable<UUID> {
         assign(command, today, customer, products);
     }
 
-    private void assign(QuoteCommand c, LocalDate today, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+    private void assign(QuoteCommand command, LocalDate today, InvoiceCustomer customer,
+        Map<UUID, CatalogItem> products) {
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = customer.name();
         customerTaxId = customer.taxId();
         issueDate = today;
-        validUntil = Objects.requireNonNull(c.validUntil(), "validUntil");
-        notes = c.notes();
+        validUntil = Objects.requireNonNull(command.validUntil(), "validUntil");
+        notes = command.notes();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);

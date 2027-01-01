@@ -3,13 +3,13 @@ package com.sanigest.purchasing.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.enums.SupplierCategory;
-import com.sanigest.purchasing.enums.SupplierPaymentTerm;
-import com.sanigest.purchasing.enums.SupplierSort;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.query.SupplierQuery;
+import com.sanigest.purchasing.enums.category.SupplierCategory;
+import com.sanigest.purchasing.enums.sort.SupplierSort;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.enums.type.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.type.SupplyType;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
 import java.util.List;
@@ -80,11 +80,13 @@ class SupplierListIntegrationTest {
 
     @Test
     void paginatesAndSortsByCreationDate() {
-        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Set.of(), (s, owed) -> s.getName());
+        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Set.of(),
+            (supplier, owed) -> supplier.getName());
         assertEquals(4, first.totalElements());
         assertEquals(2, first.totalPages());
         assertEquals(List.of("100% Limpio_SRL", "comercial La Duarte", "Servicios Técnicos del Este"), first.items());
-        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Set.of(), (s, owed) -> s.getName());
+        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Set.of(),
+            (supplier, owed) -> supplier.getName());
         assertEquals(List.of("OfiCentro Dominicana"), second.items());
     }
 
@@ -103,6 +105,6 @@ class SupplierListIntegrationTest {
     }
 
     private List<String> names(SupplierQuery query) {
-        return service.list(query, Set.of(), (s, owed) -> s.getName()).items();
+        return service.list(query, Set.of(), (supplier, owed) -> supplier.getName()).items();
     }
 }

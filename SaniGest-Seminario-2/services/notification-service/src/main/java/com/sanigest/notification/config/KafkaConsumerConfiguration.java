@@ -1,17 +1,18 @@
 package com.sanigest.notification.config;
 
-import com.sanigest.messaging.kafka.KafkaMessagingService;
-import com.sanigest.messaging.kafka.contract.MessagingService;
 import com.sanigest.contract.billing.event.CollectionReminderEvent;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent;
-import com.sanigest.notification.validation.CollectionReminderEventValidator;
-import com.sanigest.notification.validation.EventValidator;
-import com.sanigest.notification.validation.InvoiceIssuedEventValidator;
-import com.sanigest.notification.validation.SubscriptionNoticeEventValidator;
-import com.sanigest.notification.service.InboxEventService;
+import com.sanigest.messaging.kafka.KafkaMessagingService;
+import com.sanigest.messaging.kafka.contract.MessagingService;
+import com.sanigest.notification.config.properties.NotificationKafkaProperties;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.CollectionReminderEventValidator;
+import com.sanigest.notification.messaging.validation.EventValidator;
+import com.sanigest.notification.messaging.validation.InvoiceIssuedEventValidator;
+import com.sanigest.notification.messaging.validation.SubscriptionNoticeEventValidator;
 import com.sanigest.notification.metrics.InboxMetrics;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.service.InboxEventService;
 import com.sanigest.notification.service.RejectedMessageService;
 
 import java.time.Clock;

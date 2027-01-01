@@ -7,22 +7,25 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.Reconciliation;
-import com.sanigest.billing.dtos.ReconciliationPeriod;
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
-import com.sanigest.billing.dtos.StatementRow;
-import com.sanigest.billing.dtos.VoidMovementCommand;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.command.StatementRow;
+import com.sanigest.billing.dtos.command.VoidMovementCommand;
+import com.sanigest.billing.dtos.result.ImportResult;
+import com.sanigest.billing.dtos.view.Reconciliation;
+import com.sanigest.billing.dtos.view.ReconciliationPeriod;
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.enums.MoneyAccountType;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MoneyAccountType;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
+import com.sanigest.billing.exceptions.MovementErrors;
+import com.sanigest.billing.exceptions.ReconciliationErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -110,7 +113,8 @@ class ReconciliationServiceIntegrationTest {
     }
 
     private UUID lineId(String description) {
-        return get(null).lines().items().stream().filter(l -> l.line().getDescription().equals(description)).findFirst()
+        return get(null).lines().items().stream().filter(line -> line.line().getDescription().equals(description))
+            .findFirst()
             .orElseThrow().line().getId();
     }
 
@@ -123,9 +127,9 @@ class ReconciliationServiceIntegrationTest {
     }
 
     private static void fails(ErrorCode code, String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(code, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(code, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     @Test
@@ -148,7 +152,8 @@ class ReconciliationServiceIntegrationTest {
         try (var pool = Executors.newFixedThreadPool(4)) {
             Callable<ImportResult> task = () -> load(row("2027-01-10", "Depósito", "100.00", 1));
             int added = 0;
-            for (var result : pool.invokeAll(IntStream.range(0, 4).mapToObj(i -> task).toList())) added += result.get().newCount();
+            for (var result : pool.invokeAll(IntStream.range(0, 4).mapToObj(index -> task)
+                .toList())) added += result.get().newCount();
             assertEquals(1, added);
         }
     }
@@ -162,7 +167,8 @@ class ReconciliationServiceIntegrationTest {
         var before = get(null);
         assertEquals(new Reconciliation.Summary(2, 2, 1, 2, new BigDecimal("75.00"), new BigDecimal("93.00")), before.summary());
         assertEquals(new BigDecimal("-18.00"), before.summary().difference());
-        assertEquals(List.of("Cargo", "Depósito"), before.lines().items().stream().map(l -> l.line().getDescription()).toList());
+        assertEquals(List.of("Cargo", "Depósito"),
+            before.lines().items().stream().map(statementLine -> statementLine.line().getDescription()).toList());
         assertNull(before.lines().items().getFirst().suggestion());
         assertEquals(income.getId(), before.lines().items().getLast().suggestion().getId());
 
@@ -172,7 +178,8 @@ class ReconciliationServiceIntegrationTest {
         assertEquals("Ana", line.line().getReconciledByName());
         assertEquals(List.of(income.getId()), line.movements().stream().map(Movement::getId).toList());
         assertNull(line.suggestion());
-        assertEquals(List.of("Cargo"), get(false).lines().items().stream().map(l -> l.line().getDescription()).toList());
+        assertEquals(List.of("Cargo"),
+            get(false).lines().items().stream().map(statementLine -> statementLine.line().getDescription()).toList());
         assertEquals(1, get(null).summary().pendingMovements());
 
         assertFalse(service.undo(10, bank, line.line().getId()).isReconciled());
@@ -186,10 +193,10 @@ class ReconciliationServiceIntegrationTest {
         var fee = register(MovementType.EXPENSE, "20.00", "2027-01-09");
         load(row("2027-01-10", "Liquidación", "980.00", 1), row("2027-01-10", "Otra", "1000.00", 1));
 
-        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationService.DIFFERENT_TOTAL, () -> reconcile("Liquidación", sale));
+        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.DIFFERENT_TOTAL, () -> reconcile("Liquidación", sale));
         assertEquals(2, reconcile("Liquidación", sale, fee).movements().size());
-        fails(ErrorCode.ALREADY_EXISTS, ReconciliationService.ALREADY_RECONCILED, () -> reconcile("Liquidación", sale, fee));
-        fails(ErrorCode.ALREADY_EXISTS, ReconciliationService.ALREADY_RECONCILED, () -> reconcile("Otra", sale));
+        fails(ErrorCode.ALREADY_EXISTS, ReconciliationErrors.ALREADY_RECONCILED, () -> reconcile("Liquidación", sale, fee));
+        fails(ErrorCode.ALREADY_EXISTS, ReconciliationErrors.ALREADY_RECONCILED, () -> reconcile("Otra", sale));
         assertEquals(2, get(true).lines().items().getFirst().movements().size());
     }
 
@@ -210,13 +217,13 @@ class ReconciliationServiceIntegrationTest {
         load(row("2027-01-10", "Depósito", "100.00", 1));
         var line = reconcile("Depósito", income).line().getId();
         Executable voiding = () -> movements.voidMovement(new VoidMovementCommand(10, income.getId(), "Duplicado"), ACTOR, "Ana");
-        fails(ErrorCode.INVALID_ARGUMENT, MovementService.RECONCILED, voiding);
+        fails(ErrorCode.INVALID_ARGUMENT, MovementErrors.RECONCILED, voiding);
         service.undo(10, bank, line);
         assertTrue(movements.voidMovement(new VoidMovementCommand(10, income.getId(), "Duplicado"), ACTOR, "Ana").isVoided());
         // Voided: neither proposed nor accepted.
         assertEquals(0, get(null).summary().suggestedLines());
         assertEquals(0, service.pendingMovements(january(bank), "", 0, 20).totalElements());
-        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationService.UNKNOWN_MOVEMENT, () -> reconcile("Depósito", income));
+        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.UNKNOWN_MOVEMENT, () -> reconcile("Depósito", income));
     }
 
     @Test
@@ -241,14 +248,15 @@ class ReconciliationServiceIntegrationTest {
 
     @Test
     void rejectsCashAccountsAndWhatBelongsToOthers() {
-        var cash = accounts.list(10).stream().filter(a -> a.getType() == MoneyAccountType.CASH).findFirst()
+        var cash = accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getType() == MoneyAccountType.CASH)
+            .findFirst()
             .orElseGet(() -> accounts.create(new SaveMoneyAccountCommand(10, null, "Caja", MoneyAccountType.CASH, true)));
-        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationService.CASH_ACCOUNT, () -> service.get(january(cash.getId()), null, 0, 20));
+        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.CASH_ACCOUNT, () -> service.get(january(cash.getId()), null, 0, 20));
         load(row("2027-01-10", "Depósito", "100.00", 1));
         var line = lineId("Depósito");
-        fails(ErrorCode.NOT_FOUND, MoneyAccountService.NOT_FOUND, () -> service.undo(11, bank, line));
-        fails(ErrorCode.NOT_FOUND, ReconciliationService.LINE_NOT_FOUND, () -> service.undo(10, otherBank, line));
-        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationService.UNKNOWN_MOVEMENT,
+        fails(ErrorCode.NOT_FOUND, MoneyAccountErrors.NOT_FOUND, () -> service.undo(11, bank, line));
+        fails(ErrorCode.NOT_FOUND, ReconciliationErrors.LINE_NOT_FOUND, () -> service.undo(10, otherBank, line));
+        fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.UNKNOWN_MOVEMENT,
             () -> service.reconcile(10, bank, line, Set.of(UUID.randomUUID()), "Ana"));
     }
 }

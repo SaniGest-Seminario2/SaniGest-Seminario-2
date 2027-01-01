@@ -1,7 +1,7 @@
 package com.sanigest.company.security;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -67,7 +67,7 @@ public class InvitationTokenGenerator {
         if (!isWellFormedToken(rawToken)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "invalidInvitationToken");
         }
-        return HEX.formatHex(digest(rawToken));
+        return HEX.formatHex(sha256(rawToken));
     }
 
     /**
@@ -83,7 +83,7 @@ public class InvitationTokenGenerator {
         if (!isWellFormedToken(rawToken)) {
             return false;
         }
-        return MessageDigest.isEqual(digest(rawToken), HEX.parseHex(expectedHash));
+        return MessageDigest.isEqual(sha256(rawToken), HEX.parseHex(expectedHash));
     }
 
     /** {@code true} if the value is a 64-character lowercase hexadecimal SHA-256. */
@@ -99,12 +99,12 @@ public class InvitationTokenGenerator {
         return rawToken != null && TOKEN_FORMAT.matcher(rawToken).matches();
     }
 
-    private static byte[] digest(String rawToken) {
+    private static byte[] sha256(String rawToken) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(rawToken.getBytes(StandardCharsets.US_ASCII));
-        } catch (NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException exception) {
             // Every JRE must provide SHA-256.
-            throw new IllegalStateException("SHA-256 no disponible", e);
+            throw new IllegalStateException("SHA-256 no disponible", exception);
         }
     }
 }

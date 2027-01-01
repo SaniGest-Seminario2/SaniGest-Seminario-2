@@ -1,11 +1,11 @@
 package com.sanigest.customer.entity;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

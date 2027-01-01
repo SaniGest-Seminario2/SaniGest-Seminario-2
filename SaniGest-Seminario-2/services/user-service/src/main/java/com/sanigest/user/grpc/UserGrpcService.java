@@ -9,16 +9,15 @@ import com.sanigest.contract.user.v1.GetUserProfilesResponse;
 import com.sanigest.contract.user.v1.UpdateCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
-
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.mappers.UserGrpcMapper;
-import com.sanigest.user.services.PasswordService;
-import com.sanigest.user.services.UserProfileService;
-import com.sanigest.user.services.UserService;
+import com.sanigest.user.service.PasswordService;
+import com.sanigest.user.service.UserProfileService;
+import com.sanigest.user.service.UserService;
 
 import io.grpc.stub.StreamObserver;
 
@@ -96,7 +95,7 @@ public class UserGrpcService
                 // UUID.fromString accepts abbreviated forms; the canonical form is required.
                 if (!id.toString().equalsIgnoreCase(value)) throw new IllegalArgumentException();
                 ids.add(id);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException exception) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "userIds: mustContainUuids");
             }
         }

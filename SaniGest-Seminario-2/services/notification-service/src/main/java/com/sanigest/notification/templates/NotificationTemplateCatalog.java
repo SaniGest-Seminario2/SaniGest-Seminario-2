@@ -1,8 +1,14 @@
 package com.sanigest.notification.templates;
 
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.messaging.handler.CollectionReminderEventHandler;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.handler.InvoiceIssuedEventHandler;
+import com.sanigest.notification.messaging.handler.SubscriptionNoticeEventHandler;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -12,12 +18,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.handlers.CollectionReminderEventHandler;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
-import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
-import com.sanigest.validation.Languages;
 
 /**
  * Closed catalog of templates: which template corresponds to each {@link NotificationType}, with which versions,
@@ -138,7 +138,7 @@ public class NotificationTemplateCatalog {
         this.definitions = Map.copyOf(copy);
     }
 
-    public Optional<Definition> definition(NotificationType type) {
+    public Optional<Definition> findDefinition(NotificationType type) {
         return type == null ? Optional.empty() : Optional.ofNullable(definitions.get(type));
     }
 
@@ -176,7 +176,7 @@ public class NotificationTemplateCatalog {
     public ResolvedTemplate resolve(TemplateIdentifier identifier) {
         Objects.requireNonNull(identifier, "identifier");
         Definition definition = definitions.values().stream()
-            .filter(d -> d.key().equals(identifier.key()))
+            .filter(candidate -> candidate.key().equals(identifier.key()))
             .findFirst()
             .orElseThrow(() -> new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER));
         if (!definition.versions().contains(identifier.version())) {
@@ -202,11 +202,13 @@ public class NotificationTemplateCatalog {
      * @throws IllegalStateException with the name of the missing resource (never notification data)
      */
     public void verifyResources(ClassLoader classLoader) {
-        for (Definition d : definitions.values()) {
-            for (int version : d.versions()) {
-                for (String language : d.languages()) {
-                    ResolvedTemplate t = resolve(new TemplateIdentifier(d.key(), version, Locale.forLanguageTag(language)));
-                    for (String resource : new String[] {t.htmlResource(), t.textResource()}) {
+        for (Definition definition : definitions.values()) {
+            for (int version : definition.versions()) {
+                for (String language : definition.languages()) {
+                    ResolvedTemplate resolvedTemplate =
+                        resolve(new TemplateIdentifier(definition.key(), version, Locale.forLanguageTag(language)));
+                    for (String resource : new String[] {resolvedTemplate.htmlResource(),
+                        resolvedTemplate.textResource()}) {
                         if (classLoader.getResource(ROOT + resource) == null) {
                             throw new IllegalStateException("Missing template " + ROOT + resource);
                         }

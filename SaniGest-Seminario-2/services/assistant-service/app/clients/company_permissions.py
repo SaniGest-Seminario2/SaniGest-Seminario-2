@@ -15,12 +15,14 @@ class CompanyPermissionClient:
     def __init__(self, backends: Backends):
         self._backends = backends
 
-    async def access(self, caller: Caller, permissions: Iterable[str]) -> Access:
+    async def resolve_access(self, caller: Caller, permissions: Iterable[str]) -> Access:
         """Raises ``BackendDenied`` if they are not an active member (no ``COMPANY_READ``, which every role has)."""
         wanted = sorted({"COMPANY_READ", *permissions})
         response = await self._backends.call(
             "check_permissions", pb.CheckPermissionsRequest(permissions=wanted), caller)
-        granted = frozenset(d.permission for d in response.decisions if d.allowed and d.permission in wanted)
+        granted = frozenset(
+            decision.permission for decision in response.decisions if decision.allowed and decision.permission in wanted
+        )
         if "COMPANY_READ" not in granted:
             raise BackendDenied
         return Access(pb.CompanyRole.Name(response.role).removeprefix("COMPANY_ROLE_"), granted)

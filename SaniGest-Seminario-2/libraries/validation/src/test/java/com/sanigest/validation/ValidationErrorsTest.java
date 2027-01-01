@@ -7,6 +7,9 @@ import jakarta.validation.constraints.Pattern;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sanigest.validation.constraint.ValidCurrency;
+import com.sanigest.validation.constraint.ValidEmail;
+
 class ValidationErrorsTest {
     enum Tipo { UNO, DOS }
     record Request(@NotBlank(message = "required") @Pattern(regexp = "[0-9]+", message = "Formato incorrecto") String codigo,

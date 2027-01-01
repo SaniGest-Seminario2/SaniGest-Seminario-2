@@ -36,8 +36,8 @@ jobs:
 
       - name: actionlint
         run: |
-          source .github/scripts/log.sh
-          bash .github/scripts/pull-images.sh rhysd/actionlint:1.7.12
+          source .github/scripts/lib/log.sh
+          bash .github/scripts/setup/pull-images.sh rhysd/actionlint:1.7.12
           docker run --rm -v "$PWD:/repo:ro" -w /repo rhysd/actionlint:1.7.12 -color
           log_ok "Workflows are valid"
 
@@ -54,8 +54,8 @@ jobs:
       # SC2337 (grep -q with pipefail): the kcadm outputs that are filtered are a single line; there is no real race.
       - name: ShellCheck
         run: |
-          source .github/scripts/log.sh
-          bash .github/scripts/pull-images.sh koalaman/shellcheck:v0.12.0
+          source .github/scripts/lib/log.sh
+          bash .github/scripts/setup/pull-images.sh koalaman/shellcheck:v0.12.0
           git ls-files -z '*.sh' | xargs -0 docker run --rm -v "$PWD:/mnt:ro" koalaman/shellcheck:v0.12.0 \
             --color=always --severity=warning --exclude=SC2337
           log_ok "Scripts are valid"
@@ -71,12 +71,12 @@ jobs:
           persist-credentials: false
 
       - name: Validate Docker Compose
-        run: bash .github/scripts/check-compose.sh
+        run: bash .github/scripts/checks/compose.sh
 
       - name: Validate the Caddyfile
         run: |
-          source .github/scripts/log.sh
-          bash .github/scripts/pull-images.sh caddy:2-alpine
+          source .github/scripts/lib/log.sh
+          bash .github/scripts/setup/pull-images.sh caddy:2-alpine
           docker run --rm -e SANIGEST_DOMAIN=example.test \
             -v "$PWD/SaniGest-Seminario-2/infrastructure/edge/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile

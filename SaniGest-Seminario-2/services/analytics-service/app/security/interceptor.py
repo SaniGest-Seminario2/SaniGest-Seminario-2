@@ -8,7 +8,7 @@ import logging
 
 import grpc
 
-from app.security.tokens import CallerNotAllowed, TokenError, TokenValidator, bearer
+from app.security.tokens import CallerNotAllowed, TokenError, TokenValidator, extract_bearer_token
 
 log = logging.getLogger(__name__)
 
@@ -32,19 +32,19 @@ class AuthenticationInterceptor(grpc.aio.ServerInterceptor):
         method = details.method
         if method in self._open:
             return await continuation(details)
-        metadata = {k: v for k, v in (details.invocation_metadata or ())}
+        metadata = {key: value for key, value in (details.invocation_metadata or ())}
 
-        service_token = bearer(metadata.get(SERVICE_AUTHORIZATION))
+        service_token = extract_bearer_token(metadata.get(SERVICE_AUTHORIZATION))
         if service_token is None:
             return self._reject(grpc.StatusCode.UNAUTHENTICATED, "missing-service", method)
         try:
             await self._validator.validate_service_async(service_token)
         except TokenError:
             return self._reject(grpc.StatusCode.UNAUTHENTICATED, "invalid-service", method)
-        except CallerNotAllowed as e:
-            return self._reject(grpc.StatusCode.PERMISSION_DENIED, str(e), method)
+        except CallerNotAllowed as error:
+            return self._reject(grpc.StatusCode.PERMISSION_DENIED, str(error), method)
 
-        user_token = bearer(metadata.get(AUTHORIZATION))
+        user_token = extract_bearer_token(metadata.get(AUTHORIZATION))
         if user_token is None:
             return self._reject(grpc.StatusCode.UNAUTHENTICATED, "missing-user", method)
         try:

@@ -1,8 +1,8 @@
 import { faChevronDown } from '@fortawesome/free-solid-svg-icons'
 import { useId, useState, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
-import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
-import { Icon } from '@/shared/ui'
+import { useDashboardAccess } from '@/hooks/access/dashboardAccess'
+import { Icon } from '@/components/ui'
 import { GROUP_ICONS, type AppModule } from './modules'
 import { useCanSee } from './useCanSee'
 import styles from './AppLayout.module.css'
@@ -27,7 +27,7 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
       </Link>
       <nav aria-label={t('modules')} className={styles.nav}>
         <VisibleModules modules={modules}>
-          {(visible) => <Menu visible={visible} onNavigate={onNavigate} />}
+          {(visible) => <SidebarMenu visible={visible} onNavigate={onNavigate} />}
         </VisibleModules>
       </nav>
       {/* Brand of the system's provider (not the active company): fixed text, as in the mockup. */}
@@ -39,11 +39,11 @@ export function Sidebar({ id, modules, open, onNavigate, home: fixedHome }: Side
   )
 }
 
-type Group = { title: string | undefined; items: AppModule[] }
+type MenuGroup = { title: string | undefined; items: AppModule[] }
 
 /** Joins the consecutive modules of the same group; a group without visible modules does not appear. */
-function groupsOf(visible: readonly AppModule[]): Group[] {
-  const groups: Group[] = []
+function groupsOf(visible: readonly AppModule[]): MenuGroup[] {
+  const groups: MenuGroup[] = []
   for (const module of visible) {
     const last = groups.at(-1)
     if (last && last.title === module.group) last.items.push(module)
@@ -53,7 +53,7 @@ function groupsOf(visible: readonly AppModule[]): Group[] {
 }
 
 /** One section open at a time: that of the current screen, until another one is opened. Going to another screen starts over. */
-function Menu({ visible, onNavigate }: { visible: readonly AppModule[]; onNavigate: () => void }) {
+function SidebarMenu({ visible, onNavigate }: { visible: readonly AppModule[]; onNavigate: () => void }) {
   const { pathname } = useLocation()
   const [choice, setChoice] = useState<{ pathname: string; title: string | null } | null>(null)
   const active = activeModule(visible, pathname)
@@ -93,15 +93,15 @@ function ModuleGroup({ title, open, current, onToggle, children }: ModuleGroupPr
   )
 }
 
-function matches(to: string, pathname: string): boolean {
+function matchesRoute(to: string, pathname: string): boolean {
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
 /** Active by prefix; if several match (`/customers` and `/customers/new`), the most specific one wins. */
 function activeModule(visible: readonly AppModule[], pathname: string): AppModule | undefined {
   return visible
-    .filter((m) => matches(m.to, pathname))
-    .reduce<AppModule | undefined>((best, m) => (best && best.to.length >= m.to.length ? best : m), undefined)
+    .filter((appModule) => matchesRoute(appModule.to, pathname))
+    .reduce<AppModule | undefined>((best, appModule) => (best && best.to.length >= appModule.to.length ? best : appModule), undefined)
 }
 
 type VisibleModulesProps = {
@@ -115,16 +115,16 @@ type VisibleModulesProps = {
  * Resolves which modules are seen: one component per module (each with its hooks), chained, and hands over
  * the final list. That way the highlighting can compare among visible modules without effects or state.
  */
-function VisibleModules({ modules, children, index = 0, acc = [] }: VisibleModulesProps) {
-  if (index >= modules.length) return <>{children(acc)}</>
-  return <ModuleVisibility key={modules[index].to} modules={modules} index={index} acc={acc}>{children}</ModuleVisibility>
+function VisibleModules({ modules, children, index = 0, acc: appModules = [] }: VisibleModulesProps) {
+  if (index >= modules.length) return <>{children(appModules)}</>
+  return <ModuleVisibility key={modules[index].to} modules={modules} index={index} acc={appModules}>{children}</ModuleVisibility>
 }
 
-function ModuleVisibility({ modules, index, acc, children }: Required<VisibleModulesProps>) {
+function ModuleVisibility({ modules, index, acc: appModules, children }: Required<VisibleModulesProps>) {
   const module = modules[index]
   const visible = useCanSee(module)
   return (
-    <VisibleModules modules={modules} index={index + 1} acc={visible ? [...acc, module] : acc}>{children}</VisibleModules>
+    <VisibleModules modules={modules} index={index + 1} acc={visible ? [...appModules, module] : appModules}>{children}</VisibleModules>
   )
 }
 

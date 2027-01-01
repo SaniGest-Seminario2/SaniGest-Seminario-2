@@ -92,8 +92,9 @@ class InvitationTokenCipherTest {
         var otherAlgorithm = new EncryptedInvitationToken("AES-128-CBC", encrypted.keyId(), encrypted.nonce(), encrypted.ciphertext());
 
         for (var token : new EncryptedInvitationToken[] {tamperedCiphertext, tamperedNonce, truncated, notBase64, otherAlgorithm}) {
-            var e = assertThrows(InvitationTokenCryptoException.class, () -> InvitationTokenCipher.decrypt(TEST_KEY, token, CONTEXT));
-            assertFalse(e.getMessage().contains(TOKEN));
+            var exception = assertThrows(InvitationTokenCryptoException.class,
+                () -> InvitationTokenCipher.decrypt(TEST_KEY, token, CONTEXT));
+            assertFalse(exception.getMessage().contains(TOKEN));
         }
     }
 
@@ -106,16 +107,42 @@ class InvitationTokenCipherTest {
     @Test
     void rejectsAnyChangeInAuthenticatedMetadata() {
         var encrypted = InvitationTokenCipher.encrypt("test-key", TEST_KEY, TOKEN, CONTEXT, random);
-        var c = CONTEXT;
+        var invitationEncryptionContext = CONTEXT;
         var altered = new InvitationEncryptionContext[] {
-            new InvitationEncryptionContext(UUID.randomUUID(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), c.eventVersion(), c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), UUID.randomUUID(), c.companyId(), c.recipientEmail(), c.eventType(), c.eventVersion(), c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), 11L, c.recipientEmail(), c.eventType(), c.eventVersion(), c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), "otro@example.com", c.eventType(), c.eventVersion(), c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), "company.invitation.revoked", c.eventVersion(), c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), 2, c.role(), c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), c.eventVersion(), "ADMIN", c.expiresAt()),
-            new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), c.eventVersion(), c.role(), c.expiresAt().plusSeconds(1)),
+            new InvitationEncryptionContext(UUID.randomUUID(), invitationEncryptionContext.invitationId(),
+                invitationEncryptionContext.companyId(), invitationEncryptionContext.recipientEmail(),
+                invitationEncryptionContext.eventType(), invitationEncryptionContext.eventVersion(),
+                invitationEncryptionContext.role(), invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(), UUID.randomUUID(),
+                invitationEncryptionContext.companyId(), invitationEncryptionContext.recipientEmail(),
+                invitationEncryptionContext.eventType(), invitationEncryptionContext.eventVersion(),
+                invitationEncryptionContext.role(), invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), 11L, invitationEncryptionContext.recipientEmail(),
+                invitationEncryptionContext.eventType(), invitationEncryptionContext.eventVersion(),
+                invitationEncryptionContext.role(), invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), invitationEncryptionContext.companyId(), "otro@example.com",
+                invitationEncryptionContext.eventType(), invitationEncryptionContext.eventVersion(),
+                invitationEncryptionContext.role(), invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), invitationEncryptionContext.companyId(),
+                invitationEncryptionContext.recipientEmail(), "company.invitation.revoked",
+                invitationEncryptionContext.eventVersion(), invitationEncryptionContext.role(),
+                invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), invitationEncryptionContext.companyId(),
+                invitationEncryptionContext.recipientEmail(), invitationEncryptionContext.eventType(), 2,
+                invitationEncryptionContext.role(), invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), invitationEncryptionContext.companyId(),
+                invitationEncryptionContext.recipientEmail(), invitationEncryptionContext.eventType(),
+                invitationEncryptionContext.eventVersion(), "ADMIN", invitationEncryptionContext.expiresAt()),
+            new InvitationEncryptionContext(invitationEncryptionContext.eventId(),
+                invitationEncryptionContext.invitationId(), invitationEncryptionContext.companyId(),
+                invitationEncryptionContext.recipientEmail(), invitationEncryptionContext.eventType(),
+                invitationEncryptionContext.eventVersion(), invitationEncryptionContext.role(),
+                invitationEncryptionContext.expiresAt().plusSeconds(1)),
         };
         for (var context : altered) {
             assertThrows(InvitationTokenCryptoException.class, () -> InvitationTokenCipher.decrypt(TEST_KEY, encrypted, context), context::toString);
@@ -137,9 +164,12 @@ class InvitationTokenCipherTest {
         assertArrayEquals(expected.toByteArray(), CONTEXT.toAad());
 
         // Without a length prefix, ("ab","c") and ("a","bc") would be equal; with it they are not.
-        var a = new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "ab", "c", 1, "R", c().expiresAt());
-        var b = new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "a", "bc", 1, "R", c().expiresAt());
-        assertFalse(java.util.Arrays.equals(a.toAad(), b.toAad()));
+        var firstInvitationEncryptionContext =
+            new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "ab", "c", 1, "R", c().expiresAt());
+        var secondInvitationEncryptionContext =
+            new InvitationEncryptionContext(c().eventId(), c().invitationId(), 1L, "a", "bc", 1, "R", c().expiresAt());
+        assertFalse(java.util.Arrays.equals(firstInvitationEncryptionContext.toAad(),
+            secondInvitationEncryptionContext.toAad()));
     }
 
     @Test

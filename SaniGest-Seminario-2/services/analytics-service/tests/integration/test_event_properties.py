@@ -29,8 +29,10 @@ def events(draw) -> tuple[dict, list[dict], list[int]]:
     sold = draw(st.lists(st.tuples(st.integers(1, 5), cents, cents), min_size=1, max_size=3))
     event = sale()
     template = event["data"]["lines"][0]
-    event["data"]["lines"] = [{**template, "quantity": str(q), **_amounts(net, itbis)} for q, net, itbis in sold]
-    event["data"].update(_amounts(sum(s[1] for s in sold), sum(s[2] for s in sold)))
+    event["data"]["lines"] = [
+        {**template, "quantity": str(sold_quantity), **_amounts(net, itbis)} for sold_quantity, net, itbis in sold
+    ]
+    event["data"].update(_amounts(sum(sold_line[1] for sold_line in sold), sum(sold_line[2] for sold_line in sold)))
 
     notes = []
     left = [list(line) for line in sold]
@@ -47,18 +49,20 @@ def events(draw) -> tuple[dict, list[dict], list[int]]:
         if sum(line[2] + line[3] for line in lines) == 0:
             continue
         note = credit(event["data"]["saleId"])
-        note["data"].update(_amounts(sum(ln[2] for ln in lines), sum(ln[3] for ln in lines)))
-        note["data"]["lines"] = [{"saleLine": n, "quantity": str(q), **_amounts(net, itbis)}
-                                 for n, q, net, itbis in lines]
+        note["data"].update(
+            _amounts(sum(credited_line[2] for credited_line in lines), sum(credited_line[3] for credited_line in lines))
+        )
+        note["data"]["lines"] = [{"saleLine": line_number, "quantity": str(credited_quantity), **_amounts(net, itbis)}
+                                 for line_number, credited_quantity, net, itbis in lines]
         notes.append(note)
     positions = list(range(len(notes) + 1))
     repeated = draw(st.lists(st.sampled_from(positions), max_size=3))
     return event, notes, draw(st.permutations(positions + repeated))
 
 
-async def _state(conn, sale_id: uuid.UUID) -> tuple:
+async def _state(connection, sale_id: uuid.UUID) -> tuple:
     async def rows(sql: str) -> list:
-        return await (await conn.execute(sql, (sale_id,))).fetchall()
+        return await (await connection.execute(sql, (sale_id,))).fetchall()
 
     return (
         await rows("SELECT subtotal, discount, itbis, total FROM sales WHERE sale_id = %s"),
@@ -72,16 +76,16 @@ async def _check(pool, case) -> None:
     parsed = [parse_sale(encode(event)), *(parse_credit(encode(note)) for note in notes)]
     sale_id = parsed[0].data.sale_id
 
-    async def deliver(conn, positions) -> tuple:
-        for i in positions:
-            await (apply_sale if i == 0 else apply_credit)(conn, parsed[i])
-        return await _state(conn, sale_id)
+    async def deliver(connection, positions) -> tuple:
+        for position in positions:
+            await (apply_sale if position == 0 else apply_credit)(connection, parsed[position])
+        return await _state(connection, sale_id)
 
-    async with pool.connection() as conn:
-        async with conn.transaction(force_rollback=True):
-            expected = await deliver(conn, range(len(parsed)))
-        async with conn.transaction(force_rollback=True):
-            assert await deliver(conn, order) == expected
+    async with pool.connection() as connection:
+        async with connection.transaction(force_rollback=True):
+            expected = await deliver(connection, range(len(parsed)))
+        async with connection.transaction(force_rollback=True):
+            assert await deliver(connection, order) == expected
 
     sold = Decimal(event["data"]["total"]) - sum(Decimal(note["data"]["total"]) for note in notes)
     assert expected[0] == [] if sold == 0 else expected[0][0][3] == sold

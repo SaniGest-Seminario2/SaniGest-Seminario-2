@@ -2,8 +2,7 @@ package com.sanigest.company.repository;
 
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
-
-import com.sanigest.validation.Languages;
+import com.sanigest.validation.utils.text.Languages;
 
 import jakarta.persistence.LockModeType;
 

@@ -2,7 +2,12 @@ package com.sanigest.notification.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Classification;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Discard;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Expire;
@@ -11,9 +16,6 @@ import com.sanigest.notification.policy.NotificationRetryPolicy.Kind;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Phase;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Retry;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Unknown;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
-import com.sanigest.notification.enums.DecryptionFailure;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -23,8 +25,6 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /** §34: exponential backoff with jitter, attempt limits and decisions by classification. Without real waits. */
 class NotificationRetryPolicyTest {
@@ -44,22 +44,22 @@ class NotificationRetryPolicyTest {
     }
 
     /** r = 1.0 → delay = base (without reduction by jitter). */
-    static NotificationRetryPolicy policy(double r) {
-        return new NotificationRetryPolicy(defaults(), () -> r);
+    static NotificationRetryPolicy policy(double randomValue) {
+        return new NotificationRetryPolicy(defaults(), () -> randomValue);
     }
 
     // 1-3
     @Test
     void firstSecondAndExponentialGrowthBeforeJitter() {
-        var p = policy(1.0);
-        assertEquals(Duration.ofSeconds(5), p.backoff(1));
-        assertEquals(Duration.ofSeconds(10), p.backoff(2));
-        assertEquals(Duration.ofSeconds(20), p.backoff(3));
-        assertEquals(Duration.ofSeconds(40), p.backoff(4));
-        var first = assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, FAR));
+        var retryPolicy = policy(1.0);
+        assertEquals(Duration.ofSeconds(5), retryPolicy.backoffDelay(1));
+        assertEquals(Duration.ofSeconds(10), retryPolicy.backoffDelay(2));
+        assertEquals(Duration.ofSeconds(20), retryPolicy.backoffDelay(3));
+        assertEquals(Duration.ofSeconds(40), retryPolicy.backoffDelay(4));
+        var first = assertInstanceOf(Retry.class, retryPolicy.decide(1, TRANSIENT, NOW, FAR));
         assertEquals(Duration.ofSeconds(5), first.delay());
         assertEquals(NOW.plusSeconds(5), first.nextAttemptAt());
-        var second = assertInstanceOf(Retry.class, p.decide(2, TRANSIENT, NOW, FAR));
+        var second = assertInstanceOf(Retry.class, retryPolicy.decide(2, TRANSIENT, NOW, FAR));
         assertEquals(Duration.ofSeconds(10), second.delay());
         assertFalse(first.refundAttempt());
     }
@@ -67,20 +67,22 @@ class NotificationRetryPolicyTest {
     // 4
     @Test
     void backoffIsCappedAtMax() {
-        var p = new NotificationRetryPolicy(props(20, Duration.ofSeconds(5), Duration.ofMinutes(5), false), () -> 1.0);
-        assertEquals(Duration.ofSeconds(160), p.backoff(6));
-        assertEquals(Duration.ofMinutes(5), p.backoff(7));
-        assertEquals(Duration.ofMinutes(5), p.backoff(19));
+        var retryPolicy = new NotificationRetryPolicy(props(20, Duration.ofSeconds(5), Duration.ofMinutes(5), false),
+            () -> 1.0);
+        assertEquals(Duration.ofSeconds(160), retryPolicy.backoffDelay(6));
+        assertEquals(Duration.ofMinutes(5), retryPolicy.backoffDelay(7));
+        assertEquals(Duration.ofMinutes(5), retryPolicy.backoffDelay(19));
     }
 
     // 5
     @Test
     void jitterIsUniformBetweenHalfAndBase() {
-        assertEquals(Duration.ofMillis(2500), policy(0.0).jitter(Duration.ofSeconds(5)));
-        assertEquals(Duration.ofMillis(3750), policy(0.5).jitter(Duration.ofSeconds(5)));
-        assertEquals(Duration.ofSeconds(5), policy(0.999999999).jitter(Duration.ofSeconds(5)));
-        assertEquals(Duration.ofMillis(2500), policy(-3).jitter(Duration.ofSeconds(5)), "out-of-range values are clamped");
-        assertEquals(Duration.ofMillis(1), policy(0).jitter(Duration.ZERO), "always positive");
+        assertEquals(Duration.ofMillis(2500), policy(0.0).withJitter(Duration.ofSeconds(5)));
+        assertEquals(Duration.ofMillis(3750), policy(0.5).withJitter(Duration.ofSeconds(5)));
+        assertEquals(Duration.ofSeconds(5), policy(0.999999999).withJitter(Duration.ofSeconds(5)));
+        assertEquals(Duration.ofMillis(2500), policy(-3).withJitter(Duration.ofSeconds(5)),
+            "out-of-range values are clamped");
+        assertEquals(Duration.ofMillis(1), policy(0).withJitter(Duration.ZERO), "always positive");
         var retry = assertInstanceOf(Retry.class, policy(0.0).decide(3, TRANSIENT, NOW, FAR));
         assertEquals(Duration.ofSeconds(10), retry.delay(), "base 20 s → [10 s, 20 s]");
     }
@@ -88,23 +90,24 @@ class NotificationRetryPolicyTest {
     // 6
     @Test
     void noOverflowForHugeAttemptsOrDurations() {
-        var p = new NotificationRetryPolicy(props(20, Duration.ofDays(3650), Duration.ofDays(3650), false), () -> 1.0);
-        assertEquals(Duration.ofDays(3650), p.backoff(Integer.MAX_VALUE));
-        assertEquals(Duration.ofDays(3650), p.backoff(63));
-        assertEquals(Duration.ofDays(3650), p.backoff(2));
-        assertTrue(p.backoff(40).compareTo(Duration.ZERO) > 0);
-        assertThrows(IllegalArgumentException.class, () -> p.backoff(0));
+        var retryPolicy = new NotificationRetryPolicy(props(20, Duration.ofDays(3650), Duration.ofDays(3650), false),
+            () -> 1.0);
+        assertEquals(Duration.ofDays(3650), retryPolicy.backoffDelay(Integer.MAX_VALUE));
+        assertEquals(Duration.ofDays(3650), retryPolicy.backoffDelay(63));
+        assertEquals(Duration.ofDays(3650), retryPolicy.backoffDelay(2));
+        assertTrue(retryPolicy.backoffDelay(40).compareTo(Duration.ZERO) > 0);
+        assertThrows(IllegalArgumentException.class, () -> retryPolicy.backoffDelay(0));
     }
 
     // 7
     @Test
     void maxAttemptsTurnsARetryableFailureIntoFailed() {
-        var p = policy(1.0);
-        assertInstanceOf(Retry.class, p.decide(4, TRANSIENT, NOW, FAR));
-        var fail = assertInstanceOf(Fail.class, p.decide(5, TRANSIENT, NOW, FAR));
+        var retryPolicy = policy(1.0);
+        assertInstanceOf(Retry.class, retryPolicy.decide(4, TRANSIENT, NOW, FAR));
+        var fail = assertInstanceOf(Fail.class, retryPolicy.decide(5, TRANSIENT, NOW, FAR));
         assertEquals("MAX_ATTEMPTS_EXCEEDED:MAIL_CONNECTION_FAILED", fail.code());
-        assertFalse(p.canRetry(5));
-        assertTrue(p.canRetry(4));
+        assertFalse(retryPolicy.canRetry(5));
+        assertTrue(retryPolicy.canRetry(4));
     }
 
     // 8
@@ -141,12 +144,13 @@ class NotificationRetryPolicyTest {
     // 11
     @Test
     void retryThatWouldHappenAtOrAfterExpirationExpiresNow() {
-        var p = policy(1.0);
-        var expire = assertInstanceOf(Expire.class, p.decide(1, TRANSIENT, NOW, NOW.plusSeconds(5)), "exactly at expiresAt");
+        var retryPolicy = policy(1.0);
+        var expire = assertInstanceOf(Expire.class, retryPolicy.decide(1, TRANSIENT, NOW, NOW.plusSeconds(5)),
+            "exactly at expiresAt");
         assertEquals(NotificationRetryPolicy.EXPIRES_BEFORE_RETRY, expire.code());
-        assertInstanceOf(Expire.class, p.decide(3, TRANSIENT, NOW, NOW.plusSeconds(19)));
-        assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, NOW.plusSeconds(6)));
-        assertInstanceOf(Retry.class, p.decide(1, TRANSIENT, NOW, null), "no expiry");
+        assertInstanceOf(Expire.class, retryPolicy.decide(3, TRANSIENT, NOW, NOW.plusSeconds(19)));
+        assertInstanceOf(Retry.class, retryPolicy.decide(1, TRANSIENT, NOW, NOW.plusSeconds(6)));
+        assertInstanceOf(Retry.class, retryPolicy.decide(1, TRANSIENT, NOW, null), "no expiry");
     }
 
     // 12
@@ -155,9 +159,9 @@ class NotificationRetryPolicyTest {
         assertThrows(IllegalArgumentException.class, () -> props(0, Duration.ofSeconds(5), Duration.ofMinutes(5), false));
         assertThrows(IllegalArgumentException.class, () -> props(5, Duration.ZERO, Duration.ofMinutes(5), false));
         assertThrows(IllegalArgumentException.class, () -> props(5, Duration.ofSeconds(-1), Duration.ofMinutes(5), false));
-        var e = assertThrows(IllegalArgumentException.class,
+        var exception = assertThrows(IllegalArgumentException.class,
             () -> props(5, Duration.ofMinutes(10), Duration.ofMinutes(5), false));
-        assertTrue(e.getMessage().contains("max-backoff"));
+        assertTrue(exception.getMessage().contains("max-backoff"));
         assertThrows(NullPointerException.class, () -> new NotificationRetryPolicy(defaults(), null));
     }
 
@@ -173,40 +177,45 @@ class NotificationRetryPolicyTest {
     @ParameterizedTest
     @EnumSource(MailDeliveryFailure.class)
     void smtpFailuresKeepTheirExistingClassification(MailDeliveryFailure failure) {
-        Classification c = policy(1).classify(new MailDeliveryException(failure), Phase.DURING_DELIVERY);
-        assertEquals(failure.name(), c.code());
+        Classification classification = policy(1).classify(new MailDeliveryException(failure), Phase.DURING_DELIVERY);
+        assertEquals(failure.name(), classification.code());
         Kind expected = switch (failure) {
             case MAIL_CONNECTION_FAILED, MAIL_CONNECTION_TIMEOUT, MAIL_TEMPORARY_REJECTION -> Kind.RETRYABLE;
             case MAIL_DELIVERY_UNKNOWN -> Kind.AMBIGUOUS;
             case MAIL_DISABLED -> Kind.CONFIGURATION;
             default -> Kind.PERMANENT;
         };
-        assertEquals(expected, c.kind());
+        assertEquals(expected, classification.kind());
     }
 
     @Test
     void renderingAndDecryptionFailuresAreClassified() {
-        var p = policy(1);
-        assertEquals(Kind.EXPIRED, p.classify(new NotificationRenderingException(RenderingFailure.NOTIFICATION_EXPIRED),
+        var retryPolicy = policy(1);
+        assertEquals(Kind.EXPIRED,
+            retryPolicy.classify(new NotificationRenderingException(RenderingFailure.NOTIFICATION_EXPIRED),
             Phase.BEFORE_DELIVERY).kind());
-        assertEquals(Kind.STALE, p.classify(new NotificationRenderingException(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE),
+        assertEquals(Kind.STALE,
+            retryPolicy.classify(new NotificationRenderingException(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE),
             Phase.BEFORE_DELIVERY).kind());
-        assertEquals(Kind.PERMANENT, p.classify(new NotificationRenderingException(RenderingFailure.TEMPLATE_NOT_FOUND),
+        assertEquals(Kind.PERMANENT,
+            retryPolicy.classify(new NotificationRenderingException(RenderingFailure.TEMPLATE_NOT_FOUND),
             Phase.BEFORE_DELIVERY).kind());
-        var tag = p.classify(new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED, false,
+        var tag = retryPolicy.classify(new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED,
+            false,
             DecryptionFailure.INVALID_AUTHENTICATION_TAG), Phase.BEFORE_DELIVERY);
         assertEquals(new Classification(Kind.PERMANENT, "INVITATION_DECRYPTION_FAILED:INVALID_AUTHENTICATION_TAG"), tag);
-        var key = p.classify(new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED, true,
+        var key = retryPolicy.classify(new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED,
+            true,
             DecryptionFailure.KEY_PROVIDER_UNAVAILABLE), Phase.BEFORE_DELIVERY);
         assertEquals(Kind.RETRYABLE, key.kind());
     }
 
     @Test
     void unexpectedErrorsDependOnThePhase() {
-        var p = policy(1);
-        var before = p.classify(new IllegalStateException("token=secret"), Phase.BEFORE_DELIVERY);
+        var retryPolicy = policy(1);
+        var before = retryPolicy.classify(new IllegalStateException("token=secret"), Phase.BEFORE_DELIVERY);
         assertEquals(new Classification(Kind.RETRYABLE, "UNEXPECTED_ERROR:IllegalStateException"), before);
-        var during = p.classify(new IllegalStateException("token=secret"), Phase.DURING_DELIVERY);
+        var during = retryPolicy.classify(new IllegalStateException("token=secret"), Phase.DURING_DELIVERY);
         assertEquals(new Classification(Kind.AMBIGUOUS, "UNEXPECTED_DELIVERY_ERROR:IllegalStateException"), during);
         assertFalse(during.code().contains("secreto"), "never the exception's message");
         assertEquals(CLOCK.instant(), NOW);

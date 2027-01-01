@@ -1,6 +1,6 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 
 import jakarta.persistence.*;
 

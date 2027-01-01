@@ -29,9 +29,9 @@ export function quantityUnits(value: string, scale: number): bigint {
 }
 
 /** Negative, zero or positive, like a comparator. Both already normalized. */
-export function compareQuantities(a: string, b: string): number {
-  const scale = Math.max(quantityScale(a), quantityScale(b))
-  const difference = quantityUnits(a, scale) - quantityUnits(b, scale)
+export function compareQuantities(left: string, right: string): number {
+  const scale = Math.max(quantityScale(left), quantityScale(right))
+  const difference = quantityUnits(left, scale) - quantityUnits(right, scale)
   return difference < 0n ? -1 : difference > 0n ? 1 : 0
 }
 
@@ -44,16 +44,16 @@ function fromUnits(value: bigint, scale: number): string {
 }
 
 /** `a - b`, or `"0"` if the result is negative. Both already normalized. */
-export function subtractQuantities(a: string, b: string): string {
-  const scale = Math.max(quantityScale(a), quantityScale(b))
-  const difference = quantityUnits(a, scale) - quantityUnits(b, scale)
+export function subtractQuantities(left: string, right: string): string {
+  const scale = Math.max(quantityScale(left), quantityScale(right))
+  const difference = quantityUnits(left, scale) - quantityUnits(right, scale)
   return difference <= 0n ? '0' : fromUnits(difference, scale)
 }
 
 /** Sum of already normalized quantities, normalized. */
 export function addQuantities(...values: readonly string[]): string {
   const scale = Math.max(0, ...values.map(quantityScale))
-  return fromUnits(values.reduce((sum, v) => sum + quantityUnits(v, scale), 0n), scale)
+  return fromUnits(values.reduce((sum, value) => sum + quantityUnits(value, scale), 0n), scale)
 }
 
 /** `"1250.50"` → `"1,250.5"`; `"-3"` → `"−3"` (stock that is owed). If it is not valid, it returns it as is. */

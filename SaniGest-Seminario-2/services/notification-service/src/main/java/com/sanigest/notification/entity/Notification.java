@@ -1,8 +1,9 @@
 package com.sanigest.notification.entity;
 
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.policy.RecipientPolicy;
 
 import jakarta.persistence.*;
 
@@ -11,7 +12,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import com.sanigest.notification.policy.RecipientPolicy;
 
 /**
  * Delivery record of a notification through a channel to a recipient.
@@ -175,30 +175,31 @@ public class Notification {
      */
     public static Notification create(Draft draft, Instant now) {
         Objects.requireNonNull(draft, "draft");
-        Instant at = micros(Objects.requireNonNull(now, "now"));
-        var n = new Notification();
-        n.id = UUID.randomUUID();
-        n.type = required(draft.type(), "type");
-        n.channel = required(draft.channel(), "channel");
-        n.sourceEventId = required(draft.sourceEventId(), "sourceEventId");
-        n.sourceService = matching(draft.sourceService(), "sourceService", SOURCE_SERVICE_MAX, SERVICE_NAME);
-        n.correlationId = draft.correlationId() == null ? null
-            : matching(draft.correlationId(), "correlationId", CORRELATION_ID_MAX, TECHNICAL_ID);
-        n.companyId = companyId(draft.companyId(), n.type);
-        n.referenceId = referenceId(draft.referenceId(), n.type);
-        n.recipient = RecipientPolicy.normalize(n.channel, draft.recipient());
-        n.templateKey = matching(draft.templateKey(), "templateKey", TEMPLATE_KEY_MAX, TEMPLATE_KEY);
+        Instant at = truncateToMicros(Objects.requireNonNull(now, "now"));
+        var notification = new Notification();
+        notification.id = UUID.randomUUID();
+        notification.type = requireValue(draft.type(), "type");
+        notification.channel = requireValue(draft.channel(), "channel");
+        notification.sourceEventId = requireValue(draft.sourceEventId(), "sourceEventId");
+        notification.sourceService = requireMatching(draft.sourceService(), "sourceService", SOURCE_SERVICE_MAX,
+            SERVICE_NAME);
+        notification.correlationId = draft.correlationId() == null ? null
+            : requireMatching(draft.correlationId(), "correlationId", CORRELATION_ID_MAX, TECHNICAL_ID);
+        notification.companyId = companyId(draft.companyId(), notification.type);
+        notification.referenceId = referenceId(draft.referenceId(), notification.type);
+        notification.recipient = RecipientPolicy.normalize(notification.channel, draft.recipient());
+        notification.templateKey = requireMatching(draft.templateKey(), "templateKey", TEMPLATE_KEY_MAX, TEMPLATE_KEY);
         if (draft.templateVersion() <= 0) {
             throw new IllegalArgumentException("templateVersion must be greater than zero");
         }
-        n.templateVersion = draft.templateVersion();
-        n.expiresAt = expiresAt(draft.expiresAt(), n.type, at);
-        n.status = NotificationStatus.PENDING;
-        n.attempts = 0;
-        n.nextAttemptAt = at;
-        n.createdAt = at;
-        n.updatedAt = at;
-        return n;
+        notification.templateVersion = draft.templateVersion();
+        notification.expiresAt = expiresAt(draft.expiresAt(), notification.type, at);
+        notification.status = NotificationStatus.PENDING;
+        notification.attempts = 0;
+        notification.nextAttemptAt = at;
+        notification.createdAt = at;
+        notification.updatedAt = at;
+        return notification;
     }
 
     /**
@@ -209,21 +210,21 @@ public class Notification {
      */
     public static Notification createExpired(Draft draft, Instant now) {
         Objects.requireNonNull(draft, "draft");
-        Instant at = micros(Objects.requireNonNull(now, "now"));
+        Instant at = truncateToMicros(Objects.requireNonNull(now, "now"));
         if (draft.expiresAt() == null) {
             throw new IllegalArgumentException("expiresAt is required for an expired notification");
         }
-        if (micros(draft.expiresAt()).isAfter(at)) {
+        if (truncateToMicros(draft.expiresAt()).isAfter(at)) {
             throw new IllegalArgumentException("expiresAt must be before or equal to now for an expired notification");
         }
         // It is validated with a provisional future expiration and then the real one is set: it reuses all the rules.
         var probe = new Draft(draft.sourceEventId(), draft.sourceService(), draft.correlationId(), draft.companyId(),
             draft.referenceId(), draft.type(), draft.channel(), draft.recipient(), draft.templateKey(),
             draft.templateVersion(), at.plusSeconds(1));
-        Notification n = create(probe, at);
-        n.expiresAt = micros(draft.expiresAt());
-        n.status = NotificationStatus.EXPIRED;
-        return n;
+        Notification expiredNotification = create(probe, at);
+        expiredNotification.expiresAt = truncateToMicros(draft.expiresAt());
+        expiredNotification.status = NotificationStatus.EXPIRED;
+        return expiredNotification;
     }
 
     /** {@code true} if it has an expiration and {@code now} reached or passed it (it expires exactly at expiresAt). */
@@ -276,7 +277,7 @@ public class Notification {
 
     /** It validates the instant before changing anything, so that a rejected transition leaves no partial state. */
     private Instant validTransitionTime(Instant now) {
-        Instant at = micros(Objects.requireNonNull(now, "now"));
+        Instant at = truncateToMicros(Objects.requireNonNull(now, "now"));
         if (at.isBefore(createdAt)) {
             throw new IllegalArgumentException("now is before createdAt");
         }
@@ -303,7 +304,7 @@ public class Notification {
             }
             return null;
         }
-        return matching(referenceId, "referenceId", REFERENCE_ID_MAX, TECHNICAL_ID);
+        return requireMatching(referenceId, "referenceId", REFERENCE_ID_MAX, TECHNICAL_ID);
     }
 
     private static Instant expiresAt(Instant expiresAt, NotificationType type, Instant createdAt) {
@@ -313,21 +314,21 @@ public class Notification {
             }
             return null;
         }
-        Instant value = micros(expiresAt);
+        Instant value = truncateToMicros(expiresAt);
         if (!value.isAfter(createdAt)) {
             throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
         return value;
     }
 
-    private static <T> T required(T value, String field) {
+    private static <T> T requireValue(T value, String field) {
         if (value == null) {
             throw new IllegalArgumentException(field + " is required");
         }
         return value;
     }
 
-    private static String matching(String value, String field, int max, Pattern pattern) {
+    private static String requireMatching(String value, String field, int max, Pattern pattern) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(field + " is required");
         }
@@ -340,7 +341,7 @@ public class Notification {
         return value;
     }
 
-    private static Instant micros(Instant value) {
+    private static Instant truncateToMicros(Instant value) {
         return value.truncatedTo(ChronoUnit.MICROS);
     }
 

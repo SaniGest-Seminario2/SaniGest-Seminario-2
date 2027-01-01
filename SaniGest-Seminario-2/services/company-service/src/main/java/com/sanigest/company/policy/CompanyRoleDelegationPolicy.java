@@ -1,10 +1,10 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyRole.*;
+import static com.sanigest.company.enums.permission.CompanyRole.*;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.EnumMap;
 import java.util.Map;

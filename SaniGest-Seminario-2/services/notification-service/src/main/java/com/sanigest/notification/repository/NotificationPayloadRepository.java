@@ -1,6 +1,7 @@
 package com.sanigest.notification.repository;
 
 import com.sanigest.notification.entity.NotificationPayload;
+import com.sanigest.notification.repository.custom.NotificationPayloadRepositoryCustom;
 
 import java.util.UUID;
 

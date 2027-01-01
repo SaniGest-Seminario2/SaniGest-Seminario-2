@@ -29,10 +29,11 @@ class InvitationDecryptionConfigurationTest {
         runner.withPropertyValues("notification.invitation.decryption.enabled=true",
                 "notification.invitation.decryption.key-id=invitation-key-v1",
                 "notification.invitation.decryption.key=" + InvitationEventFixtures.TEST_KEY_BASE64)
-            .run(ctx -> {
-                assertEquals(ConfiguredDecryptionKeyProvider.State.AVAILABLE, ctx.getBean(ConfiguredDecryptionKeyProvider.class).state());
-                assertNotNull(ctx.getBean(DecryptionKeyProvider.class));
-                assertEquals(Status.UP, health(ctx));
+            .run(context -> {
+                assertEquals(ConfiguredDecryptionKeyProvider.State.AVAILABLE,
+                    context.getBean(ConfiguredDecryptionKeyProvider.class).state());
+                assertNotNull(context.getBean(DecryptionKeyProvider.class));
+                assertEquals(Status.UP, health(context));
             });
     }
 
@@ -42,10 +43,11 @@ class InvitationDecryptionConfigurationTest {
         runner.withPropertyValues("notification.invitation.decryption.enabled=true",
                 "notification.invitation.decryption.key-id=invitation-key-v1",
                 "notification.invitation.decryption.key=" + almostKey)
-            .run(ctx -> {
-                assertNull(ctx.getStartupFailure(), "the service starts");
-                assertEquals(ConfiguredDecryptionKeyProvider.State.MISCONFIGURED, ctx.getBean(ConfiguredDecryptionKeyProvider.class).state());
-                assertEquals(Status.DOWN, health(ctx));
+            .run(context -> {
+                assertNull(context.getStartupFailure(), "the service starts");
+                assertEquals(ConfiguredDecryptionKeyProvider.State.MISCONFIGURED,
+                    context.getBean(ConfiguredDecryptionKeyProvider.class).state());
+                assertEquals(Status.DOWN, health(context));
             });
         String logs = output.getAll();
         assertEquals(1, logs.split("NOT available due to invalid configuration", -1).length - 1, "a single record");
@@ -54,13 +56,15 @@ class InvitationDecryptionConfigurationTest {
 
     @Test
     void disabledByDefaultIsUnknownAndNeedsNoKeys() {
-        runner.run(ctx -> {
-            assertEquals(ConfiguredDecryptionKeyProvider.State.DISABLED, ctx.getBean(ConfiguredDecryptionKeyProvider.class).state());
-            assertEquals(Status.UNKNOWN, health(ctx));
+        runner.run(context -> {
+            assertEquals(ConfiguredDecryptionKeyProvider.State.DISABLED,
+                context.getBean(ConfiguredDecryptionKeyProvider.class).state());
+            assertEquals(Status.UNKNOWN, health(context));
         });
     }
 
-    private static Status health(org.springframework.context.ApplicationContext ctx) {
-        return ctx.getBean("invitationDecryptionHealthIndicator", HealthIndicator.class).health(false).getStatus();
+    private static Status health(org.springframework.context.ApplicationContext applicationContext) {
+        return applicationContext.getBean("invitationDecryptionHealthIndicator", HealthIndicator.class).health(false)
+            .getStatus();
     }
 }

@@ -7,5 +7,5 @@ router = APIRouter(prefix="/health")
 
 @router.get("/liveness")
 @router.get("/readiness")
-async def up():
+async def liveness():
     return {"status": "UP"}

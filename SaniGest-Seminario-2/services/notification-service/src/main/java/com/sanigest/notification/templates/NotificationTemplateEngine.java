@@ -1,7 +1,9 @@
 package com.sanigest.notification.templates;
 
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.templates.NotificationTemplateCatalog.ResolvedTemplate;
 
 import java.util.LinkedHashMap;
@@ -13,8 +15,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.metrics.RenderingMetrics;
 
 /**
  * Renders templates of the {@link NotificationTemplateCatalog}, in HTML and in plain text, with two independent Thymeleaf engines
@@ -77,10 +77,10 @@ public class NotificationTemplateEngine {
         String output;
         try {
             output = (format == Format.HTML ? html : text).process(resource, new Context(template.locale(), values));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             // Only the type: Thymeleaf's/SpEL's message may quote fragments of the template or values.
             log.error("Failed to render the template: template={}, format={}, error={}", template, format,
-                e.getClass().getSimpleName());
+                exception.getClass().getSimpleName());
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_RENDERING_FAILED);
         }
         if (output == null || output.isBlank()) {

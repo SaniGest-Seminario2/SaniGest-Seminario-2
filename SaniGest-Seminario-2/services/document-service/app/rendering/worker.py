@@ -77,6 +77,6 @@ class Renderer:
 def _child(sender, job: Job, max_pages: int) -> None:
     try:
         result = render(job, max_pages)
-    except Exception as e:
-        result = e
+    except Exception as error:
+        result = error
     sender.send(result)

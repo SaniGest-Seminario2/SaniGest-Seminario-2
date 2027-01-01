@@ -1,8 +1,8 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.enums.FiscalReceiptType;
-import com.sanigest.company.enums.InvoicingMode;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
+import com.sanigest.company.enums.type.FiscalReceiptType;
+import com.sanigest.company.enums.type.InvoicingMode;
 
 import jakarta.persistence.*;
 
@@ -104,16 +104,16 @@ public class CompanySettings {
     }
 
     private void assign(CompanySettingsValues values, UUID actorId) {
-        var g = values.general();
-        language = g.language();
-        timezone = g.timezone();
-        fiscalYearStartMonth = g.fiscalYearStartMonth();
-        quantityDecimals = g.quantityDecimals();
+        var general = values.general();
+        language = general.language();
+        timezone = general.timezone();
+        fiscalYearStartMonth = general.fiscalYearStartMonth();
+        quantityDecimals = general.quantityDecimals();
 
-        var f = values.fiscal();
-        itbisRate = f.itbisRate();
-        invoicingMode = f.invoicingMode();
-        enabledReceiptTypes = f.enabledReceiptTypes().stream().map(Enum::name).collect(Collectors.joining(","));
+        var fiscal = values.fiscal();
+        itbisRate = fiscal.itbisRate();
+        invoicingMode = fiscal.invoicingMode();
+        enabledReceiptTypes = fiscal.enabledReceiptTypes().stream().map(Enum::name).collect(Collectors.joining(","));
 
         defaultCreditTermDays = values.finance().defaultCreditTermDays();
 
@@ -121,13 +121,13 @@ public class CompanySettings {
         allowNegativeStock = values.inventory().allowNegativeStock();
         expiryAlertDays = values.inventory().expiryAlertDays().stream().map(String::valueOf).collect(Collectors.joining(","));
 
-        var d = values.documents();
-        invoiceDisplayName = d.invoiceDisplayName();
-        invoiceFooter = d.invoiceFooter();
-        quotePrefix = d.quotePrefix();
-        receiptPrefix = d.receiptPrefix();
-        showContact = d.showContact();
-        emailInvoiceOnIssue = d.emailInvoiceOnIssue();
+        var documents = values.documents();
+        invoiceDisplayName = documents.invoiceDisplayName();
+        invoiceFooter = documents.invoiceFooter();
+        quotePrefix = documents.quotePrefix();
+        receiptPrefix = documents.receiptPrefix();
+        showContact = documents.showContact();
+        emailInvoiceOnIssue = documents.emailInvoiceOnIssue();
 
         updatedBy = Objects.requireNonNull(actorId, "actorId");
     }

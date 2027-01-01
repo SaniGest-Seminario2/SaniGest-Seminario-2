@@ -20,7 +20,7 @@ public final class ValidationErrors {
         if (value == null || value.isBlank()) return null;
         try {
             return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             errors.put(field, "invalidValueList(values=" + Arrays.toString(type.getEnumConstants()) + ")");
             invalidEnums.add(field);
             return null;
@@ -38,15 +38,15 @@ public final class ValidationErrors {
                 errors.put(field, violation.getMessage());
                 requiredFields.add(field);
             } else if (!requiredFields.contains(field)) {
-                errors.merge(field, violation.getMessage(), ValidationErrors::first);
+                errors.merge(field, violation.getMessage(), ValidationErrors::keepFirst);
             }
         }
     }
 
     /** Of two errors in one field, always the same one: that it is missing says more than its format. */
-    private static String first(String a, String b) {
-        if (a.equals("required") || b.equals("required")) return "required";
-        return a.compareTo(b) <= 0 ? a : b;
+    private static String keepFirst(String left, String right) {
+        if (left.equals("required") || right.equals("required")) return "required";
+        return left.compareTo(right) <= 0 ? left : right;
     }
 
     /** Adds a cross-field rule's error; it does not replace one already detected on that field. */
@@ -57,6 +57,7 @@ public final class ValidationErrors {
     public boolean hasErrors() { return !errors.isEmpty(); }
 
     public String details() {
-        return errors.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; "));
+        return errors.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue())
+            .collect(Collectors.joining("; "));
     }
 }

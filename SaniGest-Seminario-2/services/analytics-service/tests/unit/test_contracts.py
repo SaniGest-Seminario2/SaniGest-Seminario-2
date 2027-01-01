@@ -23,11 +23,11 @@ def test_unknown_fields_are_ignored():
 
 
 @pytest.mark.parametrize("mutate", [
-    lambda p: p.update(eventVersion=2),
-    lambda p: p.update(eventType="billing.invoice.issued"),
-    lambda p: p["data"].update(lines=[]),
-    lambda p: p["data"].update(companyId=0),
-    lambda p: p["data"].update(total="no-es-un-numero"),
+    lambda payload: payload.update(eventVersion=2),
+    lambda payload: payload.update(eventType="billing.invoice.issued"),
+    lambda payload: payload["data"].update(lines=[]),
+    lambda payload: payload["data"].update(companyId=0),
+    lambda payload: payload["data"].update(total="no-es-un-numero"),
 ])
 def test_invalid_sales_are_rejected(mutate):
     payload = sale()

@@ -8,7 +8,7 @@ ERP y sistema administrativo para pymes dominicanas: facturación con NCF, caja,
 |---|---|
 | [SaniGest-Seminario-2/](SaniGest-Seminario-2/) | Backend: microservicios Java 21 / Spring Boot ([README](SaniGest-Seminario-2/README.md)) |
 | [sanigest-frontend-seminario/](sanigest-frontend-seminario/) | Frontend: React + TypeScript + Vite ([README](sanigest-frontend-seminario/README.md)) |
-| [.github/](.github/) | CI con GitHub Actions ([qué hace cada workflow](SaniGest-Seminario-2/docs/ci.md)) |
+| [.github/](.github/) | CI/CD con GitHub Actions: cada workflow dice al principio para qué sirve |
 
 ## Arquitectura
 
@@ -97,5 +97,6 @@ Antes del primer `docker compose up` hay que rellenar los secretos obligatorios 
 ## Contribuir
 
 - Ramas `feat/<area>`, `fix/<area>`, `docs/<area>`; PR contra `main`. La CI compila y ejecuta las pruebas del backend y el lint del frontend.
-- Código, comentarios y endpoints en inglés; mensajes al usuario, documentación y commits en español. Las migraciones ya aplicadas de analytics-service conservan sus comentarios en español: no se modifican.
+- Las reglas de arquitectura, nombres y organización están en [CLAUDE.md](CLAUDE.md), para personas y agentes.
+- Código, comentarios, pruebas, commits y archivos `.md` en inglés; lo que ve el usuario, en su idioma. Las migraciones ya aplicadas de analytics-service conservan sus comentarios en español: no se modifican.
 - No commitear `.env`, `target/`, `node_modules/`, `.maven-cache/` ni secretos.

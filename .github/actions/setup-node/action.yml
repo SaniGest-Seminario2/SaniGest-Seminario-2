@@ -1,0 +1,15 @@
+name: Set up Node.js
+description: Installs Node.js and the frontend's dependencies, with the npm cache
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v6
+      with:
+        node-version: "22"
+        cache: npm
+        cache-dependency-path: sanigest-frontend-seminario/package-lock.json
+
+    - name: Install dependencies
+      shell: bash
+      working-directory: sanigest-frontend-seminario
+      run: npm ci

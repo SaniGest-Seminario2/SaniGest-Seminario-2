@@ -1,18 +1,19 @@
 package com.sanigest.company.service;
 
-import static com.sanigest.company.enums.CompanyPermission.*;
+import static com.sanigest.company.enums.permission.CompanyPermission.*;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.company.dtos.view.CompanyAccess;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Map;
 import java.util.Optional;
@@ -25,7 +26,6 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.dao.DataAccessResourceFailureException;
-import com.sanigest.company.dtos.CompanyAccess;
 
 class CompanyAuthorizationServiceTest {
 
@@ -33,7 +33,8 @@ class CompanyAuthorizationServiceTest {
     private static final long COMPANY = 1L;
 
     private final CompanyMembershipRepository repository = mock(CompanyMembershipRepository.class);
-    private final CompanyAuthorizationService service = new CompanyAuthorizationService(repository, mock(SubscriptionAccess.class));
+    private final CompanyAuthorizationService service =
+        new CompanyAuthorizationService(repository, mock(SubscriptionAccessService.class));
 
     @ParameterizedTest(name = "{0} + {1} → {2}")
     @CsvSource({

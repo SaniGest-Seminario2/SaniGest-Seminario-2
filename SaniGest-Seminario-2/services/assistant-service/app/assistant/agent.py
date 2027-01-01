@@ -17,11 +17,13 @@ from typing import Any, Literal
 import anthropic
 from pydantic import Field, ValidationError
 
-from app.assistant import catalog, figures
-from app.assistant.catalog import Suggestion
-from app.assistant.english import translate
-from app.assistant.prompt import system_prompt
-from app.assistant.tools import TOOLS, Args, Context, Link, Tool, allowed_tools
+from app.assistant.guards import figures
+from app.assistant.texts import catalog
+from app.assistant.texts.catalog import Suggestion
+from app.assistant.texts.english import translate
+from app.assistant.texts.prompt import system_prompt
+from app.assistant.tools.base import Args, Context, Link, Tool
+from app.assistant.tools.registry import TOOLS, allowed_tools
 from app.clients.backends import (
     BackendDenied,
     BackendInvalid,
@@ -101,7 +103,7 @@ def _definition(name: str, description: str, args: type[Args]) -> dict[str, Any]
 
 
 def _definitions(tools: Sequence[Tool]) -> list[dict[str, Any]]:
-    return [*(_definition(t.name, t.description, t.args) for t in tools),
+    return [*(_definition(tool.name, tool.description, tool.args) for tool in tools),
             _definition(_REPORT, "Indica por qué no se puede responder la pregunta, o una parte de ella.", ReportArgs)]
 
 
@@ -110,7 +112,7 @@ def _plain(text: str) -> str:
     return re.sub(r"^#{1,6} +", "", re.sub(r"\*\*(.+?)\*\*", r"\1", text), flags=re.MULTILINE).strip()
 
 
-_TOOL_NAME = re.compile(rf"\b(?:{'|'.join([*(t.name for t in TOOLS), _REPORT])})\b")
+_TOOL_NAME = re.compile(rf"\b(?:{'|'.join([*(tool.name for tool in TOOLS), _REPORT])})\b")
 
 
 _TOOL_SENTENCE = re.compile(rf"[^.\n]*{_TOOL_NAME.pattern}[^.\n]*\.?")
@@ -123,9 +125,9 @@ def _is_call(text: str) -> bool:
 
 def _after_fallback(content: Sequence[Any]) -> tuple[list[Any], list[Any]]:
     """What to return to the API and which blocks to run. Only the text is left of what came before a model fallback."""
-    last = max((i for i, b in enumerate(content) if b.type == "fallback"), default=-1)
-    return [*(b for b in content[:last + 1] if b.type in ("text", "fallback")), *content[last + 1:]], [
-        b for b in content[last + 1:] if b.type == "tool_use"]
+    last = max((index for index, block in enumerate(content) if block.type == "fallback"), default=-1)
+    return [*(block for block in content[:last + 1] if block.type in ("text", "fallback")), *content[last + 1:]], [
+        block for block in content[last + 1:] if block.type == "tool_use"]
 
 
 class Agent:
@@ -148,39 +150,39 @@ class Agent:
         if self._client is None:
             raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
         tools = allowed_tools(access)
-        state = _State(Context(self._backends, caller, access, today, english), {t.name: t for t in tools})
+        state = _State(Context(self._backends, caller, access, today, english), {tool.name: tool for tool in tools})
         try:
             async with asyncio.timeout(self._settings.answer_timeout):
                 text = await self._loop(state, _definitions(tools), system_prompt(access, today, english),
                                         question, history)
         except TimeoutError:
             raise ModelUnavailable("tiempo agotado") from None
-        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as e:
+        except (anthropic.AuthenticationError, anthropic.PermissionDeniedError, anthropic.NotFoundError) as error:
             log.error("Invalid AI provider configuration: %s (check ANTHROPIC_API_KEY and ASSISTANT_MODEL)",
-                      type(e).__name__)
-            raise ModelUnavailable(type(e).__name__) from None
-        except anthropic.APIStatusError as e:
-            log.warning("The AI provider answered %s (request_id=%s)", e.status_code, e.request_id)
-            raise ModelUnavailable(type(e).__name__) from None
-        except anthropic.APIConnectionError as e:
-            raise ModelUnavailable(type(e).__name__) from None
+                      type(error).__name__)
+            raise ModelUnavailable(type(error).__name__) from None
+        except anthropic.APIStatusError as error:
+            log.warning("The AI provider answered %s (request_id=%s)", error.status_code, error.request_id)
+            raise ModelUnavailable(type(error).__name__) from None
+        except anthropic.APIConnectionError as error:
+            raise ModelUnavailable(type(error).__name__) from None
 
         # Without the question's text: it is enough to know what is asked and cannot be answered, and with which role.
         log.info("Pregunta atendida: outcome=%s, topic=%s, role=%s, tools=%s", state.outcome, state.topic or "-",
                  access.role, state.calls)
-        suggestions = [] if state.outcome == ANSWERED else catalog.alternatives(access, state.topic)
+        suggestions = [] if state.outcome == ANSWERED else catalog.alternative_suggestions(access, state.topic)
         links = [Link(translate(link.label, english), link.path) for link in state.links[:MAX_LINKS]]
         return Answer(text, state.outcome, links, suggestions)
 
     async def _loop(self, state: _State, tools: list[dict], system: str, question: str, history: Sequence[Turn]) -> str:
-        messages: list[dict[str, Any]] = [{"role": t.role, "content": t.text} for t in history]
+        messages: list[dict[str, Any]] = [{"role": past_turn.role, "content": past_turn.text} for past_turn in history]
         while messages and messages[0]["role"] == "assistant":
             messages.pop(0)
         messages.append({"role": "user", "content": question})
-        state.asked = figures.amounts(question)
+        state.asked = figures.extract_amounts(question)
         for turn in history:
             if turn.role == "assistant":
-                state.figures |= figures.amounts(turn.text)
+                state.figures |= figures.extract_amounts(turn.text)
         retried = False
 
         for round_ in range(self._settings.max_rounds):
@@ -191,7 +193,7 @@ class Agent:
                 return translate(_DECLINED, state.context.english)
             content, calls = _after_fallback(response.content)
             if response.stop_reason != "tool_use" or not calls:
-                raw = _plain("\n".join(b.text for b in content if b.type == "text"))
+                raw = _plain("\n".join(block.text for block in content if block.type == "text"))
                 if not raw:
                     raise ModelUnavailable(f"empty response ({response.stop_reason})")
                 # «Puedes usar detalle_de_cuenta_por_cobrar»: that sentence is no use to the user.
@@ -211,7 +213,7 @@ class Agent:
                              {"role": "user", "content": retry}]
                 continue
             messages.append({"role": "assistant", "content": content})
-            results = await asyncio.gather(*(self._run(state, c) for c in calls))
+            results = await asyncio.gather(*(self._run(state, call) for call in calls))
             messages.append({"role": "user", "content": list(results)})
         raise ModelUnavailable("demasiadas vueltas")
 
@@ -226,7 +228,7 @@ class Agent:
                 state.topic = topic[1] if topic and topic[1] in catalog.TOPIC_IDS else None
             return "contiene texto técnico", _RETRY_TEXT, _UNREADABLE
         valid = state.figures | (state.asked | {Decimal(0)} if state.consulted else set())
-        if wrong := figures.unsupported(text, valid):
+        if wrong := figures.unsupported_amounts(text, valid):
             return ("contiene importes que ninguna herramienta devolvió", _RETRY_FIGURES.format("; ".join(wrong)),
                     _UNSUPPORTED)
         return None
@@ -266,19 +268,23 @@ class Agent:
             if state.calls > self._settings.max_tool_calls:
                 return {"error": "Demasiadas consultas: responde con lo que ya tienes"}, True
             result = await tool.run(state.context, tool.args.model_validate(raw))
-        except ValidationError as e:
-            return {"error": "; ".join(f"{'.'.join(map(str, p['loc']))}: {p['msg']}" for p in e.errors())}, True
+        except ValidationError as error:
+            return {
+                "error": "; ".join(
+                    f"{'.'.join(map(str, problem['loc']))}: {problem['msg']}" for problem in error.errors()
+                )
+            }, True
         except BackendDenied:
             # The permissions changed halfway through the question, or the service is stricter than the catalog.
             state.outcome, state.topic = NO_PERMISSION, state.tools[name].topic
             return {"error": "Sin permiso para ver esta información"}, True
         except BackendNotFound:
             return {"error": "No existe"}, True
-        except BackendInvalid as e:
-            return {"error": str(e)}, True
+        except BackendInvalid as error:
+            return {"error": str(error)}, True
         except BackendUnavailable:
             return {"error": "Ese dato no está disponible ahora; no es un problema de permisos"}, True
         state.consulted |= tool.topic != "help"
-        state.figures.update(figures.known(result.data))
+        state.figures.update(figures.known_amounts(result.data))
         state.links.extend(link for link in result.links if link not in state.links)
         return ({"sin_resultados": True} if result.empty else {}) | result.data, False

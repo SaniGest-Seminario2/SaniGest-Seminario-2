@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 const t = translator('layout')
 
 /** A step of the path after the module. Without `to` it is the current screen. */
-export type Crumb = { label: string; to?: string }
+export type Breadcrumb = { label: string; to?: string }
 
 /** Screens with a name of their own. The others are named by their last segment. */
 const SCREENS: Readonly<Record<string, string>> = {
@@ -35,10 +35,10 @@ const WITH_TABS: ReadonlySet<string> = new Set(['/team', '/reports'])
 const NOT_A_SCREEN: ReadonlySet<string> = new Set(['credit-notes'])
 
 /** Path from the module to the current screen: `/customers/7/edit` → Detalle › Editar. */
-export function breadcrumbsOf(pathname: string, modulePath: string): Crumb[] {
+export function breadcrumbsOf(pathname: string, modulePath: string): Breadcrumb[] {
   if (WITH_TABS.has(modulePath)) return []
   const segments = pathname.slice(modulePath.length).split('/').filter(Boolean)
-  const crumbs: Crumb[] = []
+  const crumbs: Breadcrumb[] = []
   let to = modulePath
   segments.forEach((segment, index) => {
     to += `/${segment}`

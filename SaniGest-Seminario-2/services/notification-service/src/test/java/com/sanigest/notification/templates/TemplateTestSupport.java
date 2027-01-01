@@ -1,8 +1,10 @@
 package com.sanigest.notification.templates;
 
 import com.sanigest.notification.config.NotificationTemplateConfiguration;
-import com.sanigest.notification.config.NotificationTemplateProperties;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.config.properties.NotificationTemplateProperties;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.metrics.RenderingMetrics;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -12,28 +14,26 @@ import java.util.Map;
 import java.util.Set;
 
 import org.thymeleaf.templatemode.TemplateMode;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.metrics.RenderingMetrics;
 
 /** Real engine and catalog (templates from the classpath), without a Spring context. ONLY dummy data. */
-final class TemplateTestSupport {
+public final class TemplateTestSupport {
 
-    static final Locale ES_DO = Locale.forLanguageTag("es-DO");
+    public static final Locale ES_DO = Locale.forLanguageTag("es-DO");
     static final TemplateIdentifier COMPANY_INVITATION_V1 = new TemplateIdentifier("company-invitation", 1, ES_DO);
     static final String DEMO_LINK = "https://app.example.com/invitations/accept#invitationId=00000000-0000-4000-8000-000000000001&token=DEMO";
 
     private TemplateTestSupport() {}
 
-    static NotificationTemplateProperties properties() {
+    public static NotificationTemplateProperties properties() {
         return new NotificationTemplateProperties("es-DO", "America/Santo_Domingo", false);
     }
 
-    static NotificationTemplateEngine engine(NotificationTemplateCatalog catalog, MeterRegistry registry) {
-        ClassLoader cl = TemplateTestSupport.class.getClassLoader();
+    public static NotificationTemplateEngine engine(NotificationTemplateCatalog catalog, MeterRegistry registry) {
+        ClassLoader classLoader = TemplateTestSupport.class.getClassLoader();
         return new NotificationTemplateEngine(catalog,
-            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, cl),
-            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, cl),
-            cl, new RenderingMetrics(registry));
+            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, classLoader),
+            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, classLoader),
+            classLoader, new RenderingMetrics(registry));
     }
 
     /** Catalog with an alternative definition for company-invitation (versions or languages without resources). */
@@ -44,13 +44,13 @@ final class TemplateTestSupport {
     }
 
     static Map<String, Object> variables(String companyName) {
-        var v = new HashMap<String, Object>();
-        v.put("applicationName", "SaniGest");
-        v.put("companyName", companyName);
-        v.put("recipientEmail", "demo@example.com");
-        v.put("roleDisplayName", "Contador");
-        v.put("invitationLink", DEMO_LINK);
-        v.put("formattedExpiration", "16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4)");
-        return v;
+        var values = new HashMap<String, Object>();
+        values.put("applicationName", "SaniGest");
+        values.put("companyName", companyName);
+        values.put("recipientEmail", "demo@example.com");
+        values.put("roleDisplayName", "Contador");
+        values.put("invitationLink", DEMO_LINK);
+        values.put("formattedExpiration", "16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4)");
+        return values;
     }
 }

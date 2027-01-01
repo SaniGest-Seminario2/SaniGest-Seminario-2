@@ -46,16 +46,16 @@ class DocumentServicer(document_pb2_grpc.DocumentServiceServicer):
                 raise InvalidData("unknown template, format or language")
             file = await self._renderer.render(
                 Job(Template(template), Format(output), _LANGUAGES[request.language], data))
-        except TooManyPages as e:
+        except TooManyPages as error:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT,
-                                f"documentTooManyPages(max={e.maximum})")
+                                f"documentTooManyPages(max={error.maximum})")
         except RenderTimeout:
             log.warning("Out of time: company=%s, template=%s, format=%s, data=%s B", request.company_id, template,
                         output, size)
             await context.abort(grpc.StatusCode.DEADLINE_EXCEEDED, "The document took too long")
-        except InvalidData as e:
+        except InvalidData as error:
             log.error("Data that the template does not expect: company=%s, template=%s, format=%s: %s",
-                      request.company_id, template, output, e)
+                      request.company_id, template, output, error)
             await context.abort(grpc.StatusCode.INTERNAL, "Internal server error")
         except Exception:
             log.exception("Could not render: company=%s, template=%s, format=%s", request.company_id, template, output)

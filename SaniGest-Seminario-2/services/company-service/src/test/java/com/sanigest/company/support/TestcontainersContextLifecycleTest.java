@@ -33,10 +33,11 @@ class TestcontainersContextLifecycleTest {
         assertFalse(candidates.isEmpty(), "The scan must find the test classes with Testcontainers");
 
         List<String> offenders = candidates.stream()
-            .map(bd -> load(bd.getBeanClassName()))
+            .map(beanDefinition -> load(beanDefinition.getBeanClassName()))
             .filter(type -> AnnotatedElementUtils.hasAnnotation(type, BootstrapWith.class)) // @SpringBootTest, @DataJpaTest...
             .filter(type -> Arrays.stream(type.getDeclaredFields())
-                .anyMatch(f -> Modifier.isStatic(f.getModifiers()) && f.isAnnotationPresent(Container.class)))
+                .anyMatch(field -> Modifier.isStatic(field.getModifiers())
+                    && field.isAnnotationPresent(Container.class)))
             .filter(type -> !AnnotatedElementUtils.hasAnnotation(type, DirtiesContext.class))
             .map(Class::getName)
             .sorted()
@@ -48,8 +49,8 @@ class TestcontainersContextLifecycleTest {
     private static Class<?> load(String name) {
         try {
             return ClassUtils.forName(name, TestcontainersContextLifecycleTest.class.getClassLoader());
-        } catch (ClassNotFoundException e) {
-            throw new IllegalStateException(e);
+        } catch (ClassNotFoundException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 }

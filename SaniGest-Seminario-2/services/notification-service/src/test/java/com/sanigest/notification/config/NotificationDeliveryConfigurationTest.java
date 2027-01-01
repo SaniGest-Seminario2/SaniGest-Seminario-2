@@ -3,17 +3,18 @@ package com.sanigest.notification.config;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
-import com.sanigest.notification.service.NotificationClaimService;
-import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
-import com.sanigest.notification.messaging.NotificationDeliveryScheduler;
-import com.sanigest.notification.service.NotificationDeliveryStateService;
-import com.sanigest.notification.service.NotificationDeliveryWorker;
-import com.sanigest.notification.messaging.NotificationPayloadCleanupScheduler;
-import com.sanigest.notification.service.NotificationPayloadCleanupService;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
 import com.sanigest.notification.mail.SmtpEmailSender;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
+import com.sanigest.notification.scheduler.NotificationDeliveryScheduler;
+import com.sanigest.notification.scheduler.NotificationPayloadCleanupScheduler;
+import com.sanigest.notification.service.NotificationClaimService;
 import com.sanigest.notification.service.NotificationDeliveryDataLoader;
-import com.sanigest.notification.templates.NotificationRendererRegistry;
+import com.sanigest.notification.service.NotificationDeliveryStateService;
+import com.sanigest.notification.service.NotificationPayloadCleanupService;
+import com.sanigest.notification.utils.registry.NotificationRendererRegistry;
+import com.sanigest.notification.worker.NotificationDeliveryWorker;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -56,27 +57,31 @@ class NotificationDeliveryConfigurationTest {
 
     @Test
     void workerIsDisabledByDefault() {
-        runner.withPropertyValues("notification.mail.enabled=true").run(ctx -> {
-            assertNull(ctx.getStartupFailure());
-            assertFalse(ctx.getBean(NotificationDeliveryProperties.class).enabled());
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty());
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
-            assertEquals(1, ctx.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(), "independent cleanup");
+        runner.withPropertyValues("notification.mail.enabled=true").run(context -> {
+            assertNull(context.getStartupFailure());
+            assertFalse(context.getBean(NotificationDeliveryProperties.class).enabled());
+            assertTrue(context.getBeansOfType(NotificationDeliveryWorker.class).isEmpty());
+            assertTrue(context.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
+            assertEquals(1, context.getBeansOfType(NotificationPayloadCleanupScheduler.class).size(),
+                "independent cleanup");
         });
     }
 
     @Test
     void tc07WorkerNeedsBothDeliveryAndMailEnabled() {
-        runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=false").run(ctx -> {
-            assertNull(ctx.getStartupFailure());
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(), "without sending there is no worker");
-            assertTrue(ctx.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
+        runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=false")
+            .run(context -> {
+            assertNull(context.getStartupFailure());
+            assertTrue(context.getBeansOfType(NotificationDeliveryWorker.class).isEmpty(),
+                "without sending there is no worker");
+            assertTrue(context.getBeansOfType(NotificationDeliveryScheduler.class).isEmpty());
         });
-        runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true").run(ctx -> {
-            assertNull(ctx.getStartupFailure());
-            assertEquals(1, ctx.getBeansOfType(NotificationDeliveryWorker.class).size());
-            assertEquals(1, ctx.getBeansOfType(NotificationDeliveryScheduler.class).size());
-            assertTrue(ctx.containsBean("notificationDeliveryHealthIndicator"));
+        runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true")
+            .run(context -> {
+            assertNull(context.getStartupFailure());
+            assertEquals(1, context.getBeansOfType(NotificationDeliveryWorker.class).size());
+            assertEquals(1, context.getBeansOfType(NotificationDeliveryScheduler.class).size());
+            assertTrue(context.containsBean("notificationDeliveryHealthIndicator"));
         });
     }
 
@@ -84,16 +89,17 @@ class NotificationDeliveryConfigurationTest {
     void tc08ExternalSmtpIsRejectedAtStartupEvenWithTheWorkerEnabled() {
         runner.withPropertyValues("notification.delivery.enabled=true", "notification.mail.enabled=true",
                 "spring.mail.host=smtp.gmail.com", "spring.mail.port=587")
-            .run(ctx -> assertNotNull(ctx.getStartupFailure(), "no worker gets to talk to an external SMTP"));
+            .run(context -> assertNotNull(context.getStartupFailure(), "no worker gets to talk to an external SMTP"));
     }
 
     @Test
     void leaseMustCoverTheSmtpTimeouts() {
-        runner.withPropertyValues("notification.delivery.lease-duration=40s").run(ctx -> {
-            assertNotNull(ctx.getStartupFailure());
-            assertTrue(rootMessage(ctx.getStartupFailure()).contains("lease-duration"));
+        runner.withPropertyValues("notification.delivery.lease-duration=40s").run(context -> {
+            assertNotNull(context.getStartupFailure());
+            assertTrue(rootMessage(context.getStartupFailure()).contains("lease-duration"));
         });
-        runner.withPropertyValues("notification.delivery.lease-duration=50s").run(ctx -> assertNull(ctx.getStartupFailure()));
+        runner.withPropertyValues("notification.delivery.lease-duration=50s")
+            .run(context -> assertNull(context.getStartupFailure()));
     }
 
     @Test
@@ -103,23 +109,24 @@ class NotificationDeliveryConfigurationTest {
             "notification.delivery.max-attempts=0", "notification.delivery.poll-interval=0s",
             "notification.delivery.initial-backoff=10m", "notification.delivery.shutdown-timeout=3m",
             "notification.delivery.cleanup-batch-size=0"}) {
-            runner.withPropertyValues(invalid).run(ctx -> assertNotNull(ctx.getStartupFailure(), invalid));
+            runner.withPropertyValues(invalid).run(context -> assertNotNull(context.getStartupFailure(), invalid));
         }
     }
 
     @Test
     void claimLimitNeverExceedsFreeCapacity() {
-        var p = new NotificationDeliveryProperties(true, Duration.ofSeconds(2), 20, 3, Duration.ofMinutes(2), 5,
+        var deliveryProperties = new NotificationDeliveryProperties(true, Duration.ofSeconds(2), 20, 3,
+            Duration.ofMinutes(2), 5,
             Duration.ofSeconds(5), Duration.ofMinutes(5), false, Duration.ofSeconds(15), true, Duration.ofMinutes(5), 100);
-        assertEquals(3, p.claimLimit(3));
-        assertEquals(1, p.claimLimit(1));
-        assertEquals(0, p.claimLimit(0));
-        assertEquals(0, p.claimLimit(-1));
+        assertEquals(3, deliveryProperties.claimLimit(3));
+        assertEquals(1, deliveryProperties.claimLimit(1));
+        assertEquals(0, deliveryProperties.claimLimit(0));
+        assertEquals(0, deliveryProperties.claimLimit(-1));
     }
 
-    static String rootMessage(Throwable t) {
-        Throwable c = t;
-        while (c.getCause() != null) c = c.getCause();
-        return String.valueOf(c.getMessage());
+    static String rootMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) cause = cause.getCause();
+        return String.valueOf(cause.getMessage());
     }
 }

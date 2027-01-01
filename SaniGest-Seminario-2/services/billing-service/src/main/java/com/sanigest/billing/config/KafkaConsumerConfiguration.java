@@ -1,6 +1,7 @@
 package com.sanigest.billing.config;
 
-import com.sanigest.billing.messaging.SupplierPaymentConsumer;
+import com.sanigest.billing.config.properties.BillingKafkaProperties;
+import com.sanigest.billing.messaging.consumer.SupplierPaymentConsumer;
 import com.sanigest.billing.service.SupplierPaymentMovementService;
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;

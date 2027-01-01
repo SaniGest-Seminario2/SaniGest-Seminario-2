@@ -1,7 +1,6 @@
 package com.sanigest.company.security;
 
 import java.util.Optional;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
  * Source of the invitation token encryption keys. The current implementation reads them from the

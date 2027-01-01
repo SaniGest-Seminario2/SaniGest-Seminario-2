@@ -1,13 +1,14 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.OpeningReceivable;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.result.ImportResult;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.exceptions.OpeningReceivableErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -25,9 +26,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class OpeningReceivableService {
-
-    static final String NOT_FOUND = "The opening balance does not exist in the company";
-    static final String HAS_PAYMENTS = "The opening balance already has collections and cannot be deleted";
 
     private final InvoiceRepository invoices;
 
@@ -49,11 +47,12 @@ public class OpeningReceivableService {
         if (!validateOnly) invoices.lock("import-opening-receivables-" + companyId);
         var seen = invoices.findByStatusAndNumbers(companyId, InvoiceStatus.OPENING_BALANCE,
                 rows.stream().map(row -> row.number().toLowerCase(Locale.ROOT)).toList())
-            .stream().map(i -> key(i.getCustomerId(), i.getNumber())).collect(Collectors.toSet());
+            .stream().map(invoice -> duplicateKey(invoice.getCustomerId(), invoice.getNumber()))
+            .collect(Collectors.toSet());
         var existing = new ArrayList<Integer>();
         var added = new ArrayList<Invoice>();
         for (int i = 0; i < rows.size(); i++) {
-            if (seen.add(key(customers.get(i).id(), rows.get(i).number()))) {
+            if (seen.add(duplicateKey(customers.get(i).id(), rows.get(i).number()))) {
                 added.add(Invoice.openingBalance(companyId, rows.get(i), customers.get(i), actorId));
             } else {
                 existing.add(i);
@@ -67,12 +66,12 @@ public class OpeningReceivableService {
     @Transactional
     public void delete(long companyId, UUID invoiceId) {
         var invoice = invoices.findByCompanyIdAndIdForUpdate(companyId, invoiceId).filter(Invoice::isOpeningBalance)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
-        if (invoice.getCollected().signum() != 0) throw new ServiceException(ErrorCode.ALREADY_EXISTS, HAS_PAYMENTS);
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, OpeningReceivableErrors.NOT_FOUND));
+        if (invoice.getCollected().signum() != 0) throw new ServiceException(ErrorCode.ALREADY_EXISTS, OpeningReceivableErrors.HAS_PAYMENTS);
         invoices.delete(invoice);
     }
 
-    private static String key(UUID customerId, String number) {
+    private static String duplicateKey(UUID customerId, String number) {
         return customerId + "|" + number.toLowerCase(Locale.ROOT);
     }
 }

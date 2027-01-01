@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.validation.ValidationErrors;
 
 /**
@@ -24,29 +24,29 @@ public final class SupplierPaymentPolicy {
 
     private SupplierPaymentPolicy() {}
 
-    public static void validate(RegisterSupplierPaymentCommand c, ValidationErrors errors) {
-        if (c.amount() == null) {
+    public static void validate(RegisterSupplierPaymentCommand command, ValidationErrors errors) {
+        if (command.amount() == null) {
             errors.reject("amount", REQUIRED);
-        } else if (c.amount().scale() > 2 && c.amount().stripTrailingZeros().scale() > 2) {
+        } else if (command.amount().scale() > 2 && command.amount().stripTrailingZeros().scale() > 2) {
             errors.reject("amount", AMOUNT_DECIMALS);
-        } else if (c.amount().signum() <= 0) {
+        } else if (command.amount().signum() <= 0) {
             errors.reject("amount", AMOUNT_POSITIVE);
-        } else if (c.amount().compareTo(PurchasePolicy.MAX_AMOUNT) >= 0) {
+        } else if (command.amount().compareTo(PurchasePolicy.MAX_AMOUNT) >= 0) {
             errors.reject("amount", AMOUNT_OVER_BALANCE);
         }
-        if (c.paymentDate() == null) errors.reject("paymentDate", REQUIRED);
-        if (c.method() == null) errors.reject("method", REQUIRED);
-        if (c.accountId() == null) errors.reject("account", REQUIRED);
-        if (c.reference() != null && c.reference().length() > MAX_REFERENCE) {
+        if (command.paymentDate() == null) errors.reject("paymentDate", REQUIRED);
+        if (command.method() == null) errors.reject("method", REQUIRED);
+        if (command.accountId() == null) errors.reject("account", REQUIRED);
+        if (command.reference() != null && command.reference().length() > MAX_REFERENCE) {
             errors.reject("reference", "maxCharacters(max=" + MAX_REFERENCE + ")");
-        } else if (c.method() != null && c.method().requiresReference() && c.reference() == null) {
+        } else if (command.method() != null && command.method().requiresReference() && command.reference() == null) {
             errors.reject("reference", REFERENCE_REQUIRED);
         }
-        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
+        if (command.notes() != null && command.notes().length() > MAX_NOTES) {
             errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
-        WithholdingPolicy.validate(c.withholding(), errors);
-        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        WithholdingPolicy.validate(command.withholding(), errors);
+        if (command.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 }

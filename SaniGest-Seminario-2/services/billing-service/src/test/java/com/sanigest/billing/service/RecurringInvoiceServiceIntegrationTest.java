@@ -4,21 +4,23 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.RecurringInvoiceCommand;
-import com.sanigest.billing.dtos.RecurringInvoiceQuery;
+import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.query.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.RecurringInvoice;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.RecurrenceFrequency;
-import com.sanigest.billing.enums.RecurringInvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.RecurringInvoiceStatus;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.RecurrenceFrequency;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -87,9 +89,9 @@ class RecurringInvoiceServiceIntegrationTest {
     }
 
     private static void assertConflict(String message, Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     @Test
@@ -121,7 +123,7 @@ class RecurringInvoiceServiceIntegrationTest {
         var recurring = create(WITHOUT_TAX_ID, JAN_31, null, 0);
         assertEquals(3, createDrafts(recurring.getId(), LocalDate.parse("2027-04-15")));
         assertEquals(List.of("2027-01-31", "2027-02-28", "2027-03-31"),
-            drafts().stream().map(i -> i.getIssueDate().toString()).toList());
+            drafts().stream().map(invoice -> invoice.getIssueDate().toString()).toList());
         assertEquals(LocalDate.parse("2027-04-30"), service.get(10, recurring.getId()).getNextDate());
         assertEquals(PaymentCondition.CASH, drafts().getFirst().getPaymentCondition());
         assertNull(drafts().getFirst().getDueDate());
@@ -145,7 +147,7 @@ class RecurringInvoiceServiceIntegrationTest {
         assertEquals(2, createDrafts(recurring.getId(), LocalDate.parse("2027-06-01")));
         var finished = service.get(10, recurring.getId());
         assertEquals(RecurringInvoiceStatus.FINISHED, finished.getStatus());
-        assertConflict(RecurringInvoiceService.WRONG_STATUS,
+        assertConflict(RecurringInvoiceErrors.WRONG_STATUS,
             () -> service.changeStatus(10, finished.getId(), finished.getVersion(), true, JAN_31));
 
         var extended = service.update(finished.getId(), finished.getVersion(),
@@ -159,7 +161,7 @@ class RecurringInvoiceServiceIntegrationTest {
         var paused = service.changeStatus(10, recurring.getId(), recurring.getVersion(), true, JAN_31);
         assertEquals(List.of(), service.dueIds(JAN_31, 10));
         assertEquals(0, createDrafts(recurring.getId(), JAN_31));
-        assertConflict(RecurringInvoiceService.VERSION_CONFLICT,
+        assertConflict(RecurringInvoiceErrors.VERSION_CONFLICT,
             () -> service.changeStatus(10, recurring.getId(), recurring.getVersion(), false, JAN_31));
 
         var resumed = service.changeStatus(10, recurring.getId(), paused.getVersion(), false, LocalDate.parse("2027-03-10"));

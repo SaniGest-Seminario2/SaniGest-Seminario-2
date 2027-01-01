@@ -1,21 +1,21 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.AcceptedCompanyInvitation;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.view.AcceptedCompanyInvitation;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
+import com.sanigest.company.utils.text.EmailNormalizer;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.Map;
@@ -54,8 +54,8 @@ public class CompanyInvitationGrpcMapper {
         } else {
             try {
                 EmailNormalizer.normalize(email);
-            } catch (ServiceException e) {
-                errors.put("email", e.getMessage());
+            } catch (ServiceException exception) {
+                errors.put("email", exception.getMessage());
             }
         }
         CompanyRole role = null;
@@ -66,7 +66,7 @@ public class CompanyInvitationGrpcMapper {
         }
         if (!errors.isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-                .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+                .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
         }
         return new CreateCompanyInvitationCommand(request.getCompanyId(), email, role);
     }
@@ -113,7 +113,7 @@ public class CompanyInvitationGrpcMapper {
         }
         if (!errors.isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-                .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+                .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
         }
         return new AcceptCompanyInvitationCommand(invitationId, token);
     }
@@ -141,7 +141,7 @@ public class CompanyInvitationGrpcMapper {
         try {
             UUID uuid = UUID.fromString(value);
             return uuid.toString().equalsIgnoreCase(value) ? uuid : null;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }

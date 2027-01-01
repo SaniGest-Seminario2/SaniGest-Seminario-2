@@ -1,9 +1,9 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyPermission.*;
+import static com.sanigest.company.enums.permission.CompanyPermission.*;
 
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
 
 import java.util.EnumMap;
 import java.util.EnumSet;

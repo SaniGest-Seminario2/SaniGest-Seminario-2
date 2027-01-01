@@ -78,12 +78,12 @@ class InvitationTokenDecryptionContractTest {
 
     @Test
     void tamperingIsDetectedByTheAuthenticationTag() {
-        byte[] ct = Base64.getDecoder().decode(KAT_CIPHERTEXT);
-        byte[] body = ct.clone();
+        byte[] ciphertext = Base64.getDecoder().decode(KAT_CIPHERTEXT);
+        byte[] body = ciphertext.clone();
         body[0] ^= 0x01;
-        byte[] tag = ct.clone();
-        tag[ct.length - 1] ^= (byte) 0x80;
-        byte[] truncated = java.util.Arrays.copyOf(ct, ct.length - 1);
+        byte[] tag = ciphertext.clone();
+        tag[ciphertext.length - 1] ^= (byte) 0x80;
+        byte[] truncated = java.util.Arrays.copyOf(ciphertext, ciphertext.length - 1);
         byte[] nonce = Base64.getDecoder().decode(KAT_NONCE);
         nonce[11] ^= 0x01;
 
@@ -125,8 +125,8 @@ class InvitationTokenDecryptionContractTest {
                         && KAT_TOKEN.equals(InvitationTokenCipher.decrypt(KEY, KAT, KAT_CONTEXT));
                 });
             }
-            for (Future<Boolean> f : executor.invokeAll(tasks)) {
-                assertTrue(f.get());
+            for (Future<Boolean> future : executor.invokeAll(tasks)) {
+                assertTrue(future.get());
             }
         } finally {
             executor.shutdownNow();
@@ -158,11 +158,12 @@ class InvitationTokenDecryptionContractTest {
 
     private static void assertReason(Reason expected, SecretKey key, EncryptedInvitationToken token,
                                      InvitationEncryptionContext context) {
-        var e = assertThrows(InvitationTokenCryptoException.class, () -> InvitationTokenCipher.decryptToBytes(key, token, context));
-        assertEquals(expected, e.reason());
-        assertFalse(e.getMessage().contains(KAT_TOKEN));
-        assertFalse(e.getMessage().contains(token.ciphertext().isEmpty() ? "\u0000" : token.ciphertext()));
-        assertNull(e.getCause(), "no cause that could end up in a log");
+        var exception = assertThrows(InvitationTokenCryptoException.class,
+            () -> InvitationTokenCipher.decryptToBytes(key, token, context));
+        assertEquals(expected, exception.reason());
+        assertFalse(exception.getMessage().contains(KAT_TOKEN));
+        assertFalse(exception.getMessage().contains(token.ciphertext().isEmpty() ? "\u0000" : token.ciphertext()));
+        assertNull(exception.getCause(), "no cause that could end up in a log");
     }
 
     private static EncryptedInvitationToken with(String algorithm, String nonce, String ciphertext) {

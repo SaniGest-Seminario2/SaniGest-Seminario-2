@@ -28,8 +28,8 @@ public final class InvitationTokenFormat {
         if (token == null || token.length != TOKEN_LENGTH) {
             return false;
         }
-        for (byte b : token) {
-            if (!allowed(b)) {
+        for (byte character : token) {
+            if (!isAllowed(character)) {
                 return false;
             }
         }
@@ -43,7 +43,7 @@ public final class InvitationTokenFormat {
             // Canonical form: the JDK decoder ignores the last character's leftover bits.
             reencoded = Base64.getUrlEncoder().withoutPadding().encode(decoded);
             return Arrays.equals(reencoded, token);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         } finally {
             if (decoded != null) Arrays.fill(decoded, (byte) 0);
@@ -57,7 +57,8 @@ public final class InvitationTokenFormat {
         return token != null && isWellFormed(token.getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
-    private static boolean allowed(byte b) {
-        return (b >= 'A' && b <= 'Z') || (b >= 'a' && b <= 'z') || (b >= '0' && b <= '9') || b == '-' || b == '_';
+    private static boolean isAllowed(byte character) {
+        return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z')
+            || (character >= '0' && character <= '9') || character == '-' || character == '_';
     }
 }

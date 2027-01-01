@@ -1,11 +1,11 @@
 package com.sanigest.catalog.support;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.enums.ProductCategory;
-import com.sanigest.catalog.enums.ProductStatus;
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.catalog.enums.ProductUnit;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.enums.category.ProductCategory;
+import com.sanigest.catalog.enums.status.ProductStatus;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -38,36 +38,52 @@ public final class ProductCommands {
             ProductStatus.ACTIVE, true, false, null, null);
     }
 
-    public static CreateProductCommand withCost(CreateProductCommand c, String cost) {
-        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
-            c.description(), dec(cost), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.tracking(), c.initialStock(),
-            c.minStock(), c.maxStock(), c.location(), c.mainSupplierId(), c.status(), c.availableForSale(),
-            c.availableForPurchase(), c.warehouseId(), c.warrantyMonths());
+    public static CreateProductCommand withCost(CreateProductCommand command, String cost) {
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.category(), command.barcode(), command.unit(),
+            command.description(), dec(cost), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), command.tracking(), command.initialStock(),
+            command.minStock(), command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
+            command.availableForSale(),
+            command.availableForPurchase(), command.warehouseId(), command.warrantyMonths());
     }
 
-    public static CreateProductCommand withTracking(CreateProductCommand c, ProductTracking tracking) {
-        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
-            c.description(), c.cost(), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), tracking, c.initialStock(), c.minStock(),
-            c.maxStock(), c.location(), c.mainSupplierId(), c.status(), c.availableForSale(), c.availableForPurchase(), c.warehouseId(), c.warrantyMonths());
+    public static CreateProductCommand withTracking(CreateProductCommand command, ProductTracking tracking) {
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.category(), command.barcode(), command.unit(),
+            command.description(), command.cost(), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), tracking, command.initialStock(), command.minStock(),
+            command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
+            command.availableForSale(), command.availableForPurchase(), command.warehouseId(),
+            command.warrantyMonths());
     }
 
-    public static CreateProductCommand withSupplier(CreateProductCommand c, UUID supplierId) {
-        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
-            c.description(), c.cost(), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.tracking(), c.initialStock(), c.minStock(),
-            c.maxStock(), c.location(), supplierId, c.status(), c.availableForSale(), c.availableForPurchase(), c.warehouseId(), c.warrantyMonths());
+    public static CreateProductCommand withSupplier(CreateProductCommand command, UUID supplierId) {
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.category(), command.barcode(), command.unit(),
+            command.description(), command.cost(), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), command.tracking(), command.initialStock(), command.minStock(),
+            command.maxStock(), command.location(), supplierId, command.status(), command.availableForSale(),
+            command.availableForPurchase(), command.warehouseId(), command.warrantyMonths());
     }
 
-    public static CreateProductCommand inWarehouse(CreateProductCommand c, UUID warehouseId) {
-        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
-            c.description(), c.cost(), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.tracking(), c.initialStock(), c.minStock(),
-            c.maxStock(), c.location(), c.mainSupplierId(), c.status(), c.availableForSale(), c.availableForPurchase(), warehouseId, c.warrantyMonths());
+    public static CreateProductCommand inWarehouse(CreateProductCommand command, UUID warehouseId) {
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.category(), command.barcode(), command.unit(),
+            command.description(), command.cost(), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), command.tracking(), command.initialStock(), command.minStock(),
+            command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
+            command.availableForSale(), command.availableForPurchase(), warehouseId, command.warrantyMonths());
     }
 
     public static CreateProductCommand serialized(long companyId, String name, String sku, Integer warrantyMonths) {
-        var c = withTracking(tracked(companyId, name, sku, null, "1"), ProductTracking.SERIAL);
-        return new CreateProductCommand(c.companyId(), c.type(), c.name(), c.sku(), c.category(), c.barcode(), c.unit(),
-            c.description(), c.cost(), c.price(), c.taxRate(), c.taxExempt(), c.trackInventory(), c.tracking(), c.initialStock(), c.minStock(),
-            c.maxStock(), c.location(), c.mainSupplierId(), c.status(), c.availableForSale(), c.availableForPurchase(), c.warehouseId(),
+        var command = withTracking(tracked(companyId, name, sku, null, "1"), ProductTracking.SERIAL);
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.category(), command.barcode(), command.unit(),
+            command.description(), command.cost(), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), command.tracking(), command.initialStock(), command.minStock(),
+            command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
+            command.availableForSale(), command.availableForPurchase(), command.warehouseId(),
             warrantyMonths);
     }
 }

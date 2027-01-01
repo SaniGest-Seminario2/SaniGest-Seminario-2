@@ -1,28 +1,31 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.CustomerBalance;
-import com.sanigest.billing.dtos.CustomerAgingPage;
-import com.sanigest.billing.dtos.PageResult;
-import com.sanigest.billing.dtos.PaymentResult;
-import com.sanigest.billing.dtos.ReceivableDetail;
-import com.sanigest.billing.dtos.ReceivablePage;
-import com.sanigest.billing.dtos.ReceivableQuery;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.dtos.Withholdable;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.page.CustomerAgingPage;
+import com.sanigest.billing.dtos.page.ReceivablePage;
+import com.sanigest.billing.dtos.query.ReceivableQuery;
+import com.sanigest.billing.dtos.result.PaymentResult;
+import com.sanigest.billing.dtos.summary.CustomerBalance;
+import com.sanigest.billing.dtos.view.ReceivableDetail;
+import com.sanigest.billing.dtos.view.Withholdable;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.PaymentNumberSequence;
 import com.sanigest.billing.repository.PaymentRepository;
-import com.sanigest.billing.repository.ReceivableSpecifications;
-import com.sanigest.billing.repository.ReceivableTotalsQuery;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.query.ReceivableTotalsQuery;
+import com.sanigest.billing.repository.sequence.PaymentNumberSequence;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.billing.utils.facade.ReceivableFacade;
+import com.sanigest.billing.utils.specification.ReceivableSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -47,11 +50,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ReceivableService {
-
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft or cash, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The receivable does not exist in the company";
-    static final String ALREADY_PAID = "The invoice is already paid";
-    static final String VERSION_CONFLICT = "The invoice changed";
 
     private final InvoiceRepository invoices;
     private final PaymentRepository payments;
@@ -85,39 +83,40 @@ public class ReceivableService {
         };
         var page = invoices.findAll(ReceivableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new ReceivablePage<>(PageResult.of(page, mapper), totals.totals(query));
+        return new ReceivablePage<>(PageResult.of(page, mapper), totals.calculateTotals(query));
     }
 
     /** Aging of balances per customer: the page and the total of all of them. */
     @Transactional(readOnly = true)
     public CustomerAgingPage byCustomer(ReceivableQuery query) {
-        return new CustomerAgingPage(totals.byCustomer(query), totals.balances(query), query.today());
+        return new CustomerAgingPage(totals.byCustomer(query), totals.calculateBalances(query), query.today());
     }
 
     /** One balance per requested customer, in the same order; 0.00 if they owe nothing. A single query. */
     @Transactional(readOnly = true)
-    public List<CustomerBalance> balances(long companyId, List<UUID> customerIds) {
+    public List<CustomerBalance> listCustomerBalances(long companyId, List<UUID> customerIds) {
         Map<UUID, BigDecimal> owed = invoices.outstandingByCustomer(companyId, customerIds).stream()
             .collect(Collectors.toMap(CustomerBalance::customerId, CustomerBalance::outstanding));
         return customerIds.stream().distinct()
-            .map(id -> new CustomerBalance(id, InvoiceCalculator.round2(owed.getOrDefault(id, BigDecimal.ZERO))))
+            .map(id -> new CustomerBalance(id, InvoiceCalculator.roundToCents(owed.getOrDefault(id, BigDecimal.ZERO))))
             .toList();
     }
 
     @Transactional(readOnly = true)
     public ReceivableDetail get(long companyId, UUID invoiceId, boolean withPayments, LocalDate today) {
-        var invoice = receivable(invoices.findByCompanyIdAndId(companyId, invoiceId));
+        var invoice = requireReceivable(invoices.findByCompanyIdAndId(companyId, invoiceId));
         List<Payment> history = withPayments
             ? payments.findByCompanyIdAndInvoiceIdOrderByPaymentDateAscNumberAsc(companyId, invoiceId)
             : List.of();
-        return new ReceivableDetail(invoice, history, today, withholdable(invoice),
+        return new ReceivableDetail(invoice, history, today, calculateWithholdable(invoice),
             reminders.findLastSentOn(companyId, invoiceId).orElse(null));
     }
 
     @Transactional(readOnly = true)
     public Optional<PaymentResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return payments.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(p -> new PaymentResult(p, invoices.findByCompanyIdAndId(companyId, p.getInvoiceId()).orElseThrow()));
+            .map(payment -> new PaymentResult(payment,
+                invoices.findByCompanyIdAndId(companyId, payment.getInvoiceId()).orElseThrow()));
     }
 
     /**
@@ -136,12 +135,13 @@ public class ReceivableService {
         }
         // The shift is locked before the invoice: the same order as the register collection.
         var session = cash.openForCash(command.companyId(), actorId, command.method());
-        var invoice = receivable(invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId()));
+        var invoice = requireReceivable(invoices.findByCompanyIdAndIdForUpdate(command.companyId(),
+            command.invoiceId()));
         if (invoice.getBalance().signum() == 0) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_PAID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.ALREADY_PAID);
         }
         if (invoice.getVersion() != command.invoiceVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.VERSION_CONFLICT);
         }
         var errors = new ValidationErrors();
         if (command.amount().compareTo(invoice.getBalance()) > 0) {
@@ -153,7 +153,7 @@ public class ReceivableService {
             errors.reject("paymentDate", PaymentPolicy.DATE_IN_FUTURE);
         }
         if (command.withheld().signum() > 0) {
-            var left = withholdable(invoice);
+            var left = calculateWithholdable(invoice);
             if (command.isrWithheld().compareTo(left.isr()) > 0) {
                 errors.reject("isrWithheld", PaymentPolicy.ISR_OVER_NET.formatted(left.isr().toPlainString()));
             }
@@ -171,16 +171,17 @@ public class ReceivableService {
         invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);
-            session.ifPresent(s -> cash.cashPayment(s, invoice, payment, command.amount().subtract(command.withheld()),
+            session.ifPresent(cashSession -> cash.cashPayment(cashSession, invoice, payment,
+                command.amount().subtract(command.withheld()),
                 command.idempotencyKey()));
             return new PaymentResult(payment, invoices.saveAndFlush(invoice));
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
     /** What was invoiced minus its credit notes and what the customer already withheld. */
-    private Withholdable withholdable(Invoice invoice) {
+    private Withholdable calculateWithholdable(Invoice invoice) {
         var notes = creditNotes.findByCompanyIdAndInvoiceIdOrderByNumberAsc(invoice.getCompanyId(), invoice.getId());
         BigDecimal itbis = notes.stream().map(CreditNote::getItbis).reduce(invoice.getItbis(), BigDecimal::subtract);
         BigDecimal net = notes.stream().map(CreditNote::getNet).reduce(invoice.getNet(), BigDecimal::subtract);
@@ -189,11 +190,7 @@ public class ReceivableService {
     }
 
     /** Only an invoice issued on credit is a receivable; any other answers as nonexistent. */
-    private static Invoice receivable(Optional<Invoice> invoice) {
-        return invoice.filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
-    }
-
-    static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+    private static Invoice requireReceivable(Optional<Invoice> invoice) {
+        return invoice.filter(Invoice::isReceivable).orElseThrow(ReceivableErrors::notFound);
     }
 }

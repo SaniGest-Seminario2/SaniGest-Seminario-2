@@ -116,5 +116,5 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-customer.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${CUSTOMER_CURRENT_USER_CACHE_TTL:60s}

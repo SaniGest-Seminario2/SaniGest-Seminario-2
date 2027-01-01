@@ -1,12 +1,12 @@
 package com.sanigest.company.grpc;
 
-import com.sanigest.company.dtos.ReminderSenderView;
+import com.sanigest.company.dtos.integration.ReminderSenderView;
 import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.contract.company.v1.CompanyAutomationServiceGrpc;
 import com.sanigest.contract.company.v1.GetReminderSenderRequest;
 import com.sanigest.contract.company.v1.ReminderSenderResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 
 import io.grpc.stub.StreamObserver;
 
@@ -34,12 +34,12 @@ public class CompanyAutomationGrpcService extends CompanyAutomationServiceGrpc.C
     public void getReminderSender(GetReminderSenderRequest request, StreamObserver<ReminderSenderResponse> observer) {
         GrpcUnaryHandler.<ReminderSenderResponse>unary(log, "GetReminderSender", observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return settings.reminderSender(request.getCompanyId()).map(CompanyAutomationGrpcService::response)
+            return settings.reminderSender(request.getCompanyId()).map(CompanyAutomationGrpcService::toResponse)
                 .orElseGet(ReminderSenderResponse::getDefaultInstance);
         });
     }
 
-    private static ReminderSenderResponse response(ReminderSenderView sender) {
+    private static ReminderSenderResponse toResponse(ReminderSenderView sender) {
         return ReminderSenderResponse.newBuilder().setAllowed(true).setDisplayName(sender.displayName())
             .setEmail(orEmpty(sender.email())).setTaxId(orEmpty(sender.taxId()))
             .setLanguage(sender.language()).build();

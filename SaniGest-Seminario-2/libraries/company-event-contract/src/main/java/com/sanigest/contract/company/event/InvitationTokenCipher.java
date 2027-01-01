@@ -71,8 +71,9 @@ public final class InvitationTokenCipher {
             byte[] ciphertext = cipher.doFinal(rawToken.getBytes(StandardCharsets.UTF_8));
             Base64.Encoder base64 = Base64.getEncoder();
             return new EncryptedInvitationToken(ALGORITHM, keyId, base64.encodeToString(nonce), base64.encodeToString(ciphertext));
-        } catch (GeneralSecurityException e) {
-            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not encrypt the invitation token", e);
+        } catch (GeneralSecurityException exception) {
+            throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE,
+                "Could not encrypt the invitation token", exception);
         }
     }
 
@@ -103,19 +104,19 @@ public final class InvitationTokenCipher {
         requireKey(key);
         Objects.requireNonNull(context, "context");
         Decoded decoded = decode(token);
-        byte[] aad = context.toAad();
+        byte[] authenticatedData = context.toAad();
         try {
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
             cipher.init(Cipher.DECRYPT_MODE, key, new GCMParameterSpec(TAG_BITS, decoded.nonce()));
-            cipher.updateAAD(aad);
+            cipher.updateAAD(authenticatedData);
             return cipher.doFinal(decoded.ciphertext());
-        } catch (AEADBadTagException e) {
+        } catch (AEADBadTagException exception) {
             // Tampered data, or a different key or AAD. No cause: it adds nothing and must not be logged.
             throw new InvitationTokenCryptoException(Reason.AUTHENTICATION_FAILED, "Could not verify the invitation token");
-        } catch (GeneralSecurityException e) {
+        } catch (GeneralSecurityException exception) {
             throw new InvitationTokenCryptoException(Reason.CRYPTO_PROVIDER_FAILURE, "Could not decrypt the invitation token");
         } finally {
-            Arrays.fill(aad, (byte) 0);
+            Arrays.fill(authenticatedData, (byte) 0);
         }
     }
 
@@ -157,7 +158,7 @@ public final class InvitationTokenCipher {
         try {
             byte[] bytes = Base64.getDecoder().decode(text);
             return Base64.getEncoder().encodeToString(bytes).equals(text) ? bytes : null;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }

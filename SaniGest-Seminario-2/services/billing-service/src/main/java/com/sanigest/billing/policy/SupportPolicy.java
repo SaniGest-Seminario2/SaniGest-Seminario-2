@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Arrays;
@@ -29,16 +29,16 @@ public final class SupportPolicy {
         return name.isEmpty() ? null : name;
     }
 
-    public static void validate(AttachSupportCommand c, ValidationErrors errors) {
-        if (c.fileName() == null) errors.reject("fileName", PaymentPolicy.REQUIRED);
-        else if (c.fileName().length() > MAX_FILE_NAME) {
+    public static void validate(AttachSupportCommand command, ValidationErrors errors) {
+        if (command.fileName() == null) errors.reject("fileName", PaymentPolicy.REQUIRED);
+        else if (command.fileName().length() > MAX_FILE_NAME) {
             errors.reject("fileName", "maxCharacters(max=" + MAX_FILE_NAME + ")");
         }
-        byte[] signature = SIGNATURES.get(c.contentType());
+        byte[] signature = SIGNATURES.get(command.contentType());
         if (signature == null) errors.reject("contentType", TYPES);
-        if (c.content().length == 0) errors.reject("content", "fileEmpty");
-        else if (c.content().length > MAX_BYTES) errors.reject("content", "fileTooLarge(max=5)");
-        else if (signature != null && !startsWith(c.content(), signature)) errors.reject("content", MISMATCH);
+        if (command.content().length == 0) errors.reject("content", "fileEmpty");
+        else if (command.content().length > MAX_BYTES) errors.reject("content", "fileTooLarge(max=5)");
+        else if (signature != null && !startsWith(command.content(), signature)) errors.reject("content", MISMATCH);
     }
 
     private static boolean startsWith(byte[] content, byte[] signature) {

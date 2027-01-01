@@ -19,10 +19,10 @@ public final class SmtpOutageProxy implements AutoCloseable {
     private final ServerSocket server;
     private final String targetHost;
     private final int targetPort;
-    private final ExecutorService pool = Executors.newCachedThreadPool(r -> {
-        Thread t = new Thread(r, "smtp-outage-proxy");
-        t.setDaemon(true);
-        return t;
+    private final ExecutorService pool = Executors.newCachedThreadPool(runnable -> {
+        Thread thread = new Thread(runnable, "smtp-outage-proxy");
+        thread.setDaemon(true);
+        return thread;
     });
     private volatile boolean up = true;
 
@@ -56,16 +56,16 @@ public final class SmtpOutageProxy implements AutoCloseable {
                 Socket target = new Socket(targetHost, targetPort);
                 pool.execute(() -> pump(client, target));
                 pool.execute(() -> pump(target, client));
-            } catch (IOException e) {
+            } catch (IOException exception) {
                 // server closed or connection failed: the client will see it as a connection failure
             }
         }
     }
 
     private static void pump(Socket from, Socket to) {
-        try (InputStream in = from.getInputStream(); OutputStream out = to.getOutputStream()) {
-            in.transferTo(out);
-        } catch (IOException e) {
+        try (InputStream input = from.getInputStream(); OutputStream out = to.getOutputStream()) {
+            input.transferTo(out);
+        } catch (IOException exception) {
             // end of the connection
         } finally {
             closeQuietly(from);
@@ -76,7 +76,7 @@ public final class SmtpOutageProxy implements AutoCloseable {
     private static void closeQuietly(Socket socket) {
         try {
             socket.close();
-        } catch (IOException e) {
+        } catch (IOException exception) {
             // already closed
         }
     }

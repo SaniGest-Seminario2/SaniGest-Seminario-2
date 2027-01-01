@@ -1,5 +1,7 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
 import com.sanigest.notification.policy.NotificationRetryPolicy;
 
 import java.time.Duration;
@@ -49,7 +51,7 @@ public class NotificationDeliveryConfiguration {
             String value = mail.getProperties().get(key);
             try {
                 total += value == null ? 0 : Math.max(0, Long.parseLong(value.strip()));
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException exception) {
                 // MailConfiguration rejects the value on startup.
             }
         }

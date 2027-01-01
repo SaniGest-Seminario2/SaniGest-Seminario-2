@@ -1,13 +1,13 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.dtos.PageResult;
-import com.sanigest.catalog.inventory.dtos.Kardex;
-import com.sanigest.catalog.inventory.dtos.KardexQuery;
-import com.sanigest.catalog.inventory.repository.KardexReader;
+import com.sanigest.catalog.exceptions.ProductErrors;
+import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.view.Kardex;
+import com.sanigest.catalog.inventory.repository.KardexRepository;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.service.ProductService;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.Locale;
 
@@ -22,21 +22,21 @@ public class KardexService {
 
     static final int MAX_EXPORT = 5000;
 
-    private final KardexReader kardex;
+    private final KardexRepository kardex;
     private final ProductRepository products;
 
-    public KardexService(KardexReader kardex, ProductRepository products) {
+    public KardexService(KardexRepository kardex, ProductRepository products) {
         this.kardex = kardex;
         this.products = products;
     }
 
     /** NOT_FOUND if the product does not exist in the company. */
-    public Kardex page(KardexQuery query) {
+    public Kardex getPage(KardexQuery query) {
         return read(query, query.page(), query.size());
     }
 
     /** The whole filter, up to {@link #MAX_EXPORT} rows. */
-    public Kardex all(KardexQuery query) {
+    public Kardex getAllEntries(KardexQuery query) {
         var all = read(query, 0, MAX_EXPORT);
         long total = all.page().totalElements();
         if (total > MAX_EXPORT) {
@@ -48,10 +48,10 @@ public class KardexService {
 
     private Kardex read(KardexQuery query, int page, int size) {
         if (products.findByCompanyIdAndId(query.companyId(), query.productId()).isEmpty()) {
-            throw new ServiceException(ErrorCode.NOT_FOUND, ProductService.NOT_FOUND);
+            throw new ServiceException(ErrorCode.NOT_FOUND, ProductErrors.NOT_FOUND);
         }
-        var totals = kardex.totals(query);
-        var entries = kardex.entries(query, size, (long) page * size);
+        var totals = kardex.calculateTotals(query);
+        var entries = kardex.findEntries(query, size, (long) page * size);
         return new Kardex(new PageResult<>(entries, page, size, totals.listed(), (int) ((totals.listed() + size - 1) / size)),
             totals.opening(), totals.closing(), true);
     }

@@ -1,20 +1,22 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.PageResult;
-import com.sanigest.purchasing.dtos.SupplierBalance;
-import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.command.UpdateSupplierCommand;
+import com.sanigest.purchasing.dtos.query.SupplierQuery;
+import com.sanigest.purchasing.dtos.result.ImportResult;
+import com.sanigest.purchasing.dtos.summary.SupplierBalance;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierSort;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.enums.sort.SupplierSort;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.exceptions.SupplierErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.SupplierSpecifications;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
+import com.sanigest.purchasing.utils.facade.SupplierFacade;
+import com.sanigest.purchasing.utils.specification.SupplierSpecifications;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -40,12 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierService {
 
-    static final String DUPLICATE_TAX_ID = "There is already a supplier with that document in the company";
-    static final String VERSION_CONFLICT =
-        "The supplier was changed by another user";
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "supplierNotFound";
-
     private final SupplierRepository repository;
     private final PurchaseRepository purchases;
 
@@ -62,12 +58,12 @@ public class SupplierService {
     @Transactional
     public Supplier create(CreateSupplierCommand command, UUID actorId) {
         if (command.taxId() != null && repository.existsByCompanyIdAndTaxId(command.companyId(), command.taxId())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
         try {
             return repository.saveAndFlush(Supplier.create(command, actorId));
-        } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
     }
 
@@ -101,7 +97,7 @@ public class SupplierService {
 
     @Transactional(readOnly = true)
     public Supplier get(long companyId, UUID supplierId) {
-        return repository.findByCompanyIdAndId(companyId, supplierId).orElseThrow(SupplierService::notFound);
+        return repository.findByCompanyIdAndId(companyId, supplierId).orElseThrow(SupplierErrors::notFound);
     }
 
     /**
@@ -113,19 +109,19 @@ public class SupplierService {
     public Supplier update(UpdateSupplierCommand command) {
         var values = command.values();
         var supplier = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.supplierId())
-            .orElseThrow(SupplierService::notFound);
+            .orElseThrow(SupplierErrors::notFound);
         if (supplier.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.VERSION_CONFLICT);
         }
         if (values.taxId() != null && repository.existsByCompanyIdAndTaxIdAndIdNot(command.companyId(), values.taxId(),
                 command.supplierId())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
         supplier.update(values);
         try {
             return repository.saveAndFlush(supplier);
-        } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_TAX_ID);
+        } catch (DataIntegrityViolationException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
     }
 
@@ -133,21 +129,18 @@ public class SupplierService {
      * What is owed to the supplier in payables of the {@code visible} types; {@code null} if they cannot see any.
      */
     @Transactional(readOnly = true)
-    public BigDecimal outstanding(long companyId, UUID supplierId, Set<PurchaseType> visible) {
-        return outstanding(companyId, List.of(supplierId), visible).apply(supplierId);
+    public BigDecimal getOutstandingBalance(long companyId, UUID supplierId, Set<PurchaseType> visible) {
+        return getOutstandingBalance(companyId, List.of(supplierId), visible).apply(supplierId);
     }
 
     /** A single query for the whole page. */
-    private Function<UUID, BigDecimal> outstanding(long companyId, List<UUID> supplierIds, Set<PurchaseType> visible) {
+    private Function<UUID, BigDecimal> getOutstandingBalance(long companyId, List<UUID> supplierIds,
+        Set<PurchaseType> visible) {
         if (visible.isEmpty()) return id -> null;
         Map<UUID, BigDecimal> balances = supplierIds.isEmpty() ? Map.of()
             : purchases.outstandingBySupplier(companyId, supplierIds, visible).stream()
                 .collect(Collectors.toMap(SupplierBalance::supplierId, SupplierBalance::outstanding));
-        return id -> PurchaseCalculator.round2(balances.getOrDefault(id, BigDecimal.ZERO));
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+        return id -> PurchaseCalculator.roundToCents(balances.getOrDefault(id, BigDecimal.ZERO));
     }
 
     /**
@@ -165,7 +158,7 @@ public class SupplierService {
             : Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
         var page = repository.findAll(SupplierSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        var balances = outstanding(query.companyId(), page.map(Supplier::getId).getContent(), visible);
+        var balances = getOutstandingBalance(query.companyId(), page.map(Supplier::getId).getContent(), visible);
         return PageResult.of(page, supplier -> mapper.apply(supplier, balances.apply(supplier.getId())));
     }
 }

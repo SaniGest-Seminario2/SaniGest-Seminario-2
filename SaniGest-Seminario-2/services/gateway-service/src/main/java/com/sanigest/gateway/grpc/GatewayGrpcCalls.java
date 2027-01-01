@@ -1,8 +1,8 @@
 package com.sanigest.gateway.grpc;
 
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorMapper;
-import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.mappers.ErrorMapper;
+import com.sanigest.gateway.filter.CorrelationIdWebFilter;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.http.response.ApiResponse;
 
@@ -66,8 +66,10 @@ public final class GatewayGrpcCalls {
      */
     public static <A, B> Mono<ResponseEntity<ApiResponse<?>>> unary(String operation, Consumer<StreamObserver<A>> first,
             BiConsumer<A, StreamObserver<B>> second, String message, BiFunction<A, B, ?> mapper) {
-        Mono<Object> body = fetch(first).flatMap(a -> GatewayGrpcCalls.<B>fetch(observer -> second.accept(a, observer))
-            .map(b -> mapper.apply(a, b)));
+        Mono<Object> body = fetchResponse(first)
+            .flatMap(firstResponse -> GatewayGrpcCalls.<B>fetchResponse(observer -> second.accept(firstResponse,
+                observer))
+            .map(secondResponse -> mapper.apply(firstResponse, secondResponse)));
         return respond(operation, body, value -> ResponseEntity.ok(ApiResponse.success(message, value)));
     }
 
@@ -75,13 +77,14 @@ public final class GatewayGrpcCalls {
      * Like {@link #unary}, when success is a file and not an {@link ApiResponse}; the errors are. It is always
      * downloaded: the browser neither interprets it as a page nor caches it.
      */
-    public static <T> Mono<ResponseEntity<?>> file(String operation, Consumer<StreamObserver<T>> call,
+    public static <T> Mono<ResponseEntity<?>> fileResponse(String operation, Consumer<StreamObserver<T>> call,
             Function<T, FileBody> mapper) {
-        return file(operation, fetch(call), mapper);
+        return fileResponse(operation, fetchResponse(call), mapper);
     }
 
     /** Like the previous one, when the file needs several calls: they are chained with {@link #fetch}. */
-    public static <T> Mono<ResponseEntity<?>> file(String operation, Mono<T> source, Function<T, FileBody> mapper) {
+    public static <T> Mono<ResponseEntity<?>> fileResponse(String operation, Mono<T> source,
+        Function<T, FileBody> mapper) {
         return respond(operation, source, response -> {
             var file = mapper.apply(response);
             return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.contentType()))
@@ -95,11 +98,11 @@ public final class GatewayGrpcCalls {
 
     private static <T, R extends ResponseEntity<?>> Mono<R> call(String operation, Consumer<StreamObserver<T>> call,
             Function<T, R> mapper) {
-        return respond(operation, fetch(call), mapper);
+        return respond(operation, fetchResponse(call), mapper);
     }
 
     /** A unary call, to chain it with others; its error is the gRPC status. */
-    public static <T> Mono<T> fetch(Consumer<StreamObserver<T>> call) {
+    public static <T> Mono<T> fetchResponse(Consumer<StreamObserver<T>> call) {
         return Mono.deferContextual(view -> {
                 String correlation = view.getOrDefault(CorrelationIdWebFilter.CONTEXT_KEY, null);
                 return Mono.<T>create(sink -> {
@@ -135,27 +138,28 @@ public final class GatewayGrpcCalls {
             Function<T, R> mapper) {
         long started = System.nanoTime();
         return source.map(mapper)
-            .doOnNext(r -> log.info("{}: status={}, durationMs={}", operation, r.getStatusCode().value(),
+            .doOnNext(reply -> log.info("{}: status={}, durationMs={}", operation, reply.getStatusCode().value(),
                 elapsedMillis(started)))
             .onErrorResume(error -> {
-                Status status = error instanceof StatusRuntimeException e ? e.getStatus() : Status.INTERNAL;
+                Status status = error instanceof StatusRuntimeException exception ? exception.getStatus()
+                    : Status.INTERNAL;
                 var mapped = ErrorMapper.toHttp(status);
                 log.info("{}: status={}, grpc={}, durationMs={}", operation, mapped.status(), status.getCode(),
                     elapsedMillis(started));
-                return Mono.just((R) error(mapped.status(), mapped.message(), mapped.details()));
+                return Mono.just((R) errorResponse(mapped.status(), mapped.message(), mapped.details()));
             });
     }
 
-    public static ResponseEntity<ApiResponse<?>> error(int status, String message, Object details) {
+    public static ResponseEntity<ApiResponse<?>> errorResponse(int status, String message, Object details) {
         return ResponseEntity.status(status).body(ApiResponse.error(message, details));
     }
 
-    public static ResponseEntity<ApiResponse<?>> unauthenticated() {
-        return error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null);
+    public static ResponseEntity<ApiResponse<?>> unauthenticatedResponse() {
+        return errorResponse(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null);
     }
 
-    public static ResponseEntity<ApiResponse<?>> validation(String details) {
-        return error(HttpStatus.BAD_REQUEST.value(), "Validation error", details);
+    public static ResponseEntity<ApiResponse<?>> validationResponse(String details) {
+        return errorResponse(HttpStatus.BAD_REQUEST.value(), "Validation error", details);
     }
 
     private static long elapsedMillis(long started) {

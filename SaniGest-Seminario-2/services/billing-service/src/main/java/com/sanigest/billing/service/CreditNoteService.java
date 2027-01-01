@@ -1,25 +1,28 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.entity.CreditNote;
-import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.ProductType;
-import com.sanigest.billing.messaging.InvoiceStockOutbox;
-import com.sanigest.billing.messaging.SaleRecordedOutbox;
+import com.sanigest.billing.entity.embeddable.CreditNoteLine;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.ProductType;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.messaging.outbox.InvoiceStockOutbox;
+import com.sanigest.billing.messaging.outbox.SaleRecordedOutbox;
 import com.sanigest.billing.policy.TaxRules;
-import com.sanigest.billing.repository.CreditNoteNumberSequence;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.NcfSequence;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.SerialNumbers;
+import com.sanigest.billing.repository.sequence.CreditNoteNumberSequence;
+import com.sanigest.billing.repository.sequence.NcfSequence;
+import com.sanigest.billing.utils.facade.CreditNoteFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -42,18 +45,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class CreditNoteService {
-
-    public static final String NOT_FOUND = "The credit note does not exist in the company";
-    static final String VERSION_CONFLICT = "The invoice changed";
-    static final String DRAFT = "invoiceId: creditNoteDraft";
-    static final String NOT_ACCEPTED =
-        "invoiceId: creditNoteNotAccepted";
-    static final String UNKNOWN_LINE = "creditNoteUnknownLine";
-    static final String ONLY_LEFT = "creditNoteOnlyLeft(quantity=%s)";
-    static final String NO_AMOUNT = "lines: creditNoteNoAmount";
-    static final String REFUND_REQUIRED = "requiredInvoicePartlyPaid";
-    static final String NO_REFUND = "creditNoteNoRefund";
-    static final String NOT_REJECTED = "Only a credit note rejected by the DGII can be resent";
 
     private final CreditNoteRepository repository;
     private final InvoiceRepository invoices;
@@ -86,15 +77,17 @@ public class CreditNoteService {
 
     @Transactional(readOnly = true)
     public Optional<CreditNote> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(CreditNoteService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(CreditNoteService::withLinesLoaded);
     }
 
     /** Those of an invoice, from first to last. */
     @Transactional(readOnly = true)
     public List<CreditNote> list(long companyId, UUID invoiceId) {
-        invoices.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
+        invoices.findByCompanyIdAndId(companyId, invoiceId).filter(candidate -> !candidate.isOpeningBalance())
+            .orElseThrow(CreditNoteErrors::invoiceNotFound);
         return repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(companyId, invoiceId).stream()
-            .map(CreditNoteService::loaded).toList();
+            .map(CreditNoteService::withLinesLoaded).toList();
     }
 
     /**
@@ -109,70 +102,74 @@ public class CreditNoteService {
         if (existing.isPresent()) return existing.get();
         var session = cash.openForCash(command.companyId(), actorId, command.refund().method());
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
-            .filter(i -> !i.isOpeningBalance()).orElseThrow(CreditNoteService::invoiceNotFound);
-        if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalid(DRAFT);
+            .filter(candidate -> !candidate.isOpeningBalance()).orElseThrow(CreditNoteErrors::invoiceNotFound);
+        if (invoice.getStatus() != InvoiceStatus.ISSUED) throw invalidArgument(CreditNoteErrors.DRAFT);
         if (invoice.getVersion() != command.invoiceVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.VERSION_CONFLICT);
         }
         var sent = electronicRepository.findById(invoice.getId());
-        if (sent.isPresent() && !sent.get().getStatus().isAccepted()) throw invalid(NOT_ACCEPTED);
+        if (sent.isPresent() && !sent.get().getStatus()
+            .isAccepted()) throw invalidArgument(CreditNoteErrors.NOT_ACCEPTED);
 
         boolean withoutItbis = TaxRules.creditNoteExcludesItbis(invoice.getIssueDate(), today);
         var previous = repository.findByCompanyIdAndInvoiceIdOrderByNumberAsc(command.companyId(), invoice.getId());
-        var lines = lines(command, invoice, previous, withoutItbis);
-        boolean products = lines.stream().anyMatch(l -> l.getCredited().getProductType() == ProductType.PRODUCT);
+        var lines = buildLines(command, invoice, previous, withoutItbis);
+        boolean products = lines.stream()
+            .anyMatch(creditNoteLine -> creditNoteLine.getCredited().getProductType() == ProductType.PRODUCT);
         var values = command.restock() && !products ? withoutRestock(command) : command;
         var before = previous.stream().map(CreditNote::getNet).reduce(BigDecimal.ZERO, BigDecimal::add);
         var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, before, actorId, actorName);
-        if (note.getTotal().signum() == 0) throw invalid(NO_AMOUNT);
+        if (note.getTotal().signum() == 0) throw invalidArgument(CreditNoteErrors.NO_AMOUNT);
 
         BigDecimal refund = invoice.applyCredit(note.getTotal());
         requireRefundData(command, refund);
         if (refund.signum() > 0) {
             accounts.requireActive(command.companyId(), command.refund().accountId(), "refundAccount");
             note.refund(refund, command.refund());
-            session.ifPresent(s -> {
-                s.registerCashRefund(refund);
-                note.refundedFrom(s);
+            session.ifPresent(serial -> {
+                serial.registerCashRefund(refund);
+                note.refundedFrom(serial);
             });
         }
         // An electronic invoice is only corrected with another electronic receipt.
         boolean electronic = issuer.electronic() || sent.isPresent();
-        note.number(numbers.next(command.companyId()), ncfs.nextCreditNote(command.companyId(), electronic, today));
+        note.assignNumber(numbers.next(command.companyId()),
+            ncfs.nextCreditNote(command.companyId(), electronic, today));
         CreditNote saved;
         try {
             saved = repository.saveAndFlush(note);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
         invoices.saveAndFlush(invoice);
-        stockOutbox.returned(saved, invoice.getWarehouseId());
-        saleOutbox.credited(saved);
-        if (electronic) electronicInvoices.issued(saved, issuer.taxId());
-        return loaded(saved);
+        stockOutbox.appendReturn(saved, invoice.getWarehouseId());
+        saleOutbox.appendCredit(saved);
+        if (electronic) electronicInvoices.registerIssued(saved, issuer.taxId());
+        return withLinesLoaded(saved);
     }
 
     /** Resends a rejected note to the DGII, with another e-NCF. It does not repeat its effects. */
     @Transactional
     public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today) {
-        var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteService::notFound);
+        var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteErrors::notFound);
         var electronic = electronicRepository.findForUpdate(creditNoteId)
-            .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
-            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED));
+            .filter(electronicInvoice -> electronicInvoice.getStatus() == ElectronicStatus.REJECTED)
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.NOT_REJECTED));
         String rejected = note.getNcf();
         note.replaceRejectedNcf(ncfs.nextCreditNote(companyId, true, today));
         electronic.resend(rejected, clock.instant());
-        return loaded(repository.saveAndFlush(note));
+        return withLinesLoaded(repository.saveAndFlush(note));
     }
 
     /** The requested lines, with what is left to credit of each one checked. */
-    private List<CreditNoteLine> lines(CreateCreditNoteCommand command, Invoice invoice, List<CreditNote> previous,
+    private List<CreditNoteLine> buildLines(CreateCreditNoteCommand command, Invoice invoice, List<CreditNote> previous,
             boolean withoutItbis) {
         Map<Integer, BigDecimal> before = new HashMap<>();
         Map<Integer, List<String>> back = new HashMap<>();
-        previous.forEach(n -> n.getLines().forEach(l -> {
-            before.merge(l.getInvoiceLine(), l.getCredited().getQuantity(), BigDecimal::add);
-            back.computeIfAbsent(l.getInvoiceLine(), line -> new ArrayList<>()).addAll(l.getCredited().getSerials());
+        previous.forEach(creditNote -> creditNote.getLines().forEach(creditNoteLine -> {
+            before.merge(creditNoteLine.getInvoiceLine(), creditNoteLine.getCredited().getQuantity(), BigDecimal::add);
+            back.computeIfAbsent(creditNoteLine.getInvoiceLine(), line -> new ArrayList<>())
+                .addAll(creditNoteLine.getCredited().getSerials());
         }));
         var errors = new ValidationErrors();
         var lines = new ArrayList<CreditNoteLine>();
@@ -180,28 +177,29 @@ public class CreditNoteService {
             var requested = command.lines().get(i);
             int index = requested.invoiceLine();
             if (index < 0 || index >= invoice.getLines().size()) {
-                errors.reject("lines[" + i + "].line", UNKNOWN_LINE);
+                errors.reject("lines[" + i + "].line", CreditNoteErrors.UNKNOWN_LINE);
                 continue;
             }
             var line = invoice.getLines().get(index);
             var already = before.getOrDefault(index, BigDecimal.ZERO);
             var left = line.getQuantity().subtract(already);
             if (requested.quantity().compareTo(left) > 0) {
-                errors.reject("lines[" + i + "].quantity", ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
+                errors.reject("lines[" + i + "].quantity", CreditNoteErrors.ONLY_LEFT.formatted(left.stripTrailingZeros().toPlainString()));
                 continue;
             }
             var serials = requested.serials();
             if (line.getSerials().isEmpty()) {
                 if (!serials.isEmpty()) errors.reject("lines[" + i + "].serials", "serialNotTracked");
             } else {
-                var remaining = line.getSerials().stream().filter(s -> !back.getOrDefault(index, List.of()).contains(s)).toList();
+                var remaining = line.getSerials().stream()
+                    .filter(serial -> !back.getOrDefault(index, List.of()).contains(serial)).toList();
                 if (serials.isEmpty() && requested.quantity().compareTo(left) == 0) serials = remaining;
                 SerialNumbers.requireOnePerUnit(requested.quantity(), serials, "lines[" + i + "].", errors);
                 SerialNumbers.requireIn(remaining, serials, "lines[" + i + "].", errors);
             }
             lines.add(new CreditNoteLine(index, line, already, requested.quantity(), serials, withoutItbis));
         }
-        if (errors.hasErrors()) throw invalid(errors.details());
+        if (errors.hasErrors()) throw invalidArgument(errors.details());
         return lines;
     }
 
@@ -209,36 +207,29 @@ public class CreditNoteService {
         var payment = command.refund();
         var errors = new ValidationErrors();
         if (refund.signum() > 0) {
-            if (payment.method() == null) errors.reject("refundMethod", REFUND_REQUIRED);
-            if (payment.accountId() == null) errors.reject("refundAccount", REFUND_REQUIRED);
+            if (payment.method() == null) errors.reject("refundMethod", CreditNoteErrors.REFUND_REQUIRED);
+            if (payment.accountId() == null) errors.reject("refundAccount", CreditNoteErrors.REFUND_REQUIRED);
         } else {
-            if (payment.method() != null) errors.reject("refundMethod", NO_REFUND);
-            if (payment.accountId() != null) errors.reject("refundAccount", NO_REFUND);
-            if (payment.reference() != null) errors.reject("refundReference", NO_REFUND);
+            if (payment.method() != null) errors.reject("refundMethod", CreditNoteErrors.NO_REFUND);
+            if (payment.accountId() != null) errors.reject("refundAccount", CreditNoteErrors.NO_REFUND);
+            if (payment.reference() != null) errors.reject("refundReference", CreditNoteErrors.NO_REFUND);
         }
-        if (errors.hasErrors()) throw invalid(errors.details());
+        if (errors.hasErrors()) throw invalidArgument(errors.details());
     }
 
     /** Services only: there is nothing to return to inventory. */
-    private static CreateCreditNoteCommand withoutRestock(CreateCreditNoteCommand c) {
-        return new CreateCreditNoteCommand(c.companyId(), c.invoiceId(), c.invoiceVersion(), c.reason(), false, c.lines(),
-            c.refund(), c.idempotencyKey());
+    private static CreateCreditNoteCommand withoutRestock(CreateCreditNoteCommand command) {
+        return new CreateCreditNoteCommand(command.companyId(), command.invoiceId(), command.invoiceVersion(),
+            command.reason(), false, command.lines(),
+            command.refund(), command.idempotencyKey());
     }
 
-    private static CreditNote loaded(CreditNote note) {
+    private static CreditNote withLinesLoaded(CreditNote note) {
         note.getLines().size();
         return note;
     }
 
-    private static ServiceException invalid(String details) {
+    private static ServiceException invalidArgument(String details) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
-    }
-
-    private static ServiceException invoiceNotFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, InvoiceService.NOT_FOUND);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

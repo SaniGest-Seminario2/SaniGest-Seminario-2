@@ -3,16 +3,16 @@ package com.sanigest.catalog.policy;
 import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.ProductCategory;
-import com.sanigest.catalog.enums.ProductStatus;
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.catalog.enums.ProductUnit;
-import com.sanigest.catalog.enums.StockStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.enums.category.ProductCategory;
+import com.sanigest.catalog.enums.status.ProductStatus;
+import com.sanigest.catalog.enums.status.StockStatus;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.UUID;
 
@@ -109,8 +109,8 @@ class ProductPolicyTest {
     }
 
     private static void assertInvalid(String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 }

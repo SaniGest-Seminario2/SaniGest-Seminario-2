@@ -4,36 +4,38 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand.Line;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.InvoiceLineCommand;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand.Line;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.entity.SaleTaxes;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.MovementOrigin;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
-import com.sanigest.billing.enums.SimulatedResult;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.category.MovementOrigin;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.status.SimulatedResult;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.exceptions.CreditNoteErrors;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.repository.sequence.NcfSequence;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.billing.worker.ElectronicInvoiceSender;
 import com.sanigest.contract.billing.event.SaleCreditedEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -72,7 +74,7 @@ class CreditNoteServiceIntegrationTest {
     @Autowired private NcfSequence sequences;
     @Autowired private ElectronicInvoiceService electronic;
     @Autowired private ElectronicInvoiceSender sender;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
 
@@ -102,36 +104,38 @@ class CreditNoteServiceIntegrationTest {
             WITH_TAX_ID, ITEMS, ACTOR);
     }
 
-    private static CreateCreditNoteCommand command(Invoice i, List<Line> lines, CashPayment refund) {
-        return new CreateCreditNoteCommand(10, i.getId(), i.getVersion(), "Mercancía defectuosa", true, lines, refund,
+    private static CreateCreditNoteCommand command(Invoice invoice, List<Line> lines, CashPayment refund) {
+        return new CreateCreditNoteCommand(10, invoice.getId(), invoice.getVersion(), "Mercancía defectuosa", true,
+            lines, refund,
             UUID.randomUUID());
     }
 
-    private CreditNote credit(Invoice i, List<Line> lines, CashPayment refund) {
-        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", TODAY);
+    private CreditNote credit(Invoice invoice, List<Line> lines, CashPayment refund) {
+        return service.create(command(invoice, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", TODAY);
     }
 
-    private String rejected(Invoice i, List<Line> lines, CashPayment refund) {
-        var e = assertThrows(ServiceException.class, () -> credit(i, lines, refund));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e.getMessage();
+    private String rejected(Invoice invoice, List<Line> lines, CashPayment refund) {
+        var exception = assertThrows(ServiceException.class, () -> credit(invoice, lines, refund));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception.getMessage();
     }
 
-    private Invoice reload(Invoice i) {
-        return invoices.get(10, i.getId());
+    private Invoice reload(Invoice invoice) {
+        return invoices.get(10, invoice.getId());
     }
 
     private static void assertMoney(String expected, BigDecimal actual) {
         assertEquals(new BigDecimal(expected), actual);
     }
 
-    private <T> List<T> events(String type, Class<T> as) {
+    private <T> List<T> events(String type, Class<T> payloadType) {
         return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE event_type = ? ORDER BY created_at",
-            String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, as)).toList();
+            String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, payloadType))
+            .toList();
     }
 
-    private CreditNote creditOn(LocalDate day, Invoice i, List<Line> lines, CashPayment refund) {
-        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", day);
+    private CreditNote creditOn(LocalDate day, Invoice invoice, List<Line> lines, CashPayment refund) {
+        return service.create(command(invoice, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", day);
     }
 
     @Test
@@ -197,13 +201,14 @@ class CreditNoteServiceIntegrationTest {
 
         var stock = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class);
         assertEquals(2, stock.size());
-        var in = stock.stream().filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
-        assertEquals(invoice.getId(), in.source().documentId());
-        assertEquals(note.getId(), in.partId());
-        assertEquals(note.getNumber(), in.partNumber());
-        assertEquals(note.getIssueDate(), in.documentDate());
-        assertEquals(PRODUCT, in.lines().getFirst().productId());
-        assertEquals(0, BigDecimal.ONE.compareTo(in.lines().getFirst().quantity()));
+        var stockMovementEvent = stock.stream().filter(event -> event.direction() == StockMovementEvent.Direction.IN)
+            .findFirst().orElseThrow();
+        assertEquals(invoice.getId(), stockMovementEvent.source().documentId());
+        assertEquals(note.getId(), stockMovementEvent.partId());
+        assertEquals(note.getNumber(), stockMovementEvent.partNumber());
+        assertEquals(note.getIssueDate(), stockMovementEvent.documentDate());
+        assertEquals(PRODUCT, stockMovementEvent.lines().getFirst().productId());
+        assertEquals(0, BigDecimal.ONE.compareTo(stockMovementEvent.lines().getFirst().quantity()));
 
         var sale = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
         assertEquals(invoice.getId(), sale.saleId());
@@ -215,7 +220,7 @@ class CreditNoteServiceIntegrationTest {
     @Test
     void anUnpaidInvoiceIsAnnulledWithoutMovingMoney() {
         var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
-        assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteService.NO_REFUND));
+        assertTrue(rejected(invoice, ALL, CASH).contains("refundMethod: " + CreditNoteErrors.NO_REFUND));
         var note = credit(invoice, ALL, CashPayment.NONE);
         assertEquals("NC-000001", note.getNumber(), "the rejected attempt did not use up a number");
         assertMoney("0.00", note.getRefunded());
@@ -224,7 +229,7 @@ class CreditNoteServiceIntegrationTest {
         assertMoney("0.00", after.getBalance());
         assertMoney("0.00", after.getCollected());
         assertMoney("0.00", after.getNetTotal());
-        assertEquals("lines[0].quantity: " + CreditNoteService.ONLY_LEFT.formatted("0"),
+        assertEquals("lines[0].quantity: " + CreditNoteErrors.ONLY_LEFT.formatted("0"),
             rejected(after, List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE));
         assertThrows(ServiceException.class, () -> movements.get(10, note.getId()));
         assertEquals(List.of(note.getId()), service.list(10, invoice.getId()).stream().map(CreditNote::getId).toList());
@@ -261,9 +266,9 @@ class CreditNoteServiceIntegrationTest {
             TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
         credit(reload(invoice), List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
 
-        var in = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
-            .filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
-        assertEquals(warehouse, in.lines().getFirst().warehouseId());
+        var stockMovementEvent = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
+            .filter(event -> event.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
+        assertEquals(warehouse, stockMovementEvent.lines().getFirst().warehouseId());
     }
 
     /** The line keeps the lot that was chosen, and what is credited goes back to it. */
@@ -376,9 +381,9 @@ class CreditNoteServiceIntegrationTest {
     void aDraftOrAnUnknownLineIsRejected() {
         var draft = invoices.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()), WITH_TAX_ID,
             ITEMS, ACTOR);
-        assertEquals(CreditNoteService.DRAFT, rejected(draft, ALL, CASH));
+        assertEquals(CreditNoteErrors.DRAFT, rejected(draft, ALL, CASH));
         var invoice = issue(PaymentCondition.CASH, TRADITIONAL);
-        assertEquals("lines[0].line: " + CreditNoteService.UNKNOWN_LINE,
+        assertEquals("lines[0].line: " + CreditNoteErrors.UNKNOWN_LINE,
             rejected(invoice, List.of(new Line(2, BigDecimal.ONE)), CASH));
     }
 
@@ -386,7 +391,7 @@ class CreditNoteServiceIntegrationTest {
     void anElectronicInvoiceIsCreditedOnceAcceptedAndTheNoteIsSentToo() {
         sequences.setRange(10, "E31", 1, 50, null);
         var invoice = issue(PaymentCondition.CREDIT, ELECTRONIC);
-        assertEquals(CreditNoteService.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
+        assertEquals(CreditNoteErrors.NOT_ACCEPTED, rejected(invoice, ALL, CashPayment.NONE));
         sender.sendDue();
         assertTrue(rejected(invoice, ALL, CashPayment.NONE).startsWith("receiptType: rangeRequired(series=E34)"));
 

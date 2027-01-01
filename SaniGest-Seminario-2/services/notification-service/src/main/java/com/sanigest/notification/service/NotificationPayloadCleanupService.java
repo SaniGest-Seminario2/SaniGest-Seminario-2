@@ -1,6 +1,7 @@
 package com.sanigest.notification.service;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 
 import java.time.Clock;
@@ -11,7 +12,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
 
 /**
  * Deletes, in bounded batches, the encrypted material ({@code protected_data}) that can no longer be needed: SENT,

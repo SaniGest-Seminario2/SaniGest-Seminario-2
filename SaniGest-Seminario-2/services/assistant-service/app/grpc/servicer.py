@@ -13,10 +13,10 @@ from zoneinfo import ZoneInfo
 import grpc
 import jwt
 
-from app.assistant import catalog
 from app.assistant.agent import Agent, ModelUnavailable, Turn
-from app.assistant.english import translate
-from app.assistant.limits import LimitExceeded, QuestionLimiter
+from app.assistant.guards.limits import LimitExceeded, QuestionLimiter
+from app.assistant.texts import catalog
+from app.assistant.texts.english import translate
 from app.clients.backends import (
     BackendDenied,
     BackendExhausted,
@@ -29,7 +29,7 @@ from app.clients.question_quota import QuestionQuota
 from app.config.settings import Settings
 from app.grpc.generated import assistant_pb2 as pb
 from app.grpc.generated import assistant_pb2_grpc
-from app.security.tokens import bearer
+from app.security.tokens import extract_bearer_token
 
 log = logging.getLogger(__name__)
 
@@ -40,8 +40,14 @@ _ROLES = {pb.CHAT_AUTHOR_USER: "user", pb.CHAT_AUTHOR_ASSISTANT: "assistant"}
 
 
 def _suggestions(items: Iterable[catalog.Suggestion], english: bool) -> list[pb.Suggestion]:
-    return [pb.Suggestion(label=translate(s.label, english), prompt=translate(s.text, english), complete=s.complete)
-            for s in items]
+    return [
+        pb.Suggestion(
+            label=translate(suggestion.label, english),
+            prompt=translate(suggestion.text, english),
+            complete=suggestion.complete,
+        )
+        for suggestion in items
+    ]
 
 
 def _english(request) -> bool:
@@ -74,10 +80,10 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
             await context.abort(grpc.StatusCode.PERMISSION_DENIED, "No access to this company")
         except BackendUnauthenticated:
             await context.abort(grpc.StatusCode.UNAUTHENTICATED, "Authentication required")
-        except (LimitExceeded, BackendExhausted) as e:
-            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(e))
-        except ModelUnavailable as e:
-            log.warning("The assistant could not answer: %s", e)
+        except (LimitExceeded, BackendExhausted) as error:
+            await context.abort(grpc.StatusCode.RESOURCE_EXHAUSTED, str(error))
+        except ModelUnavailable as error:
+            log.warning("The assistant could not answer: %s", error)
             await context.abort(grpc.StatusCode.UNAVAILABLE, "The assistant is not available")
         except BackendUnavailable:
             log.warning("Could not verify the permissions with Company Service")
@@ -86,12 +92,19 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
     async def GetCapabilities(self, request, context):
         caller = await self._caller(request.company_id, context)
         async with self._errors(context):
-            access = await self._permissions.access(caller, catalog.PERMISSIONS)
+            access = await self._permissions.resolve_access(caller, catalog.PERMISSIONS)
         english = _english(request)
         return pb.CapabilitiesResponse(
-            available=self._agent.available, starters=_suggestions(catalog.starters(access), english),
-            topics=[pb.Topic(id=t.id, name=translate(t.name, english), suggestions=_suggestions(t.suggestions, english))
-                    for t in catalog.allowed_topics(access)],
+            available=self._agent.available,
+            starters=_suggestions(catalog.starter_suggestions(access), english),
+            topics=[
+                pb.Topic(
+                    id=topic.id,
+                    name=translate(topic.name, english),
+                    suggestions=_suggestions(topic.suggestions, english),
+                )
+                for topic in catalog.allowed_topics(access)
+            ],
         )
 
     async def Ask(self, request, context):
@@ -100,16 +113,19 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
         if not 1 <= len(question) <= MAX_QUESTION:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT,
                                 f"question: charactersBetween(min=1|max={MAX_QUESTION})")
-        valid = all(m.author in _ROLES and m.text.strip() and len(m.text) <= MAX_HISTORY_TEXT for m in request.history)
+        valid = all(
+            message.author in _ROLES and message.text.strip() and len(message.text) <= MAX_HISTORY_TEXT
+            for message in request.history
+        )
         if len(request.history) > MAX_HISTORY or not valid:
             await context.abort(grpc.StatusCode.INVALID_ARGUMENT, "history: invalidConversation")
-        history = [Turn(_ROLES[m.author], m.text) for m in request.history]
+        history = [Turn(_ROLES[message.author], message.text) for message in request.history]
         async with self._errors(context):
-            access = await self._permissions.access(caller, catalog.PERMISSIONS)
-            self._limiter.check(self._subject(caller))
+            access = await self._permissions.resolve_access(caller, catalog.PERMISSIONS)
+            self._limiter.check_limits(self._subject(caller))
             if not self._agent.available:
                 raise ModelUnavailable("no ANTHROPIC_API_KEY or ASSISTANT_BASE_URL")
-            async with self._quota.question(caller):
+            async with self._quota.consume_question(caller):
                 answer = await self._agent.ask(caller, access, question, history, datetime.now(self._timezone).date(),
                                                _english(request))
         return pb.AskResponse(
@@ -121,4 +137,4 @@ class AssistantServicer(assistant_pb2_grpc.AssistantServiceServicer):
     @staticmethod
     def _subject(caller: Caller) -> str:
         # Without verifying the signature: the interceptor already validated this same token.
-        return jwt.decode(bearer(caller.authorization), options={"verify_signature": False})["sub"]
+        return jwt.decode(extract_bearer_token(caller.authorization), options={"verify_signature": False})["sub"]

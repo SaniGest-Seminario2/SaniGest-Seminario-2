@@ -1,12 +1,13 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.RecurringInvoiceCommand;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.RecurrenceFrequency;
-import com.sanigest.billing.enums.RecurringInvoiceStatus;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.enums.status.RecurringInvoiceStatus;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.RecurrenceFrequency;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -153,22 +154,23 @@ public class RecurringInvoice implements Persistable<UUID> {
         if (status == RecurringInvoiceStatus.FINISHED) status = RecurringInvoiceStatus.ACTIVE;
     }
 
-    private void assign(RecurringInvoiceCommand c, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+    private void assign(RecurringInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = customer.name();
         customerTaxId = customer.taxId();
-        frequency = Objects.requireNonNull(c.frequency(), "frequency");
+        frequency = Objects.requireNonNull(command.frequency(), "frequency");
         // Saving without touching the date (February 28 for one on the 31st) does not change the agreed day.
-        if (!c.nextDate().equals(nextDate)) {
-            nextDate = c.nextDate();
+        if (!command.nextDate().equals(nextDate)) {
+            nextDate = command.nextDate();
             dayOfMonth = nextDate.getDayOfMonth();
         }
-        endDate = c.endDate();
-        creditDays = c.creditDays();
-        notes = c.notes();
-        incomeType = c.incomeType();
+        endDate = command.endDate();
+        creditDays = command.creditDays();
+        notes = command.notes();
+        incomeType = command.incomeType();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);

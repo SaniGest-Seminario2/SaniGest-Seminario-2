@@ -1,9 +1,9 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.UUID;
@@ -49,13 +49,13 @@ public class MembershipManagementPolicy {
         Objects.requireNonNull(targetUserId, "targetUserId");
         Objects.requireNonNull(targetRole, "targetRole");
         if (actor.userId().equals(targetUserId)) {
-            throw denied(SELF_MANAGEMENT);
+            throw deniedError(SELF_MANAGEMENT);
         }
         if (targetRole == CompanyRole.OWNER) {
-            throw denied(OWNER_PROTECTED);
+            throw deniedError(OWNER_PROTECTED);
         }
         if (!delegation.canDelegate(actor.role(), targetRole)) {
-            throw denied(NOT_MANAGEABLE);
+            throw deniedError(NOT_MANAGEABLE);
         }
     }
 
@@ -76,11 +76,11 @@ public class MembershipManagementPolicy {
     public void requireManageableInvitation(CompanyAccess actor, CompanyRole invitationRole) {
         Objects.requireNonNull(actor, "actor");
         if (invitationRole == null || !delegation.canDelegate(actor.role(), invitationRole)) {
-            throw denied(INVITATION_NOT_MANAGEABLE);
+            throw deniedError(INVITATION_NOT_MANAGEABLE);
         }
     }
 
-    private static ServiceException denied(String message) {
+    private static ServiceException deniedError(String message) {
         return new ServiceException(ErrorCode.PERMISSION_DENIED, message);
     }
 }

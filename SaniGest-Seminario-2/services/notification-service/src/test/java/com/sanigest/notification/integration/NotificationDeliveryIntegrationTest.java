@@ -2,13 +2,13 @@ package com.sanigest.notification.integration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.service.NotificationDeliveryWorker;
-import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.enums.InboxProcessingResult;
 import com.sanigest.notification.support.InboxDeliveries;
 import com.sanigest.notification.support.InvitationEventFixtures;
 import com.sanigest.notification.support.SmtpOutageProxy;
+import com.sanigest.notification.worker.NotificationDeliveryWorker;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -103,8 +103,8 @@ class NotificationDeliveryIntegrationTest {
         if (proxy == null) {
             try {
                 proxy = new SmtpOutageProxy(MAILPIT.getHost(), MAILPIT.getMappedPort(1025));
-            } catch (Exception e) {
-                throw new IllegalStateException(e);
+            } catch (Exception exception) {
+                throw new IllegalStateException(exception);
             }
         }
         return proxy;
@@ -143,9 +143,11 @@ class NotificationDeliveryIntegrationTest {
             occurred.plus(ttl), InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.TEST_KEY);
     }
 
-    UUID consume(InvitationEventFixtures.Fixture f) {
-        assertEquals(InboxProcessingResult.PROCESSED, InboxDeliveries.deliver(validator, inbox, f.json(), clock.instant()));
-        return jdbc.queryForObject("SELECT id FROM notifications WHERE source_event_id = ?", UUID.class, f.eventId());
+    UUID consume(InvitationEventFixtures.Fixture fixture) {
+        assertEquals(InboxProcessingResult.PROCESSED,
+            InboxDeliveries.deliver(validator, inbox, fixture.json(), clock.instant()));
+        return jdbc.queryForObject("SELECT id FROM notifications WHERE source_event_id = ?", UUID.class,
+            fixture.eventId());
     }
 
     Map<String, Object> row(UUID id) {
@@ -172,14 +174,14 @@ class NotificationDeliveryIntegrationTest {
     List<JsonNode> messagesTo(String address) {
         try {
             var found = new ArrayList<JsonNode>();
-            for (JsonNode m : get("/api/v1/messages?limit=500").get("messages")) {
-                for (JsonNode to : m.get("To")) {
-                    if (address.equals(to.get("Address").stringValue())) found.add(m);
+            for (JsonNode message : get("/api/v1/messages?limit=500").get("messages")) {
+                for (JsonNode to : message.get("To")) {
+                    if (address.equals(to.get("Address").stringValue())) found.add(message);
                 }
             }
             return found;
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
@@ -196,26 +198,27 @@ class NotificationDeliveryIntegrationTest {
     @Test
     void tc01tc02PendingInvitationIsDeliveredAutomaticallyToMailpitAndMarkedSent() throws Exception {
         String to = recipient("owner");
-        var f = invitation(to, Duration.ofHours(48));
-        UUID id = consume(f);
+        var fixture = invitation(to, Duration.ofHours(48));
+        UUID id = consume(fixture);
         Instant expiresAt = jdbc.queryForObject("SELECT expires_at FROM notifications WHERE id = ?", Timestamp.class, id).toInstant();
 
         await("SENT", () -> "SENT".equals(status(id)));
-        Map<String, Object> r = row(id);
-        assertEquals(1, r.get("attempts"));
-        assertNotNull(r.get("sent_at"));
-        assertNull(r.get("claim_id"));
+        Map<String, Object> finalRow = row(id);
+        assertEquals(1, finalRow.get("attempts"));
+        assertNotNull(finalRow.get("sent_at"));
+        assertNull(finalRow.get("claim_id"));
         assertFalse(hasProtectedData(id), "sensitive payload removed after acceptance");
 
         List<JsonNode> captured = messagesTo(to);
         assertEquals(1, captured.size(), "Mailpit captured exactly one email");
         JsonNode summary = captured.get(0);
-        assertEquals("<" + summary.get("MessageID").stringValue() + ">", r.get("smtp_message_id"),
+        assertEquals("<" + summary.get("MessageID").stringValue() + ">", finalRow.get("smtp_message_id"),
             "recorded Message-ID = captured one");
         JsonNode message = get("/api/v1/message/" + summary.get("ID").stringValue());
         String html = message.get("HTML").stringValue();
         String text = message.get("Text").stringValue();
-        String link = "http://localhost:3000/invitations/accept#invitationId=" + f.invitationId() + "&token=" + f.rawToken();
+        String link = "http://localhost:3000/invitations/accept#invitationId=" + fixture.invitationId() + "&token="
+            + fixture.rawToken();
 
         assertEquals("notifications@sanigest.local", message.get("From").get("Address").stringValue());
         assertEquals(to, message.get("To").get(0).get("Address").stringValue());
@@ -229,7 +232,8 @@ class NotificationDeliveryIntegrationTest {
         assertTrue(html.contains("href=\"" + link.replace("&", "&amp;") + "\""), "button with the synthetic link");
         assertTrue(text.contains(link), "text with the synthetic link");
         String sentToken = text.substring(text.indexOf("&token=") + 7).split("\\s")[0];
-        assertEquals(InvitationEventFixtures.sha256Hex(f.rawToken()), InvitationEventFixtures.sha256Hex(sentToken),
+        assertEquals(InvitationEventFixtures.sha256Hex(fixture.rawToken()),
+            InvitationEventFixtures.sha256Hex(sentToken),
             "the token in the link sent matches the hash of the original token");
 
         log.info("TC-01/02 Mailpit: id={}, messageId={}, to={}, subject={}", summary.get("ID").stringValue(),
@@ -245,13 +249,13 @@ class NotificationDeliveryIntegrationTest {
         UUID id = consume(invitation(to, Duration.ofHours(48))); // the Inbox records even though SMTP is down
 
         await("retry scheduled", () -> {
-            Map<String, Object> r = row(id);
-            return "PENDING".equals(r.get("status")) && ((Integer) r.get("attempts")) >= 2;
+            Map<String, Object> pendingRow = row(id);
+            return "PENDING".equals(pendingRow.get("status")) && ((Integer) pendingRow.get("attempts")) >= 2;
         });
-        Map<String, Object> r = row(id);
-        assertEquals("MAIL_CONNECTION_FAILED", r.get("last_error_code"));
-        assertNull(r.get("sent_at"), "it is not marked SENT");
-        assertNull(r.get("delivery_started_at"), "certain non-acceptance");
+        Map<String, Object> finalRow = row(id);
+        assertEquals("MAIL_CONNECTION_FAILED", finalRow.get("last_error_code"));
+        assertNull(finalRow.get("sent_at"), "it is not marked SENT");
+        assertNull(finalRow.get("delivery_started_at"), "certain non-acceptance");
         assertTrue(hasProtectedData(id), "material available for the next attempt");
         assertTrue(messagesTo(to).isEmpty());
         assertTrue(registry.find("sanigest.notification.delivery.retry").tag("reason", "MAIL_CONNECTION_FAILED")
@@ -276,9 +280,9 @@ class NotificationDeliveryIntegrationTest {
         await("EXPIRED", () -> "EXPIRED".equals(status(id)));
         proxy().up();
         TimeUnit.SECONDS.sleep(1);
-        Map<String, Object> r = row(id);
-        assertEquals("EXPIRED", r.get("status"));
-        assertNull(r.get("sent_at"));
+        Map<String, Object> finalRow = row(id);
+        assertEquals("EXPIRED", finalRow.get("status"));
+        assertNull(finalRow.get("sent_at"));
         assertFalse(hasProtectedData(id), "unneeded material removed");
         assertTrue(messagesTo(to).isEmpty(), "never sent");
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM inbox_events WHERE event_id = (SELECT source_event_id "
@@ -290,15 +294,17 @@ class NotificationDeliveryIntegrationTest {
     @Test
     void tc06DuplicatedEventProducesOneNotificationAndOneEmail() throws Exception {
         String to = recipient("admin");
-        var f = invitation(to, Duration.ofHours(48));
-        UUID id = consume(f);
-        assertEquals(InboxProcessingResult.DUPLICATE, InboxDeliveries.deliver(validator, inbox, f.json(), clock.instant()));
+        var fixture = invitation(to, Duration.ofHours(48));
+        UUID id = consume(fixture);
+        assertEquals(InboxProcessingResult.DUPLICATE,
+            InboxDeliveries.deliver(validator, inbox, fixture.json(), clock.instant()));
         await("SENT", () -> "SENT".equals(status(id)));
-        assertEquals(InboxProcessingResult.DUPLICATE, InboxDeliveries.deliver(validator, inbox, f.json(), clock.instant()));
+        assertEquals(InboxProcessingResult.DUPLICATE,
+            InboxDeliveries.deliver(validator, inbox, fixture.json(), clock.instant()));
 
         TimeUnit.SECONDS.sleep(2); // several scheduler rounds
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM notifications WHERE source_event_id = ?", Integer.class,
-            f.eventId()));
+            fixture.eventId()));
         assertEquals(1, messagesTo(to).size(), "a single email under normal conditions (does not prove exactly-once under failures)");
         assertEquals("SENT", status(id));
     }

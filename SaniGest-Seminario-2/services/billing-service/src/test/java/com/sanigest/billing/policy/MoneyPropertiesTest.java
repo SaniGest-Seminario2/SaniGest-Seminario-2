@@ -9,24 +9,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.InvoiceLineCommand;
-import com.sanigest.billing.dtos.RegisterCollectionCommand.Tender;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
+import com.sanigest.billing.dtos.command.RegisterCollectionCommand.Tender;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.entity.CreditNote;
-import com.sanigest.billing.entity.CreditNoteLine;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.entity.InvoiceLine;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.entity.SaleTaxes;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.entity.embeddable.CreditNoteLine;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -68,19 +69,20 @@ class MoneyPropertiesTest {
 
     @Property
     void aLineAddsUp(@ForAll("lines") InvoiceLineCommand line) {
-        var a = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(), line.itbisRate());
+        var amounts = InvoiceCalculator.calculateLine(line.quantity(), line.unitPrice(), line.discountPercent(),
+            line.itbisRate());
 
-        for (var amount : List.of(a.subtotal(), a.discount(), a.itbis(), a.total())) {
+        for (var amount : List.of(amounts.subtotal(), amounts.discount(), amounts.itbis(), amounts.total())) {
             assertEquals(2, amount.scale());
             assertNotNegative(amount);
         }
-        assertAtMost(a.subtotal(), a.discount());
-        assertEquals(a.total(), a.subtotal().subtract(a.discount()).add(a.itbis()));
+        assertAtMost(amounts.subtotal(), amounts.discount());
+        assertEquals(amounts.total(), amounts.subtotal().subtract(amounts.discount()).add(amounts.itbis()));
         // Three roundings of half a cent each: the error never grows with the amount.
         var exact = line.quantity().multiply(line.unitPrice())
             .multiply(BigDecimal.ONE.subtract(line.discountPercent().movePointLeft(2)))
             .multiply(BigDecimal.ONE.add(line.itbisRate().movePointLeft(2)));
-        assertAtMost(new BigDecimal("0.02"), a.total().subtract(exact).abs());
+        assertAtMost(new BigDecimal("0.02"), amounts.total().subtract(exact).abs());
     }
 
     @Property
@@ -91,8 +93,9 @@ class MoneyPropertiesTest {
         assertEquals(invoice.getTotal(), invoice.getNet().add(invoice.getItbis()).add(invoice.getTaxes().added()));
         assertEquals(invoice.getTotal(), invoice.getBalance());
 
-        var amounts = new ArrayList<>(invoice.getLines().stream().map(l -> InvoiceCalculator.line(l.getQuantity(),
-            l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate())).toList());
+        var amounts = new ArrayList<>(invoice.getLines().stream()
+            .map(invoiceLine -> InvoiceCalculator.calculateLine(invoiceLine.getQuantity(),
+            invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(), invoiceLine.getItbisRate())).toList());
         var sum = InvoiceCalculator.sum(amounts);
         Collections.reverse(amounts);
         assertEquals(sum, InvoiceCalculator.sum(amounts));
@@ -164,7 +167,7 @@ class MoneyPropertiesTest {
         assertEquals(split.received(), split.cash().add(split.others()));
         assertAtMost(balance, split.applied());
         // Otherwise the change does not fit in the cash and the collection is rejected.
-        if (!split.excessOverCash()) assertEquals(split.applied(), sum(split.appliedByTender(), a -> a));
+        if (!split.excessOverCash()) assertEquals(split.applied(), sum(split.appliedByTender(), amount -> amount));
         split.appliedByTender().forEach(MoneyPropertiesTest::assertNotNegative);
     }
 
@@ -179,8 +182,8 @@ class MoneyPropertiesTest {
             Arbitraries.integers().between(1, 50).map(BigDecimal::valueOf));
         var discount = Arbitraries.oneOf(Arbitraries.just(ZERO), decimal("0", "100", 2));
         return Combinators.combine(Arbitraries.of(PRODUCT, SERVICE), quantity, money(), discount,
-            Arbitraries.of(TaxRules.ITBIS_RATES)).as((product, q, price, d, rate) ->
-                new InvoiceLineCommand(product, q, price, d, rate, false));
+            Arbitraries.of(TaxRules.ITBIS_RATES)).as((product, lineQuantity, price, discountPercent, rate) ->
+                new InvoiceLineCommand(product, lineQuantity, price, discountPercent, rate, false));
     }
 
     @Provide
@@ -188,7 +191,7 @@ class MoneyPropertiesTest {
         var tax = Arbitraries.oneOf(Arbitraries.just(ZERO), money());
         return Combinators.combine(lines().list().ofMinSize(1).ofMaxSize(6), tax, tax, tax).as(Sale::new)
             // InvoicePolicy rejects taxes without an amount.
-            .filter(s -> s.invoice().getNet().signum() > 0);
+            .filter(sale -> sale.invoice().getNet().signum() > 0);
     }
 
     @Provide
@@ -221,14 +224,16 @@ class MoneyPropertiesTest {
      * @return what is refunded
      */
     private static BigDecimal credit(Invoice invoice, List<CreditNote> notes, int percent, boolean late) {
-        var lines = IntStream.range(0, invoice.getLines().size()).mapToObj(i -> {
-            var line = invoice.getLines().get(i);
-            var before = notes.stream().flatMap(n -> n.getLines().stream()).filter(l -> l.getInvoiceLine() == i)
-                .map(l -> l.getCredited().getQuantity()).reduce(BigDecimal.ZERO, BigDecimal::add);
+        var lines = IntStream.range(0, invoice.getLines().size()).mapToObj(index -> {
+            var line = invoice.getLines().get(index);
+            var before = notes.stream().flatMap(creditNote -> creditNote.getLines().stream())
+                .filter(creditNoteLine -> creditNoteLine.getInvoiceLine() == index)
+                .map(creditNoteLine -> creditNoteLine.getCredited().getQuantity())
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
             var left = line.getQuantity().subtract(before);
             var quantity = left.multiply(BigDecimal.valueOf(percent)).movePointLeft(2).setScale(4, RoundingMode.UP).min(left);
-            return new CreditNoteLine(i, line, before, quantity, List.of(), late);
-        }).filter(l -> l.getCredited().getQuantity().signum() > 0).toList();
+            return new CreditNoteLine(index, line, before, quantity, List.of(), late);
+        }).filter(creditNoteLine -> creditNoteLine.getCredited().getQuantity().signum() > 0).toList();
         if (lines.isEmpty()) return ZERO;
         var command = new CreateCreditNoteCommand(10, invoice.getId(), 0, "Devolución", false, List.of(), CashPayment.NONE,
             UUID.randomUUID());
@@ -246,7 +251,7 @@ class MoneyPropertiesTest {
     }
 
     private static BigDecimal part(BigDecimal amount, int percent) {
-        return InvoiceCalculator.round2(amount.multiply(BigDecimal.valueOf(percent)).movePointLeft(2));
+        return InvoiceCalculator.roundToCents(amount.multiply(BigDecimal.valueOf(percent)).movePointLeft(2));
     }
 
     private static <T> BigDecimal sum(List<T> items, Function<T, BigDecimal> amount) {

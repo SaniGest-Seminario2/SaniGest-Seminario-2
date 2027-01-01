@@ -1,7 +1,7 @@
 package com.sanigest.billing.repository;
 
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.policy.MovementTexts;
+import com.sanigest.billing.utils.text.MovementTexts;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

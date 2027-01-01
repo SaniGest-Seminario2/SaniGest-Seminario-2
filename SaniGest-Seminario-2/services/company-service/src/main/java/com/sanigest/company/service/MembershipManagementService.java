@@ -1,22 +1,24 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.MemberQuery;
-import com.sanigest.company.dtos.MembershipView;
-import com.sanigest.company.dtos.OwnershipTransfer;
-import com.sanigest.company.dtos.PageResult;
+import com.sanigest.company.dtos.query.MemberQuery;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.MembershipView;
+import com.sanigest.company.dtos.view.OwnershipTransfer;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
+import com.sanigest.company.exceptions.MembershipErrors;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.Collection;
 import java.util.EnumSet;
@@ -51,22 +53,18 @@ public class MembershipManagementService {
     /** Cap on the members searched by text (four batches to User Service). Ample for a small business. */
     public static final int MAX_SEARCH_CANDIDATES = 2_000;
 
-    static final String MEMBER_NOT_FOUND = "Member not found";
-    static final String ALREADY_OWNER = "alreadyOwner";
-    static final String NEW_OWNER_NOT_ACTIVE = "newOwnerNotActive";
-
     private static final Logger log = LoggerFactory.getLogger(MembershipManagementService.class);
 
     private final CompanyRepository companies;
     private final CompanyMembershipRepository memberships;
     private final CompanyAuthorizationService authorization;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
     private final MembershipManagementPolicy policy;
-    private final AuditTrail audit;
+    private final AuditService audit;
 
     public MembershipManagementService(CompanyRepository companies, CompanyMembershipRepository memberships,
-            CompanyAuthorizationService authorization, SubscriptionAccess subscriptions,
-            MembershipManagementPolicy policy, AuditTrail audit) {
+            CompanyAuthorizationService authorization, SubscriptionAccessService subscriptions,
+            MembershipManagementPolicy policy, AuditService audit) {
         this.companies = companies;
         this.memberships = memberships;
         this.authorization = authorization;
@@ -79,8 +77,9 @@ public class MembershipManagementService {
     public PageResult<MembershipView> list(Long companyId, UUID actorId, MemberQuery query) {
         Objects.requireNonNull(query, "query");
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
-        return PageResult.of(memberships.searchByCompany(companyId, statuses(query), roles(query), pageable(query)),
-            m -> MembershipView.of(m, companyId));
+        return PageResult.of(memberships.searchByCompany(companyId, statusesToSearch(query), rolesToSearch(query),
+            toPageRequest(query)),
+            membership -> MembershipView.of(membership, companyId));
     }
 
     /**
@@ -94,8 +93,9 @@ public class MembershipManagementService {
         if (userIds.isEmpty()) {
             return new PageResult<>(List.of(), query.page().page(), query.page().size(), 0, 0);
         }
-        return PageResult.of(memberships.searchByCompanyAndUserIds(companyId, statuses(query), roles(query), userIds,
-            pageable(query)), m -> MembershipView.of(m, companyId));
+        return PageResult.of(memberships.searchByCompanyAndUserIds(companyId, statusesToSearch(query),
+            rolesToSearch(query), userIds,
+            toPageRequest(query)), membership -> MembershipView.of(membership, companyId));
     }
 
     /**
@@ -107,7 +107,7 @@ public class MembershipManagementService {
     @Transactional(readOnly = true)
     public List<UUID> searchCandidates(Long companyId, UUID actorId, MemberQuery query) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
-        List<UUID> ids = memberships.findUserIdsByCompany(companyId, statuses(query), roles(query),
+        List<UUID> ids = memberships.findUserIdsByCompany(companyId, statusesToSearch(query), rolesToSearch(query),
             PageRequest.of(0, MAX_SEARCH_CANDIDATES + 1));
         if (ids.size() > MAX_SEARCH_CANDIDATES) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
@@ -116,16 +116,16 @@ public class MembershipManagementService {
         return ids;
     }
 
-    private static Set<MembershipStatus> statuses(MemberQuery query) {
+    private static Set<MembershipStatus> statusesToSearch(MemberQuery query) {
         return query.status() == null
             ? EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED) : EnumSet.of(query.status());
     }
 
-    private static Set<CompanyRole> roles(MemberQuery query) {
+    private static Set<CompanyRole> rolesToSearch(MemberQuery query) {
         return query.role() == null ? EnumSet.allOf(CompanyRole.class) : EnumSet.of(query.role());
     }
 
-    private static PageRequest pageable(MemberQuery query) {
+    private static PageRequest toPageRequest(MemberQuery query) {
         return PageRequest.of(query.page().page(), query.page().size(),
             Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
     }
@@ -134,8 +134,8 @@ public class MembershipManagementService {
     public MembershipView get(Long companyId, UUID actorId, UUID targetUserId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
         return memberships.findByCompanyIdAndUserId(companyId, Objects.requireNonNull(targetUserId, "targetUserId"))
-            .map(m -> MembershipView.of(m, companyId))
-            .orElseThrow(MembershipManagementService::notFound);
+            .map(membership -> MembershipView.of(membership, companyId))
+            .orElseThrow(MembershipErrors::notFound);
     }
 
     @Transactional
@@ -210,17 +210,17 @@ public class MembershipManagementService {
         CompanyMembership current = locked.actorMembership();
         if (current.getRole() != CompanyRole.OWNER) {
             // Defense in depth: the permission is already exclusive to the OWNER.
-            throw CompanyAuthorizationService.denied();
+            throw CompanyAuthorizationErrors.denied();
         }
         if (actorId.equals(newOwnerId)) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ALREADY_OWNER);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MembershipErrors.ALREADY_OWNER);
         }
         CompanyMembership target = locked.target();
         if (target == null) {
-            throw notFound();
+            throw MembershipErrors.notFound();
         }
         if (target.getStatus() != MembershipStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NEW_OWNER_NOT_ACTIVE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MembershipErrors.NEW_OWNER_NOT_ACTIVE);
         }
         Company company = companies.findByIdForUpdate(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
@@ -264,11 +264,13 @@ public class MembershipManagementService {
         Objects.requireNonNull(targetUserId, "targetUserId");
         var rows = memberships.lockByCompanyIdAndUserIds(companyId,
             Set.copyOf(java.util.List.of(actorId, targetUserId)));
-        CompanyMembership actorRow = rows.stream().filter(m -> m.getUserId().equals(actorId)).findFirst()
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
-            .orElseThrow(CompanyAuthorizationService::denied);
+        CompanyMembership actorRow = rows.stream().filter(membership -> membership.getUserId().equals(actorId))
+            .findFirst()
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE)
+            .orElseThrow(CompanyAuthorizationErrors::denied);
         CompanyAccess access = authorization.requirePermission(actorRow, companyId, actorId, permission);
-        CompanyMembership targetRow = rows.stream().filter(m -> m.getUserId().equals(targetUserId)).findFirst()
+        CompanyMembership targetRow = rows.stream().filter(membership -> membership.getUserId().equals(targetUserId))
+            .findFirst()
             .orElse(null);
         return new Locked(access, actorRow, targetRow);
     }
@@ -278,13 +280,9 @@ public class MembershipManagementService {
         /** @param excludeInactive {@code true} if a removed one (INACTIVE) counts as nonexistent for the operation */
         CompanyMembership requireTarget(boolean excludeInactive) {
             if (target == null || (excludeInactive && target.getStatus() == MembershipStatus.INACTIVE)) {
-                throw notFound();
+                throw MembershipErrors.notFound();
             }
             return target;
         }
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, MEMBER_NOT_FOUND);
     }
 }

@@ -6,8 +6,8 @@ describe('countries', () => {
     expect(COUNTRY_OPTIONS[0]).toEqual({ value: DEFAULT_COUNTRY, label: 'República Dominicana' })
     expect(COUNTRY_OPTIONS).toContainEqual({ value: 'US', label: 'Estados Unidos' })
     expect(COUNTRY_OPTIONS[1].label).toBe('Afganistán')
-    expect(new Set(COUNTRY_OPTIONS.map((o) => o.value)).size).toBe(COUNTRY_OPTIONS.length)
-    expect(new Set(COUNTRY_OPTIONS.map((o) => o.label)).size).toBe(COUNTRY_OPTIONS.length)
+    expect(new Set(COUNTRY_OPTIONS.map((option) => option.value)).size).toBe(COUNTRY_OPTIONS.length)
+    expect(new Set(COUNTRY_OPTIONS.map((option) => option.label)).size).toBe(COUNTRY_OPTIONS.length)
   })
 
   it('recognizes a country by its name in either language or its code', () => {

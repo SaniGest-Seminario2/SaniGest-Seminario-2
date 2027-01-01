@@ -73,36 +73,25 @@ company:
     # PROVISIONAL prices in DOP: decide before charging.
     basic-price: ${SUBSCRIPTION_BASIC_PRICE:1500.00}
     pro-price: ${SUBSCRIPTION_PRO_PRICE:3500.00}
-  outbox:
-    topics:
-      invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
-      subscription-notifications: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
-    # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout and publish-timeout >
-    # kafka.producer.max-block + delivery-timeout; validated at startup.
-    publisher:
-      enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
-      poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
-      batch-size: ${OUTBOX_BATCH_SIZE:50}
-      max-concurrency: ${OUTBOX_MAX_CONCURRENCY:5}
-      lease-duration: ${OUTBOX_LEASE_DURATION:2m}
-      publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
-      max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
-      initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
-      max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
-      shutdown-timeout: ${OUTBOX_SHUTDOWN_TIMEOUT:5s}
-  # Kafka producer (kafka-messaging). acks=all and enable.idempotence=true are fixed in the code.
-  # Development: PLAINTEXT without authentication. Production: TLS/SASL through company.kafka.properties
-  # with secrets.
+  events:
+    invitation-delivery-topic: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
+    subscription-notifications-topic: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
+
+# Transactional Outbox (libraries/outbox): emails about invitations and the subscription to Notification Service.
+# Without a broker the events wait in outbox_events and are published later (at-least-once). publish-timeout >
+# kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
+# TLS/SASL, when needed, through sanigest.outbox.kafka.properties with secrets.
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    client-id: ${KAFKA_CLIENT_ID:company-service}
-    close-timeout: ${KAFKA_CLOSE_TIMEOUT:5s}
-    producer:
-      request-timeout: ${KAFKA_REQUEST_TIMEOUT:5s}
-      delivery-timeout: ${KAFKA_DELIVERY_TIMEOUT:10s}
-      max-block: ${KAFKA_MAX_BLOCK:3s}
-      retry-backoff: ${KAFKA_RETRY_BACKOFF:200ms}
-      max-in-flight: ${KAFKA_MAX_IN_FLIGHT:5}
 
 user:
   grpc:

@@ -4,19 +4,21 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.QuoteCommand;
-import com.sanigest.billing.dtos.QuoteQuery;
+import com.sanigest.billing.dtos.command.QuoteCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.ProductType;
-import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.QuoteStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.ProductType;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.QuoteRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -72,9 +74,9 @@ class QuoteServiceIntegrationTest {
     }
 
     private static void assertConflict(String message, Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     private List<String> listed(QuoteStatus status, String text, LocalDate today) {
@@ -141,13 +143,13 @@ class QuoteServiceIntegrationTest {
         assertEquals(quote.getTotal(), draft.getTotal());
         assertEquals(quote.getId(), draft.getQuoteId());
         assertEquals("COT-000001", draft.getQuoteNumber());
-        assertEquals(new BigDecimal("1000.00"), service.prices(10, quote.getId()).get(PRODUCT));
+        assertEquals(new BigDecimal("1000.00"), service.getQuotedPrices(10, quote.getId()).get(PRODUCT));
 
         // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());
         assertEquals(1, invoiceRepository.count());
-        assertConflict(QuoteService.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));
-        assertConflict(QuoteService.INVOICED, () -> service.update(quote.getId(), converted.getVersion(),
+        assertConflict(QuoteErrors.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));
+        assertConflict(QuoteErrors.INVOICED, () -> service.update(quote.getId(), converted.getVersion(),
             values(10, VALID_UNTIL), TODAY, WITH_TAX_ID, ITEMS));
     }
 
@@ -176,7 +178,7 @@ class QuoteServiceIntegrationTest {
     void anExpiredQuoteIsNotConvertedUntilItIsExtendedWithTodaysPrices() {
         var quote = create(10, WITH_TAX_ID, TODAY);
         var tomorrow = TODAY.plusDays(1);
-        assertConflict(QuoteService.EXPIRED,
+        assertConflict(QuoteErrors.EXPIRED,
             () -> service.convert(10, quote.getId(), quote.getVersion(), tomorrow, ACTOR));
         assertEquals(0, invoiceRepository.count());
 
@@ -190,11 +192,11 @@ class QuoteServiceIntegrationTest {
     @Test
     void aRejectedQuoteMustBeReopened() {
         var quote = create(10, WITH_TAX_ID, VALID_UNTIL);
-        assertConflict(QuoteService.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
+        assertConflict(QuoteErrors.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
         var rejected = service.changeStatus(10, quote.getId(), quote.getVersion(), true);
-        assertConflict(QuoteService.VERSION_CONFLICT,
+        assertConflict(QuoteErrors.VERSION_CONFLICT,
             () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
-        assertConflict(QuoteService.REJECTED,
+        assertConflict(QuoteErrors.REJECTED,
             () -> service.convert(10, quote.getId(), rejected.getVersion(), TODAY, ACTOR));
         assertEquals(QuoteStatus.OPEN, service.changeStatus(10, quote.getId(), rejected.getVersion(), false).getStatus());
     }

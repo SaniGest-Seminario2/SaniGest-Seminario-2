@@ -3,9 +3,9 @@ package com.sanigest.billing.mappers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.sanigest.billing.dtos.StatementRow;
+import com.sanigest.billing.dtos.command.StatementRow;
 import com.sanigest.contract.billing.v1.ImportStatementRequest;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.util.List;

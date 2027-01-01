@@ -4,12 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.oauth2.jwt.Jwt;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /** CreateCompany errors: codes preserved and no persistence if the identity fails. */
 class CompanyGrpcServiceTest {
@@ -73,7 +73,7 @@ class CompanyGrpcServiceTest {
 
     @Test
     void unexpectedPersistenceErrorsAreInternalWithoutDetails() {
-        when(resolver.resolve()).thenReturn(new com.sanigest.company.dtos.CurrentUserIdentity(
+        when(resolver.resolve()).thenReturn(new com.sanigest.company.dtos.integration.CurrentUserIdentity(
             java.util.UUID.randomUUID(), "carlos@example.com", true));
         when(service.create(any(), any())).thenThrow(new IllegalStateException(
             "ERROR: insert into company_memberships violates constraint uk_company_memberships_company_user"));
@@ -104,11 +104,11 @@ class CompanyGrpcServiceTest {
                 var security = mockStatic(GrpcSecurityContext.class)) {
             security.when(GrpcSecurityContext::getJwt).thenReturn(jwt);
             new CompanyGrpcService(service, factory.getValidator(), resolver,
-                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
+                mock(com.sanigest.company.utils.facade.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
                 .createCompany(request,
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { fail("No response was expected"); }
-                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onError(Throwable throwable) { error.set(throwable); }
                     @Override public void onCompleted() { }
                 });
         }

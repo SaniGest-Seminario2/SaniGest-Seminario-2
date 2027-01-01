@@ -25,7 +25,11 @@ class ArchitectureRulesTest {
         var classes = new ClassFileImporter().importPackages(TIDY);
 
         var failures = Stream.concat(
-            Stream.of(ArchitectureRules.policiesArePure(TIDY), ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
+            Stream.of(ArchitectureRules.classesAreInTheirCategory(TIDY), ArchitectureRules.policiesArePure(TIDY),
+                ArchitectureRules.persistenceStaysInRepositories(TIDY),
+                ArchitectureRules.repositoriesAreUsedByServices(TIDY),
+                ArchitectureRules.innerLayersDoNotUseServices(TIDY), ArchitectureRules.serviceMessagesAreInExceptions(TIDY),
+                ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
                 ArchitectureRules.controllersAreIndependent(TIDY), ArchitectureRules.facadesDoNotOpenTransactions(TIDY)),
             ArchitectureRules.internalContextsAreUsedThroughTheirInterface(TIDY).stream())
             .flatMap(rule -> rule.evaluate(classes).getFailureReport().getDetails().stream()).toList();
@@ -34,9 +38,37 @@ class ArchitectureRulesTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"AnnotatedFacade", "TemplateFacade"})
+    void aClassOutsideTheFolderOfItsCategoryFails(String facade) {
+        assertReported(ArchitectureRules.classesAreInTheirCategory(UNTIDY), facade);
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"RepositoryPolicy", "ClientPolicy", "SpringPolicy", "JpaPolicy"})
     void aPolicyWithAccessToDataOrSpringFails(String policy) {
         assertReported(ArchitectureRules.policiesArePure(UNTIDY), policy);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SqlService", "JpaService"})
+    void aServiceThatQueriesTheDatabaseFails(String service) {
+        assertReported(ArchitectureRules.persistenceStaysInRepositories(UNTIDY), service);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"RepositoryGrpcService", "RepositoryConsumer"})
+    void anEntryPointThatSkipsTheServiceFails(String entryPoint) {
+        assertReported(ArchitectureRules.repositoriesAreUsedByServices(UNTIDY), entryPoint);
+    }
+
+    @Test
+    void aMapperThatUsesAServiceFails() {
+        assertReported(ArchitectureRules.innerLayersDoNotUseServices(UNTIDY), "ServiceMapper");
+    }
+
+    @Test
+    void aServiceThatOffersItsMessagesFails() {
+        assertReported(ArchitectureRules.serviceMessagesAreInExceptions(UNTIDY), "MessageService");
     }
 
     @ParameterizedTest
@@ -62,14 +94,14 @@ class ArchitectureRulesTest {
         var details = ArchitectureRules.internalContextsAreUsedThroughTheirInterface(UNTIDY).stream()
             .flatMap(rule -> details(rule).stream()).toList();
 
-        assertTrue(details.stream().anyMatch(d -> d.contains("ContextUser." + context)), details::toString);
-        assertTrue(details.stream().anyMatch(d -> d.contains(context + ".Exposed")), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains("ContextUser." + context)), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains(context + ".Exposed")), details::toString);
     }
 
     private static void assertReported(ArchRule rule, String offender) {
         var details = details(rule);
         assertFalse(details.isEmpty());
-        assertTrue(details.stream().anyMatch(d -> d.contains("." + offender)), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains("." + offender)), details::toString);
     }
 
     private static List<String> details(ArchRule rule) {

@@ -1,24 +1,25 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.EffectivePermissions;
-import com.sanigest.company.dtos.MembershipView;
-import com.sanigest.company.dtos.MyCompanyView;
-import com.sanigest.company.dtos.PermissionCheck;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.EffectivePermissions;
+import com.sanigest.company.dtos.view.MembershipView;
+import com.sanigest.company.dtos.view.MyCompanyView;
+import com.sanigest.company.dtos.view.PermissionCheck;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.MembershipStatus;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.repository.MonthClosingRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.Languages;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -80,12 +81,15 @@ public class CompanyQueryService {
         Objects.requireNonNull(userId, "userId");
         var found = memberships.findWithCompanyByUserIdAndStatusIn(userId,
             EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED), PageRequest.of(0, MAX_COMPANIES));
-        var languages = settings.findAllById(found.stream().map(m -> m.getCompany().getId()).toList()).stream()
+        var languages = settings.findAllById(found.stream().map(membership -> membership.getCompany().getId()).toList())
+            .stream()
             .collect(Collectors.toMap(CompanySettings::getCompanyId, CompanySettings::getLanguage));
         return found.stream()
-            .map(m -> new MyCompanyView(m.getCompany().getId(), m.getCompany().getName(), m.getId(), m.getRole(),
-                m.getStatus(), m.getCreatedAt(), m.getCompany().getCountry(), languages.getOrDefault(m.getCompany().getId(),
-                    Languages.languageOf(m.getCompany().getCountry()))))
+            .map(membership -> new MyCompanyView(membership.getCompany().getId(), membership.getCompany().getName(),
+                membership.getId(), membership.getRole(),
+                membership.getStatus(), membership.getCreatedAt(), membership.getCompany().getCountry(),
+                languages.getOrDefault(membership.getCompany().getId(),
+                    Languages.languageOf(membership.getCompany().getCountry()))))
             .toList();
     }
 
@@ -94,9 +98,9 @@ public class CompanyQueryService {
     public MembershipView getMyMembership(Long companyId, UUID userId) {
         requireIds(companyId, userId);
         return memberships.findByCompanyIdAndUserId(companyId, userId)
-            .filter(m -> m.getStatus() != MembershipStatus.INACTIVE)
-            .map(m -> MembershipView.of(m, companyId))
-            .orElseThrow(CompanyAuthorizationService::denied);
+            .filter(membership -> membership.getStatus() != MembershipStatus.INACTIVE)
+            .map(membership -> MembershipView.of(membership, companyId))
+            .orElseThrow(CompanyAuthorizationErrors::denied);
     }
 
     /** Effective permissions of the ACTIVE membership (sorted by name). */
@@ -123,11 +127,11 @@ public class CompanyQueryService {
         var access = authorization.findActiveAccessFor(companyId, userId);
         var decisions = new LinkedHashMap<CompanyPermission, Boolean>();
         for (CompanyPermission permission : requested) {
-            decisions.put(permission, access.map(a -> a.can(permission)).orElse(false));
+            decisions.put(permission, access.map(companyAccess -> companyAccess.can(permission)).orElse(false));
         }
         return new PermissionCheck(access.map(CompanyAccess::role).orElse(null), decisions,
             access.map(CompanyAccess::plan).map(SubscriptionPlan::maxInvoicesPerMonth).orElse(0),
-            access.flatMap(a -> closings.closedThrough(companyId)).orElse(null),
+            access.flatMap(companyAccess -> closings.closedThrough(companyId)).orElse(null),
             access.isPresent() && settings.allowsNegativeStock(companyId));
     }
 

@@ -1,9 +1,9 @@
 package com.sanigest.catalog.inventory.policy;
 
-import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
-import com.sanigest.catalog.inventory.dtos.Warehouse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
+import com.sanigest.catalog.inventory.dtos.view.Warehouse;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 /** Rules of editing a warehouse. The company never runs out of a default one, and it is always active. */

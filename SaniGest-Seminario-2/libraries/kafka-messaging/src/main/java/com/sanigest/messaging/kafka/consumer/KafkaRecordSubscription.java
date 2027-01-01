@@ -109,7 +109,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                     pollFailures = 0;
                 } catch (KafkaException error) {
                     pollFailures++;
-                    Duration delay = backoff(pollFailures);
+                    Duration delay = backoffDelay(pollFailures);
                     int attempt = pollFailures;
                     LOG.log(Level.WARNING, () -> "Poll failed for " + topic + " (attempt " + attempt + ", "
                         + error.getClass().getSimpleName() + "); retrying in " + delay.toMillis() + " ms");
@@ -118,7 +118,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                 }
                 for (TopicPartition partition : records.partitions()) {
                     for (ConsumerRecord<String, String> record : records.records(partition)) {
-                        if (!running || !process(consumer, partition, record)) {
+                        if (!running || !processRecord(consumer, partition, record)) {
                             break;
                         }
                     }
@@ -149,7 +149,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
                 return consumerFactory.get();
             } catch (KafkaException error) {
                 attempts++;
-                Duration delay = backoff(attempts);
+                Duration delay = backoffDelay(attempts);
                 int attempt = attempts;
                 LOG.log(Level.WARNING, () -> "Could not create the consumer of " + topic + " (attempt " + attempt
                     + ", " + error.getClass().getSimpleName() + "); retrying in " + delay.toMillis() + " ms");
@@ -160,7 +160,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
     }
 
     /** @return {@code true} if the record was resolved and committed; {@code false} if the partition was paused */
-    private boolean process(Consumer<String, String> consumer, TopicPartition partition,
+    private boolean processRecord(Consumer<String, String> consumer, TopicPartition partition,
                             ConsumerRecord<String, String> record) {
         try {
             handler.handle(toIncoming(record));
@@ -196,7 +196,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
             state.attempts = 0;
         }
         state.attempts++;
-        Duration delay = backoff(state.attempts);
+        Duration delay = backoffDelay(state.attempts);
         state.resumeAtNanos = System.nanoTime() + delay.toNanos();
         if (consumer.assignment().contains(partition)) {
             consumer.seek(partition, record.offset());
@@ -226,7 +226,7 @@ public final class KafkaRecordSubscription implements Subscription, Runnable {
     }
 
     /** {@code min(max, initial * 2^(n-1))} with jitter in {@code [base/2, base]}; at least 1 ms. */
-    Duration backoff(int attempt) {
+    Duration backoffDelay(int attempt) {
         long initial = options.initialBackoff().toMillis();
         long max = options.maxBackoff().toMillis();
         int exponent = Math.min(Math.max(attempt - 1, 0), 30);

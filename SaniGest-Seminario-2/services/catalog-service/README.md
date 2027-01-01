@@ -17,7 +17,7 @@ Packages: `client` (User/Company/Purchasing Service), `policy` (cross-field rule
 of `inventory.stock-movements.v1`. The rest of the service only uses the interface `Inventory`; `ArchitectureTest` fails
 otherwise.
 
-Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is their sum plus what is in transit between them (`in_transit`). Only `StockLevels` changes units. Every
+Stock is kept by warehouse (`stock_levels`) and `products.current_stock` is their sum plus what is in transit between them (`in_transit`). Only `StockLevelRepository` changes units. Every
 company has one default warehouse, created as `ALM-01` with its first product: it is that of whatever does not say which one.
 Stock does not go below zero: a sale that exceeds it is rejected when reserving. If the company sets
 `inventory.allowNegativeStock` (Company Service), nothing is rejected and the movement, which carries that setting in

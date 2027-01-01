@@ -38,8 +38,9 @@ class InventoryRpcIntegrationTest {
         try {
             for (var service : List.of(InventoryServiceGrpc.getServiceDescriptor(), ProductServiceGrpc.getServiceDescriptor())) {
                 for (var method : service.getMethods()) {
-                    var e = assertThrows(StatusRuntimeException.class, () -> callEmpty(channel, method));
-                    assertEquals(Status.Code.UNAUTHENTICATED, e.getStatus().getCode(), method.getFullMethodName());
+                    var exception = assertThrows(StatusRuntimeException.class, () -> callEmpty(channel, method));
+                    assertEquals(Status.Code.UNAUTHENTICATED, exception.getStatus().getCode(),
+                        method.getFullMethodName());
                 }
             }
         } finally {

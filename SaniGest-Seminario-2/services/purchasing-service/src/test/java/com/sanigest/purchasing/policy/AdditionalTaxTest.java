@@ -2,8 +2,8 @@ package com.sanigest.purchasing.policy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.sanigest.purchasing.dtos.AdditionalTax;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.AdditionalTax;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 class AdditionalTaxTest {
 
     private static AddedTaxes classify(String... codes) {
-        return AdditionalTax.classify(List.of(codes).stream().map(c -> new AdditionalTax(c, BigDecimal.ONE)).toList());
+        return AdditionalTax.classify(List.of(codes).stream().map(code -> new AdditionalTax(code, BigDecimal.ONE))
+            .toList());
     }
 
     private static AddedTaxes taxes(int selective, int other, int tip) {

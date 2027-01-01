@@ -3,7 +3,7 @@ package com.sanigest.company.policy;
 import static com.sanigest.company.policy.CompanyTaxIdPolicy.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.type.CompanyType;
 
 import java.util.Optional;
 
@@ -16,24 +16,24 @@ class CompanyTaxIdPolicyTest {
 
     @Test
     void legalEntityOnlyAcceptsRnc() {
-        assertEquals(Optional.empty(), violation(CompanyType.PERSONA_JURIDICA, RNC));
-        assertEquals(Optional.of(INVALID_RNC), violation(CompanyType.PERSONA_JURIDICA, CEDULA));
+        assertEquals(Optional.empty(), findViolation(CompanyType.PERSONA_JURIDICA, RNC));
+        assertEquals(Optional.of(INVALID_RNC), findViolation(CompanyType.PERSONA_JURIDICA, CEDULA));
     }
 
     @Test
     void individualAcceptsCedulaOrRnc() {
-        assertEquals(Optional.empty(), violation(CompanyType.PERSONA_FISICA, CEDULA));
-        assertEquals(Optional.empty(), violation(CompanyType.PERSONA_FISICA, RNC));
+        assertEquals(Optional.empty(), findViolation(CompanyType.PERSONA_FISICA, CEDULA));
+        assertEquals(Optional.empty(), findViolation(CompanyType.PERSONA_FISICA, RNC));
     }
 
     @Test
     void rejectsWrongCheckDigit() {
-        assertEquals(Optional.of(INVALID_RNC), violation(CompanyType.PERSONA_JURIDICA, "111111111"));
-        assertEquals(Optional.of(INVALID_TAX_ID), violation(CompanyType.PERSONA_FISICA, "00113918206"));
+        assertEquals(Optional.of(INVALID_RNC), findViolation(CompanyType.PERSONA_JURIDICA, "111111111"));
+        assertEquals(Optional.of(INVALID_TAX_ID), findViolation(CompanyType.PERSONA_FISICA, "00113918206"));
     }
 
     @Test
     void missingDocumentIsReportedByTheDto() {
-        assertEquals(Optional.empty(), violation(CompanyType.PERSONA_JURIDICA, null));
+        assertEquals(Optional.empty(), findViolation(CompanyType.PERSONA_JURIDICA, null));
     }
 }

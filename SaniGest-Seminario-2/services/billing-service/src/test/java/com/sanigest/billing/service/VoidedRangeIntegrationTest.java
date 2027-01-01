@@ -4,19 +4,20 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.FiscalSequence;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.view.FiscalSequence;
 import com.sanigest.billing.entity.VoidedRange;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.SimulatedResult;
-import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.SimulatedResult;
+import com.sanigest.billing.enums.type.VoidType;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.repository.sequence.NcfSequence;
 import com.sanigest.billing.support.Invoices;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.worker.VoidedRangeSender;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.List;
 import java.util.UUID;
@@ -41,7 +42,7 @@ class VoidedRangeIntegrationTest {
     @Autowired private VoidedRangeService service;
     @Autowired private VoidedRangeSender sender;
     @Autowired private NcfSequence sequences;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private InvoiceService invoices;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -64,9 +65,9 @@ class VoidedRangeIntegrationTest {
     }
 
     private String rejected(String series, long from, long to) {
-        var e = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e.getMessage();
+        var exception = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception.getMessage();
     }
 
     private FiscalSequence b02() {

@@ -1,22 +1,24 @@
 package com.sanigest.catalog.service;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.dtos.ImportResult;
-import com.sanigest.catalog.dtos.PageResult;
-import com.sanigest.catalog.dtos.ProductQuery;
-import com.sanigest.catalog.dtos.ProductSummary;
-import com.sanigest.catalog.dtos.UpdateProductCommand;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.UpdateProductCommand;
+import com.sanigest.catalog.dtos.query.ProductQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
+import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.ProductSort;
+import com.sanigest.catalog.enums.sort.ProductSort;
+import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.messaging.ProductCostOutbox;
+import com.sanigest.catalog.messaging.outbox.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.repository.ProductSkuCounter;
-import com.sanigest.catalog.repository.ProductSpecifications;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.repository.sequence.ProductSkuCounter;
+import com.sanigest.catalog.utils.facade.ProductFacade;
+import com.sanigest.catalog.utils.specification.ProductSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -40,12 +42,6 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 public class ProductService {
-
-    static final String DUPLICATE_SKU = "There is already an item with that SKU in the company";
-    static final String VERSION_CONFLICT =
-        "The item was changed by another user";
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "The item does not exist in the company";
 
     private static final String UNIQUE_SKU_INDEX = "uk_products_company_sku";
 
@@ -73,13 +69,13 @@ public class ProductService {
         if (sku == null) {
             sku = generateSku(command);
         } else if (repository.existsBySku(command.companyId(), sku)) {
-            throw duplicateSku();
+            throw ProductErrors.duplicateSku();
         }
         var product = save(Product.create(command, sku, actorId));
         if (product.isTrackInventory()) {
             inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
-        costs.recorded(product);
+        costs.appendCost(product);
         return product;
     }
 
@@ -97,14 +93,15 @@ public class ProductService {
             repository.lock("import-products-" + companyId);
         }
         var skus = new HashSet<>(repository.findExistingSkus(companyId,
-            rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::key).toList()));
+            rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::duplicateKey)
+            .toList()));
         var names = new HashSet<>(repository.findExistingNames(companyId,
-            rows.stream().filter(row -> row.sku() == null).map(row -> key(row.name())).toList()));
+            rows.stream().filter(row -> row.sku() == null).map(row -> duplicateKey(row.name())).toList()));
         var existing = new ArrayList<Integer>();
         var added = new ArrayList<CreateProductCommand>();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
-            if (row.sku() == null ? names.add(key(row.name())) : skus.add(key(row.sku()))) {
+            if (row.sku() == null ? names.add(duplicateKey(row.name())) : skus.add(duplicateKey(row.sku()))) {
                 added.add(row);
             } else {
                 existing.add(i);
@@ -118,17 +115,17 @@ public class ProductService {
         return new ImportResult(added.size(), existing);
     }
 
-    private static String key(String value) {
+    private static String duplicateKey(String value) {
         return value.toLowerCase(Locale.ROOT);
     }
 
     @Transactional(readOnly = true)
     public Product get(long companyId, UUID productId) {
-        return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductService::notFound);
+        return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductErrors::notFound);
     }
 
     @Transactional(readOnly = true)
-    public ProductSummary summary(long companyId) {
+    public ProductSummary getSummary(long companyId) {
         return repository.summarize(companyId);
     }
 
@@ -141,16 +138,16 @@ public class ProductService {
     public Product update(UpdateProductCommand command) {
         var values = command.values();
         var product = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.productId())
-            .orElseThrow(ProductService::notFound);
+            .orElseThrow(ProductErrors::notFound);
         if (product.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ProductErrors.VERSION_CONFLICT);
         }
         ProductPolicy.checkChange(product, values);
         String sku = values.sku();
         if (sku == null) {
             sku = generateSku(values);
         } else if (repository.existsBySkuInAnother(command.companyId(), sku, command.productId())) {
-            throw duplicateSku();
+            throw ProductErrors.duplicateSku();
         }
         BigDecimal cost = product.getCost();
         boolean tracked = product.isTrackInventory();
@@ -163,7 +160,7 @@ public class ProductService {
         } else if (tracked) {
             inventory.trackingStopped(saved.getCompanyId(), saved.getId());
         }
-        if (cost.compareTo(saved.getCost()) != 0) costs.recorded(saved);
+        if (cost.compareTo(saved.getCost()) != 0) costs.appendCost(saved);
         return saved;
     }
 
@@ -198,18 +195,10 @@ public class ProductService {
     private Product save(Product product) {
         try {
             return repository.saveAndFlush(product);
-        } catch (DataIntegrityViolationException e) {
-            String cause = String.valueOf(e.getMostSpecificCause().getMessage());
-            if (cause.contains(UNIQUE_SKU_INDEX)) throw duplicateSku();
-            throw e;
+        } catch (DataIntegrityViolationException exception) {
+            String cause = String.valueOf(exception.getMostSpecificCause().getMessage());
+            if (cause.contains(UNIQUE_SKU_INDEX)) throw ProductErrors.duplicateSku();
+            throw exception;
         }
-    }
-
-    private static ServiceException duplicateSku() {
-        return new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SKU);
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

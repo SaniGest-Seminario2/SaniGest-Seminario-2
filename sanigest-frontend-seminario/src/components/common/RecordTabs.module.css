@@ -1,0 +1,49 @@
+/* Same look as the `pills` tabs of `components/ui/Tabs`. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 20px 0;
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+}
+.tabs button {
+  min-height: 0;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  box-shadow: none;
+  color: var(--color-text-muted);
+}
+.tabs button:hover {
+  color: var(--color-text);
+}
+.tabs button[aria-pressed='true'],
+.tabs button[aria-pressed='true']:hover {
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+.content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px 32px;
+  overflow-wrap: anywhere;
+}
+.content small {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+.content p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .content {
+    grid-template-columns: 1fr;
+  }
+}
