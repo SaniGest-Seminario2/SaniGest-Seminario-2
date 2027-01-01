@@ -172,11 +172,11 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | New services: accounting, payroll and document. Inventory stays inside catalog-service as a separate package | Product lists filter and sort by stock, so splitting now would add a call or a copy to every list. Payroll is separate because its data is the most sensitive |
-| D2 | No separate tax-service for now. Each report is computed where its documents live; the gateway combines them, as the IT-1 already does | It works, and the rules are Dominican only. Review when a second country is chosen |
-| D3 | Inventory valuation: **perpetual moving average per company and product**, the same in all warehouses | Simple to explain, and transfers between warehouses do not change cost |
-| D4 | Only accounting-service computes financial statements once `ACC-07` ships. Analytics keeps the dashboard | Two sources for the same profit figure would disagree |
-| D5 | company-service stays the only authority for closed months. accounting-service adds fiscal years, not a second month closing | One closing date for every service |
+| [D1](SaniGest-Seminario-2/adr/0001-new-services-and-inventory-in-catalog.md) | New services: accounting, payroll and document. Inventory stays inside catalog-service as a separate package | Product lists filter and sort by stock, so splitting now would add a call or a copy to every list. Payroll is separate because its data is the most sensitive |
+| [D2](SaniGest-Seminario-2/adr/0002-no-tax-service.md) | No separate tax-service for now. Each report is computed where its documents live; the gateway combines them, as the IT-1 already does | It works, and the rules are Dominican only. Review when a second country is chosen |
+| [D3](SaniGest-Seminario-2/adr/0003-moving-average-per-company-and-product.md) | Inventory valuation: **perpetual moving average per company and product**, the same in all warehouses | Simple to explain, and transfers between warehouses do not change cost |
+| [D4](SaniGest-Seminario-2/adr/0004-financial-statements-only-in-accounting.md) | Only accounting-service computes financial statements once `ACC-07` ships. Analytics keeps the dashboard | Two sources for the same profit figure would disagree |
+| [D5](SaniGest-Seminario-2/adr/0005-one-authority-for-closed-months.md) | company-service stays the only authority for closed months. accounting-service adds fiscal years, not a second month closing | One closing date for every service |
 | D6 | Tax rules follow the DGII documents without waiting for an accountant. A different treatment requested by a company's accountant applies to that company only | User's rule. PDFs and XSDs are in `C:\Users\devjo\OneDrive\Documentos\dgii` |
 | D7 | Rates, brackets, caps and minimum wages are rows with `valid_from`, never constants. Each document stores the rate it used | A legal change must be data, not a deployment |
 | D8 | Accounting starts on a date chosen by the company, with an opening entry. Older documents are not posted | There are no customers yet, and it avoids a historical backfill |
@@ -452,7 +452,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
 
 ### Phase 1. Foundations for connected modules
 
-- [ ] **FND-01 · Architecture decision records** · S · Needs: none
+- [x] **FND-01 · Architecture decision records** · S · Needs: none
   - One short ADR for each of D1 to D5 (context, decision, consequences), in `SaniGest-Seminario-2/adr/0001-….md`. They explain; no code reads them.
   - Done when: the five files exist in English and section 4 links to them.
 - [x] **LNG-00 · Errors without a language in the services** · M · all services, frontend

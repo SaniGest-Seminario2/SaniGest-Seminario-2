@@ -43,6 +43,7 @@ libraries/
 config-data/             YAML of each Java service
 infrastructure/          Keycloak, demo data, local AI model, public entry point, AWS and Terraform
 jmeter/                  API tests (README inside)
+adr/                     why the main architecture decisions were made
 ```
 
 ## Ports
