@@ -6,8 +6,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
 import com.sanigest.purchasing.entity.Supplier;
+import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
 import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.status.ReceptionStatus;
 import com.sanigest.purchasing.enums.type.PaymentCondition;
@@ -15,6 +17,7 @@ import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -82,10 +85,32 @@ class PurchaseRecordedOutboxIntegrationTest {
         var expense = byType(events, PurchaseRecordedEvent.Type.EXPENSE);
         assertEquals("ELECTRICITY", expense.expenseCategory());
         assertTrue(expense.lines().isEmpty());
+        assertEquals(List.of("180.00", "0.00", "0.00"),
+            List.of(expense.itbisDeductible(), expense.itbisProportional(), expense.itbisToCost()));
 
         var asset = byType(events, PurchaseRecordedEvent.Type.ASSET);
         assertEquals("FURNITURE", asset.assetCategory());
         assertNull(asset.lines().getFirst().productId());
+    }
+
+    /** Accounting credits what is recovered and takes the rest to the expense, without asking again. */
+    @Test
+    void anExpenseSaysWhatItsTaxesAreAndWhatIsRecovered() {
+        var base = expense(10, supplier, PurchaseStatus.REGISTERED);
+        service.create(new CreatePurchaseCommand(new PurchaseCommand(base.companyId(), base.type(), base.supplierId(),
+            base.documentDate(), base.supplierInvoiceNumber(), base.receiptType(), base.ncf(), base.paymentCondition(),
+            base.dueDate(), base.notes(), base.status(), base.lines(), base.receptionStatus(), base.warehouse(),
+            base.assetCategory(), base.expense(), base.cashPayment(), base.costType(), base.servicesAmount(),
+            base.withholding(), new PurchaseTaxes(new BigDecimal("10.00"), new BigDecimal("20.00"), new BigDecimal("100.00"),
+                new BigDecimal("80.00"), new BigDecimal("30.00")), null), UUID.randomUUID()), NAMES, ACTOR);
+
+        var expense = event(purchases().getFirst()).data();
+        assertEquals(List.of("100.00", "30.00", "80.00"),
+            List.of(expense.itbisDeductible(), expense.itbisProportional(), expense.itbisToCost()));
+        assertEquals(List.of("10.00", "20.00", "100.00"),
+            List.of(expense.selectiveTax(), expense.otherTaxes(), expense.legalTip()));
+        assertEquals("210.00", expense.extraCost());
+        assertEquals("1310.00", expense.total());
     }
 
     @Test

@@ -107,6 +107,7 @@ class SupplierPaymentOutboxIntegrationTest {
         assertEquals(PurchaseRecordedEvent.Type.PURCHASE, data.purchaseType());
         assertEquals("Papel bond carta", data.concept());
         assertEquals("100.00", data.amount());
+        assertEquals(List.of("0.00", "0.00", "100.00"), List.of(data.isrWithheld(), data.itbisWithheld(), data.gross()));
         assertEquals("2026-03-20", data.paymentDate());
         assertEquals("Carla Contable", data.createdByName());
         assertEquals(ACCOUNT, data.accountId());

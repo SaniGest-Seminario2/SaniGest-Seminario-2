@@ -150,7 +150,7 @@ class MovementServiceIntegrationTest {
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(paymentId, 10,
             number, UUID.randomUUID(), "COM-000001", type, "Alquiler del local", expenseCategory, null, "Inmobiliaria Sur",
             date, SupplierPaymentRegisteredEvent.Method.CARD, amount, null, null, "Carla Contable",
-            CREATED_AT, null, null));
+            CREATED_AT, null, null, null, null, null));
     }
 
     private void receive(String payload, String eventId, long offset) {
@@ -324,7 +324,7 @@ class MovementServiceIntegrationTest {
         var id = UUID.randomUUID();
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(id, 10,
             "CMP-000001", id, "CMP-000001", PurchaseRecordedEvent.Type.PURCHASE, "Papel", null, null, "Papelera",
-            "2027-01-21", method, "80.00", null, null, null, CREATED_AT, account, null));
+            "2027-01-21", method, "80.00", null, null, null, CREATED_AT, account, null, null, null, null));
     }
 
     @Test
@@ -350,7 +350,7 @@ class MovementServiceIntegrationTest {
             PurchaseRecordedEvent.Type type, String amount) {
         return SupplierPaymentRegisteredEvent.of(CREATED_AT, new SupplierPaymentRegisteredEvent.Data(UUID.randomUUID(),
             10, "NPR-000001", UUID.randomUUID(), "CMP-000001", type, "Papel", null, null, "Papelera", "2027-01-21",
-            SupplierPaymentRegisteredEvent.Method.CASH, amount, null, "Dañada", "Ana", CREATED_AT, null, kind));
+            SupplierPaymentRegisteredEvent.Method.CASH, amount, null, "Dañada", "Ana", CREATED_AT, null, kind, "0.00", "0.00", amount));
     }
 
     @Test

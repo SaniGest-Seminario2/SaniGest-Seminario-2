@@ -6,7 +6,8 @@ from pydantic import ValidationError
 from app.contracts.purchase_recorded import parse_purchase
 from app.contracts.sale_credited import parse_credit
 from app.contracts.sale_recorded import parse_sale
-from tests.fixtures import credit, encode, purchase, sale
+from app.contracts.supplier_note import parse_supplier_note
+from tests.fixtures import credit, encode, purchase, sale, supplier_note
 
 
 def test_sale_amounts_are_decimals_not_floats():
@@ -33,6 +34,16 @@ def test_sales_and_credits_with_the_accounting_fields_are_read():
     note["data"].update(balanceReduced="0.00", refunded=note["data"]["total"], restocked=True, itbisExcluded=False)
     note["data"]["lines"][0].update(itemType="PRODUCT")
     assert parse_credit(encode(note)).data.total == Decimal(note["data"]["total"])
+
+
+def test_purchases_and_notes_with_the_accounting_fields_are_read():
+    payload = purchase("EXPENSE")
+    payload["data"].update(itbisDeductible="100.00", itbisProportional="0.00", itbisToCost="80.00", legalTip="0.00")
+    assert parse_purchase(encode(payload)).data.expense_category == "ELECTRICITY"
+
+    note = supplier_note(payload["data"]["purchaseId"])
+    note["data"].update(itbisDeductible="18.00", goodsReturned=False, assetCategory=None)
+    assert parse_supplier_note(encode(note)).data.total == Decimal("118.00")
 
 
 @pytest.mark.parametrize("mutate", [

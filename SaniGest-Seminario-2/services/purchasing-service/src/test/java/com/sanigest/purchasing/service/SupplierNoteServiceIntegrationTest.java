@@ -13,6 +13,7 @@ import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CashPayment;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
@@ -20,6 +21,7 @@ import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
 import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
+import com.sanigest.purchasing.enums.category.AssetCategory;
 import com.sanigest.purchasing.enums.status.PaymentStatus;
 import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.status.ReceptionStatus;
@@ -182,6 +184,9 @@ class SupplierNoteServiceIntegrationTest {
         assertEquals("50.00", recorded.data().net());
         assertEquals(SupplierNoteRecordedEvent.Kind.CREDIT, recorded.data().kind());
         assertEquals(PurchaseRecordedEvent.Type.PURCHASE, recorded.data().purchaseType());
+        assertEquals("9.00", recorded.data().itbisDeductible());
+        assertFalse(recorded.data().goodsReturned());
+        assertNull(recorded.data().assetCategory());
 
         // The rest is paid as always, and the purchase ends up paid.
         pay(purchase, "153.40");
@@ -206,6 +211,7 @@ class SupplierNoteServiceIntegrationTest {
         var money = settlements().getFirst().data();
         assertEquals("NPR-000001", money.number());
         assertEquals("46.60", money.amount());
+        assertEquals(List.of("0.00", "0.00", "46.60"), List.of(money.isrWithheld(), money.itbisWithheld(), money.gross()));
         assertEquals(SupplierPaymentRegisteredEvent.NoteKind.CREDIT, money.noteKind());
         assertEquals(note.getId(), money.paymentId());
         assertEquals(ACCOUNT, money.accountId());
@@ -237,6 +243,7 @@ class SupplierNoteServiceIntegrationTest {
         var note = register(note(purchase, SupplierNoteKind.CREDIT, "B0400000001", "50.00", "9.00", NO_MONEY,
             new ReceptionLineCommand(PRODUCT, new BigDecimal("1.5"))).withStock(PRODUCT, true));
         assertEquals(PRODUCT, note.getWarehouseId());
+        assertTrue(events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst().data().goodsReturned());
         var movement = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst();
         assertEquals(StockMovementEvent.Direction.OUT, movement.direction());
         assertEquals(PRODUCT, movement.lines().getFirst().warehouseId());
@@ -305,6 +312,23 @@ class SupplierNoteServiceIntegrationTest {
         register(note(purchase, SupplierNoteKind.CREDIT, "B0400000002", "80.00", "14.40", NO_MONEY));
         assertMoney("0.00", reload(purchase).getNetTotal());
         assertEquals(PaymentStatus.PAID, reload(purchase).getPaymentStatus());
+    }
+
+    /** Half of the ITBIS of the invoice was taken to cost: the note returns the same half. */
+    @Test
+    void theNoteOfAnAssetSaysItsCategoryAndTheItbisThatIsNoLongerRecovered() {
+        var base = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT);
+        var asset = create(new PurchaseCommand(10, PurchaseType.ASSET, supplier, DATE, null, base.receiptType(), base.ncf(),
+            base.paymentCondition(), base.dueDate(), null, base.status(), List.of(new PurchaseLineCommand(null, "Escritorio",
+                BigDecimal.ONE, new BigDecimal("500.00"), BigDecimal.ZERO, new BigDecimal("18"))), null, null,
+            AssetCategory.FURNITURE, null, null, null, null, null,
+            new PurchaseTaxes(null, null, null, new BigDecimal("45.00"), null), null));
+        register(note(asset, SupplierNoteKind.CREDIT, "B0400000001", "100.00", "18.00", NO_MONEY));
+
+        var note = events(SupplierNoteRecordedEvent.EVENT_TYPE, SupplierNoteRecordedEvent.class).getFirst().data();
+        assertEquals("FURNITURE", note.assetCategory());
+        assertEquals("9.00", note.itbisDeductible());
+        assertEquals("9.00", note.extraCost());
     }
 
     /** They go apart from the amount but inside the total, and a credit one does not return more than what the purchase carried. */

@@ -57,6 +57,7 @@ public record SupplierPaymentRegisteredEvent(
      * @param concept         concept of the document (expense or first line); may be empty
      * @param expenseCategory name of the expense category; {@code null} outside {@code EXPENSE}
      * @param assetCategory   name of the asset category; {@code null} outside {@code ASSET}
+     * @param amount          money that left the account (or came in, see {@code noteKind}), already without what was withheld
      * @param reference       required with {@code TRANSFER} and {@code CHECK}
      * @param createdByName   author's display name when recording; {@code null} in a cash purchase
      * @param method          {@code null} only in a cash purchase that did not record it
@@ -65,6 +66,10 @@ public record SupplierPaymentRegisteredEvent(
      * @param createdAt       instant of the recording (not of the publication)
      * @param noteKind        supplier note that moved the money; {@code null} in payments and cash purchases. With
      *                        {@code CREDIT} the money <b>comes in</b>
+     * @param isrWithheld     income tax withheld from the supplier. This one and the next are {@code null} in earlier events,
+     *                        which means unknown
+     * @param itbisWithheld   ITBIS withheld from the supplier
+     * @param gross           what the debt goes down: {@code amount} plus what was withheld
      */
     public record Data(
         UUID paymentId,
@@ -85,7 +90,10 @@ public record SupplierPaymentRegisteredEvent(
         String createdByName,
         Instant createdAt,
         UUID accountId,
-        NoteKind noteKind
+        NoteKind noteKind,
+        String isrWithheld,
+        String itbisWithheld,
+        String gross
     ) {
         public Data {
             Objects.requireNonNull(paymentId, "paymentId");

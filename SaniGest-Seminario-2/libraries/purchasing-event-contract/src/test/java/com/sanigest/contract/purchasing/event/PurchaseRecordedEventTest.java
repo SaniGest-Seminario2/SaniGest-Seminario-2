@@ -15,7 +15,8 @@ class PurchaseRecordedEventTest {
     private static PurchaseRecordedEvent.Data expense(UUID purchaseId) {
         return new PurchaseRecordedEvent.Data(purchaseId, 7, "COM-000001", PurchaseRecordedEvent.Type.EXPENSE,
             "2026-12-23", null, PurchaseRecordedEvent.PaymentCondition.CASH, null, UUID.randomUUID(), "ELECTRICITY",
-            null, UUID.randomUUID(), "1000.00", "0.00", "180.00", "1180.00", List.of(), "0.00");
+            null, UUID.randomUUID(), "1000.00", "0.00", "180.00", "1180.00", List.of(), "0.00",
+            "180.00", "0.00", "0.00", "0.00", "0.00", "0.00");
     }
 
     @Test

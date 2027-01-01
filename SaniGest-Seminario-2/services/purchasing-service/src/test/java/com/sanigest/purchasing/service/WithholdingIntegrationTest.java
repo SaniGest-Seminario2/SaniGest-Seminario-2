@@ -132,6 +132,13 @@ class WithholdingIntegrationTest {
             + "WHERE event_type = 'purchasing.supplier-payment.registered'", String.class);
     }
 
+    /** What was withheld and what the debt goes down. */
+    private String withheldInEvent() {
+        return jdbc.queryForObject("SELECT concat(payload::jsonb #>> '{data,isrWithheld}', ' + ', "
+            + "payload::jsonb #>> '{data,itbisWithheld}', ' of ', payload::jsonb #>> '{data,gross}') FROM outbox_events "
+            + "WHERE event_type = 'purchasing.supplier-payment.registered'", String.class);
+    }
+
     private static void rejects(String detail, org.junit.jupiter.api.function.Executable action) {
         assertEquals(detail, assertThrows(ServiceException.class, action).getMessage());
     }
@@ -149,6 +156,7 @@ class WithholdingIntegrationTest {
         assertEquals(new BigDecimal("150.00"), result.purchase().getIsrWithheld());
         assertEquals(new BigDecimal("180.00"), result.purchase().getItbisWithheld());
         assertEquals("850.00", movedAmount());
+        assertEquals("150.00 + 180.00 of 1180.00", withheldInEvent());
         assertEquals(0, result.withholdable().isrBase().signum());
     }
 
@@ -205,6 +213,7 @@ class WithholdingIntegrationTest {
         assertEquals(new BigDecimal("100.00"), stored.getIsrWithheld());
         assertEquals(new BigDecimal("180.00"), stored.getItbisWithheld());
         assertEquals("900.00", movedAmount());
+        assertEquals("100.00 + 180.00 of 1180.00", withheldInEvent());
     }
 
     /** They were paid 850.00 of an invoice of 1,180.00: when it is voided they cannot return more than that. */
