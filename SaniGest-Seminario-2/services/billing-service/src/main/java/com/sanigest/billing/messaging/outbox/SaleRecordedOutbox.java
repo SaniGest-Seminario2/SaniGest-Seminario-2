@@ -88,7 +88,7 @@ public class SaleRecordedOutbox {
             SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), toPlainText(line.getQuantity()),
             toPlainText(line.getUnitPrice()), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
             formatAmount(line.getItbis()), formatAmount(line.getTotal()), formatAmount(line.getItbisRate()),
-            line.isItbisExempt(), line.getCategoryId());
+            line.isItbisExempt(), line.getCategoryId(), line.getParentId(), line.getParentName());
     }
 
     private static SaleRecordedEvent.PaymentMethod toMethod(PaymentMethod method) {

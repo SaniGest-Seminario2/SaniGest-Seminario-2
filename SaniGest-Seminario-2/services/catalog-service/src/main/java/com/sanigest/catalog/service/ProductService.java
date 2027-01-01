@@ -160,6 +160,13 @@ public class ProductService {
         return repository.findByCompanyIdAndId(companyId, productId).orElseThrow(ProductErrors::notFound);
     }
 
+    /** {@code null} if {@code product} is not a variant. */
+    @Transactional(readOnly = true)
+    public String findParentName(Product product) {
+        return product.getParentId() == null ? null
+            : repository.findName(product.getCompanyId(), product.getParentId()).orElse(null);
+    }
+
     @Transactional(readOnly = true)
     public ProductSummary getSummary(long companyId) {
         return repository.summarize(companyId);

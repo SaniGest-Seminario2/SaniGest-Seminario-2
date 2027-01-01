@@ -109,6 +109,8 @@ public record SaleRecordedEvent(
      * @param itbisRate   percentage; {@code null} if unknown
      * @param itbisExempt tells an exempt line from one taxed at rate 0; {@code null} if unknown
      * @param categoryId  category of the item when the line was saved; {@code null} if it had none or if unknown
+     * @param parentId    item it was a variant of when the line was saved; {@code null} if it was not one or if unknown
+     * @param parentName  name of that item then; {@code null} like {@code parentId}
      */
     public record Line(
         UUID productId,
@@ -122,7 +124,9 @@ public record SaleRecordedEvent(
         String total,
         String itbisRate,
         Boolean itbisExempt,
-        UUID categoryId
+        UUID categoryId,
+        UUID parentId,
+        String parentName
     ) {
         public Line {
             Objects.requireNonNull(productId, "productId");

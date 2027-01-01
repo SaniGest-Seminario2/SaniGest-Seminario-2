@@ -690,14 +690,15 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done: the three parts, with the screen Productos → Categorías y marcas (`/products/categories`). Companies created after the migration get the system's categories the first time they are used, with ids derived from the company.
   - The API carries `categoryId` and `brandId` instead of `category`. The assistant never read the category, so the old enum of the proto has no readers left and can be removed.
   - Left for later: the three account columns exist but the API does not show them until `ACC-02` and `ACC-03`, and changes to a category or a brand are not in the audit log; changes to an item's category and brand are.
-- [ ] **PRD-02 · Product variants** · L · Needs: PRD-01, INV-01
+- [x] **PRD-02 · Product variants** · L · Needs: PRD-01, INV-01
   - A parent product defines up to 3 attributes (size, color) with their values; each variant is a sellable product (`parent_id`, `attributes jsonb`) with its own SKU, barcode, price, cost and stock. The parent has no stock and cannot be sold or bought.
   - Generate combinations in bulk (maximum 100), choosing which ones; price and cost inherited and editable. Unique by parent and combination.
   - Lists group variants under their parent ("5 variantes"); search by SKU or barcode goes straight to the variant. Reports can add up by parent.
   - A normal product can become the parent of variants only without stock or documents.
   - Done when: a T-shirt with 3 sizes and 2 colors creates 6 products, selling one lowers only its stock, and the parent never appears in the POS as sellable.
-  - Done: everything except the reports, with the screen `/products/:id/variants/new` and the tab "Variantes" of the item.
-  - **Missing, in another PR:** reports that add up by parent. `billing.sale.recorded` has to carry an optional `parentId` per line, and analytics store it and group by it.
+  - Done, with the screen `/products/:id/variants/new` and the tab "Variantes" of the item.
+  - `billing.sale.recorded` carries `parentId` and `parentName` per line (nullable), taken when the document is saved. The best sellers of the dashboard add up by parent with "Agrupar variantes"; variants sold before that stay apart.
+  - Left for later: the assistant ("productos más vendidos") still answers by variant.
   - Category, brand, unit, tax, description and supplier are copied from the parent when creating a variant; changing them later in the parent does not change its variants. Its name and its deactivation do reach them.
 - [ ] **PRD-03 · Price lists** · M · catalog-service, billing-service · Needs: PRD-01
   - **Data:** `price_lists (id, company_id, name, active, valid_from, valid_to)`; `price_list_items (list_id, product_id or category_id, fixed_price or percent, min_quantity)`; assignment to a customer or a customer category.

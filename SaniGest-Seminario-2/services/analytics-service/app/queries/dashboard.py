@@ -108,20 +108,39 @@ async def daily_purchases(connection: AsyncConnection, company_id: int, date_ran
 
 
 async def top_products(connection: AsyncConnection, company_id: int, date_range: DateRange, limit: int,
-                       item_type: str | None) -> list[TopProduct]:
+                       item_type: str | None, group_variants: bool) -> list[TopProduct]:
     # Name: that of the most recent sale in the range (a product's name may change).
     cursor = await connection.execute(
         """
-        SELECT product_id::text,
-               (array_agg(product_name ORDER BY issue_date DESC, sale_id))[1],
+        WITH sold AS (
+            SELECT CASE WHEN %(grouped)s THEN coalesce(parent_id, product_id) ELSE product_id END AS item_id,
+                   CASE WHEN %(grouped)s THEN coalesce(parent_name, product_name) ELSE product_name END AS item_name,
+                   item_type, quantity, total, issue_date, sale_id
+            FROM sale_lines
+            WHERE company_id = %(company)s AND issue_date BETWEEN %(start)s AND %(end)s
+              AND (%(type)s::text IS NULL OR item_type = %(type)s::text)
+        )
+        SELECT item_id::text,
+               (array_agg(item_name ORDER BY issue_date DESC, sale_id))[1],
                (array_agg(item_type ORDER BY issue_date DESC, sale_id))[1],
                sum(quantity), sum(total)
-        FROM sale_lines
-        WHERE company_id = %s AND issue_date BETWEEN %s AND %s AND (%s::text IS NULL OR item_type = %s::text)
-        GROUP BY product_id
-        ORDER BY sum(total) DESC, product_id
-        LIMIT %s
+        FROM sold
+        GROUP BY item_id
+        ORDER BY sum(total) DESC, item_id
+        LIMIT %(limit)s
         """,
-        (company_id, date_range.start, date_range.end, item_type, item_type, limit),
+        {"company": company_id, "start": date_range.start, "end": date_range.end, "type": item_type,
+         "grouped": group_variants, "limit": limit},
     )
     return [TopProduct(*row) for row in await cursor.fetchall()]
+
+
+async def has_variants_sold(connection: AsyncConnection, company_id: int, date_range: DateRange) -> bool:
+    cursor = await connection.execute(
+        """
+        SELECT EXISTS (SELECT 1 FROM sale_lines
+                       WHERE company_id = %s AND issue_date BETWEEN %s AND %s AND parent_id IS NOT NULL)
+        """,
+        (company_id, date_range.start, date_range.end),
+    )
+    return (await cursor.fetchone())[0]

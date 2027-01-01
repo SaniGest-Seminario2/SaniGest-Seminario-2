@@ -116,8 +116,9 @@ class ProductGrpcMapperTest {
     void responseCarriesCalculatedValuesWithoutTrailingZeros() {
         var product = Product.create(withSupplier(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), SUPPLIER),
             "PRO-005", ACTOR);
-        var response = mapper.toResponse(new ProductDetail(product, "Sol", true));
+        var response = mapper.toResponse(new ProductDetail(product, "Sol", "Camiseta", true));
         assertEquals("1475.00", response.getFinalPrice());
+        assertEquals("Camiseta", response.getParentName());
         assertEquals("400.00", response.getGrossProfit());
         assertEquals("32.00", response.getGrossMargin());
         assertEquals("3", response.getCurrentStock());
@@ -135,7 +136,7 @@ class ProductGrpcMapperTest {
     @Test
     void withoutCostPermissionNothingRevealsTheCost() {
         var product = Product.create(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), "PRO-005", ACTOR);
-        var response = mapper.toResponse(new ProductDetail(product, null, false));
+        var response = mapper.toResponse(new ProductDetail(product, null, null, false));
         assertEquals("", response.getCost());
         assertEquals("", response.getGrossProfit());
         assertEquals("", response.getGrossMargin());
@@ -150,7 +151,7 @@ class ProductGrpcMapperTest {
     @Test
     void untrackedArticleHasNoStockData() {
         var product = Product.create(service(10, "Consultoría", "SER-001"), "SER-001", ACTOR);
-        var response = mapper.toResponse(new ProductDetail(product, null, true));
+        var response = mapper.toResponse(new ProductDetail(product, null, null, true));
         assertEquals("", response.getCurrentStock());
         assertEquals("", response.getStockValue());
         assertEquals(StockStatus.STOCK_STATUS_UNSPECIFIED, response.getStockStatus());

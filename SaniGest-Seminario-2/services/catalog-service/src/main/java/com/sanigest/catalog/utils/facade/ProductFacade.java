@@ -57,7 +57,7 @@ public class ProductFacade {
         require(command.companyId(), CatalogPermission.PRODUCTS_CREATE, authorization);
         String supplierName = command.mainSupplierId() == null ? null
             : suppliers.requireName(command.companyId(), command.mainSupplierId(), authorization);
-        return new ProductDetail(service.create(command, actor.userId()), supplierName, true);
+        return detail(service.create(command, actor.userId()), supplierName, true);
     }
 
     /**
@@ -98,7 +98,7 @@ public class ProductFacade {
     public ProductDetail get(long companyId, UUID productId, String authorization) {
         boolean costVisible = requireRead(companyId, authorization);
         var product = service.get(companyId, productId);
-        return new ProductDetail(product, displayName(product, authorization), costVisible);
+        return detail(product, displayName(product, authorization), costVisible);
     }
 
     /**
@@ -113,14 +113,18 @@ public class ProductFacade {
         require(companyId, CatalogPermission.PRODUCTS_UPDATE, authorization);
         UUID supplierId = command.values().mainSupplierId();
         if (supplierId == null) {
-            return new ProductDetail(service.update(command, actor.userId()), null, true);
+            return detail(service.update(command, actor.userId()), null, true);
         }
         if (!supplierId.equals(service.get(companyId, command.productId()).getMainSupplierId())) {
             String name = suppliers.requireName(companyId, supplierId, authorization);
-            return new ProductDetail(service.update(command, actor.userId()), name, true);
+            return detail(service.update(command, actor.userId()), name, true);
         }
         var product = service.update(command, actor.userId());
-        return new ProductDetail(product, displayName(product, authorization), true);
+        return detail(product, displayName(product, authorization), true);
+    }
+
+    private ProductDetail detail(Product product, String supplierName, boolean costVisible) {
+        return new ProductDetail(product, supplierName, service.findParentName(product), costVisible);
     }
 
     private String displayName(Product product, String authorization) {

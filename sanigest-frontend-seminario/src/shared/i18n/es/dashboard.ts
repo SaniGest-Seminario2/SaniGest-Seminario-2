@@ -32,6 +32,7 @@ export default {
   topProducts: 'Productos más vendidos',
   topSubtitle: 'Por monto vendido, ITBIS incluido',
   showLess: 'Ver menos',
+  groupVariants: 'Agrupar variantes',
   showTop: 'Ver top {{n}}',
   loadingProducts: 'Cargando productos',
   soldServices: '{{quantity}} servicios',

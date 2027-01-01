@@ -253,6 +253,38 @@ async def test_top_products(rpc):
     assert raised.value.code() == grpc.StatusCode.INVALID_ARGUMENT
 
 
+async def test_top_products_adds_up_the_variants_under_their_parent(rpc):
+    stub, _, db = rpc
+    shirt = str(uuid.uuid4())
+
+    async def sell(company: int, *names: str) -> None:
+        event = sale(company=company)
+        ream = event["data"]["lines"][0]
+        event["data"]["lines"] += [{**ream, "productId": str(uuid.uuid5(uuid.NAMESPACE_URL, name)), "productName": name,
+                                    "parentId": shirt, "parentName": "Camiseta"} for name in names]
+        await process_message(db, build_handlers(SETTINGS)[SETTINGS.sales_topic], SETTINGS.sales_topic, encode(event))
+
+    async def top(**options):
+        request = pb.TopProductsRequest(company_id=10, **{"from": "2026-12-01"}, **options)
+        response = await stub.GetTopProducts(request, metadata=auth())
+        return response.has_variants, [(product.product_name, product.quantity) for product in response.products]
+
+    await sell(10)
+    assert await top() == (False, [("Resma papel carta", "2"), ("Instalación", "1")])
+    await sell(10, "Camiseta - S", "Camiseta - M")
+    await sell(20, "Camiseta - S")
+
+    has_variants, separate = await top()
+    assert has_variants
+    assert sorted(separate) == [("Camiseta - M", "2"), ("Camiseta - S", "2"), ("Instalación", "2"),
+                                ("Resma papel carta", "4")]
+    _, grouped = await top(group_variants=True)
+    assert sorted(grouped) == [("Camiseta", "4"), ("Instalación", "2"), ("Resma papel carta", "4")]
+    response = await stub.GetTopProducts(
+        pb.TopProductsRequest(company_id=10, **{"from": "2026-12-01"}, group_variants=True), metadata=auth())
+    assert shirt in [product.product_id for product in response.products]
+
+
 async def test_a_credit_note_counts_on_its_own_date(rpc):
     """Invoice from November and notes from December: November does not change, even with the sale already deleted."""
     stub, _, db = rpc

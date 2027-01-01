@@ -159,26 +159,29 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void topProductsTranslatesFilters() {
-        webClient.get().uri("/companies/10/analytics/products/top?limit=5&itemType=PRODUCT")
+        webClient.get().uri("/companies/10/analytics/products/top?limit=5&itemType=PRODUCT&groupVariants=true")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Best-selling products retrieved")
             .jsonPath("$.data.products[0].productId").isEqualTo(PRODUCT)
             .jsonPath("$.data.products[0].itemType").isEqualTo("PRODUCT")
-            .jsonPath("$.data.products[0].quantity").isEqualTo("6");
+            .jsonPath("$.data.products[0].quantity").isEqualTo("6")
+            .jsonPath("$.data.hasVariants").isEqualTo(true);
+        assertTrue(tops.getFirst().getGroupVariants());
         assertEquals(5, tops.getFirst().getLimit());
         assertEquals(ItemType.ITEM_TYPE_PRODUCT, tops.getFirst().getItemType());
 
         webClient.get().uri("/companies/10/analytics/products/top").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk();
+        assertFalse(tops.get(1).getGroupVariants());
         assertEquals(0, tops.get(1).getLimit());
         assertEquals(ItemType.ITEM_TYPE_UNSPECIFIED, tops.get(1).getItemType());
     }
 
     @Test
     void rejectsInvalidShape() {
-        for (String query : List.of("limit=0", "limit=51", "limit=abc", "itemType=product", "itemType=OTHER")) {
+        for (String query : List.of("limit=0", "limit=51", "limit=abc", "itemType=product", "itemType=OTHER", "groupVariants=yes")) {
             webClient.get().uri("/companies/10/analytics/products/top?" + query).header("Authorization", TOKEN)
                 .exchange().expectStatus().isBadRequest();
         }
@@ -273,7 +276,7 @@ class AnalyticsGatewayControllerTest {
         public void getTopProducts(TopProductsRequest request, StreamObserver<TopProductsResponse> observer) {
             tops.add(request);
             if (failed(observer)) return;
-            observer.onNext(TopProductsResponse.newBuilder().setRange(RANGE)
+            observer.onNext(TopProductsResponse.newBuilder().setRange(RANGE).setHasVariants(true)
                 .addProducts(TopProduct.newBuilder().setProductId(PRODUCT).setProductName("Resma papel carta")
                     .setItemType(ItemType.ITEM_TYPE_PRODUCT).setQuantity("6").setTotal("6372.00"))
                 .build());

@@ -72,7 +72,7 @@ public final class AnalyticsRestMapper {
         return new AnalyticsBodies.TopProducts(toRange(response.getRange()), response.getProductsList().stream()
             .map(topProduct -> new AnalyticsBodies.TopProduct(topProduct.getProductId(), topProduct.getProductName(),
                 domainName(topProduct.getItemType(), ITEM_TYPE), topProduct.getQuantity(), topProduct.getTotal()))
-            .toList());
+            .toList(), response.getHasVariants());
     }
 
     public static AnalyticsBodies.SalesProjection salesProjection(SalesProjectionResponse response) {

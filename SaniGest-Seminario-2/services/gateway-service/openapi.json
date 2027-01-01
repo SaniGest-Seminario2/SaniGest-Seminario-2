@@ -195,6 +195,13 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "groupVariants",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "2XX" : {
@@ -12883,9 +12890,12 @@
             "items" : {
               "$ref" : "#/components/schemas/AnalyticsBodies.TopProduct"
             }
+          },
+          "hasVariants" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "range", "products" ]
+        "required" : [ "range", "products", "hasVariants" ]
       },
       "AssistantBodies.Answer" : {
         "type" : "object",

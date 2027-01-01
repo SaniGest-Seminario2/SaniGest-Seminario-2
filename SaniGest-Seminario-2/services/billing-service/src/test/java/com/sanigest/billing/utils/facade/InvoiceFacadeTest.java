@@ -319,7 +319,7 @@ class InvoiceFacadeTest {
     @Test
     void anItemWithVariantsIsNotSold() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogItem("Camiseta", ProductType.PRODUCT, true, null,
-            new BigDecimal("100.00"), "UNIT", false, false, null, true)));
+            new BigDecimal("100.00"), "UNIT", false, false, null, null, null, true)));
         assertTrue(invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage()
             .contains("lines[0].productId: " + SaleReferenceErrors.PRODUCT_HAS_VARIANTS));
     }

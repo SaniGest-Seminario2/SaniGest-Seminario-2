@@ -122,6 +122,7 @@ class VariantServiceIntegrationTest {
         assertEquals(ATTRIBUTES, parent.getAttributes());
         assertFalse(parent.isTrackInventory() || parent.isAvailableForSale() || parent.isAvailableForPurchase());
         assertNull(parent.getCurrentStock());
+        assertNull(products.findParentName(parent));
 
         var created = variantsOf(parent);
         assertEquals(List.of("Camiseta - L / Azul", "Camiseta - L / Rojo", "Camiseta - M / Azul", "Camiseta - M / Rojo",
@@ -130,6 +131,7 @@ class VariantServiceIntegrationTest {
             created.stream().map(Product::getSku).sorted().toList());
         for (var variant : created) {
             assertFalse(variant.hasVariants());
+            assertEquals("Camiseta", products.findParentName(variant));
             assertTrue(variant.isAvailableForSale());
             assertEquals(dec("1250.00"), variant.getPrice());
             assertEquals(parent.getCategoryId(), variant.getCategoryId());
