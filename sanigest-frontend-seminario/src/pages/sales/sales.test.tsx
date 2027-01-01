@@ -117,7 +117,7 @@ describe('sales list', () => {
     const params = Object.fromEntries(urls[0].searchParams)
     expect(params).toEqual({
       search: 'Sarai', from: '2026-10-01', to: '2026-11-30', paymentCondition: 'CREDIT', paymentStatus: 'PARTIAL', customerId,
-      page: '1', size: '20',
+      page: '1', size: '10',
     })
     expect(getSelect('Período').value).toBe('')
     expect(getSelect(/^Condición de pago/).value).toBe('CREDIT')
@@ -186,9 +186,11 @@ describe('sales list', () => {
 
   it('empty state and pagination', async () => {
     const { router, user } = setup('/sales?from=2026-01-01&to=2026-12-31')
-    expect(await screen.findByText('Mostrando 20 de 30 registros')).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(await screen.findByText('Mostrando 10 de 30 registros')).toBeTruthy()
+    const firstRow = getRows()[0].textContent
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(getRows()[0].textContent).not.toBe(firstRow))
+    expect(getRows()).toHaveLength(10)
     expect(router.state.location.search).toContain('page=1')
     await user.type(screen.getByPlaceholderText('Buscar cliente o factura'), 'no-existe')
     expect(await screen.findByText(EMPTY)).toBeTruthy()
@@ -277,7 +279,7 @@ describe('export CSV', () => {
     const { blobs, click } = spyDownload()
     const { user } = setup('/sales?from=2026-01-01&to=2026-12-31&paymentCondition=CREDIT', { permissions: ACCOUNTANT })
     const urls = captureRequests()
-    await screen.findByText('Mostrando 20 de 20 registros')
+    await screen.findByText('Mostrando 10 de 20 registros')
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
     const exportRequest = urls.find((url) => url.searchParams.get('size') === '100')

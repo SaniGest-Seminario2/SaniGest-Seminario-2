@@ -202,7 +202,7 @@ describe('import opening balances', () => {
     await userEvent.click(screen.getByRole('button', { name: DELETE_OPENING }))
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Eliminar' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/receivables'))
-    await screen.findByText('Mostrando 13 de 13 registros')
+    await screen.findByText('Mostrando 10 de 13 registros')
     expect(screen.queryByText('V-77')).toBeNull()
   })
 

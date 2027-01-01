@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
@@ -21,7 +22,6 @@ import { RECURRING_TITLE, RECURRING_DESCRIPTION, EMPTY } from '@/constants/recur
 const t = translator('recurring')
 const common = translator('common')
 const doc = translator('documents')
-const PAGE_SIZE = 20
 const FILTERS = { status: RECURRING_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: t('all') }, ...RECURRING_STATUSES.map((value) => ({ value, label: RECURRING_STATUS_LABELS[value] }))]
 
@@ -43,7 +43,7 @@ function RecurringListPage() {
   const location = useLocation()
   const list = useListQueryParams<never, { status: RecurringStatus }>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetRecurringInvoicesQuery({
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, ...list.filters,
   })
   const fromList: FromList = { from: location.pathname + location.search }
   return (

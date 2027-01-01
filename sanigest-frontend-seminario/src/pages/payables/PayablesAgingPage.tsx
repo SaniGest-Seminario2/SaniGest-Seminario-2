@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useAppDispatch } from '@/hooks/common/useAppDispatch'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { AgingReportView } from '@/components/shared-ledger/AgingReportView'
@@ -12,7 +13,6 @@ import { AGING_TITLE, AGING_EMPTY } from '@/constants/payables'
 const t = translator('payables')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 
 export function PayablesAgingRoute() {
   return <PayablesGuard><PayablesAgingPage /></PayablesGuard>
@@ -23,7 +23,7 @@ function PayablesAgingPage() {
   const companyId = useActiveCompanyId() as number
   const dispatch = useAppDispatch()
   const { page, setPage } = useListQueryParams({})
-  const query = useGetPayablesBySupplierQuery({ companyId, page, size: PAGE_SIZE })
+  const query = useGetPayablesBySupplierQuery({ companyId, page, size: TABLE_PAGE_SIZE })
   return (
     <AgingReportView title={AGING_TITLE} description={t('agingDescription')}
       party={doc('supplier')} noun={t('suppliersNoun')} emptyText={AGING_EMPTY} fileName={t('agingFile')} mocked={featureFlags.mockPayables}

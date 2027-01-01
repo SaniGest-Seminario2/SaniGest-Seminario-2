@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { DataTable, Pagination } from '@/components/ui'
@@ -17,7 +18,7 @@ export function ProductSerials({ companyId, productId, sku }: { companyId: numbe
   const { several, nameOf } = useWarehouses(companyId)
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetStockSerialsQuery(
-    canSeeHistory ? { companyId, productId, status: 'IN_STOCK', page, size: 20 } : skipToken, { refetchOnMountOrArgChange: true })
+    canSeeHistory ? { companyId, productId, status: 'IN_STOCK', page, size: TABLE_PAGE_SIZE } : skipToken, { refetchOnMountOrArgChange: true })
   if (!canSeeHistory) return null
   const inWarehouse = warehouseColumn(nameOf)
   return (

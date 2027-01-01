@@ -1,4 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetCustomerQuery } from '@/apis/customers/customersApi'
 import { useCustomersAccess } from '@/hooks/access/customersAccess'
@@ -20,7 +21,6 @@ const common = translator('common')
 const doc = translator('documents')
 const products = translator('products')
 
-const PAGE_SIZE = 20
 const STATUS_OPTIONS = [{ value: '', label: t('allSerials') }, ...SERIAL_STATUSES.map((value) => ({ value, label: SERIAL_STATUS_LABELS[value] }))]
 const rowKey = (stockSerial: StockSerial) => `${stockSerial.productId}:${stockSerial.serial}`
 
@@ -39,7 +39,7 @@ function SerialsPage() {
   const { warehouse, status } = list.filters
   // The warehouse in the URL is only known to be valid once they have loaded.
   const { data, error, isFetching, refetch } = useGetStockSerialsQuery(isLoading ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, query: list.q, warehouseId: warehouse, status,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, query: list.q, warehouseId: warehouse, status,
   }, { refetchOnMountOrArgChange: true })
 
   const columns: readonly Column<StockSerial>[] = [

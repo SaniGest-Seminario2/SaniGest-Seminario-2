@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { getErrorMessage } from '@/errors/apiError'
 import { Indicators } from '@/components/common/Indicators'
@@ -24,7 +25,6 @@ const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = t('empty')
 
@@ -69,7 +69,7 @@ function PurchasesListPage() {
   const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
   const canRead = (purchaseType: PurchaseType) => readableTypes.includes(purchaseType)
   const { data, error, isFetching, refetch } = useGetPurchasesQuery(rangeError ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, type, from, to,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, ...list.filters, type, from, to,
   })
   const shown = rangeError ? undefined : data
   // Creation and record carry it so as to return to the list with the same filters.

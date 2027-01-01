@@ -109,7 +109,7 @@ describe('list', () => {
     expect(screen.queryByLabelText('Filtrar registros')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
       .toEqual(['Proveedor', 'Concepto', 'Vencimiento', 'Monto original', 'Saldo', 'Estado', 'Acciones'])
-    expect(await screen.findByText('Mostrando 13 de 13 registros')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 de 13 registros')).toBeTruthy()
     for (const label of ['Saldo pendiente', 'Vencido', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Pagado en el período']) {
       expect(indicatorValue(label)).toMatch(/^RD\$ /)
     }
@@ -119,18 +119,20 @@ describe('list', () => {
   })
 
   it('concept with "+N", number and supplier invoice below; overdue in red', async () => {
-    setup('/payables')
+    setup('/payables?q=CMP-900001')
     const first = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
     expect(within(first).getByText('Resma de papel bond 8½ × 11 +2')).toBeTruthy()
     expect(within(first).getByText(/F-10234/)).toBeTruthy()
-    const old = screen.getByText('CMP-900011').closest('tr') as HTMLElement
+    cleanup()
+    setup('/payables?q=CMP-900011')
+    const old = (await screen.findByText('CMP-900011')).closest('tr') as HTMLElement
     expect(within(old).getByText(/^vencida hace 130 días$/)).toBeTruthy()
     expect(within(old).getByText('Vencida')).toBeTruthy()
   })
 
   it('filters in the URL: status, bucket, type and "Incluir pagadas"', async () => {
     const { router, user } = setup('/payables')
-    await screen.findByText('Mostrando 13 de 13 registros')
+    await screen.findByText('Mostrando 10 de 13 registros')
     await user.selectOptions(getSelect('Estado'), 'Vencida')
     expect(currentSearch(router).get('status')).toBe('OVERDUE')
     expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
@@ -151,7 +153,7 @@ describe('list', () => {
 
     await user.click(screen.getByLabelText(INCLUDE_PAID))
     expect(currentSearch(router).get('includePaid')).toBe('true')
-    expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 de 15 registros')).toBeTruthy()
   })
 
   it('on opening with filters in the URL, it applies them (supplier included)', async () => {
@@ -161,7 +163,7 @@ describe('list', () => {
   })
 
   it('"Ver detalle" leads to the detail page', async () => {
-    const { router, user } = setup('/payables')
+    const { router, user } = setup('/payables?q=CMP-900001')
     const row = (await screen.findByText('CMP-900001')).closest('tr') as HTMLElement
     await user.click(within(row).getByRole('link', { name: 'Ver detalle' }))
     expect(router.state.location.pathname).toBe(`/payables/${FIRST}`)
@@ -257,7 +259,7 @@ describe('detail page: errors and nulls', () => {
 describe('standalone mock', () => {
   it('marks "Datos de prueba" and disables the links to the purchases', async () => {
     vi.stubEnv('VITE_MOCK_PAYABLES', 'true')
-    const { user } = setup('/payables')
+    const { user } = setup('/payables?q=CMP-900001')
     const number = await screen.findByText('CMP-900001')
     expect(screen.getByText(MOCK_BADGE)).toBeTruthy()
     expect(number.tagName).toBe('SPAN')
@@ -271,7 +273,7 @@ describe('standalone mock', () => {
   })
 
   it('with the real backend, the number links to the purchase', async () => {
-    setup('/payables')
+    setup('/payables?q=CMP-900001')
     expect((await screen.findByRole('link', { name: 'CMP-900001' })).getAttribute('href')).toBe(`/purchases/${FIRST}`)
   })
 })
@@ -438,8 +440,8 @@ describe('register payment', () => {
   })
 
   it('from the list: only on rows with a balance', async () => {
-    const { user } = setup('/payables?includePaid=true')
-    await screen.findByText('Mostrando 15 de 15 registros')
+    const { user } = setup('/payables?includePaid=true&page=1')
+    await screen.findByText('Mostrando 5 de 15 registros')
     const paidRow = within(screen.getByRole('table')).getAllByText('Pagada')[0].closest('tr') as HTMLElement
     expect(within(paidRow).queryByRole('button', { name: 'Registrar pago' })).toBeNull()
     const row = screen.getByText('CMP-900001').closest('tr') as HTMLElement

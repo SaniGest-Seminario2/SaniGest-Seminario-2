@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { lotWithDate } from '@/services/inventory/lots'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
 import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
@@ -18,7 +19,6 @@ const t = translator('products')
 const doc = translator('documents')
 const inventory = translator('inventory')
 
-const PAGE_SIZE = 20
 const NO_MOVEMENTS = t('noMovements')
 const HISTORY_HINT = t('historyHint')
 
@@ -35,7 +35,7 @@ export function StockHistory({ companyId, id, serialized }: { companyId: number;
   const [page, setPage] = useState(0)
   const { several, nameOf } = useWarehouses(companyId)
   const { data, error, isFetching, refetch } = useGetStockMovementsQuery(
-    { companyId, id, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, id, page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const columns: readonly Column<StockMovement>[] = [
     { key: 'date', header: doc('date'), render: (movement) => formatDateTime(movement.occurredAt) },
     { key: 'kind', header: t('movement'), render: (movement) => <MovementCell movement={movement} serialized={serialized} /> },

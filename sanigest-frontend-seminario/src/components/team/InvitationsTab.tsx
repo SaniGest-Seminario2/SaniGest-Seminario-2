@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { Can } from '@/components/company/Can'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { usePermission } from '@/hooks/company/usePermission'
@@ -24,7 +25,6 @@ const t = translator('team')
 const common = translator('common')
 const doc = translator('documents')
 
-export const INVITATIONS_PAGE_SIZE = 20
 const MAX_PAGE = 10_000
 const EMAIL_MAX = 254
 const SKELETON_CARDS = 3
@@ -95,7 +95,7 @@ export function InvitationsTab() {
   const filters = useInvitationFilters()
   const { status, role, sort, email, page, update } = filters
   const { data, error, isFetching, refetch } = useGetInvitationsQuery({
-    companyId, page, size: INVITATIONS_PAGE_SIZE, status, role, sort, ...(email ? { email } : {}),
+    companyId, page, size: TABLE_PAGE_SIZE, status, role, sort, ...(email ? { email } : {}),
   })
   const actor = useActor()
   const canInvite = usePermission('MEMBERS_INVITE')

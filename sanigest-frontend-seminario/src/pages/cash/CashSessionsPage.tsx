@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { skipToken } from '@reduxjs/toolkit/query'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { getErrorMessage } from '@/errors/apiError'
 import { ListPanel } from '@/components/common/ListPanel'
@@ -48,7 +49,7 @@ function CashSessionsPage() {
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const [cashierId, setCashierId] = useState('')
   const { data, error, isFetching, refetch } = useGetSessionsQuery(rangeError ? skipToken : {
-    companyId, status: list.status, from, to, cashierId: canReadAll && cashierId ? cashierId : undefined, page: list.page, size: 20,
+    companyId, status: list.status, from, to, cashierId: canReadAll && cashierId ? cashierId : undefined, page: list.page, size: TABLE_PAGE_SIZE,
   })
   // There is no list of cashiers that ACCOUNTANT can read: the options come from the most recent shifts.
   const { data: recent } = useGetSessionsQuery(canReadAll ? { companyId, size: CASHIERS_SIZE } : skipToken)

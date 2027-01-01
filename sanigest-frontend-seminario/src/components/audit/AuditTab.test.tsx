@@ -54,7 +54,7 @@ it('says who did what, when, and what changed', async () => {
   expect(second.textContent).toContain('Luis Peña')
   expect(second.textContent).toContain('Rol: Cajero → Vendedor de mostrador')
   // Without days, the server decides the period.
-  expect(queries).toEqual([{ page: '0', size: '50' }])
+  expect(queries).toEqual([{ page: '0', size: '10' }])
 })
 
 it('the detail has every value, before and after', async () => {
@@ -95,7 +95,7 @@ it('filters by person, record, action and days, in the URL, and offers who alrea
   await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Acción' }), 'Emisión')
   await userEvent.type(screen.getByLabelText('Desde'), '2026-12-01')
   await waitFor(() => expect(queries.at(-1)).toEqual({
-    page: '0', size: '50', from: '2026-12-01', actorUserId: LUIS, documentType: 'SALES_INVOICE', action: 'ISSUED',
+    page: '0', size: '10', from: '2026-12-01', actorUserId: LUIS, documentType: 'SALES_INVOICE', action: 'ISSUED',
   }))
   expect(router.state.location.search).toBe(`?person=${LUIS}&type=SALES_INVOICE&action=ISSUED&from=2026-12-01`)
 })

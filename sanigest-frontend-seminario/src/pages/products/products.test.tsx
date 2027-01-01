@@ -166,7 +166,7 @@ describe('list', () => {
   })
 
   it('with only PRODUCTS_READ there is no "+ Nuevo artículo" or "Editar"', async () => {
-    const { router } = setup('/products', { permissions: ['PRODUCTS_READ'] })
+    const { router } = setup('/products?q=cartucho', { permissions: ['PRODUCTS_READ'] })
     const row = await rowOf('Cartucho de tinta')
     expect(within(row).getByRole('link', { name: 'Ver ficha' })).toBeTruthy()
     expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()

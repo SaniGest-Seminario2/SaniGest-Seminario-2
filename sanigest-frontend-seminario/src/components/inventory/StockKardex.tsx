@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useWarehouses, warehouseName } from '@/hooks/warehouses/useWarehouses'
 import { getErrorMessage } from '@/errors/apiError'
 import { Indicators } from '@/components/common/Indicators'
@@ -24,7 +25,6 @@ const common = translator('common')
 const doc = translator('documents')
 const inventory = translator('inventory')
 
-const PAGE_SIZE = 20
 const EMPTY = '—'
 const formatOptionalMoney = (value: string | null) => (value === null ? EMPTY : formatMoney(value))
 const renderMoney = (value: string | null) => <span className={styles.nowrap}>{formatOptionalMoney(value)}</span>
@@ -69,7 +69,7 @@ export function StockKardex({ product }: { product: ProductDetail }) {
   const rangeError = from && to && from > to ? common('rangeError') : null
   const params: KardexParams = { companyId, id, ...filters }
   const { data, error, isFetching, refetch } = useGetKardexQuery(
-    rangeError ? skipToken : { ...params, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    rangeError ? skipToken : { ...params, page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
 
   function applyFilters(change: Partial<typeof filters>) {

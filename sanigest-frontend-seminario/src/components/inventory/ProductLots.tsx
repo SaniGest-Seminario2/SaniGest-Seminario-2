@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { useDocumentDefaults } from '@/hooks/company-settings/useDocumentDefaults'
 import { translator } from '@/shared/i18n'
@@ -18,7 +19,7 @@ export function ProductLots({ companyId, productId }: { companyId: number; produ
   const { expiryAlertDays } = useDocumentDefaults(companyId)
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetStockLotsQuery(
-    canSeeHistory ? { companyId, productId, page, size: 20 } : skipToken, { refetchOnMountOrArgChange: true })
+    canSeeHistory ? { companyId, productId, page, size: TABLE_PAGE_SIZE } : skipToken, { refetchOnMountOrArgChange: true })
   if (!canSeeHistory) return null
   return (
     <DataTable caption={t('lots')} columns={[lotColumn, ...(several ? [warehouseColumn(nameOf)] : []), ...lotStockColumns(expiryAlertDays)]} rows={data?.items}

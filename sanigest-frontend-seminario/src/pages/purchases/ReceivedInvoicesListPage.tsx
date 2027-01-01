@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { usePermission } from '@/hooks/company/usePermission'
 import styles from '@/components/shared-ledger/Ledger.module.css'
@@ -24,7 +25,6 @@ const t = translator('purchases')
 const common = translator('common')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 const STATUS_OPTIONS = [
   { value: '', label: t('allInvoices') }, ...RECEIVED_STATUSES.map((value) => ({ value, label: RECEIVED_STATUS_LABELS[value] })),
 ]
@@ -40,7 +40,7 @@ function ReceivedInvoicesListPage() {
   const location = useLocation()
   const list = useListQueryParams<ReceivedStatus>({ statuses: RECEIVED_STATUSES })
   const { data, error, isFetching, refetch } = useGetReceivedInvoicesQuery({
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, status: list.status,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, status: list.status,
   }, { refetchOnMountOrArgChange: true })
   const [simulating, setSimulating] = useState(false)
   const [toast, showToast] = useToast()

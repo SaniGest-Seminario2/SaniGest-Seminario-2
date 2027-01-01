@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { getErrorMessage } from '@/errors/apiError'
 import { ListPanel, ListRowActions } from '@/components/common/ListPanel'
@@ -16,7 +17,6 @@ import { SuppliersGuard } from '@/components/suppliers/SuppliersGuard'
 const t = translator('suppliers')
 const common = translator('common')
 
-export const SUPPLIERS_PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = '—'
 
@@ -45,7 +45,7 @@ export function SuppliersListPage() {
   const location = useLocation()
   const list = useListQueryParams<SupplierStatus>({ statuses: SUPPLIER_STATUSES })
   const { data, error, isFetching, refetch } = useGetSuppliersQuery({
-    companyId, page: list.page, size: SUPPLIERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
   // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }

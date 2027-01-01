@@ -3,6 +3,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { getErrorMessage } from '@/errors/apiError'
 import { Indicators } from '@/components/common/Indicators'
@@ -36,7 +37,6 @@ const t = translator('movements')
 const common = translator('common')
 const doc = translator('documents')
 const NOT_AVAILABLE = t('unavailable')
-const PAGE_SIZE = 20
 
 type MovementFilters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod; category: MovementCategory }
 /** Payment methods in the order of the mockup's filter. */
@@ -99,7 +99,7 @@ function MovementsPage() {
   const params: Omit<MovementListParams, 'page' | 'size'> = { companyId, search: list.q || undefined, from, to, type, origin, method, category }
   // Collections and payments are recorded on other screens: it is always read again on entering.
   const { data, error, isFetching, refetch } = useGetMovementsQuery(
-    rangeError ? skipToken : { ...params, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    rangeError ? skipToken : { ...params, page: list.page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   // It only explains what the balances include: if it fails, the `summary`'s amounts are still valid.
   const { data: balances } = useGetAccountBalancesQuery(rangeError ? skipToken : { companyId, from, to }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data

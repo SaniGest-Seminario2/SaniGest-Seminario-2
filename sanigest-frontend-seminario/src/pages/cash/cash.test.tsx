@@ -59,7 +59,10 @@ const ACCOUNTANT = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'RECEIVABLES_MANAGE', '
 const VIEWER = ['PAYMENTS_READ', 'RECEIVABLES_READ', 'INVOICES_READ']
 const OWNER = [...new Set([...CASHIER, ...ACCOUNTANT])]
 
-function setup(entry = '/cash', permissions = CASHIER, overrides: Parameters<typeof server.use> = []) {
+/** The invoices these tests collect are the last ones to expire: page 2 of the list. */
+const SECOND_PAGE = '/cash?page=1'
+
+function setup(entry = SECOND_PAGE, permissions = CASHIER, overrides: Parameters<typeof server.use> = []) {
   server.use(
     ...overrides,
     permissionsHandler({ 1: permissions }),
