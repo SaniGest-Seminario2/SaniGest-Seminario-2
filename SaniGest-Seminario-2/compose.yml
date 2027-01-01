@@ -93,6 +93,11 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=604800000
+        # Who did what to each document (every service -> Company). Key = companyId; 7 days of retention because it carries
+        # names and reasons written by people.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${AUDIT_EVENTS_TOPIC:-audit.events.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=604800000
     restart: "no"
 
   gateway-service:

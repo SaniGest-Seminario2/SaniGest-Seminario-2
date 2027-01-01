@@ -90,6 +90,8 @@ class CompanyRolePermissionsTest {
         "ACCOUNTANT, CASH_SESSIONS_READ",
         "ADMIN, CASH_SESSIONS_READ",
         "ACCOUNTANT, REPORTS_EXPORT",
+        "ACCOUNTANT, AUDIT_READ",
+        "ADMIN, AUDIT_READ",
         // Shared permissions: there is no need to accumulate roles to read.
         "CASHIER, PRODUCTS_READ",
         "VIEWER, PRODUCTS_READ",
@@ -117,6 +119,8 @@ class CompanyRolePermissionsTest {
         "SELLER, MEMBERS_INVITE",
         // Cash register: the cashier only sees their shifts (PAYMENTS_CREATE); VIEWER does not see the register.
         "CASHIER, CASH_SESSIONS_READ",
+        "CASHIER, AUDIT_READ",
+        "VIEWER, AUDIT_READ",
         "VIEWER, CASH_SESSIONS_READ",
         "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",

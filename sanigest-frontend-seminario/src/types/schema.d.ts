@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["AuditLog.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/cash-sessions": {
         parameters: {
             query?: never;
@@ -2694,6 +2710,27 @@ export interface components {
             name: string;
             suggestions: components["schemas"]["AssistantBodies.Suggestion"][];
         };
+        AuditLogEntryBody: {
+            id: string;
+            occurredAt: string;
+            actorUserId: string | null;
+            actorName: string | null;
+            action: string;
+            documentType: string | null;
+            documentId: string | null;
+            documentNumber: string | null;
+            targetUserId: string | null;
+            targetName: string | null;
+            reason: string | null;
+            changes: components["schemas"]["AuditLogEntryBody.Change"][];
+            /** Format: int32 */
+            omittedChanges: number;
+        };
+        "AuditLogEntryBody.Change": {
+            field: string;
+            before: string | null;
+            after: string | null;
+        };
         CashCollectionBody: {
             id: string;
             number: string;
@@ -3503,6 +3540,17 @@ export interface components {
             companyId: number;
             previousOwner: components["schemas"]["MembershipBody"];
             newOwner: components["schemas"]["MembershipBody"];
+        };
+        "PageBody.AuditLogEntryBody": {
+            items: components["schemas"]["AuditLogEntryBody"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            size: number;
+            /** Format: int64 */
+            totalElements: number;
+            /** Format: int32 */
+            totalPages: number;
         };
         "PageBody.CashSessionBody": {
             items: components["schemas"]["CashSessionBody"][];
@@ -5402,6 +5450,51 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["AssistantBodies.Capabilities"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "AuditLog.list": {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                actorUserId: string;
+                documentType: string;
+                documentId: string;
+                action: string;
+                page?: string;
+                size?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PageBody.AuditLogEntryBody"];
                     };
                 };
             };

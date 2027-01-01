@@ -17,6 +17,7 @@
         <dependency><groupId>com.sanigest</groupId><artifactId>company-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>user-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>company-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
+        <dependency><groupId>com.sanigest</groupId><artifactId>audit-event-contract</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>com.sanigest</groupId><artifactId>http-response</artifactId><version>0.1.0-SNAPSHOT</version></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>
         <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-data-jpa</artifactId></dependency>

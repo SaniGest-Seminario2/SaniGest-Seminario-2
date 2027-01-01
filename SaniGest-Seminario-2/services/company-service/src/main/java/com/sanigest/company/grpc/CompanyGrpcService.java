@@ -4,6 +4,7 @@ import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.enums.category.EconomicActivity;
 import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.mappers.AuditLogGrpcMapper;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
 import com.sanigest.company.mappers.CompanyModuleGrpcMapper;
@@ -321,6 +322,19 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             public void recordSuccess(CompanySettingsResponse response, Duration elapsed) {
                 log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
             }
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Audit log
+    // ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void listAuditLog(ListAuditLogRequest request, StreamObserver<ListAuditLogResponse> observer) {
+        unary("ListAuditLog", observer, () -> {
+            Long companyId = managementMapper.companyId(request.getCompanyId());
+            return AuditLogGrpcMapper.toResponse(companyId,
+                management.listAuditLog(companyId, AuditLogGrpcMapper.toQuery(request)));
         });
     }
 

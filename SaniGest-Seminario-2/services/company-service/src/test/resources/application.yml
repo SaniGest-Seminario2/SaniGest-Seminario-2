@@ -13,6 +13,11 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1
 
+company:
+  # No broker: the records are delivered directly to DocumentAuditConsumer.
+  kafka:
+    enabled: false
+
 # Test service matrix and outgoing credential (dummy value: the token endpoint does not exist in the tests, and the
 # channels only request a token when making a call).
 sanigest:

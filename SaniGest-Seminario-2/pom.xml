@@ -22,6 +22,7 @@
         <module>libraries/inventory-event-contract</module>
         <module>libraries/billing-event-contract</module>
         <module>libraries/purchasing-event-contract</module>
+        <module>libraries/audit-event-contract</module>
         <module>libraries/outbox</module>
         <module>libraries/cache</module>
         <module>libraries/authorization</module>
