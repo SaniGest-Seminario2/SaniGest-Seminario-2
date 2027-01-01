@@ -1,76 +1,89 @@
-# SaniGest — Frontend
+# SaniGest: frontend
 
-Aplicación web de SaniGest: React 19 + TypeScript (strict) + Vite, Redux Toolkit / RTK Query, React Router, react-hook-form + zod y Vitest + Testing Library.
+SaniGest's web application: React 19 + TypeScript (strict) + Vite, Redux Toolkit / RTK Query, React Router, react-hook-form + zod, and
+Vitest + Testing Library. The rules of each folder are in [CLAUDE.md](CLAUDE.md).
 
-## Puesta en marcha
+## Start
 
 ```bash
 cp .env.example .env
 npm install
-npm run dev        # http://localhost:3000 (puerto obligatorio: es la redirect URI de Keycloak)
+npm run dev
 ```
 
-Requiere el backend en marcha (gateway en `:8082`, Keycloak en `:8080`). Ver el [README del backend](../SaniGest-Seminario-2/README.md).
+It opens at http://localhost:3000. The port cannot change: it is the address registered in Keycloak.
 
-### Variables de entorno
+It needs the backend running, with the gateway on `:8082` and Keycloak on `:8080`. See the
+[backend README](../SaniGest-Seminario-2/README.md).
 
-| Variable | Descripción | Valor local |
+### Environment variables
+
+`.env.example` has the full list, with an explanation of each one.
+
+| Variable | Description | Local value |
 |---|---|---|
-| `VITE_API_URL` | URL del gateway REST (sin barra final) | `http://localhost:8082` |
-| `VITE_KEYCLOAK_URL` | URL de Keycloak | `http://localhost:8080` |
+| `VITE_API_URL` | Address of the REST gateway, without a final slash | `http://localhost:8082` |
+| `VITE_KEYCLOAK_URL` | Address of Keycloak | `http://localhost:8080` |
 | `VITE_KEYCLOAK_REALM` | Realm | `sanigest` |
-| `VITE_KEYCLOAK_CLIENT_ID` | Cliente público (PKCE S256) | `sanigest-local` |
-| `VITE_FEATURE_*` | Un interruptor por módulo (lista en `.env.example`): encendido por defecto, `false` lo apaga | `true` |
-| `VITE_MOCK_CUSTOMERS`, `VITE_MOCK_SUPPLIERS`, `VITE_MOCK_PRODUCTS` | Simulan esas API con MSW en el navegador; solo con `npm run dev` | `false` |
+| `VITE_KEYCLOAK_CLIENT_ID` | Public client (PKCE S256) | `sanigest-local` |
+| `VITE_FEATURE_*` | One switch per module. `false` turns it off | `true`, except `VITE_FEATURE_ENGLISH` |
+| `VITE_MOCK_*` | Simulates the API of a module in the browser, with MSW. Only with `npm run dev` | `false` |
 
 ## Scripts
 
-| Comando | Uso |
+| Command | Use |
 |---|---|
-| `npm run dev` | Servidor de desarrollo |
-| `npm run build` | Typecheck + build de producción en `dist/` |
+| `npm run dev` | Development server |
+| `npm run build` | Type check and production build in `dist/` |
+| `npm run preview` | Serves the build |
 | `npm run lint` | ESLint |
-| `npm run typecheck` | Comprobación de tipos |
-| `npm test` | Tests con Vitest |
-| `npm run test:browser` | Pruebas en el navegador, con los servicios levantados ([cómo ejecutarlas](browser-tests/README.md)) |
-| `npm run preview` | Servir el build |
+| `npm run typecheck` | Type check |
+| `npx vitest run` | Every test, once. On Windows, from PowerShell: from Git Bash they all fail |
+| `npm test` | Tests that run again on every change |
+| `npm run test:browser` | Tests in a real browser, with the services running ([how to run them](browser-tests/README.md)) |
+| `npm run api:types` | Generates `src/types/schema.d.ts` from the gateway's `openapi.json` |
 
-## Estructura
+## Structure
 
 ```
 src/
-  routers/     rutas, sus guardas y el arranque de la sesión
-  store/       store de Redux; en slices/, la sesión y la empresa activa
-  layouts/     menú, cabecera y áreas de la aplicación
-  pages/       una pantalla por ruta
-  components/  ui/ (botones, campos, tablas), common/ (compartidos) y los de cada módulo
-  hooks/       common/, access/ (qué puede hacer el usuario) y los de cada módulo
-  apis/        client/ (petición, token, renovación) y los endpoints de cada módulo
-  services/    reglas y cálculos, sin React ni peticiones
-  schemas/     validación de los formularios
-  constants/   textos fijos de cada módulo
-  errors/      errores de la API: cómo se leen y qué se le dice al usuario
-  types/       contrato con el backend (schema.d.ts se genera) y tipos comunes
-  shared/      configuración, idiomas, campos de formulario y utilidades
-  mocks/       backend simulado para desarrollo y tests
-  styles/      estilos
-  test/        configuración de tests
+  routers/     routes, their guards and the start of the session
+  store/       Redux store; in slices/, the session and the active company
+  layouts/     menu, header and areas of the application
+  pages/       one screen per route
+  components/  ui/ (buttons, fields, tables), common/ (shared) and those of each module
+  hooks/       common/, access/ (what the user may do) and those of each module
+  apis/        client/ (request, token, renewal) and the endpoints of each module
+  services/    rules and calculations, without React or requests
+  schemas/     form validation
+  constants/   fixed texts of each module
+  errors/      API errors: how they are read and what the user is told
+  types/       contract with the backend (schema.d.ts is generated) and common types
+  shared/      configuration, languages, form fields and utilities
+  mocks/       simulated backend for development and tests
+  styles/      styles
+  test/        test setup
 ```
 
-Dentro de cada carpeta hay una subcarpeta o un archivo por módulo (`components/invoices/`, `types/invoices.ts`), y cada prueba está
-junto a lo que prueba.
+Inside each folder there is one subfolder or file per module (`components/invoices/`, `types/invoices.ts`), and each test is next to what
+it tests.
 
-Los imports van en una sola dirección, y lo comprueba `npm run lint` ([eslint-rules/moduleBoundaries.js](eslint-rules/moduleBoundaries.js)):
+Imports go in one direction only, and `npm run lint` checks it ([eslint-rules/moduleBoundaries.js](eslint-rules/moduleBoundaries.js)):
 
-- **Entre carpetas:** `routers` → `store` → `layouts` → `pages` → `components` → `hooks` → `apis` → `services`, `schemas` y `constants` →
-  `errors` → `types` → `shared`. `apis/client` y `store/slices` están por debajo de `services`.
-- **Entre módulos:** tienen un orden y cada uno solo usa los anteriores, así que no hay dos que dependan el uno del otro. Un módulo
-  nuevo se añade a ese orden. Las pantallas (`pages/`) pueden juntar varios.
+- **Between folders:** `routers` → `store` → `layouts` → `pages` → `components` → `hooks` → `apis` → `services`, `schemas` and
+  `constants` → `errors` → `types` → `shared`. `apis/client` and `store/slices` are below `services`.
+- **Between modules:** they have an order, and each one only uses the ones before it, so no two depend on each other. A new module is
+  added to that order. Screens (`pages/`) can join several.
 
-## Convenciones
+## Conventions
 
-- Los textos visibles van en `src/shared/i18n`, en español e inglés ([docs/i18n.md](docs/i18n.md)).
-- Estado de servidor solo con RTK Query; los slices son para auth, empresa activa y UI.
-- Los tokens se guardan solo en memoria (nunca en `localStorage`).
-- Menú, rutas y acciones se muestran según los permisos de la membresía activa (`usePermission`); el backend sigue siendo la autoridad.
-- Los totales en pantalla son preliminares: se muestra lo que devuelve el servidor.
+- Visible texts go in `src/shared/i18n`, in Spanish and English ([docs/i18n.md](docs/i18n.md)).
+- Server state only with RTK Query. The slices are for the session, the active company and the interface.
+- Tokens are kept in memory only, never in `localStorage`.
+- The menu, routes and actions follow the permissions of the active membership (`usePermission`). The backend is still the authority.
+- Totals on screen are preliminary: what the server returns is what is shown.
+
+## API notes
+
+What the types do not say about some modules: [company settings](docs/api/company-settings.md), [customers](docs/api/customers-list.md),
+[products and inventory](docs/api/products.md) and [suppliers](docs/api/suppliers.md).

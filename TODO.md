@@ -441,9 +441,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - `sanigest-frontend-seminario/docs/` still exists: leave its references alone.
   - Done. Each citation was removed or now points to the code or contract that decides. Three migrations of analytics-service (`003`, `004` and `006`) keep theirs: an applied migration is not edited.
   - Done when: `git grep "docs/"` finds no path to a missing file.
-- [ ] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
-  - `README.md`, `SaniGest-Seminario-2/README.md`, `analytics-service/README.md`, `kafka-messaging/README.md`, `sanigest-frontend-seminario/README.md`, `docs/i18n.md`, `docs/api/*.md` and the remaining contracts.
-  - The architecture diagram in the root README lacks purchasing, catalog, billing, analytics and assistant.
+- [x] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
+  - Done. The READMEs, `docs/i18n.md` and `docs/api/*.md` are in English, and the diagram of the root README shows every service of `compose.yml`.
+  - The guides inside `src/`, `services/`, `libraries/` and `infrastructure/` were deleted instead: what was worth keeping is in the README of the backend, and what was pending, in [Small pending items](#small-pending-items).
+  - The JMeter plans, their script and its options still have Spanish names.
   - Done when: no `.md` file of the repository is in Spanish, the commands in each README work when copied, and the diagram shows every service of `compose.yml`.
 - [ ] **FIX-03 · Finish the English interface** · S
   - Turn on `VITE_FEATURE_ENGLISH` after a full walkthrough in English. Required before production.

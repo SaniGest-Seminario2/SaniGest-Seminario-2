@@ -1,30 +1,42 @@
-# Productos y servicios: contrato (listado, resumen, alta, ficha y edición)
+# Products, services and inventory
 
-> **Estado.** **Implementado** en catalog-service y el gateway (ver `docs/product-api.md` del backend). Todo está detrás
-> de `VITE_FEATURE_PRODUCTS` (encendido por defecto). `src/mocks/products.ts` simula el contrato en los tests y, con
-> `VITE_MOCK_PRODUCTS=true` y `npm run dev`, en el navegador.
-> Si el backend cambia algo, actualizar este documento y `src/types/products.ts` en el mismo PR.
+Implemented in catalog-service and the gateway, behind `VITE_FEATURE_PRODUCTS` (on by default). `src/mocks/products.ts` simulates it in the
+tests and, with `VITE_MOCK_PRODUCTS=true` and `npm run dev`, in the browser. If the backend changes something, update this file and
+`src/types/products.ts` in the same PR.
 
-Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`,
-`400` con `campo: mensaje; ...`, autorización en company-service y `409` sin motivo.
+It follows the same conventions as [suppliers](suppliers.md): route under `/companies/{companyId}`, `ApiResponse` response, errors with a
+code per field, authorization in company-service and a `409` that does not say why.
+
+- [Endpoints](#endpoints) · [Types](#types) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
+  [Lots](#lots-and-expiry) · [Serial numbers](#serial-numbers) · [Transfers](#transfers-between-warehouses) · [Errors](#errors) ·
+  [Mock](#mock-msw)
 
 ## Endpoints
 
-| Método | Ruta | Éxito | Permiso |
+All of them under `/companies/{companyId}`.
+
+| Method | Route | Success | Permission |
 |---|---|---|---|
-| `GET` | `/companies/{companyId}/products` | 200 → `Page<ProductListItem>` | `PRODUCTS_READ` |
-| `GET` | `/companies/{companyId}/products/summary` | 200 → `ProductSummary` | `PRODUCTS_READ` |
-| `POST` | `/companies/{companyId}/products` | 201 → `ProductDetail` | `PRODUCTS_CREATE` |
-| `POST` | `/companies/{companyId}/products/import` | 200 → `{newCount, existingRows}`; ver `docs/product-api.md` del backend | `PRODUCTS_CREATE` |
-| `GET` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
-| `PUT` | `/companies/{companyId}/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
-| `GET` | `/companies/{companyId}/products/{id}/kardex` | 200 → página de movimientos con saldos | `INVENTORY_READ` |
-| `GET` | `/companies/{companyId}/products/{id}/kardex/export` | 200 → CSV | `INVENTORY_READ` y `REPORTS_EXPORT` |
-| `POST` | `/companies/{companyId}/inventory/revaluations` | 201 → `StockRevaluation` | `INVENTORY_MANAGE` y `PRODUCTS_COST_READ` |
+| `GET` | `/products` | 200 → `Page<ProductListItem>` | `PRODUCTS_READ` |
+| `GET` | `/products/summary` | 200 → `ProductSummary` | `PRODUCTS_READ` |
+| `POST` | `/products` | 201 → `ProductDetail` | `PRODUCTS_CREATE` |
+| `POST` | `/products/import` | 200 → `{newCount, existingRows}` | `PRODUCTS_CREATE` |
+| `GET` | `/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
+| `PUT` | `/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
+| `GET` | `/products/{id}/stock-movements` | 200 → page of movements | `INVENTORY_READ` |
+| `GET` | `/products/{id}/kardex` | 200 → page of movements with balances | `INVENTORY_READ` |
+| `GET` | `/products/{id}/kardex/export` | 200 → CSV | `INVENTORY_READ` and `REPORTS_EXPORT` |
+| `POST` | `/products/stock-adjustments` | 201 → adjustment | `INVENTORY_MANAGE` |
+| `GET` | `/inventory/lots` | 200 → page of lots | `INVENTORY_READ` |
+| `GET` | `/inventory/serials` | 200 → page of serial numbers | `INVENTORY_READ` |
+| `POST` | `/inventory/revaluations` | 201 → `StockRevaluation` | `INVENTORY_MANAGE` and `PRODUCTS_COST_READ` |
+| several | `/inventory/transfers` | see [Transfers](#transfers-between-warehouses) | `INVENTORY_READ` to read, `INVENTORY_MANAGE` for the rest |
 
-`PRODUCTS_READ` lo tienen todos los roles; `PRODUCTS_CREATE` y `PRODUCTS_UPDATE`, OWNER, ADMIN y PURCHASING_MANAGER.
+Every role has `PRODUCTS_READ`. OWNER, ADMIN and PURCHASING_MANAGER have `PRODUCTS_CREATE` and `PRODUCTS_UPDATE`.
 
-## Tipos
+An import saves all the rows or none. `existingRows` are the positions, from 0, of the rows skipped because the product already existed.
+
+## Types
 
 ```ts
 type ProductType = 'PRODUCT' | 'SERVICE';
@@ -32,18 +44,20 @@ type StockStatus = 'AVAILABLE' | 'AT_MINIMUM' | 'LOW' | 'OUT_OF_STOCK';
 
 type ProductInput = {
   type: ProductType;
-  name: string;                    // obligatorio, ≤ 200
-  sku?: string;                    // ≤ 50, único por empresa; si falta, lo genera el servidor
-  category?: ProductCategory;      // debe corresponder al tipo
-  barcode?: string;                // ≤ 50, solo PRODUCT
-  unit: ProductUnit;               // debe corresponder al tipo
+  name: string;                    // required, ≤ 200
+  sku?: string;                    // ≤ 50, unique per company; if missing, the server generates it
+  category?: ProductCategory;      // must match the type
+  barcode?: string;                // ≤ 50, only PRODUCT
+  unit: ProductUnit;               // must match the type
   description?: string;            // ≤ 1000
-  cost: string;                    // sin ITBIS, ≥ 0, 2 decimales
-  price: string;                   // sin ITBIS, ≥ 0, 2 decimales
+  cost: string;                    // without ITBIS, ≥ 0, 2 decimals
+  price: string;                   // without ITBIS, ≥ 0, 2 decimals
   taxRate: '18.00' | '16.00' | '0.00';
-  taxExempt?: boolean;             // exento: solo con 0.00; sin ella, 0.00 es gravado al 0 %
-  trackInventory: boolean;         // siempre false en SERVICE
-  minStock?: string;               // minStock, maxStock y location: solo si trackInventory
+  taxExempt?: boolean;             // exempt: only with 0.00; without it, 0.00 is taxed at 0 %
+  trackInventory: boolean;         // always false in SERVICE
+  tracking?: 'NONE' | 'LOT' | 'SERIAL';   // only with trackInventory
+  warrantyMonths?: number;         // 1–120, only with SERIAL
+  minStock?: string;               // minStock, maxStock and location: only with trackInventory
   maxStock?: string;               // ≥ minStock
   location?: string;               // ≤ 150
   mainSupplierId?: string;
@@ -52,15 +66,15 @@ type ProductInput = {
   availableForPurchase: boolean;
 };
 
-type CreateProductRequest = ProductInput & { initialStock?: string; warehouseId?: string };  // "0" y el almacén principal si faltan
+type CreateProductRequest = ProductInput & { initialStock?: string; warehouseId?: string };  // "0" and the default warehouse if missing
 type UpdateProductRequest = ProductInput & { version: number };
 
 type ProductDetail = ProductInput & {
   id: string; companyId: number; sku: string; version: number;
-  finalPrice: string; grossProfit: string; grossMargin: string | null;   // calculados en el servidor
-  currentStock: string | null; stockStatus: StockStatus | null; stockValue: string | null;
+  finalPrice: string; grossProfit: string | null; grossMargin: string | null;   // calculated by the server
+  currentStock: string | null; inTransit: string | null; stockStatus: StockStatus | null; stockValue: string | null;
   mainSupplierName: string | null;
-  createdBy: string; createdAt: string | null; updatedAt: string | null;
+  createdBy: string; createdAt: string; updatedAt: string;
 };
 
 type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price'
@@ -69,138 +83,153 @@ type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'cat
 type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number };
 ```
 
-En las respuestas, los opcionales sin valor son `null`.
+In the responses, an optional field without a value is `null`. So are `cost`, `grossProfit`, `grossMargin` and `stockValue` without
+`PRODUCTS_COST_READ`.
 
-### Categorías y unidades (listas fijas)
+### Categories and units (fixed lists)
 
-| Tipo | Categorías | Unidades |
+| Type | Categories | Units |
 |---|---|---|
-| `PRODUCT` | `OFFICE_SUPPLIES` Materiales de oficina · `TECHNOLOGY` Tecnología · `MERCHANDISE` Mercancías · `FOOD_AND_BEVERAGES` Alimentos y bebidas · `OTHER` Otros | `UNIT` Unidad · `BOX` Caja · `PACKAGE` Paquete · `POUND` Libra · `KILOGRAM` Kilogramo · `LITER` Litro · `METER` Metro |
-| `SERVICE` | `CONSULTING` Consultoría · `MAINTENANCE` Mantenimiento · `PROFESSIONAL_SERVICES` Servicios profesionales · `OTHER` Otros | `SERVICE` Servicio · `HOUR` Hora · `DAY` Día · `MONTH` Mes · `PROJECT` Proyecto |
+| `PRODUCT` | `OFFICE_SUPPLIES`, `TECHNOLOGY`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `OTHER` | `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER` |
+| `SERVICE` | `CONSULTING`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER` | `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
 
-## Listado y resumen
+## List and summary
 
-| Parámetro | Valores | Por defecto |
+| Parameter | Values | Default |
 |---|---|---|
-| `page` | 0–10000 (base 0) | 0 |
+| `page` | 0–10000, starting at 0 | 0 |
 | `size` | 1–100 | 20 |
-| `q` | ≤ 100 caracteres. Nombre, SKU o etiqueta de la categoría, sin distinguir mayúsculas ni acentos | — |
-| `type` | `PRODUCT`, `SERVICE` | todos |
-| `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Excluye lo que no controla existencias | todos |
-| `status` | `ACTIVE`, `INACTIVE` (la pantalla aún no lo ofrece) | todos |
-| `withoutCost` | `true`: solo los que tienen existencias valoradas en 0.00. Exige `PRODUCTS_COST_READ` | `false` |
+| `q` | ≤ 100 characters. Name, SKU or category label, ignoring uppercase and accents | none |
+| `type` | `PRODUCT`, `SERVICE` | all |
+| `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Leaves out what has no stock control | all |
+| `status` | `ACTIVE`, `INACTIVE` | all |
+| `withoutCost` | `true`: only those with stock valued at 0.00. Requires `PRODUCTS_COST_READ` | `false` |
 | `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
 
-El resumen cuenta toda la empresa, sin filtros. `lowOrOutOfStock` incluye los que están **en el mínimo**, como el
-indicador de la maqueta (`stock <= mínimo`).
+The summary counts the whole company, without filters. `lowOrOutOfStock` includes those exactly **at the minimum**.
 
-## Reglas
+## Rules
 
-- **Dinero y cantidades viajan como string.** El dinero, con 2 decimales. Las cantidades, sin ceros sobrantes
-  (`"120"`, `"2.5"`) y con hasta 4 decimales. El límite de la empresa (`general.quantityDecimals`) lo aplica el formulario,
-  no el servidor; usa 2 si no puede leerla (solo OWNER, ADMIN y ACCOUNTANT tienen `COMPANY_SETTINGS_READ`).
-- **Cálculos**, con redondeo HALF_UP a 2 decimales: `finalPrice` = precio × (1 + ITBIS); `grossProfit` = precio − costo
-  (puede ser negativo); `grossMargin` = beneficio / precio × 100, o `null` con precio 0; `stockValue` = existencias ×
-  costo. Vender por debajo del costo se permite.
-- **Estado de stock**: 0 → `OUT_OF_STOCK`; menor que el mínimo → `LOW`; igual → `AT_MINIMUM`; mayor → `AVAILABLE`. Sin
-  mínimo se compara con 0. Sin control de inventario, `currentStock`, `stockStatus` y `stockValue` son `null`.
-- **Existencias**: `initialStock` y `warehouseId`, el almacén donde entra, solo se aceptan en el `POST`. Después solo cambian con movimientos de inventario. Al
-  activar el control en un artículo existente, parte de 0.
-- **Historial**: `GET /products/{id}/stock-movements?page&size` (`INVENTORY_READ`), del más reciente al más antiguo:
-  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes, lots}`. `quantity` lleva signo; `kind` es
-  `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT`, `REVALUATION`, `TRANSFER_OUT`
-  o `TRANSFER_IN`. `reason` y `notes` solo vienen en un ajuste.
-- **Ajuste y conteo físico**: `POST /products/stock-adjustments` (`INVENTORY_MANAGE`, con `Idempotency-Key`):
-  `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. Si las existencias ya no son `expectedStock`, 400 en
-  `lines[i].countedStock` y no se registra nada.
-- **Lotes y vencimiento**: `tracking` es `NONE`, `LOT` o `SERIAL` (solo con `trackInventory`). Si no se envía, el alta usa `NONE` y el `PUT`
-  no lo cambia. Con existencias no se puede cambiar, y un artículo con lotes se crea sin `initialStock`.
-  - `GET /inventory/lots?warehouseId&productId&query&expiresUntil&page&size` (`INVENTORY_READ`): los lotes con existencias, del que
-    vence primero al que no vence. `lot` es `null` en lo que entró sin lote. `expiresOn` es el último día en que se puede vender,
-    según la fecha de la empresa; después, `expired` es `true` y `available`, 0.
-  - Una venta aparta y saca primero lo que vence antes. Lo vencido no se vende, no se aparta ni se transfiere, y un artículo con
-    lotes no baja de cero aunque la empresa venda sin existencias. Una devolución vuelve a los lotes de los que salió.
-  - En el ajuste, cada línea cuenta un lote: `{productId, lot, expiresOn, expectedStock, countedStock}`, con las existencias de ese
-    lote. `expiresOn` cambia la fecha del lote en todos los almacenes. Sin `lot` solo se puede restar. El motivo `EXPIRED` solo
-    resta y, con lotes, solo de los vencidos.
-  - `lots` en el historial: qué lotes movió cada movimiento, con signo. En las existencias por almacén, `expired` es lo vencido y
-    `tracking` dice si el artículo se cuenta por lote.
-  - Recepción de una compra: cada línea lleva `lot` y `expiresOn` (opcional), y un artículo que llega en dos lotes va en dos líneas.
-    Con lotes, `lot` es obligatorio (`lotRequired`); sin lotes no se admite (`lotNotTracked`). Una compra con artículos por lote no se
-    puede registrar como ya recibida (`receptionStatus: receptionNeedsLots`): se registra pendiente y se recibe con sus lotes.
-  - Factura: cada línea puede llevar `lot`, y toda su cantidad sale de él; dos lotes son dos líneas. Sin `lot` sale lo que vence
-    primero. Si el lote venció, `lines[i].lot: lotExpired`; si no alcanza, `lines[i].quantity: insufficientStock`. Las cotizaciones y
-    las facturas recurrentes no lo admiten. Una nota de crédito devuelve al lote de la línea.
-  - Transferencia: cada línea del borrador puede llevar `lot`, con las mismas reglas que la factura (si no alcanza,
-    `transferNotAvailable`); al recibir no se indica.
-- **Números de serie**: `tracking: SERIAL`, con las mismas reglas que los lotes (solo con `trackInventory`, sin `initialStock` y sin
-  cambiar con existencias). Un serial es un lote de una sola unidad, así que en el historial y en el ajuste va en `lot`.
-  - `warrantyMonths` (1 a 120, opcional) es la garantía que se da al cliente, desde la fecha de la factura. Solo con `SERIAL`
-    (`onlySerialized`). El `PUT` que no lo envía la quita.
-  - `GET /inventory/serials?query&productId&warehouseId&status&page&size` (`INVENTORY_READ`): los seriales, también los que ya no
-    están. `status` es `IN_STOCK`, `SOLD`, `RETURNED_TO_SUPPLIER` o `LOST` (lo sacó un ajuste). `warehouseId` es `null` si no está en
-    existencia o si va de un almacén a otro. Trae la última compra y, solo mientras esté vendido, la factura, `customerId` y
-    `warrantyUntil`, el último día de garantía.
-  - En el ajuste, un serial está (`"1"`) o no está (`"0"`): `serialOneUnit` si se cuenta otra cantidad, `serialInStock` si aparece
-    uno que ya está en otro almacén y `serialRequired` si entra una unidad sin serial. No lleva `expiresOn`.
-  - En los documentos, `serials` es la lista de seriales de la línea: uno por unidad (`serialsMustMatch(quantity)`), con cantidades
-    enteras, hasta 500, y se guardan en mayúsculas. Un serial no puede llevar `, ; | ( ) =` (`invalidSerial`) ni repetirse
-    (`serialRepeated`). Si el artículo no lleva seriales, no se admite (`serialNotTracked`).
-  - Recepción de una compra: obligatorios. `serialAlreadyInStock` si uno ya está en existencia. Una compra con artículos con serial
-    no se puede registrar como ya recibida (`receptionStatus: receptionNeedsSerials`).
-  - Factura: obligatorios al emitirla; un borrador puede no tenerlos. `serialNotAvailable` si uno no está en el almacén o lo apartó
-    otro documento. Las cotizaciones y las facturas recurrentes no los admiten.
-  - Nota de crédito: los que vuelven, de los que quedan en la línea (`serialNotInDocument`). Si se acredita todo lo que queda, se
-    pueden omitir.
-  - Nota del suplidor: siempre obligatorios, de los que trajo la compra (`returnable[].serials`), y deben estar en el almacén del
-    que salen (`serialNotAvailable`).
-  - Transferencia: el borrador puede no tenerlos, pero hacen falta para enviarla; al recibir una parte se dice cuáles llegaron.
-    `receivedSerials` son los que ya llegaron.
-- **Kardex**: `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, por fecha del documento. Los saldos se suman
-  al leer: `kind` oculta filas, pero no cambia los saldos. Con un almacén elegido el saldo no lleva valor, porque el costo
-  promedio es de toda la empresa. Sin `PRODUCTS_COST_READ` los costos y valores no llegan, tampoco en el CSV. El CSV usa los
-  mismos filtros, `language` y un máximo de 5000 filas.
-- **Revalorización**: `POST /inventory/revaluations` (con `Idempotency-Key`): `{productId, unitCost, reason}`. Cambia lo que
-  vale cada unidad en todos los almacenes, sin mover existencias. 400 en `unitCost` si no hay existencias o no cambia nada.
-  Editar el costo en la ficha no revaloriza lo que ya hay.
-- **Transferencias entre almacenes**: `/inventory/transfers` (leer, `INVENTORY_READ`; el resto, `INVENTORY_MANAGE`).
-  `GET ?status&page&size` trae la lista sin `lines`; `GET /{id}`, el detalle. `POST` y `PUT /{id}` guardan un borrador
-  `{fromWarehouseId, toWarehouseId, notes, lines: [{productId, quantity}]}`, que no mueve existencias.
-  - Acciones: `POST /{id}/send`, `/receive` (`lines`: lo que llegó ahora), `/close` (`reason`) y `/cancel` (solo un borrador).
-    Todas llevan `version` e `Idempotency-Key`; repetir una con la misma clave devuelve la transferencia como está ahora.
-    409 si `version` no es la actual.
-  - Estados: `DRAFT` → `IN_TRANSIT` → `RECEIVED`, o `CANCELLED`. Una recepción parcial la deja en `IN_TRANSIT`.
-  - Lo que está en camino no pertenece a ningún almacén ni se puede vender, pero sigue en `currentStock` y en `stockValue` del
-    artículo; `inTransit` dice cuánto es. Al cerrar, lo que falta sale con un ajuste `LOSS` en el origen (`adjustmentNumber`).
-  - 400 en `lines[i].quantity` si no hay disponible en el origen (`send`) o si llega más de lo que falta (`receive`).
-- `type` no cambia tras el alta. `trackInventory` no puede desactivarse si hay existencias. Ambos responden 400.
-- **SKU**: único por empresa sin distinguir mayúsculas. Si falta, también en el `PUT`, lo genera el servidor
-  (`PRO-007`, `SER-008`).
-- El `PUT` reemplaza **todos** los campos editables. `version` debe ser la del último detalle leído.
-- Se rechaza lo que no aplica: `barcode` en un servicio, o `initialStock`, `warehouseId`, `minStock`, `maxStock` y `location` sin
-  control de inventario.
-- `mainSupplierId` es un proveedor de la misma empresa. Puede estar inactivo: se conserva al editar. Uno que no
-  existe es 400 en `mainSupplierId`. `mainSupplierName` es `null` si el rol no tiene `SUPPLIERS_READ` o si
-  purchasing-service no responde.
+- **Money and quantities travel as text.** Money, with 2 decimals. Quantities, without extra zeros (`"120"`, `"2.5"`) and with up to 4
+  decimals. The company's limit (`general.quantityDecimals`) is applied by the form, not by the server. The form uses 2 if it cannot read
+  it: only OWNER, ADMIN and ACCOUNTANT have `COMPANY_SETTINGS_READ`.
+- **Calculations**, rounded HALF_UP to 2 decimals:
+  - `finalPrice` = price × (1 + ITBIS)
+  - `grossProfit` = price − cost. It can be negative: selling below cost is allowed.
+  - `grossMargin` = profit / price × 100, or `null` if the price is 0
+  - `stockValue` = value of the stock at its average cost
+- **Stock status:** 0 → `OUT_OF_STOCK`; below the minimum → `LOW`; equal → `AT_MINIMUM`; above → `AVAILABLE`. Without a minimum it is compared
+  with 0. Without stock control, `currentStock`, `stockStatus` and `stockValue` are `null`.
+- `type` does not change after creating. `trackInventory` cannot be turned off while there is stock. Both answer 400.
+- **SKU:** unique per company, ignoring uppercase. If it is missing, also in the `PUT`, the server generates it (`PRO-007`, `SER-008`).
+- The `PUT` replaces **every** editable field. `version` must be that of the last record read.
+- What does not apply is rejected: `barcode` in a service, or `initialStock`, `warehouseId`, `minStock`, `maxStock` and `location` without
+  stock control.
+- `mainSupplierId` is a supplier of the same company. It can be inactive: it is kept when editing. One that does not exist is a 400 in
+  `mainSupplierId`. `mainSupplierName` is `null` if the role does not have `SUPPLIERS_READ` or purchasing-service does not answer.
 
-## Errores
+## Inventory
 
-| Estado | Cuándo |
+- **Stock:** `initialStock`, and `warehouseId` for where it enters, are only accepted in the `POST`. After that, stock only changes with
+  inventory movements. Turning on stock control in an existing product starts from 0.
+- **History:** `GET /products/{id}/stock-movements?page&size`, from newest to oldest:
+  `{id, kind, quantity, stockAfter, documentId, documentNumber, occurredAt, reason, notes, lots}`.
+  - `quantity` has a sign.
+  - `kind` is `INITIAL`, `OPENING`, `PURCHASE`, `SALE`, `CUSTOMER_RETURN`, `SUPPLIER_RETURN`, `ADJUSTMENT`, `REVALUATION`, `TRANSFER_OUT` or
+    `TRANSFER_IN`.
+  - `reason` and `notes` only come in an adjustment.
+- **Adjustment and stock count:** `POST /products/stock-adjustments`, with `Idempotency-Key`:
+  `{reason, notes, lines: [{productId, expectedStock, countedStock}]}`. If the stock is no longer `expectedStock`, 400 in
+  `lines[i].countedStock` and nothing is recorded.
+- **Kardex:** `GET /products/{id}/kardex?from&to&warehouseId&kind&page&size`, by document date. Balances are added up when reading: `kind`
+  hides rows but does not change the balances. With a warehouse chosen, the balance has no value, because the average cost belongs to the
+  whole company. Without `PRODUCTS_COST_READ`, costs and values do not come, in the CSV either. The CSV uses the same filters, `language`, and
+  at most 5,000 rows.
+- **Revaluation:** `POST /inventory/revaluations`, with `Idempotency-Key`: `{productId, unitCost, reason}`. It changes what each unit is
+  worth in every warehouse, without moving stock. 400 in `unitCost` if there is no stock or nothing changes. Editing the cost in the record
+  does not revalue what is already there.
+
+## Lots and expiry
+
+`tracking: LOT`. If `tracking` is not sent, creating uses `NONE` and the `PUT` leaves it as it is. It cannot change while there is stock, and a
+product with lots is created without `initialStock`.
+
+- **Lots in stock:** `GET /inventory/lots?warehouseId&productId&query&expiresUntil&page&size`, from the first to expire to those that do not.
+  `lot` is `null` for what came in without one. `expiresOn` is the last day it can be sold, by the company's date; after it, `expired` is
+  `true` and `available` is 0.
+- **Selling:** a sale reserves and takes first what expires first. What has expired is not sold, reserved or transferred. A product with lots
+  never goes below zero, even if the company sells without stock. A return goes back to the lots it came from.
+- **Adjustment:** each line counts one lot: `{productId, lot, expiresOn, expectedStock, countedStock}`, with the stock of that lot.
+  `expiresOn` changes the lot's date in every warehouse. Without `lot` it can only subtract. The reason `EXPIRED` only subtracts and, with
+  lots, only from expired ones.
+- **History:** `lots` says which lots each movement moved, with a sign. In the stock by warehouse, `expired` is what has expired and `tracking`
+  says whether the product is counted by lot.
+- **Receiving a purchase:** each line has `lot` and, optionally, `expiresOn`. A product that arrives in two lots goes in two lines. With lots,
+  `lot` is required (`lotRequired`); without them it is not allowed (`lotNotTracked`). A purchase with such products cannot be recorded as
+  already received (`receptionStatus: receptionNeedsLots`): it is recorded as pending and received with its lots.
+- **Invoice:** each line can have a `lot`, and its whole quantity comes from it; two lots are two lines. Without `lot`, what expires first goes
+  out. An expired lot gives `lines[i].lot: lotExpired`; if there is not enough, `lines[i].quantity: insufficientStock`. Quotes and recurring
+  invoices do not allow it. A credit note returns to the lot of the line.
+- **Transfer:** each line of the draft can have a `lot`, with the same rules as the invoice (`transferNotAvailable` if there is not enough). It
+  is not given when receiving.
+
+## Serial numbers
+
+`tracking: SERIAL`, with the same rules as lots: only with `trackInventory`, without `initialStock`, and no change while there is stock. A
+serial number is a lot of a single unit, so in the history and in the adjustment it goes in `lot`.
+
+- **Warranty:** `warrantyMonths` (1 to 120, optional) is the one given to the customer, from the invoice date. Only with `SERIAL`
+  (`onlySerialized`). A `PUT` that does not send it removes it.
+- **Search:** `GET /inventory/serials?query&productId&warehouseId&status&page&size` also brings those that are no longer there.
+  - `status` is `IN_STOCK`, `SOLD`, `RETURNED_TO_SUPPLIER` or `LOST` (an adjustment took it out).
+  - `warehouseId` is `null` if it is not in stock or is on its way between warehouses.
+  - It brings the last purchase and, only while it is sold, the invoice, `customerId` and `warrantyUntil`, the last day of the warranty.
+- **Adjustment:** a serial number is there (`"1"`) or not (`"0"`). `serialOneUnit` if another quantity is counted, `serialInStock` if it is
+  already in another warehouse and `serialRequired` if a unit comes in without one. It has no `expiresOn`.
+- **In documents**, `serials` is the line's list: one per unit (`serialsMustMatch(quantity)`), with whole quantities, up to 500, stored in
+  uppercase. It cannot contain `, ; | ( ) =` (`invalidSerial`) or repeat (`serialRepeated`). It is not allowed if the product has no serial
+  numbers (`serialNotTracked`).
+
+| Document | Serial numbers |
 |---|---|
-| 400 | Validación: `campo: mensaje; ...` |
-| 401 / 403 | Sin JWT / sin permiso |
-| 404 | El artículo no existe en esa empresa |
-| 409 | SKU duplicado o `version` desactualizada, con el mismo mensaje |
-| 503 / 504 | Un servicio no está disponible o no responde a tiempo. El frontend no reintenta las escrituras |
+| Receiving a purchase | Required. `serialAlreadyInStock` if one is already there. Such a purchase cannot be recorded as already received (`receptionStatus: receptionNeedsSerials`) |
+| Invoice | Required when issuing; a draft may lack them. `serialNotAvailable` if one is not in the warehouse or another document reserved it. Quotes and recurring invoices do not allow them |
+| Credit note | Those that come back, from the ones left in the line (`serialNotInDocument`). They can be left out if everything left is credited |
+| Supplier's note | Always required, from those the purchase brought (`returnable[].serials`), and in the warehouse they leave from (`serialNotAvailable`) |
+| Transfer | The draft may lack them, but sending needs them. When receiving a part, say which ones arrived. `receivedSerials` are those already received |
 
-En el alta, un 409 solo puede ser por el SKU. En la edición, la pantalla vuelve a pedir el detalle y compara `version`.
+## Transfers between warehouses
 
-El alta **no es idempotente** y, si no se envía `sku`, repetirla tras un 504 **duplica** el artículo en vez de dar 409:
-por eso el aviso pide comprobar el listado antes.
+`GET /inventory/transfers?status&page&size` brings the list without `lines`; `GET /inventory/transfers/{id}`, the detail. `POST` and
+`PUT /{id}` save a draft, which does not move stock: `{fromWarehouseId, toWarehouseId, notes, lines: [{productId, quantity}]}`.
+
+- **Actions:** `POST /{id}/send`, `/receive` (`lines`: what arrived now), `/close` (`reason`) and `/cancel` (only a draft). All of them carry
+  `version` and `Idempotency-Key`; repeating one with the same key returns the transfer as it is now. 409 if `version` is not the current one.
+- **Statuses:** `DRAFT` → `IN_TRANSIT` → `RECEIVED`, or `CANCELLED`. Receiving only a part leaves it in `IN_TRANSIT`.
+- What is on its way belongs to no warehouse and cannot be sold, but it still counts in the product's `currentStock` and `stockValue`;
+  `inTransit` says how much it is. When closing, what is missing leaves with a `LOSS` adjustment at the source (`adjustmentNumber`).
+- 400 in `lines[i].quantity` if the source does not have enough (`send`) or more arrives than is missing (`receive`).
+
+## Errors
+
+| Status | When |
+|---|---|
+| 400 | Validation, with a code per field |
+| 401 / 403 | No JWT / no permission |
+| 404 | The product does not exist in that company |
+| 409 | Duplicated SKU or `version` out of date, with the same message |
+| 503 / 504 | A service is not available or ran out of time. The frontend does not retry writing |
+
+When creating, a 409 can only be because of the SKU. When editing, the screen asks for the record again and compares `version`.
+
+Creating is **not idempotent**. Without a `sku`, repeating it after a 504 **duplicates** the product instead of giving 409: that is why the
+notice asks to check the list first.
 
 ## Mock (MSW)
 
-`src/mocks/products.ts` guarda los artículos en memoria por empresa; el listado, el resumen y los valores calculados
-salen del mismo almacén. Arranca con los 6 artículos de la maqueta y 25 más, siempre los mismos. Diferencias con un
-servidor real: `mainSupplierName` es siempre `null` (no conoce los proveedores; la ficha lo pide a la API real), no
-comprueba que `mainSupplierId` exista y admite 4 decimales en las cantidades (no lee la configuración).
+`src/mocks/products.ts` keeps the products in memory by company, and the list, the summary and the calculated values come from there. It
+always starts with the same 6 products and 25 more. Differences from the real server:
+
+- `mainSupplierName` is always `null`: it does not know the suppliers, and the record asks the real API for it.
+- It does not check that `mainSupplierId` exists.
+- It allows 4 decimals in quantities: it does not read the settings.
