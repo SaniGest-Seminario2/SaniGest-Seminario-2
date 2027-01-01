@@ -6,11 +6,15 @@ import './styles/global.css'
 import { createAppRouter } from '@/routers/router'
 import { reloadOnStaleVersion } from '@/routers/staleVersion'
 import { store } from '@/store/store'
-import { capturePendingInvitation } from '@/services/invitations/pendingInvitation'
+import { captureReturnPath } from '@/services/auth/returnPath'
+import { shareCompanyOnFocus } from '@/services/company/lastCompany'
+import { ACCEPT_PATH, capturePendingInvitation } from '@/services/invitations/pendingInvitation'
 import { locale } from './shared/i18n'
 
 // Before starting Keycloak (SessionGate does it on mount): the login always returns to `/` and would lose the link.
 capturePendingInvitation()
+captureReturnPath(ACCEPT_PATH)
+shareCompanyOnFocus()
 reloadOnStaleVersion()
 
 /**

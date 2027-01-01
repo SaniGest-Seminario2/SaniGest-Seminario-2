@@ -71,7 +71,7 @@ export const test = base.extend<AppOptions & { texts: Texts }>({
 /** Section of the menu where each module is. */
 const SECTIONS = { pos: 'groupSell', cash: 'groupCollect', receivables: 'groupCollect', purchases: 'groupBuy', payables: 'groupBuy' } as const
 
-/** By the menu, like a person: opening an address reloads the page, and Keycloak always returns to the home screen. */
+/** By the menu, like a person: opening an address reloads the page and goes through Keycloak again. */
 export async function openModule(page: Page, texts: Texts, module: keyof typeof SECTIONS): Promise<void> {
   const name = texts.layout[module]
   const menu = page.getByRole('button', { name: texts.layout.menu, exact: true })

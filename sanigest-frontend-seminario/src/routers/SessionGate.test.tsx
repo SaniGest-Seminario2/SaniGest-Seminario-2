@@ -225,6 +225,49 @@ describe('SessionGate', () => {
   })
 })
 
+describe('address the tab was opened with', () => {
+  /** As `main.tsx` leaves it before Keycloak returns to `/`. */
+  const openedWith = (path: string) => sessionStorage.setItem('sanigest.returnPath', JSON.stringify({ path, savedAt: Date.now() }))
+
+  it('a link in another tab opens its page, in the company of the tab it comes from', async () => {
+    openedWith('/team/members?q=ana')
+    localStorage.setItem('sanigest.companyInUseId', '2')
+    useBackend([createCompany(1), createCompany(2)], { 2: ['MEMBERS_READ'] })
+    const { router, store } = renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'Empresa y equipo' })).toBeTruthy()
+    expect(router.state.location.pathname + router.state.location.search).toBe('/team/members?q=ana')
+    expect(store.getState().activeCompany.companyId).toBe(2)
+    expect(sessionStorage.getItem('sanigest.returnPath')).toBeNull()
+  })
+
+  it("on reload it stays on its page, in the tab's own company", async () => {
+    openedWith('/customers/new')
+    sessionStorage.setItem('sanigest.lastCompanyId', '1')
+    localStorage.setItem('sanigest.companyInUseId', '2')
+    useBackend([createCompany(1), createCompany(2)], { 1: ['CUSTOMERS_CREATE'] })
+    const { router, store } = renderApp('/')
+    expect(await screen.findByRole('heading', { name: 'Nuevo cliente' })).toBeTruthy()
+    expect(router.state.location.pathname).toBe('/customers/new')
+    expect(store.getState().activeCompany.companyId).toBe(1)
+  })
+
+  it('without a link, a new tab still asks for the company', async () => {
+    localStorage.setItem('sanigest.companyInUseId', '2')
+    useBackend([createCompany(1), createCompany(2)])
+    const { router, store } = renderApp('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
+    expect(store.getState().activeCompany.companyId).toBeNull()
+  })
+
+  it.each([null, '99'])('a link without a company it can use (%s) goes to the welcome page', async (inUse) => {
+    openedWith('/customers/new')
+    if (inUse) localStorage.setItem('sanigest.companyInUseId', inUse)
+    useBackend([createCompany(1), createCompany(2)])
+    const { router } = renderApp('/')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
+  })
+})
+
 describe('home depending on the role', () => {
   const READS = ['COMPANY_READ', 'INVOICES_READ']
   it.each([
