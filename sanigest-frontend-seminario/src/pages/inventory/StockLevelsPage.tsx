@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
@@ -22,7 +23,6 @@ const t = translator('inventory')
 const common = translator('common')
 const products = translator('products')
 
-const PAGE_SIZE = 20
 const STOCK_OPTIONS = [
   { value: '', label: products('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
@@ -68,7 +68,7 @@ export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
   })
   // The warehouse in the URL is only known to be valid once they have loaded.
   const { data, error, isFetching, refetch } = useGetStockLevelsQuery(isLoading ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, query: list.q, warehouseId: warehouse?.id ?? list.filters.warehouse, stockStatus: list.filters.stockStatus,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, query: list.q, warehouseId: warehouse?.id ?? list.filters.warehouse, stockStatus: list.filters.stockStatus,
   }, { refetchOnMountOrArgChange: true })
   const [editing, setEditing] = useState<StockLevel | null>(null)
   const [saved, setSaved] = useState(false)

@@ -98,7 +98,7 @@ describe('list', () => {
     setup()
     expect(await screen.findByRole('heading', { name: 'Ingresos y egresos', level: 1 })).toBeTruthy()
     expect(screen.getByText('Consulta las entradas y salidas efectivas de dinero.')).toBeTruthy()
-    expect(await screen.findByText('Mostrando 20 movimientos')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 movimientos')).toBeTruthy()
     expect(screen.getAllByRole('columnheader').map((element) => element.textContent))
       .toEqual(['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Origen', 'Medio', 'Importe', 'Acciones'])
     expect(cardValue('Movimientos')).toBe(String(MOVEMENTS_SEED))
@@ -127,7 +127,7 @@ describe('list', () => {
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     expect(Object.fromEntries(urls[0].searchParams)).toEqual({
       search: 'cobro', from: '2026-12-01', to: '2026-12-23', type: 'INCOME', origin: 'COLLECTION', method: 'CASH',
-      category: 'CUSTOMER_PAYMENT', page: '1', size: '20',
+      category: 'CUSTOMER_PAYMENT', page: '1', size: '10',
     })
   })
 
@@ -136,8 +136,8 @@ describe('list', () => {
     const urls = captureRequests()
     const currentQuery = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
     // The URL changes before the screen: without waiting for it to repaint, the next filter would start from the previous one.
-    const resetToPage1 = async () => {
-      await router.navigate('/movements?page=1')
+    const openLastPage = async () => {
+      await router.navigate('/movements?page=2')
       await waitFor(() => expect(['Tipo', 'Origen', 'Medio', 'Categoría'].map((line) => getSelect(line).value)).toEqual(['', '', '', '']))
       await screen.findByText(`Mostrando ${MOVEMENTS_SEED - 20} movimientos`)
     }
@@ -145,14 +145,14 @@ describe('list', () => {
       ['Tipo', 'Egreso', 'type', 'EXPENSE'], ['Origen', 'Manual', 'origin', 'MANUAL'],
       ['Medio', 'Transferencia bancaria', 'method', 'TRANSFER'], ['Categoría', 'Comisiones bancarias', 'category', 'BANK_FEES'],
     ]) {
-      await resetToPage1()
+      await openLastPage()
       await waitFor(() => expect(optionsOf(getSelect(label))).toContain(option))
       await user.selectOptions(getSelect(label), option)
       await waitFor(() => expect(currentQuery()).toEqual({ [name]: value }))
       await waitFor(() => expect(urls.at(-1)?.searchParams.get(name)).toBe(value))
       expect(urls.at(-1)?.searchParams.has('page')).toBe(false)
     }
-    await resetToPage1()
+    await openLastPage()
     await user.type(screen.getByPlaceholderText('Buscar concepto o referencia'), 'comisión')
     await waitFor(() => expect(currentQuery()).toEqual({ q: 'comisión' }))
   })
@@ -171,8 +171,11 @@ describe('list', () => {
     const { router, user } = setup()
     await findReady()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?page=1'))
+    await waitFor(() => expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Siguiente' }).disabled).toBe(false))
+    await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(await screen.findByText(`Mostrando ${MOVEMENTS_SEED - 20} movimientos`)).toBeTruthy()
-    expect(router.state.location.search).toBe('?page=1')
+    expect(router.state.location.search).toBe('?page=2')
   })
 
   it('empty, and an inverted range warns without querying', async () => {
@@ -783,7 +786,7 @@ describe('access', () => {
   it('VIEWER: views and opens the detail, but neither registers nor exports', async () => {
     setup('/movements', { permissions: VIEWER })
     await findReady()
-    expect(screen.getAllByRole('button', { name: 'Ver detalle' }).length).toBe(20)
+    expect(screen.getAllByRole('button', { name: 'Ver detalle' }).length).toBe(10)
     expect(screen.queryByRole('button', { name: NEW_LABEL })).toBeNull()
     expect(screen.queryByRole('button', { name: ACCOUNTS_LABEL })).toBeNull()
     expect(screen.queryByRole('button', { name: EXPORT_LABEL })).toBeNull()

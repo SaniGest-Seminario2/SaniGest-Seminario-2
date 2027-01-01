@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import type { MoneyAccount } from '@/types/moneyAccounts'
@@ -35,7 +36,6 @@ const t = translator('reconciliation')
 const common = translator('common')
 const doc = translator('documents')
 const UNCERTAIN = t('uncertain')
-const PAGE_SIZE = 20
 const PENDING_SIZE = 10
 const VIEWS = { PENDING: t('view_PENDING'), RECONCILED: t('view_RECONCILED'), ALL: t('view_ALL') } as const
 type StatementView = keyof typeof VIEWS
@@ -96,7 +96,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   const scope: AccountPeriod = { companyId, accountId, ...period }
   const view = list.filters.status ?? 'PENDING'
   const { data, error, isFetching, refetch } = useGetReconciliationQuery(
-    rangeError ? skipToken : { ...scope, status: LINE_STATUSES.find((text) => text === view), page: list.page, size: PAGE_SIZE },
+    rangeError ? skipToken : { ...scope, status: LINE_STATUSES.find((text) => text === view), page: list.page, size: TABLE_PAGE_SIZE },
     // Collections and payments are recorded on other screens.
     { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data

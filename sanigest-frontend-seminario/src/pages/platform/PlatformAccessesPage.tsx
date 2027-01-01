@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { getErrorMessage } from '@/errors/apiError'
 import { ListPanel } from '@/components/common/ListPanel'
 import { useListQueryParams } from '@/hooks/common/useListQueryParams'
@@ -20,7 +21,7 @@ const COLUMNS: readonly Column<PlatformAccessEntry>[] = [
 export function PlatformAccessesPage() {
   const list = useListQueryParams({})
   const { data, error, isFetching, refetch } = useGetPlatformAccessesQuery(
-    { page: list.page, size: 20 }, { refetchOnMountOrArgChange: true })
+    { page: list.page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   return (
     <>
       <PageHeader title={t('accesses')}

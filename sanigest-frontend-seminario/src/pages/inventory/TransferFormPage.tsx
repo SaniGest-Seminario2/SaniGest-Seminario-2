@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { Navigate, useNavigate, useParams, useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useQuantityDecimals } from '@/hooks/company-settings/useQuantityDecimals'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -34,7 +35,6 @@ const doc = translator('documents')
 const inventory = translator('inventory')
 const products = translator('products')
 
-const PAGE_SIZE = 20
 const LIST = '/inventory/transfers'
 
 /** What will be sent of a product. `available`: what there was in the source on typing it, if it is known. */
@@ -88,7 +88,7 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [fields, setFields] = useState<Readonly<Record<string, string>>>({})
   const { currentData: data, error, isFetching, refetch } = useGetStockLevelsQuery(
-    from ? { companyId, warehouseId: from, page: list.page, size: PAGE_SIZE, query: list.q } : skipToken, { refetchOnMountOrArgChange: true })
+    from ? { companyId, warehouseId: from, page: list.page, size: TABLE_PAGE_SIZE, query: list.q } : skipToken, { refetchOnMountOrArgChange: true })
   const [create] = useCreateTransferMutation()
   const [update] = useUpdateTransferMutation()
   const idempotency = useIdempotencyKey()

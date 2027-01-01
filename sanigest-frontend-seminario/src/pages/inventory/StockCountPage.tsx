@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetStockLevelsQuery } from '@/apis/inventory/inventoryApi'
 import type { StockLevel } from '@/types/inventory'
@@ -32,7 +33,6 @@ const common = translator('common')
 const doc = translator('documents')
 const inventory = translator('inventory')
 
-const PAGE_SIZE = 50
 const UNCERTAIN = t('countUncertain')
 const REJECTED = t('countRejected')
 const TOO_MANY = t('countTooMany', { max: ADJUSTMENT_MAX_LINES })
@@ -56,7 +56,7 @@ function StockCountPage() {
   const [chosen, setChosen] = useState(useSearchParams()[0].get('warehouse') ?? '')
   const warehouseId = warehouses.active.some((warehouse) => warehouse.id === chosen) ? chosen : warehouses.defaultId
   const { currentData: data, error, isFetching, refetch } = useGetStockLevelsQuery(
-    warehouseId ? { companyId, warehouseId, page: list.page, size: PAGE_SIZE, query: list.q, allProducts: true, ...list.filters } : skipToken,
+    warehouseId ? { companyId, warehouseId, page: list.page, size: TABLE_PAGE_SIZE, query: list.q, allProducts: true, ...list.filters } : skipToken,
     { refetchOnMountOrArgChange: true })
   const [entries, setEntries] = useState<readonly CountEntry[]>([])
   const [countingLots, setCountingLots] = useState<StockLevel | null>(null)

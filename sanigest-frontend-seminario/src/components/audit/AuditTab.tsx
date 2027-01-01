@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useGetAuditLogQuery } from '@/apis/audit/auditApi'
 import { useGetMeQuery } from '@/apis/session/sessionApi'
 import { useGetMembersQuery } from '@/apis/team/teamApi'
@@ -25,7 +26,6 @@ import styles from './Audit.module.css'
 const t = translator('audit')
 const common = translator('common')
 
-const PAGE_SIZE = 50
 /** The most the server gives at once; a company has far fewer. */
 const MAX_PEOPLE = 100
 const FILTERS = { type: AUDITED_RECORDS, action: AUDIT_ACTIONS } as const
@@ -54,7 +54,7 @@ export function AuditTab() {
   const { type, action } = list.filters
   const rangeError = auditRangeError(from, to)
   const { data, error, isFetching, refetch } = useGetAuditLogQuery(
-    rangeError ? skipToken : { companyId, page: list.page, size: PAGE_SIZE, from, to, actorUserId, documentType: type, action },
+    rangeError ? skipToken : { companyId, page: list.page, size: TABLE_PAGE_SIZE, from, to, actorUserId, documentType: type, action },
     { refetchOnMountOrArgChange: true })
   const names = useAuditNames(companyId, data?.items ?? [])
 

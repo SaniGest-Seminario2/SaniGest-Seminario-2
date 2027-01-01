@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useGetAuditLogQuery } from '@/apis/audit/auditApi'
 import { Button, DataTable, Pagination, type Column } from '@/components/ui'
 import { useAuditNames } from '@/hooks/audit/useAuditNames'
@@ -12,7 +13,6 @@ import styles from './Audit.module.css'
 const t = translator('audit')
 const common = translator('common')
 
-const PAGE_SIZE = 20
 
 export type RecordHistoryProps = { companyId: number; documentType: AuditedDocument; documentId: string }
 
@@ -22,7 +22,7 @@ export function RecordHistory({ companyId, documentType, documentId }: RecordHis
   const [opened, setOpened] = useState<AuditLogEntry | null>(null)
   // Saving the record on another screen adds an entry: it is always read again on entering.
   const { data, error, isFetching, refetch } = useGetAuditLogQuery(
-    { companyId, documentType, documentId, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, documentType, documentId, page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const names = useAuditNames(companyId, data?.items ?? [])
   const columns: readonly Column<AuditLogEntry>[] = [
     { key: 'when', header: t('when'), render: (entry) => formatDateTime(entry.occurredAt) },

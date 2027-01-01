@@ -136,15 +136,17 @@ describe('list', () => {
     expect(getField('Hasta').type).toBe('date')
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(
       ['Documento', 'Concepto', 'Proveedor', 'Fecha', 'Tipo', 'Total', 'Saldo', 'Estado', 'Acciones'])
-    expect(screen.getByText('Mostrando 12 de 12 registros')).toBeTruthy()
+    expect(screen.getByText('Mostrando 10 de 12 registros')).toBeTruthy()
   })
 
   it('rows: the first line and "+N", balance and status; "Ver detalle" leads to the detail page', async () => {
     const { router } = setup('/purchases')
+    expect(cellTexts(await rowOf('CMP-000011')).at(-1)).toBe('Borrador')
+    // The oldest ones are on the last page.
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(cellTexts(await rowOf('CMP-000001')))
       .toEqual(['CMP-000001', 'Papel bond A4', 'OfiCentro Dominicana', '03/11/2026', 'Compra', 'RD$ 2,950.00', 'RD$ 0.00', 'Pagado'])
     expect(cellTexts(await rowOf('CMP-000002')).slice(1, 2)).toEqual(['Cartucho de tinta +1'])
-    expect(cellTexts(await rowOf('CMP-000011')).at(-1)).toBe('Borrador')
     await userEvent.click(within(await rowOf('CMP-000001')).getByRole('link', { name: 'Ver detalle' }))
     await screen.findByRole('heading', { name: 'CMP-000001 · OfiCentro Dominicana' })
     expect(router.state.location.pathname).toBe(FIRST)

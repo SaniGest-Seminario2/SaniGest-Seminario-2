@@ -128,7 +128,7 @@ describe('list', () => {
     expect(getField('Desde').type).toBe('date')
     expect(getField('Hasta').type).toBe('date')
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual(['Número', 'Cliente', 'Emisión', 'Total', 'Estado', 'Acciones'])
-    expect(await screen.findByText('Mostrando 12 de 12 registros')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 de 12 registros')).toBeTruthy()
     expect(screen.queryByText('Sin conexión al backend')).toBeNull()
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
@@ -142,10 +142,12 @@ describe('list', () => {
 
   it('rows with their status (drafts as "Borrador"); "Ver detalle" leads to the detail page', async () => {
     const { router } = setup('/invoices')
+    expect(cellTexts(await rowOf('FAC-000011')).at(-1)).toBe('Borrador')
+    expect(cellTexts(await rowOf('FAC-000004')).at(-1)).toBe('Parcial')
+    // The oldest ones are on the last page.
+    await userEvent.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(cellTexts(await rowOf('FAC-000001'))).toEqual(['FAC-000001', 'Sarai Rodríguez', '02/11/2026', 'RD$ 21,830.00', 'Pagada'])
     expect(cellTexts(await rowOf('FAC-000002')).at(-1)).toBe('Pendiente')
-    expect(cellTexts(await rowOf('FAC-000004')).at(-1)).toBe('Parcial')
-    expect(cellTexts(await rowOf('FAC-000011')).at(-1)).toBe('Borrador')
     await userEvent.click(within(await rowOf('FAC-000001')).getByRole('link', { name: 'Ver detalle' }))
     await screen.findByRole('heading', { name: 'FAC-000001 · Sarai Rodríguez' })
     expect(router.state.location.pathname).toBe(FIRST)

@@ -137,9 +137,10 @@ describe('adjusting a product', () => {
 
 describe('physical count', () => {
   it('registers only what was typed, including from a previous search', async () => {
-    const { sent } = setup('/products/count')
+    const { sent } = setup('/products/count?q=papel')
     await screen.findByLabelText('Contado de Papel bond A4')
     await typeInto('Contado de Papel bond A4', '115')
+    await userEvent.clear(screen.getByLabelText('Buscar producto'))
     await typeInto('Buscar producto', 'cartucho')
     await waitFor(() => expect(screen.queryByLabelText('Contado de Papel bond A4')).toBeNull())
     await screen.findByLabelText('Contado de Cartucho de tinta')
@@ -154,7 +155,7 @@ describe('physical count', () => {
   })
 
   it('an invalid quantity prevents registering; clearing it removes it', async () => {
-    setup('/products/count')
+    setup('/products/count?q=papel')
     await screen.findByLabelText('Contado de Papel bond A4')
     await typeInto('Contado de Papel bond A4', 'x')
     expect(within(getReview()).getByText('Debe ser una cantidad válida, mayor o igual que 0')).toBeTruthy()
@@ -164,7 +165,7 @@ describe('physical count', () => {
   })
 
   it('marks the product that changed and requires counting it again', async () => {
-    const { sent } = setup('/products/count')
+    const { sent } = setup('/products/count?q=papel')
     await screen.findByLabelText('Contado de Papel bond A4')
     await typeInto('Contado de Papel bond A4', '115')
     await adjustElsewhere('120', '100')
@@ -181,7 +182,7 @@ describe('physical count', () => {
   })
 
   it('after a 504, repeating uses the same key', async () => {
-    const { sent } = setup('/products/count')
+    const { sent } = setup('/products/count?q=papel')
     await screen.findByLabelText('Contado de Papel bond A4')
     await typeInto('Contado de Papel bond A4', '115')
     let failed = false
@@ -200,7 +201,7 @@ describe('physical count', () => {
   })
 
   it('leaving with typed quantities asks for confirmation', async () => {
-    const { router } = setup('/products/count')
+    const { router } = setup('/products/count?q=papel')
     await screen.findByLabelText('Contado de Papel bond A4')
     await typeInto('Contado de Papel bond A4', '1')
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))

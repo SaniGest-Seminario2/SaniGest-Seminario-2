@@ -15,7 +15,7 @@ import { createSalesTaxReportHandlers } from '@/mocks/salesTaxReports'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import type { MyCompanyBody, Role } from '@/types/membership'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { PAGE_SIZE } from './ClientsPage'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 
 vi.mock('@/services/auth/keycloak', () => ({
   initAuth: vi.fn(async (store: { dispatch: (action: unknown) => unknown }) => {
@@ -139,14 +139,14 @@ describe('My clients', () => {
 
   it('requests only the clients of the page and searches by name', async () => {
     const asked = new Set<string>()
-    const { user } = setup(Array.from({ length: PAGE_SIZE + 2 }, (_, index) => createClient(index + 1)))
+    const { user } = setup(Array.from({ length: TABLE_PAGE_SIZE + 2 }, (_, index) => createClient(index + 1)))
     server.events.on('request:start', ({ request }) => {
       const id = /companies\/(\d+)\/tax-filings/.exec(request.url)?.[1]
       if (id) asked.add(id)
     })
     await screen.findByText('Cliente 1')
     expect(screen.queryByText('Cliente 12')).toBeNull()
-    await waitFor(() => expect(asked.size).toBe(PAGE_SIZE))
+    await waitFor(() => expect(asked.size).toBe(TABLE_PAGE_SIZE))
     await user.type(screen.getByLabelText('Buscar cliente'), 'cliente 12')
     expect(await screen.findByText('Cliente 12')).toBeTruthy()
     expect(screen.queryByText('Cliente 1')).toBeNull()

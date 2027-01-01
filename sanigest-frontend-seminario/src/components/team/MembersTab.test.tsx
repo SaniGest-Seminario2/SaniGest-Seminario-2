@@ -53,7 +53,7 @@ describe('MembersTab', () => {
     expect(await screen.findByText('Tú')).toBeTruthy()
     expect(screen.getByText('Miembro · 22222222').closest('[title]')?.getAttribute('title')).toContain(ANA)
     expect(urls[0].searchParams.get('page')).toBe('2')
-    expect(urls[0].searchParams.get('size')).toBe('20')
+    expect(urls[0].searchParams.get('size')).toBe('10')
 
     await userEvent.selectOptions(screen.getByLabelText('Estado'), 'SUSPENDED')
     await waitFor(() => expect(router.state.location.search).toBe('?status=SUSPENDED'))

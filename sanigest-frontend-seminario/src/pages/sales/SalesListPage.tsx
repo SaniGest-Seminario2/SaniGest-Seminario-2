@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useAppDispatch } from '@/hooks/common/useAppDispatch'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { usePermission } from '@/hooks/company/usePermission'
@@ -35,7 +36,6 @@ const common = translator('common')
 const doc = translator('documents')
 const CUSTOM_PERIOD = t('customPeriod')
 const NOT_AVAILABLE = t('unavailable')
-const PAGE_SIZE = 20
 
 type SaleFilters = { paymentCondition: PaymentCondition; paymentStatus: PaymentStatus }
 const FILTERS = { paymentCondition: PAYMENT_CONDITIONS, paymentStatus: PAYMENT_STATUSES } as const
@@ -72,7 +72,7 @@ function SalesListPage() {
     companyId, search: list.q || undefined, from, to, paymentCondition, paymentStatus, customerId,
   }
   const { data, error, isFetching, refetch } = useGetSalesQuery(
-    { ...params, page: list.page, size: PAGE_SIZE },
+    { ...params, page: list.page, size: TABLE_PAGE_SIZE },
     { skip: Boolean(rangeError) },
   )
   const shown = rangeError ? undefined : data

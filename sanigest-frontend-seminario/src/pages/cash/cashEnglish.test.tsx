@@ -36,7 +36,7 @@ it('opens the register in English, without Spanish register texts', async () => 
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
   store.dispatch(companySelected(1))
-  render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes[0].children ?? [], { initialEntries: ['/cash'] })} /></Provider>)
+  render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes[0].children ?? [], { initialEntries: ['/cash?page=1'] })} /></Provider>)
   const user = userEvent.setup()
 
   expect(await screen.findByRole('heading', { level: 1, name: 'Cash register' })).toBeTruthy()
