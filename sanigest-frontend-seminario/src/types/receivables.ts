@@ -55,6 +55,10 @@ export type ReceivableListParams = {
 /** Collection: `REC-000001`, the company's sequence. */
 export type Payment = LedgerPayment
 
+/** A collection with the invoice it lowered. */
+export type CustomerPayment = Schemas['CustomerPaymentBody']
+export type CustomerPaymentsPage = Schemas['PageBody.CustomerPaymentBody']
+
 export type ReceivableDetail = Schemas['ReceivableBody']
 
 /** Payment reminder sent: to which email, how many receivables it carries and how much they add up to. */

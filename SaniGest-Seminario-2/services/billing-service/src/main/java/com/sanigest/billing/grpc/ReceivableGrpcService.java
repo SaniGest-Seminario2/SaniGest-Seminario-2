@@ -13,6 +13,8 @@ import com.sanigest.contract.billing.v1.GetReceivableRequest;
 import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -51,6 +53,7 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     private static final String BY_CUSTOMER = "ListReceivablesByCustomer";
     private static final String GET = "GetReceivable";
     private static final String BALANCES = "GetCustomerBalances";
+    private static final String CUSTOMER_PAYMENTS = "ListCustomerPayments";
     private static final String REGISTER = "RegisterPayment";
     private static final String IMPORT_OPENING = "ImportOpeningReceivables";
     private static final String DELETE_OPENING = "DeleteOpeningReceivable";
@@ -112,6 +115,14 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
                 currentAuthorization());
             return mapper.toResponse(detail);
         }, metricsListener(GET));
+    }
+
+    @Override
+    public void listCustomerPayments(ListCustomerPaymentsRequest request,
+            StreamObserver<ListCustomerPaymentsResponse> observer) {
+        GrpcUnaryHandler.unary(log, CUSTOMER_PAYMENTS, observer,
+            () -> mapper.toResponse(receivables.listCustomerPayments(mapper.toQuery(request), currentAuthorization())),
+            metricsListener(CUSTOMER_PAYMENTS));
     }
 
     /** The response is emitted after the commit (or it is the collection already recorded with the same key). */

@@ -6,9 +6,11 @@ import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.page.CustomerAgingPage;
 import com.sanigest.billing.dtos.page.ReceivablePage;
+import com.sanigest.billing.dtos.query.CustomerPaymentsQuery;
 import com.sanigest.billing.dtos.query.ReceivableQuery;
 import com.sanigest.billing.dtos.result.PaymentResult;
 import com.sanigest.billing.dtos.summary.CustomerBalance;
+import com.sanigest.billing.dtos.view.CustomerPayment;
 import com.sanigest.billing.dtos.view.ReceivableDetail;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.permission.BillingPermission;
@@ -18,6 +20,7 @@ import com.sanigest.billing.service.ReceivableService;
 import com.sanigest.billing.utils.time.BusinessCalendar;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.List;
 import java.util.Set;
@@ -31,7 +34,8 @@ import org.springframework.stereotype.Component;
  * the transaction; then it delegates to {@link ReceivableService}.
  * <p>
  * <b>Permissions</b>: list and record {@code RECEIVABLES_READ}; the record's collection history, also
- * {@code PAYMENTS_READ} (without it the record comes without collections, it is not rejected); recording a collection
+ * {@code PAYMENTS_READ} (without it the record comes without collections, it is not rejected); a customer's collections,
+ * both; recording a collection
  * {@code PAYMENTS_CREATE} (OWNER, ADMIN and CASHIER). The remote authorization is not atomic with the write (same as
  * in invoices).
  */
@@ -72,6 +76,14 @@ public class ReceivableFacade {
     public List<CustomerBalance> listCustomerBalances(long companyId, List<UUID> customerIds, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
         return service.listCustomerBalances(companyId, customerIds);
+    }
+
+    /** A customer's collections: it is only the history, so without {@code PAYMENTS_READ} it is rejected. */
+    public PageResult<CustomerPayment> listCustomerPayments(CustomerPaymentsQuery query, String authorization) {
+        var granted = permissions.grantedPermissions(query.companyId(), Set.of(READ, PAYMENTS_READ), authorization);
+        CompanyPermissionClient.require(granted, READ);
+        CompanyPermissionClient.require(granted, PAYMENTS_READ);
+        return service.listCustomerPayments(query);
     }
 
     /** A single call to Company Service decides the record and the history. */

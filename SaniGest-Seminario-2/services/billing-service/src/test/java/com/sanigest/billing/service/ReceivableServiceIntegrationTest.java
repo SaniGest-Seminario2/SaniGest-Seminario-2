@@ -7,6 +7,7 @@ import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.command.InvoiceCommand;
 import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.query.CustomerPaymentsQuery;
 import com.sanigest.billing.dtos.query.ReceivableQuery;
 import com.sanigest.billing.dtos.summary.CustomerBalance;
 import com.sanigest.billing.entity.Invoice;
@@ -161,6 +162,40 @@ class ReceivableServiceIntegrationTest {
                 new CustomerBalance(debtor, new BigDecimal("1624.00"))),
             service.listCustomerBalances(10, java.util.List.of(other, debtor, debtor)));
         assertEquals(0, service.listCustomerBalances(11, java.util.List.of(debtor)).getFirst().outstanding().signum());
+    }
+
+    /** From every invoice of the customer, most recent first; nobody else's, neither of the company nor of another one. */
+    @Test
+    void listsTheCollectionsOfOneCustomerOnly() {
+        var older = credit(10);
+        var newer = credit(10);
+        UUID customer = older.getCustomerId();
+        register(older, "100.00", "2027-01-10");
+        register(newer, "200.00", "2027-01-12");
+        register(older, "300.00", "2027-01-12");
+        create(cash(10, InvoiceStatus.ISSUED));
+        var someoneElse = credit(10);
+        register(someoneElse, "400.00", "2027-01-15");
+        jdbc.update("UPDATE invoices SET customer_id = ? WHERE id = ?", UUID.randomUUID(), someoneElse.getId());
+        register(credit(11), "500.00", "2027-01-15");
+
+        var all = service.listCustomerPayments(new CustomerPaymentsQuery(10, customer, 0, 20));
+        assertEquals(List.of("300.00 " + older.getNumber(), "200.00 " + newer.getNumber(), "100.00 " + older.getNumber()),
+            all.items().stream().map(item -> item.payment().getAmount() + " " + item.invoiceNumber()).toList());
+
+        var second = service.listCustomerPayments(new CustomerPaymentsQuery(10, customer, 1, 2));
+        assertEquals(List.of(older.getId()), second.items().stream().map(item -> item.payment().getInvoiceId()).toList());
+        assertEquals(3, second.totalElements());
+        assertEquals(2, second.totalPages());
+        assertEquals(1, service.listCustomerPayments(new CustomerPaymentsQuery(11, customer, 0, 20)).totalElements());
+        assertEquals(0, service.listCustomerPayments(new CustomerPaymentsQuery(12, customer, 0, 20)).totalElements());
+    }
+
+    private void register(Invoice invoice, String amount, String date) {
+        long version = service.get(invoice.getCompanyId(), invoice.getId(), false, TODAY).invoice().getVersion();
+        service.register(new RegisterPaymentCommand(invoice.getCompanyId(), invoice.getId(), new BigDecimal(amount),
+            LocalDate.parse(date), PaymentMethod.TRANSFER, Invoices.account(invoice.getCompanyId()), "TRX-1", null, version,
+            UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
     }
 
     @Test

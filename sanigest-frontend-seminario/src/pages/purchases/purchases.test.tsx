@@ -683,6 +683,24 @@ describe('detail page', () => {
     expect(await screen.findByText(DRAFT_PAYMENTS)).toBeTruthy()
   })
 
+  it('Pagos of a cash purchase: the money that went out, without what was withheld', async () => {
+    const stored = await callApiWithHandlers(FIRST)
+    const serve = (changes: Record<string, unknown>) => {
+      setup(`${FIRST}?tab=payments`)
+      server.use(http.get(apiUrl(`/companies/1${FIRST}`), () => ok({ ...stored, documentDate: '2026-12-20', ...changes })))
+    }
+    const shown = async (label: string) => (await within(await screen.findByRole('tabpanel')).findByText(label, { selector: 'dt' })).nextElementSibling?.textContent
+    serve({ paymentMethod: 'TRANSFER', paymentReference: 'TR-77', isrWithheld: '100.00', itbisWithheld: '50.00' })
+    expect(await shown('Monto')).toBe('RD$ 2,800.00')
+    expect(await shown('Fecha')).toBe('20/12/2026')
+    expect(await shown('Medio de pago')).toBe('Transferencia')
+    expect(await shown('Referencia del pago')).toBe('TR-77')
+    cleanup()
+    // From before the method was asked for.
+    serve({ paymentMethod: null, paymentAccount: null, paymentReference: null })
+    expect(await shown('Medio de pago')).toBe('No especificado')
+  })
+
   it('Pagos of a credit purchase: those from payables, only with PAYABLES_READ', async () => {
     vi.stubEnv('VITE_FEATURE_PAYABLES', 'true')
     const stored = await callApiWithHandlers(FIRST)

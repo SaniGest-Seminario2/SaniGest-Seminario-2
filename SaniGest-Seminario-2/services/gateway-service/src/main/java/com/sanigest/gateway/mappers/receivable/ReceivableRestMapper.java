@@ -4,6 +4,7 @@ import com.google.protobuf.Timestamp;
 import com.sanigest.contract.billing.v1.CustomerAgingRow;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.Payment;
@@ -18,8 +19,10 @@ import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
 import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.gateway.dtos.common.AgingPageBody;
 import com.sanigest.gateway.dtos.common.AgingTotalsBody;
+import com.sanigest.gateway.dtos.common.PageBody;
 import com.sanigest.gateway.dtos.receivable.CustomerAgingBody;
 import com.sanigest.gateway.dtos.receivable.CustomerBalanceBody;
+import com.sanigest.gateway.dtos.receivable.CustomerPaymentBody;
 import com.sanigest.gateway.dtos.receivable.PaymentBody;
 import com.sanigest.gateway.dtos.receivable.ReceivableBody;
 import com.sanigest.gateway.dtos.receivable.ReceivableListItemBody;
@@ -118,6 +121,13 @@ public final class ReceivableRestMapper {
         return new CustomerAgingBody(row.getCustomerId(), row.getCustomerName(), agingAmounts.getOutstanding(),
             agingAmounts.getOverdue(), agingAmounts.getCurrent(),
             agingAmounts.getD130(), agingAmounts.getD3160(), agingAmounts.getD6190(), agingAmounts.getD90Plus());
+    }
+
+    public static PageBody<CustomerPaymentBody> toCustomerPayments(ListCustomerPaymentsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getPaymentsList().stream().map(item -> new CustomerPaymentBody(item.getInvoiceId(),
+            item.getInvoiceNumber(), toPayment(item.getPayment()))).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
     public static ReceivableBody toDetail(ReceivableResponse response) {

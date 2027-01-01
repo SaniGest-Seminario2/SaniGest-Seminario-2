@@ -8,6 +8,8 @@ import com.sanigest.contract.billing.v1.GetReceivableRequest;
 import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -77,6 +79,12 @@ public class ReceivableServiceClient {
     public void getCustomerBalances(GetCustomerBalancesRequest request, String authorization,
             StreamObserver<CustomerBalancesResponse> observer) {
         authenticatedStub(authorization).getCustomerBalances(request, observer);
+    }
+
+    /** Reads a customer's collections. */
+    public void listCustomerPayments(ListCustomerPaymentsRequest request, String authorization,
+            StreamObserver<ListCustomerPaymentsResponse> observer) {
+        authenticatedStub(authorization).listCustomerPayments(request, observer);
     }
 
     /** Write idempotent by key: it is never retried automatically. */

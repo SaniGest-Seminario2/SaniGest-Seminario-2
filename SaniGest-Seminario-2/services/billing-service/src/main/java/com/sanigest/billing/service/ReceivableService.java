@@ -3,9 +3,11 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.page.CustomerAgingPage;
 import com.sanigest.billing.dtos.page.ReceivablePage;
+import com.sanigest.billing.dtos.query.CustomerPaymentsQuery;
 import com.sanigest.billing.dtos.query.ReceivableQuery;
 import com.sanigest.billing.dtos.result.PaymentResult;
 import com.sanigest.billing.dtos.summary.CustomerBalance;
+import com.sanigest.billing.dtos.view.CustomerPayment;
 import com.sanigest.billing.dtos.view.ReceivableDetail;
 import com.sanigest.billing.dtos.view.Withholdable;
 import com.sanigest.billing.entity.CreditNote;
@@ -108,6 +110,13 @@ public class ReceivableService {
         return customerIds.stream().distinct()
             .map(id -> new CustomerBalance(id, InvoiceCalculator.roundToCents(owed.getOrDefault(id, BigDecimal.ZERO))))
             .toList();
+    }
+
+    /** A customer's collections, from most recent to oldest. */
+    @Transactional(readOnly = true)
+    public PageResult<CustomerPayment> listCustomerPayments(CustomerPaymentsQuery query) {
+        return PageResult.of(payments.findByCustomer(query.companyId(), query.customerId(),
+            PageRequest.of(query.page(), query.size())), Function.identity());
     }
 
     @Transactional(readOnly = true)

@@ -9,6 +9,7 @@ import com.sanigest.contract.billing.v1.GetReceivableRequest;
 import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.OpeningReceivable;
@@ -22,8 +23,10 @@ import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.gateway.dtos.common.AgingPageBody;
 import com.sanigest.gateway.dtos.common.ImportResultBody;
+import com.sanigest.gateway.dtos.common.PageBody;
 import com.sanigest.gateway.dtos.receivable.CustomerAgingBody;
 import com.sanigest.gateway.dtos.receivable.CustomerBalanceBody;
+import com.sanigest.gateway.dtos.receivable.CustomerPaymentBody;
 import com.sanigest.gateway.dtos.receivable.ReceivableBody;
 import com.sanigest.gateway.dtos.receivable.ReceivablePageBody;
 import com.sanigest.gateway.dtos.receivable.RegisteredPaymentBody;
@@ -76,6 +79,7 @@ public class ReceivableGatewayController {
     static final String AGING_MESSAGE = "Aging retrieved";
     static final String READ_MESSAGE = "Receivable retrieved";
     static final String BALANCES_MESSAGE = "Balances retrieved";
+    static final String PAYMENTS_MESSAGE = "Collections retrieved";
     static final String REGISTERED_MESSAGE = "Collection recorded";
     static final String CHECKED_MESSAGE = "File checked";
     static final String IMPORTED_MESSAGE = "Import completed";
@@ -203,6 +207,34 @@ public class ReceivableGatewayController {
         return unary("GetCustomerBalances",
             observer -> client.getCustomerBalances(request.build(), authorization, observer),
             HttpStatus.OK, BALANCES_MESSAGE, ReceivableRestMapper::toBalances);
+    }
+
+    /**
+     * Collections of {@code customerId} (required), from most recent to oldest, whatever the invoice; it requires
+     * {@code RECEIVABLES_READ} and {@code PAYMENTS_READ}. Cash sales have no collection. Safe to retry.
+     */
+    @GetMapping("/receivables/payments")
+    @ResponseBodyType(value = CustomerPaymentBody.class, in = PageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> customerPayments(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestParam(value = "customerId", required = false) String customerId,
+            @RequestParam(value = "page", required = false) String page,
+            @RequestParam(value = "size", required = false) String size) {
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        }
+        var validator = new RequestValidator();
+        var request = ListCustomerPaymentsRequest.newBuilder()
+            .setCompanyId(validator.companyId(companyId))
+            .setCustomerId(validator.requireUuid("customerId", customerId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
+            .build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
+        }
+        return unary("ListCustomerPayments", observer -> client.listCustomerPayments(request, authorization, observer),
+            HttpStatus.OK, PAYMENTS_MESSAGE, ReceivableRestMapper::toCustomerPayments);
     }
 
     /**

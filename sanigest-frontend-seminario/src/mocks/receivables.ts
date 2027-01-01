@@ -321,6 +321,25 @@ export function createReceivablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = (
         page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: toAmounts(open), asOf: todayDate,
       })
     }),
+    // Before `/:invoiceId`: "payments" is not an id.
+    http.get(`${base}/receivables/payments`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const url = new URL(request.url)
+      const errors: string[] = []
+      const customerId = url.searchParams.get('customerId') ?? ''
+      if (!UUID.test(customerId)) errors.push('customerId: Debe ser un UUID')
+      const page = queryInt(url, 'page', 0, 10_000, 0, errors)
+      const size = queryInt(url, 'size', 1, 100, 20, errors)
+      if (errors.length > 0) return invalidResponse(errors)
+      const all = rowsOf(companyId).filter((stored) => stored.customerId === customerId)
+        .flatMap(({ invoiceId, invoiceNumber, payments }) => payments.map((payment) => ({ invoiceId, invoiceNumber, payment })))
+        .sort((left, right) => right.payment.paymentDate.localeCompare(left.payment.paymentDate) || right.payment.createdAt.localeCompare(left.payment.createdAt))
+      return respondWith(200, true, 'Cobros obtenidos', {
+        items: all.slice(page * size, (page + 1) * size), page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size),
+      })
+    }),
     // Before `/:invoiceId`: "reminder-schedule" is not an id.
     http.get(`${base}/receivables/reminder-schedule`, async ({ params, request }) => {
       await delay(latencyMs)

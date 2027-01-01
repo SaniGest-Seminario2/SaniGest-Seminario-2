@@ -41,7 +41,7 @@ function openScreen(path: string) {
     permissionsHandler({ 1: [
       'CUSTOMERS_READ', 'CUSTOMERS_CREATE', 'CUSTOMERS_UPDATE', 'SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'SUPPLIERS_UPDATE',
       'PRODUCTS_READ', 'PRODUCTS_CREATE', 'PRODUCTS_UPDATE', 'PRODUCTS_COST_READ', 'INVENTORY_READ', 'INVENTORY_MANAGE',
-      'SALES_READ', 'RECEIVABLES_READ', 'COMPANY_READ',
+      'SALES_READ', 'RECEIVABLES_READ', 'PAYMENTS_READ', 'COMPANY_READ',
     ] }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([])),
@@ -68,7 +68,7 @@ it.each([
   ['/customers/new', 'Customers', 'Billing address'],
   [customer, 'Customers', 'Usual tax receipt'],
   [`${customer}?tab=invoices`, 'Customers', 'Terms'],
-  [`${customer}?tab=payments`, 'Customers', /^Payments are recorded/],
+  [`${customer}?tab=payments`, 'Customers', /^Payments for their credit invoices/],
   [`${customer}?tab=statement`, 'Customers', 'Collected'],
   [`${customer}/edit`, 'Customers', 'Edit customer'],
   ['/customers/import', 'Import customers', 'Prepare your file'],

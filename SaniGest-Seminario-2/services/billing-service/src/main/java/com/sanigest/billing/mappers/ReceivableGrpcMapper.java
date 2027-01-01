@@ -16,12 +16,14 @@ import com.sanigest.billing.dtos.command.OpeningReceivable;
 import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
 import com.sanigest.billing.dtos.page.CustomerAgingPage;
 import com.sanigest.billing.dtos.page.ReceivablePage;
+import com.sanigest.billing.dtos.query.CustomerPaymentsQuery;
 import com.sanigest.billing.dtos.query.ReceivableQuery;
 import com.sanigest.billing.dtos.result.ImportResult;
 import com.sanigest.billing.dtos.result.PaymentResult;
 import com.sanigest.billing.dtos.summary.AgingBalances;
 import com.sanigest.billing.dtos.summary.CustomerBalance;
 import com.sanigest.billing.dtos.summary.ReceivableTotals;
+import com.sanigest.billing.dtos.view.CustomerPayment;
 import com.sanigest.billing.dtos.view.ReceivableDetail;
 import com.sanigest.billing.dtos.view.ReminderSchedule;
 import com.sanigest.billing.dtos.view.SentReminder;
@@ -41,6 +43,8 @@ import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -55,6 +59,7 @@ import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.errors.utils.ImportRows;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
@@ -87,11 +92,7 @@ public class ReceivableGrpcMapper {
     public ReceivableQuery toQuery(ListReceivablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        if (request.getPage() < 0 || request.getPage() > MAX_PAGE) {
-            errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
-        }
-        int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
+        int size = validatePage(request.getPage(), request.getSize(), errors);
         String text = request.getQuery().strip();
         if (text.length() > MAX_TEXT) errors.reject("query", "maxCharacters(max=" + MAX_TEXT + ")");
         LocalDate from = parseDate(request.getFrom(), "from", errors);
@@ -106,6 +107,24 @@ public class ReceivableGrpcMapper {
             calendar.today());
         throwIfInvalid(errors);
         return query;
+    }
+
+    public CustomerPaymentsQuery toQuery(ListCustomerPaymentsRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        int size = validatePage(request.getPage(), request.getSize(), errors);
+        UUID customerId = parseUuid(request.getCustomerId(), "customerId", errors);
+        if (request.getCustomerId().isBlank()) errors.reject("customerId", "required");
+        throwIfInvalid(errors);
+        return new CustomerPaymentsQuery(request.getCompanyId(), customerId, request.getPage(), size);
+    }
+
+    /** @return the size of the page, the default one if it did not come */
+    private static int validatePage(int page, int requestedSize, ValidationErrors errors) {
+        if (page < 0 || page > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
+        int size = requestedSize == 0 ? DEFAULT_SIZE : requestedSize;
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
+        return size;
     }
 
     /** Between 1 and {@code MAX_SIZE} customers: those of one page of the list. */
@@ -251,6 +270,16 @@ public class ReceivableGrpcMapper {
                 .setD90Plus(formatMoney(receivableTotals.d90Plus()))
                 .setCollectedInRange(formatMoney(receivableTotals.collectedInRange())))
             .build();
+    }
+
+    public ListCustomerPaymentsResponse toResponse(PageResult<CustomerPayment> result) {
+        var response = ListCustomerPaymentsResponse.newBuilder()
+            .setPage(InvoicePageInfo.newBuilder().setPage(result.page()).setSize(result.size())
+                .setTotalElements(result.totalElements()).setTotalPages(result.totalPages()));
+        result.items().forEach(item -> response.addPayments(com.sanigest.contract.billing.v1.CustomerPayment.newBuilder()
+            .setPayment(toPayment(item.payment())).setInvoiceId(item.payment().getInvoiceId().toString())
+            .setInvoiceNumber(item.invoiceNumber())));
+        return response.build();
     }
 
     public ReceivableResponse toResponse(ReceivableDetail detail) {
