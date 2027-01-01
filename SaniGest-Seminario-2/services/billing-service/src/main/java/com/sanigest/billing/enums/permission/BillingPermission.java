@@ -27,11 +27,13 @@ package com.sanigest.billing.enums.permission;
  * <p>
  * Receipt ranges: {@code COMPANY_SETTINGS_READ} and {@code COMPANY_SETTINGS_UPDATE}, like the rest of the fiscal settings.
  * <p>
+ * {@code PRODUCTS_UPDATE} belongs to Catalog Service: here it only allows asking whether a document mentions an item.
+ * <p>
  * {@code DGII_MODULES}: besides the others, in the formats, the IT-1 and the receipt ranges. Only Dominican companies have it.
  */
 public enum BillingPermission {
     INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND, SALES_READ, RECEIVABLES_READ, RECEIVABLES_MANAGE, PAYMENTS_READ, PAYMENTS_CREATE,
     CASH_SESSIONS_READ,
     FINANCE_READ, FINANCE_MANAGE, PURCHASES_CREATE, EXPENSES_CREATE, PAYABLES_MANAGE, REPORTS_READ, REPORTS_EXPORT, COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE,
-    DGII_MODULES
+    DGII_MODULES, PRODUCTS_UPDATE
 }

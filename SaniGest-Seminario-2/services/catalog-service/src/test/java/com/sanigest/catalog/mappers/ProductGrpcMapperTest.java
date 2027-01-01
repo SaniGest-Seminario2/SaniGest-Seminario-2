@@ -4,9 +4,13 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.dtos.view.ProductDetail;
+import com.sanigest.catalog.dtos.view.ProductListRow;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.CreateProductVariantsRequest;
+import com.sanigest.contract.catalog.v1.NewProductVariant;
+import com.sanigest.contract.catalog.v1.ProductAttribute;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
@@ -19,6 +23,7 @@ import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.validation.Validation;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -89,6 +94,25 @@ class ProductGrpcMapperTest {
     }
 
     @Test
+    void variantsReportEveryProblemWithItsPosition() {
+        var request = CreateProductVariantsRequest.newBuilder().setCompanyId(10).setProductId(SUPPLIER.toString()).setVersion(3)
+            .setTrackInventory(true).setMinStock("2")
+            .addAttributes(ProductAttribute.newBuilder().setName(" Talla ").addValues(" M "))
+            .addVariants(NewProductVariant.newBuilder().addValues("M ").setPrice("1500")).build();
+        var command = mapper.toCommand(request);
+        assertEquals(3, command.expectedVersion());
+        assertEquals(List.of(new com.sanigest.catalog.dtos.view.ProductAttribute("Talla", List.of("M"))), command.attributes());
+        var variant = command.variants().getFirst();
+        assertEquals(List.of("M"), variant.values());
+        assertEquals(dec("1500.00"), variant.price());
+        assertNull(variant.cost());
+        assertNull(variant.sku());
+        assertInvalid("variants[1].cost: invalidMoney; variants[1].initialStock: invalidQuantity; variants[1].sku: maxCharacters(max=50)",
+            () -> mapper.toCommand(request.toBuilder().addVariants(NewProductVariant.newBuilder().setCost("-1").setInitialStock("-1")
+                .setSku("a".repeat(51))).build()));
+    }
+
+    @Test
     void responseCarriesCalculatedValuesWithoutTrailingZeros() {
         var product = Product.create(withSupplier(tracked(10, "Tinta", "PRO-005", "3.0000", "5.5000"), SUPPLIER),
             "PRO-005", ACTOR);
@@ -104,8 +128,8 @@ class ProductGrpcMapperTest {
         assertEquals(SystemCategory.TECHNOLOGY.idFor(10).toString(), response.getCategoryId());
         assertEquals("", response.getBrandId());
         assertEquals("Sol", response.getMainSupplierName());
-        assertEquals("5.5", mapper.toListItem(product, true).getMinStock());
-        assertEquals("850.00", mapper.toListItem(product, true).getCost());
+        assertEquals("5.5", mapper.toListItem(new ProductListRow(product, 0, true)).getMinStock());
+        assertEquals("850.00", mapper.toListItem(new ProductListRow(product, 0, true)).getCost());
     }
 
     @Test
@@ -116,7 +140,7 @@ class ProductGrpcMapperTest {
         assertEquals("", response.getGrossProfit());
         assertEquals("", response.getGrossMargin());
         assertEquals("", response.getStockValue());
-        assertEquals("", mapper.toListItem(product, false).getCost());
+        assertEquals("", mapper.toListItem(new ProductListRow(product, 0, false)).getCost());
         // What it needs to sell still arrives.
         assertEquals("1250.00", response.getPrice());
         assertEquals("1475.00", response.getFinalPrice());

@@ -32,8 +32,8 @@ const SCREENS: Readonly<Record<string, string>> = {
 const SEGMENTS: Readonly<Record<string, string>> = { edit: t('edit'), import: t('import') }
 /** Their screens are tabs in view: repeating them in the path adds nothing. */
 const WITH_TABS: ReadonlySet<string> = new Set(['/team', '/reports'])
-/** Segments without a screen of their own. */
-const NOT_A_SCREEN: ReadonlySet<string> = new Set(['credit-notes'])
+/** Segments without a screen of their own, with the name of the one below them. */
+const SCREENS_BELOW: Readonly<Record<string, string>> = { 'credit-notes': t('creditNote'), variants: t('newVariants') }
 
 /** Path from the module to the current screen: `/customers/7/edit` → Detalle › Editar. */
 export function breadcrumbsOf(pathname: string, modulePath: string): Breadcrumb[] {
@@ -43,8 +43,8 @@ export function breadcrumbsOf(pathname: string, modulePath: string): Breadcrumb[
   let to = modulePath
   segments.forEach((segment, index) => {
     to += `/${segment}`
-    if (NOT_A_SCREEN.has(segment)) return
-    const label = SCREENS[to] ?? SEGMENTS[segment] ?? (segments[index - 1] === 'credit-notes' ? t('creditNote') : t('detail'))
+    if (Object.hasOwn(SCREENS_BELOW, segment)) return
+    const label = SCREENS[to] ?? SEGMENTS[segment] ?? SCREENS_BELOW[segments[index - 1]] ?? t('detail')
     crumbs.push(index === segments.length - 1 ? { label } : { label, to })
   })
   return crumbs

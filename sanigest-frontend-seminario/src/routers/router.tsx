@@ -115,6 +115,7 @@ export const routes: RouteObject[] = [
                 { path: 'products/import', lazy: lazyPage(() => import('@/pages/products/ImportProductsPage'), 'ImportProductsRoute') },
                 { path: 'products/categories', lazy: lazyPage(() => import('@/pages/products/CategoriesPage'), 'CategoriesRoute') },
                 { path: 'products/:productId', lazy: lazyPage(() => import('@/pages/products/ProductDetailPage'), 'ProductDetailRoute') },
+                { path: 'products/:productId/variants/new', lazy: lazyPage(() => import('@/pages/products/NewVariantsPage'), 'NewVariantsRoute') },
                 { path: 'products/:productId/edit', lazy: lazyPage(() => import('@/pages/products/EditProductPage'), 'EditProductRoute') },
                 // Behind VITE_FEATURE_PURCHASES: with the flag off it answers "Página no encontrada".
                 { path: 'purchases', lazy: lazyPage(() => import('@/pages/purchases/PurchasesListPage'), 'PurchasesListRoute') },

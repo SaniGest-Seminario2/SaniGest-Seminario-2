@@ -146,6 +146,11 @@ class PurchaseFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());
         exception = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
         assertEquals("lines[0].productId: productNotFound", exception.getMessage());
+
+        when(products.find(10, PRODUCT, TOKEN))
+            .thenReturn(Optional.of(new CatalogProduct("Camiseta", true, true, false, false, null, true)));
+        exception = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals("lines[0].productId: productHasVariants", exception.getMessage());
         verify(service, never()).create(any(), any(), any());
     }
 

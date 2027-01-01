@@ -8,6 +8,7 @@ public final class SaleReferenceErrors {
     public static final String PRODUCT_NOT_FOUND = "productNotFound";
     public static final String PRODUCT_TYPE = "productOrService";
     public static final String PRODUCT_INACTIVE = "productInactive";
+    public static final String PRODUCT_HAS_VARIANTS = "productHasVariants";
 
     private SaleReferenceErrors() {}
 }

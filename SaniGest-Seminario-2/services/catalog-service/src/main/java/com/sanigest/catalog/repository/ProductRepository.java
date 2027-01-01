@@ -1,6 +1,7 @@
 package com.sanigest.catalog.repository;
 
 import com.sanigest.catalog.dtos.summary.ProductSummary;
+import com.sanigest.catalog.dtos.summary.VariantCount;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.utils.specification.ProductSpecifications;
 
@@ -52,6 +53,15 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Query("SELECT p FROM Product p WHERE p.companyId = :companyId AND p.id = :id")
     Optional<Product> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
+    /** In the order in which they were created. */
+    @Query("SELECT p FROM Product p WHERE p.companyId = :companyId AND p.parentId = :parentId ORDER BY p.createdAt, p.sku")
+    List<Product> findVariants(@Param("companyId") long companyId, @Param("parentId") UUID parentId);
+
+    /** How many variants each parent has; one without any does not come. */
+    @Query("SELECT new com.sanigest.catalog.dtos.summary.VariantCount(p.parentId, COUNT(p)) FROM Product p "
+        + "WHERE p.companyId = :companyId AND p.parentId IN :parentIds GROUP BY p.parentId")
+    List<VariantCount> countVariants(@Param("companyId") long companyId, @Param("parentIds") Collection<UUID> parentIds);
+
     /** Products of any company without a cost event in the outbox. Only for the initial load. */
     @Query(nativeQuery = true, value = """
         SELECT p.* FROM products p
@@ -62,14 +72,17 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
         LIMIT :limit""")
     List<Product> findWithoutCostEvent(@Param("aggregateType") String aggregateType, @Param("limit") int limit);
 
-    /** Indicators in a single query. Without a minimum it compares with 0; what does not track stock does not count. */
+    /**
+     * Indicators in a single query. Without a minimum it compares with 0; what does not track stock does not count, nor does a parent,
+     * which stands for its variants.
+     */
     @Query("""
         SELECT new com.sanigest.catalog.dtos.summary.ProductSummary(
             COUNT(p),
             COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.type.ProductType.PRODUCT THEN 1 END),
             COUNT(CASE WHEN p.type = com.sanigest.catalog.enums.type.ProductType.SERVICE THEN 1 END),
             COUNT(CASE WHEN p.currentStock <= COALESCE(p.minStock, 0) THEN 1 END))
-        FROM Product p WHERE p.companyId = :companyId
+        FROM Product p WHERE p.companyId = :companyId AND (p.parentId IS NOT NULL OR p.attributes IS NULL)
         """)
     ProductSummary summarize(@Param("companyId") long companyId);
 }

@@ -42,6 +42,49 @@ service ProductService {
   rpc ListProductBrands(ListProductBrandsRequest) returns (ListProductBrandsResponse);
   rpc CreateProductBrand(CreateProductBrandRequest) returns (ProductBrandResponse);
   rpc UpdateProductBrand(UpdateProductBrandRequest) returns (ProductBrandResponse);
+  // Creates variants of an item, which becomes their parent: it keeps no stock and can no longer be sold or bought. Requires
+  // PRODUCTS_CREATE and PRODUCTS_UPDATE. All or nothing. The first time, the item must have neither stock nor documents.
+  // Returns the parent. ALREADY_EXISTS if `version` is not the current one. Never retried automatically.
+  rpc CreateProductVariants(CreateProductVariantsRequest) returns (ProductResponse);
+}
+
+// A property that tells the variants of an item apart (size, color). On the parent, with every value it can take; on a variant,
+// with its own one.
+message ProductAttribute {
+  string name = 1;                            // Maximum 50
+  repeated string values = 2;                 // Maximum 50 characters each
+}
+
+message CreateProductVariantsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID of the parent
+  int64 version = 3;                          // The one read in ProductResponse.version
+  // Between 1 and 3. Once there are variants, the names stay and values can only be added.
+  repeated ProductAttribute attributes = 4;
+  repeated NewProductVariant variants = 5;    // The chosen combinations. Maximum 100 per parent
+  bool track_inventory = 6;                   // track_inventory, tracking and min_stock: the same ones for all
+  ProductTracking tracking = 7;
+  string min_stock = 8;
+}
+
+// What it does not say is inherited from the parent when it is created.
+message NewProductVariant {
+  repeated string values = 1;                 // One per attribute, in the same order
+  string sku = 2;                             // Empty: the parent's with a number (CAM-01)
+  string barcode = 3;
+  string cost = 4;                            // Empty: the parent's, like the price
+  string price = 5;
+  string initial_stock = 6;                   // In the default warehouse
+}
+
+// Which items a list returns when there are variants.
+enum ProductVariantFilter {
+  PRODUCT_VARIANT_FILTER_UNSPECIFIED = 0;     // All of them
+  // Without the parents: what can be sold, bought or stocked.
+  PRODUCT_VARIANT_FILTER_SELLABLE = 1;
+  // Without the variants, which are represented by their parent. They do come when the search matches them and not their parent
+  // (an SKU, a color), and with a filter of stock, which the parent does not have.
+  PRODUCT_VARIANT_FILTER_GROUPED = 2;
 }
 
 // What a category classifies. A subcategory fits in its parent's: any of them in BOTH, only the same one in the others.
@@ -285,6 +328,9 @@ message ProductResponse {
   optional int32 warranty_months = 35;        // Absent: none
   string category_id = 36;                    // Empty if it has none, like brand_id
   string brand_id = 37;
+  string parent_id = 38;                      // Of a variant; empty in the rest
+  repeated ProductAttribute attributes = 39;  // Of a parent or a variant; empty in the rest
+  bool has_variants = 40;                     // It is a parent: it cannot be sold, bought or stocked
 }
 
 message ListProductsRequest {
@@ -301,6 +347,8 @@ message ListProductsRequest {
   string code = 9;
   // Only what has stock worth nothing: it needs a cost before the accounting starts. Also requires PRODUCTS_COST_READ.
   bool without_cost = 10;
+  string parent_id = 11;                      // Only the variants of this item
+  ProductVariantFilter variants = 12;
 }
 
 message ProductListItem {
@@ -317,6 +365,9 @@ message ProductListItem {
   ProductStatus status = 11;
   string category_id = 12;                    // Empty if it has none, like brand_id
   string brand_id = 13;
+  string parent_id = 14;                      // Of a variant; empty in the rest
+  int32 variant_count = 15;                   // Of a parent; 0 in the rest
+  repeated ProductAttribute attributes = 16;
 }
 
 message PageInfo {

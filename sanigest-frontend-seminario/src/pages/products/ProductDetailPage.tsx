@@ -29,6 +29,7 @@ import {
   type ProductDetail,
 } from '@/types/products'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
+import { ProductVariants } from '@/components/products/ProductVariants'
 import { StockHistory } from '@/components/inventory/StockHistory'
 import { StockKardex } from '@/components/inventory/StockKardex'
 
@@ -41,6 +42,7 @@ const audit = translator('audit')
 /** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
   { id: 'info', label: t('info') },
+  { id: 'variants', label: t('variants') },
   { id: 'suppliers', label: t('suppliers') },
   { id: 'inventory', label: t('inventory') },
   { id: 'history', label: t('stockMovements') },
@@ -74,12 +76,14 @@ function ProductDetailPage({ id }: { id: string }) {
 }
 
 function ProductCard({ product, listPath }: { product: ProductDetail; listPath: string }) {
-  const { canUpdate, canSeeCosts, canSeeHistory } = useProductsAccess()
+  const { canCreate, canUpdate, canSeeCosts, canSeeHistory } = useProductsAccess()
   const { canRead: canReadSuppliers } = useSuppliersAccess()
   const canReadAudit = usePermission('AUDIT_READ')
   const isService = product.type === 'SERVICE'
+  // A parent has no stock of its own: its variants do.
+  const isStocked = !isService && !product.hasVariants
   const visible: Readonly<Record<TabId, boolean>> = {
-    info: true, suppliers: canReadSuppliers, inventory: !isService, history: !isService && canSeeHistory, kardex: !isService && canSeeHistory,
+    info: true, variants: product.hasVariants, suppliers: canReadSuppliers, inventory: isStocked, history: isStocked && canSeeHistory, kardex: isStocked && canSeeHistory,
     audit: canReadAudit,
   }
   const tabs = TABS.filter(({ id }) => visible[id])
@@ -98,11 +102,14 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
           </div>
         </div>
         <div className={record.actions}>
+          {canCreate && canUpdate && isStocked && product.parentId === null && (
+            <LinkButton to={`/products/${product.id}/variants/new`} state={from}>{t('createVariantsAction')}</LinkButton>
+          )}
           {canUpdate && <LinkButton variant="primary" to={`/products/${product.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
       <RecordTabs<TabId> label={t('itemRecord')} tabs={tabs}>
-        {(tab) => <TabContent tab={tab} product={product} canSeeCosts={canSeeCosts} />}
+        {(tab) => <TabContent tab={tab} product={product} canSeeCosts={canSeeCosts} from={from} />}
       </RecordTabs>
     </Panel>
   )
@@ -115,8 +122,10 @@ function ProductDataField({ label, value }: { label: string; value: string | nul
   return <RecordField label={label} value={value} empty="—" />
 }
 
-function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: ProductDetail; canSeeCosts: boolean }) {
+function TabContent({ tab, product, canSeeCosts, from }: { tab: TabId; product: ProductDetail; canSeeCosts: boolean; from: FromList }) {
   switch (tab) {
+    case 'variants':
+      return <div className={record.wide}><ProductVariants companyId={product.companyId} parentId={product.id} from={from} /></div>
     case 'suppliers':
       return <MainSupplier product={product} />
     case 'inventory':
@@ -148,6 +157,8 @@ function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: Produc
       return (
         <>
           <ProductDataField label={common('type')} value={PRODUCT_TYPE_LABELS[product.type]} />
+          {product.parentId !== null && <ParentItem companyId={product.companyId} id={product.parentId} />}
+          {product.attributes.map(({ name, values }) => <ProductDataField key={name} label={name} value={values.join(', ')} />)}
           <ProductClassification product={product} />
           {canSeeCosts && <ProductDataField label={t('cost')} value={product.cost && formatMoney(product.cost)} />}
           <ProductDataField label={t('priceBeforeTax')} value={formatMoney(product.price)} />
@@ -156,10 +167,10 @@ function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: Produc
           {canSeeCosts && <ProductDataField label={t('grossProfit')} value={product.grossProfit && formatMoney(product.grossProfit)} />}
           {canSeeCosts && <ProductDataField label={t('grossMargin')} value={formatMargin(product.grossMargin)} />}
           <ProductDataField label={doc('unit')} value={PRODUCT_UNIT_LABELS[product.unit]} />
-          <ProductDataField label={t('barcode')} value={product.barcode} />
+          {!product.hasVariants && <ProductDataField label={t('barcode')} value={product.barcode} />}
           <ProductDataField label={common('description')} value={product.description} />
-          <ProductDataField label={t('forSale')} value={yesNo(product.availableForSale)} />
-          <ProductDataField label={t('forPurchase')} value={yesNo(product.availableForPurchase)} />
+          {!product.hasVariants && <ProductDataField label={t('forSale')} value={yesNo(product.availableForSale)} />}
+          {!product.hasVariants && <ProductDataField label={t('forPurchase')} value={yesNo(product.availableForPurchase)} />}
         </>
       )
   }
@@ -173,6 +184,12 @@ function ProductClassification({ product }: { product: ProductDetail }) {
       <ProductDataField label={t('brand')} value={product.brandId && brandNameOf(product.brandId)} />
     </>
   )
+}
+
+/** The item a variant belongs to. */
+function ParentItem({ companyId, id }: { companyId: number; id: string }) {
+  const { data, isLoading } = useGetProductQuery({ companyId, id })
+  return <RecordField label={t('variantOf')} value={<Link to={`/products/${id}`}>{data?.name ?? (isLoading ? common('loading') : t('nameNotAvailable'))}</Link>} />
 }
 
 /** "Ajustar existencias", for whoever has `INVENTORY_MANAGE`. */

@@ -9,6 +9,7 @@ public final class PurchaseErrors {
     public static final String PRODUCT_NOT_FOUND = "productNotFound";
     public static final String NOT_A_PRODUCT = "notAProduct";
     public static final String PRODUCT_INACTIVE = "productInactive";
+    public static final String PRODUCT_HAS_VARIANTS = "productHasVariants";
     public static final String RECEPTION_NEEDS_LOTS = "receptionNeedsLots";
     public static final String RECEPTION_NEEDS_SERIALS = "receptionNeedsSerials";
     public static final String DUPLICATE_SUBMISSION = "The operation is already being recorded";

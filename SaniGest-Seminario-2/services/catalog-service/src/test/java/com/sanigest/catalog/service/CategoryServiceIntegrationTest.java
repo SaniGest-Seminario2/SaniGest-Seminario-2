@@ -13,7 +13,6 @@ import com.sanigest.catalog.dtos.command.SaveCategoryCommand;
 import com.sanigest.catalog.dtos.command.UpdateProductCommand;
 import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.dtos.view.ProductCategory;
-import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.type.CategoryKind;
@@ -205,7 +204,7 @@ class CategoryServiceIntegrationTest {
         products.create(untracked(10, "Papel", "PAP"), ACTOR);
         for (String text : List.of("portatil", "tecnologia", "TECHNOLOGY", "lenovo")) {
             assertEquals(List.of("ThinkPad"), products.list(new ProductQuery(10, 0, 20, text, "", null, null, null,
-                ProductSort.NAME_ASC, false), Product::getName).items(), text);
+                ProductSort.NAME_ASC, false), (product, variants) -> product.getName()).items(), text);
         }
     }
 }

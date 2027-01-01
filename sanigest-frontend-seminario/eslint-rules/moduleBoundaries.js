@@ -46,7 +46,7 @@ const BY_MODULE = ['types', 'constants', 'schemas', 'services', 'apis', 'context
 /** Their subfolders that belong to no module. */
 const COMMON = ['common', 'ui', 'client']
 /** Files with a name of their own. */
-const OWNERS = { receptions: 'purchases', receivedInvoices: 'purchases' }
+const OWNERS = { receptions: 'purchases', receivedInvoices: 'purchases', variants: 'products' }
 
 /** Only for the tests and for the simulated backend that main.tsx starts in development. */
 const SUPPORT = ['mocks', 'test']

@@ -120,6 +120,10 @@ sanigest:
             - sanigest.billing.v1.ReconciliationService/*
             - sanigest.billing.v1.PlatformUsageService/*
             - sanigest.billing.v1.SalesTaxReportService/*
+        # Whether a sale mentions an item.
+        - client-id: sanigest-catalog-service
+          methods:
+            - sanigest.billing.v1.ProductUsageService/CheckProductUsage
         # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:

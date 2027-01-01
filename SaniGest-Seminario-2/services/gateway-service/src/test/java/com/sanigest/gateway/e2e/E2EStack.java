@@ -76,6 +76,7 @@ public final class E2EStack implements AutoCloseable {
                 .withEnv("CUSTOMER_GRPC_TARGET", "customer-service:50053")
                 .withEnv("PURCHASING_GRPC_TARGET", "purchasing-service:50054")
                 .withEnv("CATALOG_GRPC_TARGET", "catalog-service:50055")
+                .withEnv("BILLING_GRPC_TARGET", "billing-service:50056")
                 .withEnv("KEYCLOAK_TOKEN_URI", tokenUri)
                 .withEnv("KEYCLOAK_ISSUER_URI", issuerUri)
                 .withEnv("KEYCLOAK_JWK_SET_URI", jwkUri)

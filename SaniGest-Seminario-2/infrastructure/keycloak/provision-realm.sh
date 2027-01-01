@@ -430,7 +430,7 @@ main() {
   ensure_service_client "$PURCHASING_CLIENT_ID" PURCHASING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CATALOG_SCOPE"
   ensure_service_client "$CATALOG_CLIENT_ID" CATALOG_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
-    "$PURCHASING_SCOPE"
+    "$PURCHASING_SCOPE" "$BILLING_SCOPE"
   ensure_service_client "$BILLING_CLIENT_ID" BILLING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$CATALOG_SCOPE"
   # Analytics Service only checks permissions in Company Service.

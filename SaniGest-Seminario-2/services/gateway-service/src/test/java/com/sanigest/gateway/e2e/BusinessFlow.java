@@ -309,6 +309,39 @@ final class BusinessFlow {
         });
     }
 
+    /** A T-shirt with 3 sizes and 2 colors: six items, each one with its own stock. */
+    void productVariants() {
+        step("Product variants", () -> {
+            String shirt = goods("T-shirt", "4000.00", "8000.00", "0");
+            var sizes = List.of("S", "M", "L");
+            var colors = List.of("Red", "Blue");
+            var combinations = sizes.stream().flatMap(size -> colors.stream()
+                .map(color -> fields("values", List.of(size, color), "initialStock", "5"))).toList();
+            var body = fields("attributes", List.of(fields("name", "Size", "values", sizes), fields("name", "Color", "values", colors)),
+                "variants", combinations, "trackInventory", true, "tracking", "NONE", "minStock", "0");
+
+            body.put("version", send("GET", company + "/products/" + laptop, null).path("version").asLong());
+            var inUse = call("POST", company + "/products/" + laptop + "/variants", body);
+            assertEquals(400, inUse.statusCode(), () -> "variants of an item with documents: " + inUse.body());
+
+            body.put("version", send("GET", company + "/products/" + shirt, null).path("version").asLong());
+            send("POST", company + "/products/" + shirt + "/variants", body);
+            JsonNode variants = send("GET", company + "/products?parentId=" + shirt, null).path("items");
+            assertEquals(6, variants.size(), "variants of the T-shirt");
+
+            send("POST", company + "/invoices", from(null, id(variants.get(0)), 2));
+            awaitStock("units of the variant sold", id(variants.get(0)), 3);
+            for (int i = 1; i < variants.size(); i++) expectStock("units of another variant", id(variants.get(i)), 5);
+
+            var parentSold = call("POST", company + "/invoices", from(null, shirt, 1));
+            assertEquals(400, parentSold.statusCode(), () -> "selling the parent: " + parentSold.body());
+            assertTrue(parentSold.body().contains("productHasVariants"), parentSold::body);
+            for (JsonNode sellable : send("GET", company + "/products?variants=SELLABLE&size=100", null).path("items")) {
+                assertNotEquals(shirt, id(sellable), "the parent among the items that can be sold");
+            }
+        });
+    }
+
     private void buy(String product, int units, String warehouse, String ncf) throws Exception {
         var body = fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
             "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", ncf, "paymentCondition", "CREDIT",

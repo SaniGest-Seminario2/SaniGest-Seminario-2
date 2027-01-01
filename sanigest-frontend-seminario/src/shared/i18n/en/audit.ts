@@ -116,6 +116,7 @@ export default {
   field_adjustmentReason: 'Type of adjustment',
   field_amount: 'Amount',
   field_assetCategory: 'Asset category',
+  field_attributes: 'Attributes of the variants',
   field_autoRenew: 'Automatic renewal',
   field_availableForPurchase: 'Available for purchases',
   field_availableForSale: 'Available for sale',

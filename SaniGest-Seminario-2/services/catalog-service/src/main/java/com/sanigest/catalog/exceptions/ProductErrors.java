@@ -18,6 +18,10 @@ public final class ProductErrors {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_SKU);
     }
 
+    public static ServiceException versionConflict() {
+        return new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+    }
+
     public static ServiceException notFound() {
         return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }

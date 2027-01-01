@@ -41,6 +41,9 @@ from plan import (
     SERIALS_SOLD,
     SUPPLIERS,
     TRANSFERS,
+    VARIANT_ATTRIBUTES,
+    VARIANT_ITEMS,
+    VARIANT_STOCK,
     WARRANTY_MONTHS,
     Business,
     Item,
@@ -389,7 +392,7 @@ def ensure_records(api: Session, path: str, name_field: str, wanted: dict[str, d
 
 def ensure_classification(api: Session, base: str) -> dict[str, dict]:
     """Category and brand of each item, by id. It creates the company's own subcategories and brands."""
-    everything = {**ITEMS, **LOT_ITEMS, **SERIAL_ITEMS}
+    everything = {**ITEMS, **LOT_ITEMS, **SERIAL_ITEMS, **VARIANT_ITEMS}
     categories = api.call_api("GET", f"{base}/product-categories")
     main = {row["systemCode"]: row for row in categories if row["systemCode"]}
     children = {(row["parentId"], row["name"]): row["id"] for row in categories if row["parentId"]}
@@ -833,6 +836,28 @@ def ensure_serials(recorder: Recorder, suppliers: dict[str, dict], today: date) 
             log(f"{product['name']}: {len(serials)} serial numbers, {len(sold)} sold")
 
 
+def ensure_variants(recorder: Recorder, suppliers: dict[str, dict]) -> None:
+    """Items with variants and all their combinations. Each step is only done if it is missing."""
+    bodies = product_bodies(VARIANT_ITEMS, suppliers, ensure_classification(recorder.buyer, recorder.base))
+    for body in bodies.values():
+        # The variants have the stock, the location and the barcode.
+        for field in ("initialStock", "minStock", "maxStock", "location", "barcode"):
+            del body[field]
+        body["trackInventory"] = False
+    products = ensure_records(recorder.buyer, f"{recorder.base}/products", "name", bodies)
+    for name, product in products.items():
+        path = f"{recorder.base}/products/{product['id']}"
+        current = recorder.buyer.call_api("GET", path)
+        if current["hasVariants"]:
+            continue
+        variants = [{"values": list(values), "initialStock": str(units)} for values, units in VARIANT_STOCK[name].items()]
+        attributes = [{"name": attribute, "values": values} for attribute, values in VARIANT_ATTRIBUTES[name].items()]
+        body = {"version": current["version"], "attributes": attributes, "variants": variants, "trackInventory": True, "tracking": "NONE",
+                "minStock": str(VARIANT_ITEMS[name].minimum)}  # fmt: skip
+        recorder.buyer.call_api("POST", f"{path}/variants", body)
+        log(f"{product['name']}: {len(variants)} variants")
+
+
 def ensure_revaluation(recorder: Recorder) -> None:
     """One change of the unit cost. The key makes a second run return the one already recorded."""
     name, cost, reason = REVALUATION
@@ -1020,6 +1045,7 @@ def main() -> None:
     ensure_transfers(recorder)
     ensure_lots(recorder, suppliers, today)
     ensure_serials(recorder, suppliers, today)
+    ensure_variants(recorder, suppliers)
     ensure_revaluation(recorder)
     seed_extras(recorder, [day_plan for day_plan in plans if day_plan.date <= today], today)
     log(

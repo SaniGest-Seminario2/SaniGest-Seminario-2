@@ -16,6 +16,7 @@ import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.ProductUsageRepository;
 import com.sanigest.billing.repository.QuoteRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -51,6 +52,7 @@ class QuoteServiceIntegrationTest {
 
     @Autowired private QuoteService service;
     @Autowired private InvoiceService invoices;
+    @Autowired private ProductUsageRepository usage;
     @Autowired private QuoteRepository repository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private JdbcTemplate jdbc;
@@ -100,6 +102,14 @@ class QuoteServiceIntegrationTest {
         assertEquals(QuoteStatus.OPEN, quote.statusOn(VALID_UNTIL));
         assertEquals(QuoteStatus.EXPIRED, quote.statusOn(VALID_UNTIL.plusDays(1)));
         assertThrows(ServiceException.class, () -> service.get(11, quote.getId()));
+    }
+
+    @Test
+    void aQuoteUsesItsItemsOnlyInItsCompany() {
+        create(10, WITH_TAX_ID, VALID_UNTIL);
+        assertTrue(usage.isInUse(10, PRODUCT));
+        assertFalse(usage.isInUse(11, PRODUCT));
+        assertFalse(usage.isInUse(10, UUID.randomUUID()));
     }
 
     @Test

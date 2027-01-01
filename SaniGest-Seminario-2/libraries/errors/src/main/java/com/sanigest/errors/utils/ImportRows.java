@@ -23,8 +23,13 @@ public final class ImportRows {
 
     /** @throws ServiceException INVALID_ARGUMENT if any row fails; any other error is propagated as is */
     public static <S, T> List<T> map(List<S> rows, Function<S, T> step) {
+        return map("rows", rows, step);
+    }
+
+    /** The same for a list with another name: {@code field[3].taxId: Es obligatorio}. */
+    public static <S, T> List<T> map(String field, List<S> rows, Function<S, T> step) {
         if (rows.isEmpty() || rows.size() > MAX) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: itemsBetween(min=1|max=" + MAX + ")");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": itemsBetween(min=1|max=" + MAX + ")");
         }
         var result = new ArrayList<T>(rows.size());
         var details = new StringBuilder();
@@ -33,7 +38,7 @@ public final class ImportRows {
                 result.add(step.apply(rows.get(i)));
             } catch (ServiceException exception) {
                 if (exception.getCode() != ErrorCode.INVALID_ARGUMENT) throw exception;
-                String prefix = "rows[" + i + "].";
+                String prefix = field + "[" + i + "].";
                 details.append(details.isEmpty() ? "" : "; ")
                     .append(prefix).append(exception.getMessage().replace("; ", "; " + prefix));
             }

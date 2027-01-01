@@ -86,6 +86,11 @@ public class ProductStockService implements Inventory {
     }
 
     @Override
+    public boolean hasHistory(long companyId, UUID productId) {
+        return history.mentions(companyId, productId);
+    }
+
+    @Override
     public BigDecimal openingStock(long companyId, UUID productId) {
         return history.openingStock(companyId, productId);
     }

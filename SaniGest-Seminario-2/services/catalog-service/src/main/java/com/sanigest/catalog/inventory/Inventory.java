@@ -33,6 +33,9 @@ public interface Inventory {
     /** Its units are now told apart in another way, by lot or not. Only without units in any warehouse. */
     void trackingChanged(UUID productId);
 
+    /** It has moved some time, or a transfer mentions it, whether or not it has units now. */
+    boolean hasHistory(long companyId, UUID productId);
+
     /** Stock that the product was recorded with; 0 if it had none. */
     BigDecimal openingStock(long companyId, UUID productId);
 }

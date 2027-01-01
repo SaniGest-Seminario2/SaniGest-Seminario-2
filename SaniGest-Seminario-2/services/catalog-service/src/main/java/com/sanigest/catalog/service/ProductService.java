@@ -5,7 +5,10 @@ import com.sanigest.catalog.dtos.command.UpdateProductCommand;
 import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.summary.ProductSummary;
+import com.sanigest.catalog.dtos.summary.VariantCount;
+import com.sanigest.catalog.dtos.view.ProductAttribute;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.Inventory;
@@ -14,6 +17,7 @@ import com.sanigest.catalog.mappers.AuditSnapshotMapper;
 import com.sanigest.catalog.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.catalog.messaging.outbox.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
+import com.sanigest.catalog.policy.VariantPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.repository.sequence.ProductSkuCounter;
 import com.sanigest.catalog.utils.facade.ProductFacade;
@@ -30,10 +34,12 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
+import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -76,6 +82,16 @@ public class ProductService {
      */
     @Transactional
     public Product create(CreateProductCommand command, UUID actorId) {
+        return create(command, null, List.of(), actorId);
+    }
+
+    /** The same, as a variant of an item that {@link VariantService} has locked and checked. */
+    @Transactional
+    public Product createVariant(CreateProductCommand command, UUID parentId, List<ProductAttribute> combination, UUID actorId) {
+        return create(command, parentId, combination, actorId);
+    }
+
+    private Product create(CreateProductCommand command, UUID parentId, List<ProductAttribute> combination, UUID actorId) {
         var category = categories.resolve(command.companyId(), command.categoryId(), command.type(), null);
         var brand = brands.resolve(command.companyId(), command.brandId(), null);
         String sku = command.sku();
@@ -84,7 +100,9 @@ public class ProductService {
         } else if (repository.existsBySku(command.companyId(), sku)) {
             throw ProductErrors.duplicateSku();
         }
-        var product = save(Product.create(command, sku, actorId));
+        var created = Product.create(command, sku, actorId);
+        if (parentId != null) created.becomeVariantOf(parentId, combination);
+        var product = save(created);
         if (product.isTrackInventory()) {
             inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
@@ -173,6 +191,8 @@ public class ProductService {
         boolean tracked = product.isTrackInventory();
         var tracking = product.getTracking();
         var before = snapshot(product);
+        String name = product.getName();
+        boolean deactivated = product.getStatus() == ProductStatus.ACTIVE && values.status() == ProductStatus.INACTIVE;
         product.update(values, sku);
         var saved = save(product);
         if (saved.isTrackInventory()) {
@@ -183,15 +203,29 @@ public class ProductService {
         }
         if (cost.compareTo(saved.getCost()) != 0) costs.appendCost(saved);
         auditOutbox.appendUpdated(before, AuditSnapshotMapper.of(saved, category, brand), saved, actorId);
+        if (saved.hasVariants()) updateVariants(saved, name, deactivated, actorId);
         return saved;
     }
 
+    /** A variant follows its parent's name, unless someone gave it another one, and is deactivated with it. */
+    private void updateVariants(Product parent, String formerName, boolean deactivated, UUID actorId) {
+        if (!deactivated && formerName.equals(parent.getName())) return;
+        for (var variant : repository.findVariants(parent.getCompanyId(), parent.getId())) {
+            var before = snapshot(variant);
+            boolean follows = variant.getName().equals(VariantPolicy.nameOf(formerName, variant.getAttributes()));
+            variant.followParent(follows ? VariantPolicy.nameOf(parent.getName(), variant.getAttributes()) : variant.getName(), deactivated);
+            ProductPolicy.checkName(variant.getName());
+            var saved = save(variant);
+            auditOutbox.appendUpdated(before, snapshot(saved), saved, actorId);
+        }
+    }
+
     /**
-     * Page of the list, already converted with {@code mapper} within the transaction. The {@code id} breaks ties in
-     * the order so that pagination is stable between pages.
+     * Page of the list, already converted within the transaction with {@code mapper}, which also receives how many variants the item has.
+     * The {@code id} breaks ties in the order so that pagination is stable between pages.
      */
     @Transactional(readOnly = true)
-    public <T> PageResult<T> list(ProductQuery query, Function<Product, T> mapper) {
+    public <T> PageResult<T> list(ProductQuery query, BiFunction<Product, Integer, T> mapper) {
         Sort sort = query.sort() == ProductSort.CREATED_AT_DESC
             ? Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
             : Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
@@ -200,7 +234,10 @@ public class ProductService {
         var brandIds = searches ? brands.findMatching(query.companyId(), query.text()) : List.<UUID>of();
         var page = repository.findAll(ProductSpecifications.matching(query, categoryIds, brandIds),
             PageRequest.of(query.page(), query.size(), sort));
-        return PageResult.of(page, mapper);
+        var parents = page.getContent().stream().filter(Product::hasVariants).map(Product::getId).toList();
+        var variants = parents.isEmpty() ? Map.<UUID, Long>of() : repository.countVariants(query.companyId(), parents).stream()
+            .collect(Collectors.toMap(VariantCount::parentId, VariantCount::variants));
+        return PageResult.of(page, product -> mapper.apply(product, variants.getOrDefault(product.getId(), 0L).intValue()));
     }
 
     /** What the audit log compares, with the category and the brand that the item has now. */

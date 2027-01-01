@@ -6649,6 +6649,20 @@
             "type" : "string"
           }
         }, {
+          "name" : "parentId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "variants",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "sort",
           "in" : "query",
           "required" : false,
@@ -7267,6 +7281,71 @@
                     },
                     "data" : {
                       "$ref" : "#/components/schemas/PageBody.StockMovementBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/products/{productId}/variants" : {
+      "post" : {
+        "operationId" : "ProductVariant.create",
+        "tags" : [ "ProductVariant" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "productId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ProductDetailBody"
                     }
                   },
                   "required" : [ "success", "message", "data" ]
@@ -16149,6 +16228,21 @@
         },
         "required" : [ "used", "max" ]
       },
+      "ProductAttributeBody" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "values" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "name", "values" ]
+      },
       "ProductBrandBody" : {
         "type" : "object",
         "properties" : {
@@ -16327,9 +16421,21 @@
           "version" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "parentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "attributes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductAttributeBody"
+            }
+          },
+          "hasVariants" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "id", "companyId", "type", "name", "sku", "categoryId", "brandId", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
+        "required" : [ "id", "companyId", "type", "name", "sku", "categoryId", "brandId", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version", "parentId", "attributes", "hasVariants" ]
       },
       "ProductListItemBody" : {
         "type" : "object",
@@ -16372,9 +16478,22 @@
           "status" : {
             "type" : "string",
             "enum" : [ "ACTIVE", "INACTIVE" ]
+          },
+          "parentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "attributes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductAttributeBody"
+            }
+          },
+          "variantCount" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         },
-        "required" : [ "id", "sku", "name", "type", "categoryId", "brandId", "cost", "price", "minStock", "currentStock", "stockStatus", "status" ]
+        "required" : [ "id", "sku", "name", "type", "categoryId", "brandId", "cost", "price", "minStock", "currentStock", "stockStatus", "status", "parentId", "attributes", "variantCount" ]
       },
       "ProductSummaryBody" : {
         "type" : "object",

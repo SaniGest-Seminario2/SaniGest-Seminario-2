@@ -19,3 +19,7 @@
 .sku {
   white-space: nowrap;
 }
+.variants {
+  display: block;
+  color: var(--color-text-muted);
+}

@@ -652,6 +652,7 @@ services:
       COMPANY_GRPC_TARGET: company-service:50051
       COMPANY_GRPC_TIMEOUT: ${COMPANY_GRPC_TIMEOUT:-10s}
       PURCHASING_GRPC_TARGET: purchasing-service:50054
+      BILLING_GRPC_TARGET: billing-service:50056
       # Its own client credentials (OBS-SEC-009). The secret has no default and
       # keycloak-provisioner registers it in Keycloak with the same value.
       CATALOG_SERVICE_CLIENT_ID: sanigest-catalog-service

@@ -3,6 +3,7 @@ package com.sanigest.grpc.catalog;
 import com.sanigest.contract.catalog.v1.CreateProductBrandRequest;
 import com.sanigest.contract.catalog.v1.CreateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.CreateProductVariantsRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
@@ -116,6 +117,12 @@ public class ProductServiceClient {
     public void updateProductCategory(UpdateProductCategoryRequest request, String authorization,
             StreamObserver<ProductCategoryResponse> observer) {
         authenticatedStub(authorization).updateProductCategory(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void createProductVariants(CreateProductVariantsRequest request, String authorization,
+            StreamObserver<ProductResponse> observer) {
+        authenticatedStub(authorization).createProductVariants(request, observer);
     }
 
     /** Reads all the company's brands. */

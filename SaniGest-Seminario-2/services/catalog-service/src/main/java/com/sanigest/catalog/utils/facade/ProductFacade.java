@@ -9,6 +9,7 @@ import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.dtos.view.ProductDetail;
+import com.sanigest.catalog.dtos.view.ProductListRow;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.permission.CatalogPermission;
 import com.sanigest.catalog.policy.ProductPolicy;
@@ -21,7 +22,7 @@ import com.sanigest.paging.PageResult;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 
 import org.springframework.stereotype.Component;
 
@@ -78,15 +79,15 @@ public class ProductFacade {
     }
 
     /**
-     * List: it requires {@code PRODUCTS_READ}; the cost, also {@code PRODUCTS_COST_READ} ({@code mapper} is told whether they can
+     * List: it requires {@code PRODUCTS_READ}; the cost, also {@code PRODUCTS_COST_READ} (the row says whether they can
      * see it). A single call to Company Service decides both. It does not resolve the actor with User Service:
      * {@code CheckPermissions} already evaluates the ACTIVE membership of the JWT's user and reading records no authorship.
      */
-    public <T> PageResult<T> list(ProductQuery query, String authorization, BiFunction<Product, Boolean, T> mapper) {
+    public <T> PageResult<T> list(ProductQuery query, String authorization, Function<ProductListRow, T> mapper) {
         boolean costVisible = requireRead(query.companyId(), authorization);
         // The filter reveals which ones have a cost.
         if (query.withoutCost()) require(query.companyId(), CatalogPermission.PRODUCTS_COST_READ, authorization);
-        return service.list(query, product -> mapper.apply(product, costVisible));
+        return service.list(query, (product, variants) -> mapper.apply(new ProductListRow(product, variants, costVisible)));
     }
 
     public ProductSummary getSummary(long companyId, String authorization) {

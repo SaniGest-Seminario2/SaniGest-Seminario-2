@@ -11,6 +11,8 @@ public enum PurchasingPermission {
     EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
     PAYABLES_READ, PAYABLES_MANAGE,
     REPORTS_READ, REPORTS_EXPORT,
+    /** Catalog Service's: here it only allows asking whether a purchase mentions an item. */
+    PRODUCTS_UPDATE,
     /** Besides the others, in the 606, the IT-1 and the electronic invoices received. Only Dominican companies have it. */
     DGII_MODULES
 }

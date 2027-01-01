@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
  *   <li>Only a product with inventory tracking is controlled by lot or by serial number, and it is created without stock: its
  *       units enter with theirs in a reception or a count. Only one with serial numbers has a warranty.</li>
  *   <li>With inventory tracking, the minimum stock is required: without it there is no low stock alert.</li>
+ *   <li>An item with variants is not stocked, sold or bought: its variants are.</li>
  *   <li>When editing, the type does not change and inventory tracking is not turned off while there is stock.</li>
  * </ul>
  * What does not apply is rejected instead of silently discarded. It accumulates the errors in the
@@ -53,6 +54,7 @@ public final class ProductPolicy {
     static final String MAX_BELOW_MIN = "maxBelowMin";
     static final String EXEMPT_RATE = "exemptItemRate";
     static final String TYPE_LOCKED = "itemTypeLocked";
+    static final String NOT_WITH_VARIANTS = "notWithVariants";
     public static final String HAS_STOCK = "itemHasStock";
 
     public static final String TRACKING_HAS_STOCK = "trackingHasStock";
@@ -124,7 +126,19 @@ public final class ProductPolicy {
         if (!values.trackInventory() && stock != null && stock.signum() != 0) {
             errors.reject("trackInventory", HAS_STOCK);
         }
+        if (current.hasVariants()) {
+            if (values.trackInventory()) errors.reject("trackInventory", NOT_WITH_VARIANTS);
+            if (values.availableForSale()) errors.reject("availableForSale", NOT_WITH_VARIANTS);
+            if (values.availableForPurchase()) errors.reject("availableForPurchase", NOT_WITH_VARIANTS);
+        }
         throwIfAny(errors);
+    }
+
+    /** Of a name that the service puts together. */
+    public static void checkName(String name) {
+        if (name.length() > CreateProductCommand.MAX_NAME) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "name: maxCharacters(max=" + CreateProductCommand.MAX_NAME + ")");
+        }
     }
 
     private static void rejectIfPresent(String field, Object value, ValidationErrors errors) {

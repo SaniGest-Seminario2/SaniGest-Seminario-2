@@ -19,6 +19,7 @@ import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.catalog.worker.ProductCostBackfill;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.util.HashSet;
 import java.util.List;
@@ -377,7 +378,7 @@ class ProductServiceIntegrationTest {
     @Test
     void codeMatchesTheWholeBarcodeOrSku() {
         seed();
-        var coffee = service.list(query("sku-caf", null, null, null), Product::getId).items().getFirst();
+        var coffee = list(query("sku-caf", null, null, null)).items().getFirst().getId();
         jdbc.update("UPDATE products SET barcode = 'ABC-746002' WHERE id = ?", coffee);
         assertEquals(List.of("Café"), names(code("abc-746002")));
         assertEquals(List.of("Café"), names(code("sku-caf")));
@@ -392,7 +393,7 @@ class ProductServiceIntegrationTest {
     @Test
     void stockFilterMatchesTheDomainRule() {
         seed();
-        var all = service.list(query("", null, null, null), product -> product).items();
+        var all = list(query("", null, null, null)).items();
         for (StockStatus status : StockStatus.values()) {
             var expected = all.stream().filter(product -> product.getStockStatus() == status).map(Product::getName)
                 .toList();
@@ -423,11 +424,10 @@ class ProductServiceIntegrationTest {
     @Test
     void paginatesNewestFirst() {
         seed();
-        var page = service.list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC, false),
-            Product::getName);
+        var page = list(new ProductQuery(10, 1, 4, "", "", null, null, null, ProductSort.CREATED_AT_DESC, false));
         assertEquals(6, page.totalElements());
         assertEquals(2, page.totalPages());
-        assertEquals(List.of("cartucho", "Café"), page.items());
+        assertEquals(List.of("cartucho", "Café"), page.items().stream().map(Product::getName).toList());
     }
 
     /** Company 10: one available, low, out of stock and at the minimum, plus a service and a product without tracking. */
@@ -451,7 +451,11 @@ class ProductServiceIntegrationTest {
     }
 
     private List<String> names(ProductQuery query) {
-        return service.list(query, Product::getName).items();
+        return list(query).items().stream().map(Product::getName).toList();
+    }
+
+    private PageResult<Product> list(ProductQuery query) {
+        return service.list(query, (product, variants) -> product);
     }
 
     private static UpdateProductCommand update(Product product, long version, CreateProductCommand values) {

@@ -8,6 +8,7 @@ import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
+import java.util.List;
 
 import org.jspecify.annotations.Nullable;
 
@@ -17,6 +18,8 @@ import org.jspecify.annotations.Nullable;
  * {@code stockStatus} and {@code stockValue} without stock tracking, and {@code mainSupplierName} if it could not be queried.
  * {@code inTransit} is the part of {@code currentStock} that is between two warehouses.
  * Without {@code PRODUCTS_COST_READ} so are {@code cost}, {@code grossProfit}, {@code grossMargin} and {@code stockValue}.
+ * {@code parentId}: of a variant. {@code attributes}: empty in an item without variants. One with {@code hasVariants} is neither
+ * stocked, sold nor bought: its variants are.
  */
 public record ProductDetailBody(
     String id,
@@ -54,7 +57,10 @@ public record ProductDetailBody(
     String createdBy,
     Instant createdAt,
     Instant updatedAt,
-    long version
+    long version,
+    @Nullable String parentId,
+    List<ProductAttributeBody> attributes,
+    boolean hasVariants
 ) {
     /** No prices or costs: an accidental log must not reveal them. */
     @Override

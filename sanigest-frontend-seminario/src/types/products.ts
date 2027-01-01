@@ -75,6 +75,26 @@ export type ProductListItem = Schemas['ProductListItemBody']
 
 export type ProductSummary = Schemas['ProductSummaryBody']
 
+/** What tells the variants of an item apart: on the parent, with all its values; on a variant, with its own one. */
+export type ProductAttribute = Schemas['ProductAttributeBody']
+
+/** A combination to create. What is missing comes from the parent; the SKU is generated. */
+export type NewProductVariant = {
+  /** One per attribute, in the same order. */
+  values: string[]
+  sku?: string
+  barcode?: string
+  cost?: string
+  price?: string
+  initialStock?: string
+}
+/** The first time, the item becomes their parent. `trackInventory`, `tracking` and `minStock` are the same for all of them. */
+export type CreateVariantsRequest = Pick<ProductInput, 'trackInventory' | 'tracking' | 'minStock'> & {
+  version: number
+  attributes: ProductAttribute[]
+  variants: NewProductVariant[]
+}
+
 export type ProductListParams = {
   companyId: number
   page?: number
@@ -87,6 +107,10 @@ export type ProductListParams = {
   status?: ProductStatus
   /** Only what has stock worth nothing. It requires seeing the costs. */
   withoutCost?: boolean
+  /** Only the variants of this item. */
+  parentId?: string
+  /** `SELLABLE`: without the parents, for choosing what is sold or bought; `GROUPED`: each parent stands for its variants. */
+  variants?: 'SELLABLE' | 'GROUPED'
   sort?: 'name,asc' | 'createdAt,desc'
 }
 

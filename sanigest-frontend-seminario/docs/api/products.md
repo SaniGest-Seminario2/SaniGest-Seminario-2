@@ -7,7 +7,7 @@ tests and, with `VITE_MOCK_PRODUCTS=true` and `npm run dev`, in the browser. If 
 It follows the same conventions as [suppliers](suppliers.md): route under `/companies/{companyId}`, `ApiResponse` response, errors with a
 code per field, authorization in company-service and a `409` that does not say why.
 
-- [Endpoints](#endpoints) · [Types](#types) · [Categories and brands](#categories-and-brands) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
+- [Endpoints](#endpoints) · [Types](#types) · [Variants](#variants) · [Categories and brands](#categories-and-brands) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
   [Lots](#lots-and-expiry) · [Serial numbers](#serial-numbers) · [Transfers](#transfers-between-warehouses) · [Errors](#errors) ·
   [Mock](#mock-msw)
 
@@ -23,6 +23,7 @@ All of them under `/companies/{companyId}`.
 | `POST` | `/products/import` | 200 → `{newCount, existingRows}` | `PRODUCTS_CREATE` |
 | `GET` | `/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_READ` |
 | `PUT` | `/products/{id}` | 200 → `ProductDetail` | `PRODUCTS_UPDATE` |
+| `POST` | `/products/{id}/variants` | 201 → `ProductDetail` of the parent | `PRODUCTS_CREATE` and `PRODUCTS_UPDATE` |
 | `GET` | `/products/{id}/stock-movements` | 200 → page of movements | `INVENTORY_READ` |
 | `GET` | `/products/{id}/kardex` | 200 → page of movements with balances | `INVENTORY_READ` |
 | `GET` | `/products/{id}/kardex/export` | 200 → CSV | `INVENTORY_READ` and `REPORTS_EXPORT` |
@@ -75,11 +76,12 @@ type ProductDetail = ProductInput & {
   finalPrice: string; grossProfit: string | null; grossMargin: string | null;   // calculated by the server
   currentStock: string | null; inTransit: string | null; stockStatus: StockStatus | null; stockValue: string | null;
   mainSupplierName: string | null;
+  parentId: string | null; attributes: ProductAttribute[]; hasVariants: boolean;   // see Variants
   createdBy: string; createdAt: string; updatedAt: string;
 };
 
 type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'categoryId' | 'brandId' | 'cost' | 'price'
-  | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>;
+  | 'minStock' | 'currentStock' | 'stockStatus' | 'status' | 'parentId' | 'attributes'> & { variantCount: number };
 
 type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number };
 ```
@@ -93,6 +95,30 @@ In the responses, an optional field without a value is `null`. So are `cost`, `g
 |---|---|
 | `PRODUCT` | `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER` |
 | `SERVICE` | `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
+
+## Variants
+
+An item with variants (the parent) only groups them: it has no stock and is neither sold nor bought. Each variant is an item like any
+other, with its own SKU, barcode, price, cost and stock, and is read and edited with the same endpoints.
+
+```ts
+type ProductAttribute = { name: string; values: string[] };   // in the parent, all the values; in a variant, its own one
+type CreateVariantsRequest = {
+  version: number;                 // of the parent
+  attributes: ProductAttribute[];  // 1–3, always with all their values
+  variants: { values: string[]; sku?: string; barcode?: string; cost?: string; price?: string; initialStock?: string }[];   // 1–100
+  trackInventory: boolean; tracking?: 'NONE' | 'LOT' | 'SERIAL'; minStock?: string;   // the same for all of them
+};
+```
+
+- All the chosen combinations are created or none, and a parent has at most 100. `values` has one value per attribute, in their order.
+- Without `sku` it is that of the parent with a number (`CAM-01`). Without `cost` or `price` they are the parent's. Category, brand, unit,
+  tax, description and supplier are copied from it, and afterwards each item changes on its own.
+- An item becomes a parent only if it has no stock movements, transfers or documents. Otherwise it answers 400 in `productId`.
+- With variants already created, the attributes keep their names and order; values can be added.
+- Renaming the parent renames the variants that kept their generated name (`Camiseta - M / Rojo`). Deactivating it deactivates them;
+  activating it again does not bring them back.
+- An invoice, quote, recurring invoice or purchase with a parent in a line answers 400.
 
 ## Categories and brands
 
@@ -131,9 +157,11 @@ type ProductBrand = { id: string; companyId: number; version: number; active: bo
 | `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Leaves out what has no stock control | all |
 | `status` | `ACTIVE`, `INACTIVE` | all |
 | `withoutCost` | `true`: only those with stock valued at 0.00. Requires `PRODUCTS_COST_READ` | `false` |
+| `variants` | `SELLABLE`: without the parents. `GROUPED`: one row per parent, with its `variantCount`; a variant only comes if it matches `q` and its parent does not, or with `stockStatus`, `withoutCost` or an exact code | all the items, one by one |
+| `parentId` | Only the variants of that item | none |
 | `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
 
-The summary counts the whole company, without filters. `lowOrOutOfStock` includes those exactly **at the minimum**.
+The summary counts the whole company, without filters and without the parents of variants. `lowOrOutOfStock` includes those exactly **at the minimum**.
 
 ## Rules
 

@@ -2,6 +2,7 @@ package com.sanigest.catalog.utils.specification;
 
 import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.enums.filter.VariantFilter;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.validation.utils.text.TextNormalizer;
 
@@ -13,6 +14,7 @@ import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -50,6 +52,12 @@ public final class ProductSpecifications {
             if (query.stockStatus() != null) {
                 predicates.add(stockStatus(root, criteriaBuilder, query.stockStatus()));
             }
+            if (query.parentId() != null) {
+                predicates.add(criteriaBuilder.equal(root.get("parentId"), query.parentId()));
+            }
+            if (query.variants() == VariantFilter.SELLABLE) {
+                predicates.add(criteriaBuilder.or(root.get("parentId").isNotNull(), root.get("attributes").isNull()));
+            }
             if (query.withoutCost()) {
                 predicates.add(criteriaBuilder.greaterThan(root.get("currentStock"), BigDecimal.ZERO));
                 predicates.add(criteriaBuilder.equal(root.get("inventoryValue"), BigDecimal.ZERO));
@@ -62,16 +70,31 @@ public final class ProductSpecifications {
             String text = TextNormalizer.fold(query.text());
             if (!text.isEmpty()) {
                 String like = "%" + escape(text) + "%";
-                var any = new ArrayList<Predicate>();
-                any.add(criteriaBuilder.like(foldedText(root.get("name"), criteriaBuilder), like, ESCAPE));
-                any.add(criteriaBuilder.like(foldedText(root.get("sku"), criteriaBuilder), like, ESCAPE));
-                any.add(criteriaBuilder.like(foldedText(root.get("barcode"), criteriaBuilder), like, ESCAPE));
-                if (!categoryIds.isEmpty()) any.add(root.get("categoryId").in(categoryIds));
-                if (!brandIds.isEmpty()) any.add(root.get("brandId").in(brandIds));
-                predicates.add(criteriaBuilder.or(any.toArray(Predicate[]::new)));
+                predicates.add(matchesText(root, criteriaBuilder, like, categoryIds, brandIds));
+                if (query.groupsVariants()) {
+                    // A variant comes only for what is its own, like its SKU or its color: for the rest, its parent does.
+                    var parents = criteria.subquery(Integer.class);
+                    var parent = parents.from(Product.class);
+                    parents.select(criteriaBuilder.literal(1)).where(criteriaBuilder.equal(parent.get("id"), root.get("parentId")),
+                        matchesText(parent, criteriaBuilder, like, categoryIds, brandIds));
+                    predicates.add(criteriaBuilder.not(criteriaBuilder.exists(parents)));
+                }
+            } else if (query.groupsVariants()) {
+                predicates.add(root.get("parentId").isNull());
             }
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
+    }
+
+    private static Predicate matchesText(Root<Product> root, CriteriaBuilder criteriaBuilder, String like, Collection<UUID> categoryIds,
+            Collection<UUID> brandIds) {
+        var fields = new ArrayList<Predicate>();
+        for (String field : List.of("name", "sku", "barcode")) {
+            fields.add(criteriaBuilder.like(foldedText(root.get(field), criteriaBuilder), like, ESCAPE));
+        }
+        if (!categoryIds.isEmpty()) fields.add(root.get("categoryId").in(categoryIds));
+        if (!brandIds.isEmpty()) fields.add(root.get("brandId").in(brandIds));
+        return criteriaBuilder.or(fields.toArray(Predicate[]::new));
     }
 
     /** Same rule as {@link StockStatus#of}. Without stock tracking, {@code currentStock} is NULL and does not match. */
