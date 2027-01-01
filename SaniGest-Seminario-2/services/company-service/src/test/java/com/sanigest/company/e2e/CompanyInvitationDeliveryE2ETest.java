@@ -146,7 +146,7 @@ class CompanyInvitationDeliveryE2ETest {
 
     /** Only the API/UI (8025) is published to the host for inspection; the SMTP (1025) is only reachable on the network. */
     @Container
-    static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:latest")
+    static final GenericContainer<?> MAILPIT = new GenericContainer<>("axllent/mailpit:v1.35.1")
         .withNetwork(NETWORK).withNetworkAliases("mailpit")
         .withExposedPorts(8025)
         .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025).forStatusCode(200));

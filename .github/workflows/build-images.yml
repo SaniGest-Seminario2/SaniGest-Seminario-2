@@ -32,7 +32,7 @@ jobs:
         env:
           DOMAIN: ${{ vars.SANIGEST_DOMAIN }}
         run: |
-          source .github/scripts/log.sh
+          source .github/scripts/lib/log.sh
           if [ -z "$DOMAIN" ]; then
             log_error "The repository variable SANIGEST_DOMAIN is missing"
             exit 1
@@ -43,7 +43,7 @@ jobs:
         id: plan
         env:
           PUSH: ${{ inputs.push }}
-        run: bash .github/scripts/plan-images.sh
+        run: bash .github/scripts/plan/images.sh
 
   image:
     name: Image ${{ matrix.image.name }}

@@ -1,6 +1,6 @@
 name: CI
 
-# Compiles and tests what changes. The other workflows are described in SaniGest-Seminario-2/docs/ci.md.
+# Compiles and tests what changes. Each of the other workflows says at the top what it is for.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -45,7 +45,7 @@ jobs:
 
       - name: Detect the changed areas
         id: areas
-        run: bash .github/scripts/changed-areas.sh
+        run: bash .github/scripts/plan/changed-areas.sh
 
   syntax:
     name: Syntax and compilation
@@ -112,7 +112,7 @@ jobs:
       - name: Pull the Testcontainers images
         run: |
           read -ra images <<< "$IMAGES"
-          bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
+          bash ../.github/scripts/setup/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
       # The repository's libraries are installed without repeating their tests: the "rest" group runs them.
       - name: Install the internal libraries
@@ -126,7 +126,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
-        run: python3 ../.github/scripts/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
+        run: python3 ../.github/scripts/report/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
 
       - name: Upload the test reports
         if: ${{ !cancelled() }}
@@ -156,7 +156,7 @@ jobs:
           JAVA: ${{ needs.changes.outputs.java }}
           RESULT: ${{ needs.test-group.result }}
         run: |
-          source .github/scripts/log.sh
+          source .github/scripts/lib/log.sh
           if [ "$RESULT" = success ]; then
             log_ok "All test groups passed"
           elif [ "$RESULT" = skipped ] && [ "$JAVA" = false ]; then
@@ -240,15 +240,8 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: sanigest-frontend-seminario/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
+      - name: Set up Node.js and the dependencies
+        uses: ./.github/actions/setup-node
 
       - name: Check that the API types are up to date
         run: |
@@ -277,4 +270,4 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           REPORT: ${{ runner.temp }}/frontend.xml
-        run: python3 ../.github/scripts/test_report.py "Frontend" "$REPORT"
+        run: python3 ../.github/scripts/report/test_report.py "Frontend" "$REPORT"

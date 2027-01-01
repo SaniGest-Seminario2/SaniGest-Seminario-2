@@ -4,8 +4,8 @@
 #   pip: the folder contains a pyproject.toml (pip-audit)
 # On a pull request it warns without failing; on any other event it fails if it finds any.
 set -euo pipefail
-# shellcheck source=.github/scripts/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/log.sh"
+# shellcheck source=.github/scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 
 title=$1 tool=$2 dir=$3
 report=$(mktemp)

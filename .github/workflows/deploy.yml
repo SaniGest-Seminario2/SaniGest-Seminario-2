@@ -1,7 +1,7 @@
 name: Deploy
 
 # Deploys to the AWS EC2 every push to the release-dev branch (normally, when merging a main → release-dev PR).
-# Requirements (docs/deploy-aws.md): terraform apply done and the repository variables AWS_REGION,
+# Requirements: terraform apply done (SaniGest-Seminario-2/infrastructure/terraform) and the repository variables AWS_REGION,
 # AWS_DEPLOY_ROLE_ARN, EC2_INSTANCE_ID and SANIGEST_DOMAIN defined (Terraform's github_variables output).
 on:
   push:
@@ -13,7 +13,7 @@ permissions:
 
 # Never two deployments at once, and one in progress is not cancelled halfway.
 concurrency:
-  group: deploy-prod
+  group: deploy-dev
   cancel-in-progress: false
 
 jobs:
@@ -67,7 +67,7 @@ jobs:
 
       - name: Summary
         run: |
-          source .github/scripts/log.sh
+          source .github/scripts/lib/log.sh
           log_ok "SaniGest deployed (${GITHUB_SHA::7}): https://${DOMAIN}"
           summary "### 🚀 SaniGest deployed (${GITHUB_SHA::7})"
           summary "- App: https://${DOMAIN}"

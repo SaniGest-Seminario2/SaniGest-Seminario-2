@@ -2,15 +2,14 @@
 # Checks that Docker Compose parses without errors (local, dev and production) and that every service that is built is
 # in .github/images.json. It uses the values from .env.example, so it also detects undocumented variables.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-# shellcheck source=.github/scripts/log.sh
-source .github/scripts/log.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+# shellcheck source=.github/scripts/lib/log.sh
+source .github/scripts/lib/log.sh
 
 backend=SaniGest-Seminario-2
 env_file=$(mktemp)
 trap 'rm -f "$env_file"' EXIT
-# The example's empty variables (secrets each person generates) get a dummy value.
-sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' "$backend/.env.example" > "$env_file"
+bash .github/scripts/setup/write-env.sh "$backend/.env.example" "$env_file"
 # Values that only exist in production: remote-deploy.sh writes them.
 cat >> "$env_file" <<'VARS'
 IMAGE_REGISTRY=ghcr.io/example
@@ -48,7 +47,7 @@ missing=0
 while IFS= read -r service; do
   case "$(jq -r --arg s "$service" '.[] | select(.name == $s) | .deploy' .github/images.json)" in
     true) log_ok "$service" ;;
-    false) log_warn "$service is built locally but not deployed (deploy: false en .github/images.json)" ;;
+    false) log_warn "$service is built locally but not deployed (deploy: false in .github/images.json)" ;;
     *)
       log_error "$service has a build in compose.yml but is not in .github/images.json"
       missing=1

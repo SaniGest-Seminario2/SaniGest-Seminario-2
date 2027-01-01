@@ -6,8 +6,8 @@
 # mirror.gcr.io (public Docker Hub mirror, with no limit or credentials) and tagged with the original name: with the
 # image already on the runner, nobody downloads it again. Docker Hub remains as a fallback.
 set -euo pipefail
-# shellcheck source=.github/scripts/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/log.sh"
+# shellcheck source=.github/scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/log.sh"
 
 pull() {
   local image="$1" ref="$1" attempt

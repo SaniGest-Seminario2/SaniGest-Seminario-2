@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Colored output for the workflows. Usage: source .github/scripts/log.sh GitHub Actions interprets
-# ANSI codes even though the output is not a terminal.
+# Colored output for the workflows. GitHub Actions interprets ANSI codes even though the output is not a terminal.
+#   source .github/scripts/lib/log.sh
 
 if [ -n "${NO_COLOR:-}" ]; then
   _reset='' _bold='' _dim='' _red='' _green='' _yellow='' _blue='' _cyan=''

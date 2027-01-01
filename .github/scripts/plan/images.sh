@@ -3,9 +3,9 @@
 #   PUSH=true   → the ones that are deployed ("deploy": true).
 #   PUSH=false  → check: on a pull request, only the affected ones; otherwise, all of them.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/../.."
-# shellcheck source=.github/scripts/log.sh
-source .github/scripts/log.sh
+cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
+# shellcheck source=.github/scripts/lib/log.sh
+source .github/scripts/lib/log.sh
 
 images=$(jq -c . .github/images.json)
 
@@ -14,7 +14,7 @@ if [ "${PUSH:-false}" = true ]; then
 elif [ "${GITHUB_EVENT_NAME:-}" = pull_request ]; then
   # Only the files that define an image count (the same ones that trigger images.yml).
   changed=$(git -c core.quotepath=off diff --name-only --no-renames HEAD^1 HEAD \
-    | grep -E '(Dockerfile|[.]dockerignore|pom[.]xml|pyproject[.]toml)$|^[.]github/(images[.]json|scripts/plan-images[.]sh|workflows/(build-)?images[.]yml)$' || true)
+    | grep -E '(Dockerfile|[.]dockerignore|pom[.]xml|pyproject[.]toml)$|^[.]github/(images[.]json|scripts/plan/images[.]sh|workflows/(build-)?images[.]yml)$' || true)
   # A change inside an image's folder affects only that image; any other (a library's pom.xml, the shared
   # .dockerignore, the workflows themselves) may affect all of them.
   images=$(jq -c --arg changed "$changed" '

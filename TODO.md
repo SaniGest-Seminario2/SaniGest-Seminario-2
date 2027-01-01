@@ -64,7 +64,7 @@ Every task must meet all of these. The tasks below do not repeat them.
 
 Choose the stack in [Technology per service](#technology-per-service). Copy the closest existing service (`purchasing-service` for Java, `analytics-service` for Python) and touch all of these:
 
-- `services/<name>/` with its `Dockerfile` and README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/changed-areas.sh` and `ci.yml` if it is not
+- `services/<name>/` with its `Dockerfile` and README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/plan/changed-areas.sh` and `ci.yml` if it is not
 - `libraries/<name>-contract` (proto) and `libraries/<name>-event-contract` if it publishes events
 - `libraries/grpc-communication`: the reusable client
 - `config-data/<name>.yml` and the allowed callers in the YAML of the services it calls
