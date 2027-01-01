@@ -11,6 +11,7 @@ import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.MovementErrors;
+import com.sanigest.billing.messaging.outbox.MoneyMovementOutbox;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
 import com.sanigest.billing.repository.MovementRepository;
@@ -60,11 +61,13 @@ public class MovementService {
     private final MoneyAccountService accounts;
     private final MovementSupportRepository supports;
     private final ReconciledMovementRepository reconciled;
+    private final MoneyMovementOutbox outbox;
     private final Clock clock;
 
     public MovementService(MovementRepository movements, ManualMovementRepository manual,
             MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts,
-            MovementSupportRepository supports, ReconciledMovementRepository reconciled, Clock clock) {
+            MovementSupportRepository supports, ReconciledMovementRepository reconciled, MoneyMovementOutbox outbox,
+            Clock clock) {
         this.movements = movements;
         this.manual = manual;
         this.numbers = numbers;
@@ -72,6 +75,7 @@ public class MovementService {
         this.accounts = accounts;
         this.supports = supports;
         this.reconciled = reconciled;
+        this.outbox = outbox;
         this.clock = clock;
     }
 
@@ -114,7 +118,7 @@ public class MovementService {
         }
         var movement = ManualMovement.create(command, numbers.next(command.companyId()), actorId, actorName);
         try {
-            manual.saveAndFlush(movement);
+            outbox.appendRecorded(manual.saveAndFlush(movement));
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateIdempotencyKeyException(exception);
         }
@@ -127,7 +131,7 @@ public class MovementService {
         var movement = manualForUpdate(command.companyId(), command.movementId());
         if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.RECONCILED);
         movement.voidIt(command.reason(), actorId, actorName, clock.instant());
-        manual.saveAndFlush(movement);
+        outbox.appendVoided(manual.saveAndFlush(movement));
         return get(command.companyId(), command.movementId());
     }
 

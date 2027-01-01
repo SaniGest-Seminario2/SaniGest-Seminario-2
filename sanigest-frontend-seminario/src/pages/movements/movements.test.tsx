@@ -346,6 +346,28 @@ describe('new movement', () => {
     expect(within(getRows()[0]).getByText('Venta de chatarra')).toBeTruthy()
   })
 
+  it('tax payment: asks which tax it is, sends it and shows it in the detail', async () => {
+    const { user } = await openMovement()
+    const posts = capturePosts()
+    await user.selectOptions(getField('Tipo'), 'Egreso')
+    expect(within(getDialog()).queryByLabelText(/Impuesto que se paga/)).toBeNull()
+    await user.selectOptions(getField('Categoría*'), 'Pago de impuestos')
+    await user.type(getField('Concepto*'), 'IR-17 de noviembre')
+    await user.selectOptions(getField('Cuenta de origen*'), 'Caja general')
+    await user.type(getField('Importe (RD$)*'), '100')
+    await user.click(getSubmit())
+    await waitFor(() => expect(getField('Impuesto que se paga*').getAttribute('aria-invalid')).toBe('true'))
+    expect(posts).toEqual([])
+
+    await user.selectOptions(getField('Impuesto que se paga*'), 'Retenciones a proveedores (IR-17)')
+    await user.click(getSubmit())
+    await screen.findByText(/^Movimiento MOV-\d{6} registrado$/)
+    expect(posts[0].body).toMatchObject({ category: 'TAX_PAYMENT', taxType: 'IR17' })
+    await waitFor(() => expect(within(getRows()[0]).getByText('IR-17 de noviembre')).toBeTruthy())
+    await user.click(within(getRows()[0]).getByRole('button', { name: 'Ver detalle' }))
+    expect(await within(await screen.findByRole('dialog')).findByText('Retenciones a proveedores (IR-17)')).toBeTruthy()
+  })
+
   it('internal transfer: does not send category, payment method or person', async () => {
     const { user } = await openMovement()
     const posts = capturePosts()

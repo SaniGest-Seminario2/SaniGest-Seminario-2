@@ -16,6 +16,7 @@ import com.sanigest.contract.billing.v1.MovementDetailResponse;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementSummary;
 import com.sanigest.contract.billing.v1.MovementSupport;
+import com.sanigest.contract.billing.v1.MovementTaxType;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.gateway.dtos.movement.AccountBalanceBody;
@@ -46,10 +47,12 @@ public final class MovementRestMapper {
         .filter(movementCategory -> movementCategory != MovementCategory.UNRECOGNIZED
             && movementCategory != MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED)
         .map(MovementRestMapper::categoryName).collect(Collectors.joining(", "));
+    public static final String TAX_TYPES = "ITBIS, IR17, IR3, TSS, ISR, OTHER";
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
+    private static final String TAX = "MOVEMENT_TAX_TYPE_";
     private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
     private static final String METHOD = "PAYMENT_METHOD_";
 
@@ -65,6 +68,10 @@ public final class MovementRestMapper {
 
     public static MovementCategory parseCategory(String value) {
         return parse(value, "MOVEMENT_CATEGORY_", MovementCategory.class, MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED);
+    }
+
+    public static MovementTaxType parseTaxType(String value) {
+        return parse(value, TAX, MovementTaxType.class, MovementTaxType.MOVEMENT_TAX_TYPE_UNSPECIFIED);
     }
 
     public static String categoryName(MovementCategory category) {
@@ -127,7 +134,9 @@ public final class MovementRestMapper {
             response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
             emptyToNull(response.getVoidReason()), emptyToNull(response.getVoidedBy()),
             response.hasVoidedAt() ? toInstant(response.getVoidedAt()) : null,
-            response.hasSupport() ? toSupport(response.getSupport()) : null);
+            response.hasSupport() ? toSupport(response.getSupport()) : null,
+            response.getTaxType() == MovementTaxType.MOVEMENT_TAX_TYPE_UNSPECIFIED ? null
+            : domainName(response.getTaxType(), TAX));
     }
 
     private static MovementBody toRow(Movement movement) {

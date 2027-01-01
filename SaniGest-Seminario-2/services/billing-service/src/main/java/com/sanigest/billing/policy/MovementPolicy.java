@@ -36,6 +36,11 @@ public final class MovementPolicy {
         if (command.accountId() == null) errors.reject("account", REQUIRED);
         if (command.type() == MovementType.INTERNAL_TRANSFER) transfer(command, errors);
         else if (command.type() != null) incomeOrExpense(command, errors);
+        if (command.category() != MovementCategory.TAX_PAYMENT) {
+            if (command.taxType() != null) errors.reject("taxType", NOT_APPLICABLE);
+        } else if (command.taxType() == null) {
+            errors.reject("taxType", REQUIRED);
+        }
 
         if (command.amount() == null) errors.reject("amount", REQUIRED);
         else if (command.amount().stripTrailingZeros().scale() > 2) errors.reject("amount",

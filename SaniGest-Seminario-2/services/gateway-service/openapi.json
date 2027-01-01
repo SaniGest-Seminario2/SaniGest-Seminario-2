@@ -14257,9 +14257,13 @@
             }, {
               "type" : "null"
             } ]
+          },
+          "taxType" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "ITBIS", "IR17", "IR3", "TSS", "ISR", "OTHER", null ]
           }
         },
-        "required" : [ "id", "number", "date", "concept", "conceptCode", "sourceNumber", "category", "type", "origin", "method", "amount", "voided", "account", "destinationAccount", "party", "reference", "notes", "sourceId", "createdBy", "createdAt", "voidReason", "voidedBy", "voidedAt", "support" ]
+        "required" : [ "id", "number", "date", "concept", "conceptCode", "sourceNumber", "category", "type", "origin", "method", "amount", "voided", "account", "destinationAccount", "party", "reference", "notes", "sourceId", "createdBy", "createdAt", "voidReason", "voidedBy", "voidedAt", "support", "taxType" ]
       },
       "MovementDetailBody.Support" : {
         "type" : "object",

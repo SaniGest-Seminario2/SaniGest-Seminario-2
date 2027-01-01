@@ -22,7 +22,7 @@ import { useMovementsAccess } from '@/hooks/access/movementsAccess'
 import { fileSize, methodLabel, signedAmount } from '@/services/movements/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from '@/schemas/movements'
 import { accountLabel } from '@/services/shared-ledger/accountLabel'
-import { categoryLabel, conceptLabel } from '@/services/movements/labels'
+import { categoryLabel, conceptLabel, taxTypeLabel } from '@/services/movements/labels'
 import { SUPPORT_TYPES, type MovementDetail, type MovementOrigin, type MovementType } from '@/types/movements'
 import styles from './Movements.module.css'
 import { OPEN_ORIGIN, MOCK_ORIGIN_HINT, ATTACH, REPLACE, FILE_LABEL, NO_SUPPORT, VOID_LABEL, VOID_NOTE, ALREADY_VOIDED, VOID_UNCERTAIN } from '@/constants/movements'
@@ -228,6 +228,7 @@ function detailItems(movementDetail: MovementDetail, { t, doc }: PrintedTexts) {
   const transfer = movementDetail.type === 'INTERNAL_TRANSFER'
   return [
     ...(transfer ? [] : [{ label: t('category'), value: movementDetail.category && categoryLabel(movementDetail.category, t) }]),
+    ...(movementDetail.taxType ? [{ label: t('taxType'), value: taxTypeLabel(movementDetail.taxType, t) }] : []),
     { label: doc('origin'), value: t(`origin_${movementDetail.origin}`) },
     { label: t('method'), value: methodLabel(movementDetail, t) },
     // What was recorded before the account was requested does not have it.

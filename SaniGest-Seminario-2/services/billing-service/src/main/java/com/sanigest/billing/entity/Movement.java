@@ -4,6 +4,7 @@ import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementConcept;
 import com.sanigest.billing.enums.category.MovementOrigin;
+import com.sanigest.billing.enums.type.MovementTaxType;
 import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.billing.enums.type.PaymentMethod;
 
@@ -40,7 +41,7 @@ import org.hibernate.annotations.Synchronize;
 @Synchronize({"invoice_payments", "invoices", "credit_notes", "supplier_payment_movements", "manual_movements", "money_accounts",
     "movement_supports"})
 @Subselect("""
-    SELECT m.*, a.name AS account_name, CASE WHEN a.name IS NULL THEN a.code END AS account_name_code,
+    SELECT m.*, t.tax_type, a.name AS account_name, CASE WHEN a.name IS NULL THEN a.code END AS account_name_code,
            d.name AS destination_account_name, CASE WHEN d.name IS NULL THEN d.code END AS destination_account_name_code,
            f.file_name AS support_name, f.content_type AS support_type, f.size AS support_size,
            f.uploaded_by_name AS support_uploaded_by_name, f.uploaded_at AS support_uploaded_at,
@@ -82,6 +83,7 @@ import org.hibernate.annotations.Synchronize;
                o.created_at, o.voided_at, o.voided_by_name, o.void_reason
         FROM manual_movements o
     ) m
+    LEFT JOIN manual_movements t ON t.id = m.id
     LEFT JOIN money_accounts a ON a.id = m.account_id
     LEFT JOIN money_accounts d ON d.id = m.destination_account_id
     LEFT JOIN movement_supports f ON f.movement_id = m.id""")
@@ -109,6 +111,11 @@ public class Movement {
 
     @Enumerated(EnumType.STRING)
     private MovementCategory category;
+
+    /** Only in a manual tax payment that recorded it. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tax_type")
+    private MovementTaxType taxType;
 
     @Enumerated(EnumType.STRING)
     private MovementType type;
@@ -197,6 +204,7 @@ public class Movement {
     /** Number of the invoice or purchase; {@code null} in a manual movement and in some old payments with a written concept. */
     public String getSourceNumber() { return sourceNumber; }
     public MovementCategory getCategory() { return category; }
+    public MovementTaxType getTaxType() { return taxType; }
     public MovementType getType() { return type; }
     public MovementOrigin getOrigin() { return origin; }
     /** {@code null} in an internal transfer and in cash sales and purchases that did not record it. */

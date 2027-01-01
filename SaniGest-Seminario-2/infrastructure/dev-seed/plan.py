@@ -267,6 +267,7 @@ class Movement:
     category: str = ""
     destination: str = ""
     party: str = ""
+    tax_type: str = ""
 
 
 @dataclass
@@ -472,7 +473,7 @@ class Business:
         previous = add_months(day, -1)
         if previous >= self.start:
             if day.day == 10:
-                add_movement("ir17", "EXPENSE", f"IR-17 de {MONTHS[previous.month - 1]}: ISR retenido", (RENT + FEES) * ISR_RATE, "BANK", category="TAX_PAYMENT", party="DGII")
+                add_movement("ir17", "EXPENSE", f"IR-17 de {MONTHS[previous.month - 1]}: ISR retenido", (RENT + FEES) * ISR_RATE, "BANK", category="TAX_PAYMENT", party="DGII", tax_type="IR17")
             if day.day == 20:
                 plan.itbis_month = previous
 

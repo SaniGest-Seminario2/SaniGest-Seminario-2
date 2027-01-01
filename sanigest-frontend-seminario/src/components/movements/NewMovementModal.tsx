@@ -17,13 +17,13 @@ import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, 
 import { useCreateMovementMutation } from '@/apis/movements/movementsApi'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
 import { accountLabel } from '@/services/shared-ledger/accountLabel'
-import { categoryLabel } from '@/services/movements/labels'
+import { categoryLabel, taxTypeLabel } from '@/services/movements/labels'
 import {
   CONCEPT_MAX, movementFormDefaults, movementSchema, NOTES_MAX, PARTY_MAX, REFERENCE_MAX, toMovementRequest, visibleFields,
   type MovementFormOutput, type MovementFormValues,
 } from '@/schemas/movements'
 import {
-  MANUAL_CATEGORIES, METHOD_LABELS, MOVEMENT_TYPES, PAYMENT_METHODS, TYPE_LABELS,
+  MANUAL_CATEGORIES, METHOD_LABELS, MOVEMENT_TAX_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, TYPE_LABELS,
   type CreateMovementRequest, type MovementType,
 } from '@/types/movements'
 import styles from './Movements.module.css'
@@ -34,6 +34,7 @@ const common = translator('common')
 const doc = translator('documents')
 
 const TYPE_OPTIONS = MOVEMENT_TYPES.map((value) => ({ value, label: TYPE_LABELS[value] }))
+const TAX_TYPE_OPTIONS = [{ value: '', label: t('selectTaxType') }, ...MOVEMENT_TAX_TYPES.map((value) => ({ value, label: taxTypeLabel(value) }))]
 const METHOD_OPTIONS = PAYMENT_METHODS.map((value) => ({ value, label: METHOD_LABELS[value] }))
 
 type Props = {
@@ -79,7 +80,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
     useForm<MovementFormValues, unknown, MovementFormOutput>({
       resolver: zodResolver(movementSchema({ today })), defaultValues: { ...movementFormDefaults(today), ...initial },
     })
-  const [type, method, amount] = useWatch({ control, name: ['type', 'method', 'amount'] })
+  const [type, category, method, amount] = useWatch({ control, name: ['type', 'category', 'method', 'amount'] })
   const transfer = type === 'INTERNAL_TRANSFER'
   const needsReference = !transfer && METHODS_WITH_REFERENCE.includes(method)
   const idempotency = useIdempotencyKey()
@@ -120,7 +121,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
         return
       }
       if (isApiError(error) && error.status === 400) idempotency.rejected()
-      const other = applyServerErrors(error, setError, visibleFields(body.type))
+      const other = applyServerErrors(error, setError, visibleFields(body))
       setNotice(other ? { text: other } : null)
     } finally {
       onBusy(false)
@@ -157,6 +158,9 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
         {!transfer && (
           <SelectField label={t('category')} required options={MANUAL_CATEGORIES[type].map((value) => ({ value, label: categoryLabel(value) }))}
             error={errors.category?.message} {...register('category')} />
+        )}
+        {!transfer && category === 'TAX_PAYMENT' && (
+          <SelectField label={t('taxType')} required options={TAX_TYPE_OPTIONS} error={errors.taxType?.message} {...register('taxType')} />
         )}
         <TextField label={doc('concept')} required maxLength={CONCEPT_MAX} autoComplete="off" error={errors.concept?.message} {...register('concept')} />
         {!transfer && (

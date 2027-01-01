@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.dtos.command.RegisterMovementCommand;
 import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementTaxType;
 import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.validation.ValidationErrors;
@@ -23,14 +24,14 @@ class MovementPolicyTest {
 
     private static RegisterMovementCommand income(MovementCategory category, PaymentMethod method, String reference,
             UUID destination, String amount) {
-        return new RegisterMovementCommand(10, MovementType.INCOME, DATE, category, "Aporte", method,
+        return new RegisterMovementCommand(10, MovementType.INCOME, DATE, category, null, "Aporte", method,
             GENERAL_CASH, destination, "Luisa Gómez", reference, new BigDecimal(amount), null,
             UUID.randomUUID());
     }
 
     private static RegisterMovementCommand transfer(MovementCategory category, PaymentMethod method, String party,
             UUID destination) {
-        return new RegisterMovementCommand(10, MovementType.INTERNAL_TRANSFER, DATE, category, "Reposición", method,
+        return new RegisterMovementCommand(10, MovementType.INTERNAL_TRANSFER, DATE, category, null, "Reposición", method,
             GENERAL_CASH, destination, party, null, new BigDecimal("50.00"), null, UUID.randomUUID());
     }
 
@@ -53,6 +54,18 @@ class MovementPolicyTest {
         assertFalse(valid(income(MovementCategory.OTHER_INCOME, null, null, null, "500.00")));
         assertFalse(valid(income(MovementCategory.OTHER_INCOME, PaymentMethod.CHECK, null, null, "500.00")));
         assertFalse(valid(income(MovementCategory.OTHER_INCOME, PaymentMethod.CASH, null, PETTY_CASH, "500.00")));
+    }
+
+    private static RegisterMovementCommand expense(MovementCategory category, MovementTaxType taxType) {
+        return new RegisterMovementCommand(10, MovementType.EXPENSE, DATE, category, taxType, "IT-1", PaymentMethod.CASH,
+            GENERAL_CASH, null, null, null, new BigDecimal("500.00"), null, UUID.randomUUID());
+    }
+
+    @Test
+    void onlyATaxPaymentSaysWhichTaxAndItHasTo() {
+        assertTrue(valid(expense(MovementCategory.TAX_PAYMENT, MovementTaxType.ITBIS)));
+        assertFalse(valid(expense(MovementCategory.TAX_PAYMENT, null)));
+        assertFalse(valid(expense(MovementCategory.BANK_FEES, MovementTaxType.ITBIS)));
     }
 
     @Test

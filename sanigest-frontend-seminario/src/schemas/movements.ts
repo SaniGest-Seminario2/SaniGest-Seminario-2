@@ -9,8 +9,8 @@ import { translator } from '@/shared/i18n'
 import { toCents } from '@/shared/lib/decimal'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import {
-  MANUAL_CATEGORIES, MOVEMENT_CATEGORIES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES, type CreateMovementRequest,
-  type MovementCategory, type MovementType, type PaymentMethod,
+  MANUAL_CATEGORIES, MOVEMENT_CATEGORIES, MOVEMENT_TAX_TYPES, MOVEMENT_TYPES, PAYMENT_METHODS, SUPPORT_MAX_BYTES, SUPPORT_TYPES, type CreateMovementRequest,
+  type MovementCategory, type MovementTaxType, type MovementType, type PaymentMethod,
 } from '@/types/movements'
 import { MONEY_ACCOUNT_TYPES } from '@/types/moneyAccounts'
 
@@ -29,6 +29,8 @@ export type MovementFormValues = {
   type: MovementType
   date: string
   category: MovementCategory | ''
+  /** Only asked for in a tax payment. */
+  taxType: MovementTaxType | ''
   concept: string
   method: PaymentMethod
   /** Id of the account, or empty until it is chosen. The server checks that it exists and is active. */
@@ -71,6 +73,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   type: z.enum(MOVEMENT_TYPES, { error: REQUIRED }),
   date: z.string(),
   category: z.enum(['', ...MOVEMENT_CATEGORIES], { error: REQUIRED }),
+  taxType: z.enum(['', ...MOVEMENT_TAX_TYPES], { error: REQUIRED }),
   concept: z.string().trim().min(1, REQUIRED).max(CONCEPT_MAX, maxLengthMessage(CONCEPT_MAX)),
   method: z.enum(PAYMENT_METHODS, { error: REQUIRED }),
   account: z.string(),
@@ -92,6 +95,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
     else if (values.destinationAccount === values.account) addProblem('destinationAccount', SAME_ACCOUNT)
   } else {
     if (!(MANUAL_CATEGORIES[values.type] as readonly string[]).includes(values.category)) addProblem('category', REQUIRED)
+    if (values.category === 'TAX_PAYMENT' && values.taxType === '') addProblem('taxType', REQUIRED)
     if (METHODS_WITH_REFERENCE.includes(values.method) && values.reference === '') addProblem('reference', REFERENCE_REQUIRED)
   }
 
@@ -103,7 +107,7 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
 export type MovementFormOutput = z.output<ReturnType<typeof movementSchema>>
 
 export const movementFormDefaults = (today: string): MovementFormValues => ({
-  type: 'INCOME', date: today, category: MANUAL_CATEGORIES.INCOME[0], concept: '', method: 'CASH', account: '',
+  type: 'INCOME', date: today, category: MANUAL_CATEGORIES.INCOME[0], taxType: '', concept: '', method: 'CASH', account: '',
   destinationAccount: '', party: '', reference: '', amount: '', notes: '',
 })
 
@@ -116,10 +120,17 @@ export function toMovementRequest(movementFormOutput: MovementFormOutput): Creat
   }
   return movementFormOutput.type === 'INTERNAL_TRANSFER'
     ? { ...common, type: movementFormOutput.type, destinationAccount: movementFormOutput.destinationAccount }
-    : { ...common, type: movementFormOutput.type, category: movementFormOutput.category as MovementCategory, method: movementFormOutput.method, party: movementFormOutput.party || null }
+    : {
+        ...common, type: movementFormOutput.type, category: movementFormOutput.category as MovementCategory, method: movementFormOutput.method,
+        party: movementFormOutput.party || null,
+        ...(movementFormOutput.category === 'TAX_PAYMENT' && { taxType: movementFormOutput.taxType as MovementTaxType }),
+      }
 }
 
 const COMMON_FIELDS = ['type', 'date', 'concept', 'account', 'reference', 'amount', 'notes'] as const satisfies readonly Path<MovementFormValues>[]
-/** Visible fields according to the type: the others' 400 errors go to the general notice. */
-export const visibleFields = (type: MovementType): readonly Path<MovementFormValues>[] =>
-  [...COMMON_FIELDS, ...(type === 'INTERNAL_TRANSFER' ? ['destinationAccount'] as const : ['category', 'method', 'party'] as const)]
+/** Visible fields of the request: the others' 400 errors go to the general notice. */
+export const visibleFields = (request: CreateMovementRequest): readonly Path<MovementFormValues>[] => [
+  ...COMMON_FIELDS,
+  ...(request.type === 'INTERNAL_TRANSFER' ? ['destinationAccount'] as const : ['category', 'method', 'party'] as const),
+  ...('taxType' in request ? ['taxType'] as const : []),
+]

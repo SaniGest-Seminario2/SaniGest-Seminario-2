@@ -126,7 +126,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 |---|---|---|---|
 | `billing.sales.v1` (`billing.sale.recorded`, `billing.sale.credited`) | billing | analytics, **accounting** | Exists; extended in `FND-02` |
 | `billing.customer-payments.v1` (`billing.customer-payment.registered`) | billing | accounting | Published since `FND-02`; no consumer yet |
-| `billing.money-movements.v1` (`billing.money-movement.recorded`, `.voided`) | billing | accounting | New, `FND-02` |
+| `billing.money-movements.v1` (`billing.money-movement.recorded`, `.voided`) | billing | accounting | Published since `FND-02`; no consumer yet |
 | `purchasing.purchases.v1` (`purchasing.purchase.recorded`, `purchasing.supplier-note.recorded`) | purchasing | analytics, **accounting** | Exists; extended in `FND-02` |
 | `purchasing.supplier-payments.v1` (`purchasing.supplier-payment.registered`, `purchasing.supplier-note.settled`) | purchasing | billing, **accounting** | Exists; extended in `FND-02` |
 | `inventory.stock-movements.v1` | billing, purchasing | catalog | Exists; extended in `INV-02` |
@@ -470,22 +470,25 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Search finds a category by its name in either language, without accents.
   - Required before `FND-02`, `PRD-01`, `ACC-02` and `EXP-01`.
   - Done when: no table or event holds a translated category, cash flow gives the same totals before and after the migration, and searching "comisiones" and "bank fees" finds the same movements.
-- [ ] **FND-02 · Events with everything accounting needs** · L · billing-service, purchasing-service, analytics-service · Needs: LNG-02
+- [x] **FND-02 · Events with everything accounting needs** · L · billing-service, purchasing-service, analytics-service · Needs: LNG-02
   - **Today** (checked in the code on 2026-12-30): the envelope is `eventId`, `eventType`, `eventVersion`, `occurredAt`, `aggregateType`, `aggregateId`, `data`. Amounts are decimal text with 2 decimals and dates are `yyyy-MM-dd`.
   - `billing.sale.recorded`: add `paymentMethod`, `accountId` (both null on credit), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itbisRate`, `itbisExempt`.
   - `billing.sale.credited`: add `balanceReduced`, `refunded`, `refundMethod`, `refundAccountId`, `restocked`, `itbisExcluded` (note issued after 30 days), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itemType`. `balanceReduced + refunded` is the total, except on an invoice where the customer withheld taxes: that money never came in, so it is not refunded, and the rest up to the total is the withheld part.
   - New `billing.customer-payment.registered`, also for what the cash register collects, on `billing.customer-payments.v1`: `paymentId`, `companyId`, `number`, `invoiceId`, `invoiceNumber`, `customerId`, `paymentDate`, `amount` (what the balance goes down), `isrWithheld`, `itbisWithheld`, `received` (= amount − withheld), `method`, `accountId`, `createdBy`. When everything was withheld, `method` and `accountId` are null and `received` is `0.00`.
     - Done, 1 of 3 (sales, credit notes and customer payments): the three bullets above.
   - New `billing.money-movement.recorded` and `billing.money-movement.voided` on `billing.money-movements.v1`: `movementId`, `companyId`, `number`, `type`, `category` (code, from `LNG-02`), `date`, `amount`, `accountId`, `destinationAccountId`, `method`, `createdBy`, and `taxType` when the category is `TAX_PAYMENT` (`ITBIS`, `IR17`, `IR3`, `TSS`, `ISR`, `OTHER`; the form asks for it). No concept, party or notes: they are free text. Only manual movements; collections, cash sales and refunds already travel in their own events.
+    - Done, 3 of 3. Tax payments from before the form asked for the tax have no `taxType`: accounting sends them to pending.
   - `purchasing.purchase.recorded`: add `itbisDeductible` (= itbis − itbisToCost), `itbisProportional` (part of the deductible one that is decided when filing), `itbisToCost`, `selectiveTax`, `otherTaxes`, `legalTip`. Keep `extraCost` for analytics.
   - `purchasing.supplier-note.recorded`: add `itbisDeductible`, `goodsReturned`, `assetCategory`.
   - `purchasing.supplier-payment.registered` and `purchasing.supplier-note.settled`: add `isrWithheld`, `itbisWithheld`, `gross`. **`amount` is the money that left the account, already without what was withheld** (`getPaidOut()`; in a cash purchase, total − withholding), so `gross = amount + isrWithheld + itbisWithheld`. Do not change its meaning: billing uses it as the movement's amount.
-    - Done, 2 of 3 (purchases): the last three bullets. A supplier payment withheld in full is rejected, so it never arrives with amount zero. Missing: the manual movements with `taxType`.
+    - Done, 2 of 3 (purchases): the last three bullets. A supplier payment withheld in full is rejected, so it never arrives with amount zero.
   - **Rules:** every new field is nullable and goes at the end of the record; keep the current `eventId` derivation; do not raise `eventVersion`. Old events mean "unknown", not zero: accounting sends them to pending if they matter.
   - **Topics:** the two new ones go in `kafka-init` with 3 partitions, key `companyId` and 30 days. `purchasing.supplier-payments.v1` stays at 7 days because it carries names; accounting must not store or log them.
   - **Order:** deploy consumers first (analytics, billing), then producers. Check that the Python consumer ignores unknown fields.
   - **Edge cases to test:** invoice with only services; mixed 18 %, 0 % and exempt lines; credit note with part balance and part refund; payment fully withheld; cash purchase with withholding; expense with ITBIS to cost; an event from before this task.
   - Done when: a contract test builds every row of the posting table in section 6 from one event, without calling another service, and an event stored before the change still deserializes in every consumer.
+    - `PostingTableContractTest` (billing-service) covers every row with a published event. Cash shifts, depreciation and payroll add theirs with `TRE-04`, `AST-02` and `PAY-06`.
+    - Goods returned to a supplier are two entries, one per event: the note goes against 5.2 and the stock leaves 1.1.04 against 5.2, which keeps the difference.
 - [ ] **FND-03 · Modules that each company turns on or off** · M · company-service, gateway, frontend · Needs: none
   - **Data:** `company_modules (company_id, module, enabled, updated_by, updated_at)`, key `(company_id, module)`. No row means the default of the module.
   - **Modules:** always on: `CUSTOMERS`, `PRODUCTS`, `SALES`, `PURCHASES`, `CASH_AND_BANKS`, `TAXES`, `REPORTS`. Switchable: `POS`, `WAREHOUSES`, `ACCOUNTING`, `FIXED_ASSETS`, `BUDGETS`, `APPROVALS`, `PAYROLL`, `ASSISTANT` and those of phase 11. `FIXED_ASSETS` and `BUDGETS` need `ACCOUNTING`: turning on one turns on what it needs, and turning off `ACCOUNTING` warns about them.

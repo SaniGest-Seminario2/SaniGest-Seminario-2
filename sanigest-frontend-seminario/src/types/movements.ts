@@ -73,11 +73,18 @@ type CreateCommon = {
 }
 /** Only the fields the form shows for that type travel. */
 export type CreateMovementRequest =
-  | (CreateCommon & { type: 'INCOME' | 'EXPENSE'; category: MovementCategory; method: PaymentMethod; party: string | null })
+  | (CreateCommon & {
+    type: 'INCOME' | 'EXPENSE'; category: MovementCategory; method: PaymentMethod; party: string | null
+    /** Only with `TAX_PAYMENT`. */
+    taxType?: MovementTaxType
+  })
   | (CreateCommon & { type: 'INTERNAL_TRANSFER'; destinationAccount: string })
 
 /** billing-service's `MovementCategory`: a code, whose name each reader sees in their language. */
 export type MovementCategory = NonNullable<Schemas['MovementBody']['category']>
+/** Tax that a `TAX_PAYMENT` movement pays. */
+export type MovementTaxType = NonNullable<Schemas['MovementDetailBody']['taxType']>
+export const MOVEMENT_TAX_TYPES = ['ITBIS', 'IR17', 'IR3', 'TSS', 'ISR', 'OTHER'] as const satisfies readonly MovementTaxType[]
 /** Those a person chooses. An internal transfer has none. */
 export const MANUAL_CATEGORIES = {
   INCOME: ['OWNER_CONTRIBUTION', 'LOAN_RECEIVED', 'BANK_INTEREST', 'OTHER_INCOME'],
