@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useRef, type Ref } from 'react'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
 import type { MoneyAccountType } from '@/types/moneyAccounts'
 import { getErrorMessage } from '@/errors/apiError'
@@ -66,7 +67,7 @@ export function AccountField({ method, value, onChange, onSuggest, preferred, re
   }
   // An account saved in a draft may have been deactivated later: it is shown so that it gets changed.
   const options = (data ?? []).filter((account) => account.active || account.id === value)
-    .map((account) => ({ value: account.id, label: account.active ? account.name : t('accountInactive', { name: account.name }) }))
+    .map((account) => ({ value: account.id, label: account.active ? accountLabel(account) : t('accountInactive', { name: accountLabel(account) }) }))
   return (
     <SelectField {...rest} ref={ref} label={ACCOUNT_LABEL} required value={value} error={error}
       hint={data && options.length === 0 ? NO_ACCOUNTS : undefined}

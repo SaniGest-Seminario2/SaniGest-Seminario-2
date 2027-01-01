@@ -13,6 +13,7 @@ import { Actions, Alert, Button, CheckboxField, Modal, MoneyInput, SelectField, 
 import {
   useGetAccountBalancesQuery, useSaveMoneyAccountMutation, useSetStartingBalanceMutation,
 } from '@/apis/money-accounts/moneyAccountsApi'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { ACCOUNT_NAME_MAX, accountSchema, startingBalanceSchema, type AccountFormValues } from '@/schemas/movements'
 import {
   ACCOUNT_TYPE_LABELS, MONEY_ACCOUNT_TYPES, type AccountBalance, type MoneyAccount, type StartingBalance,
@@ -66,13 +67,13 @@ function AccountsList({ onBusy }: { onBusy: (busy: boolean) => void }) {
         {data.map((account) => (
           <li key={account.id}>
             <span>
-              <strong>{account.name}</strong>
+              <strong>{accountLabel(account)}</strong>
               <small>{ACCOUNT_TYPE_LABELS[account.type]}{!account.active && ` · ${t('inactive')}`}</small>
               <small>{account.closingBalance === null ? NO_ACCOUNT_BALANCE : t('accountBalance', { amount: formatMoney(account.closingBalance) })}</small>
             </span>
             <span className={styles.accountActions}>
-              <Button variant="secondary" onClick={() => setStarting(account)} aria-label={t('startingOf', { name: account.name })}>{STARTING_LABEL}</Button>
-              <Button variant="secondary" onClick={() => setEditing(account)} aria-label={t('editAccount', { name: account.name })}>{common('edit')}</Button>
+              <Button variant="secondary" onClick={() => setStarting(account)} aria-label={t('startingOf', { name: accountLabel(account) })}>{STARTING_LABEL}</Button>
+              <Button variant="secondary" onClick={() => setEditing(account)} aria-label={t('editAccount', { name: accountLabel(account) })}>{common('edit')}</Button>
             </span>
           </li>
         ))}
@@ -87,7 +88,7 @@ type FormProps = { account?: MoneyAccount; companyId: number; onBusy: (busy: boo
 function AccountForm({ account, companyId, onBusy, onDone }: FormProps) {
   const { register, handleSubmit, setError, formState: { errors } } = useForm<AccountFormValues>({
     resolver: zodResolver(accountSchema),
-    defaultValues: { name: account?.name ?? '', type: account?.type ?? 'BANK', active: account?.active ?? true },
+    defaultValues: { name: account ? accountLabel(account) : '', type: account?.type ?? 'BANK', active: account?.active ?? true },
   })
   const [save] = useSaveMoneyAccountMutation()
   const [notice, setNotice] = useState<string | null>(null)
@@ -95,7 +96,9 @@ function AccountForm({ account, companyId, onBusy, onDone }: FormProps) {
   async function send(values: AccountFormValues) {
     onBusy(true)
     try {
-      const { error } = await save({ companyId, account: { ...values, id: account?.id } })
+      // The system's name is translated: while it is not changed, the account stays without one of its own.
+      const name = account?.nameCode && values.name === accountLabel(account) ? null : values.name
+      const { error } = await save({ companyId, account: { ...values, name, id: account?.id } })
       if (!error) {
         onDone()
         return
@@ -155,7 +158,7 @@ function StartingBalanceForm({ account, companyId, onBusy, onDone }: Omit<FormPr
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate>
-      <p className={styles.note}><strong>{account.name}</strong>. {STARTING_NOTE}</p>
+      <p className={styles.note}><strong>{accountLabel(account)}</strong>. {STARTING_NOTE}</p>
       <FormNotice>{notice && <Alert variant="error">{notice}</Alert>}</FormNotice>
       <div className={styles.grid}>
         <Controller control={control} name="amount" render={({ field, fieldState }) => (

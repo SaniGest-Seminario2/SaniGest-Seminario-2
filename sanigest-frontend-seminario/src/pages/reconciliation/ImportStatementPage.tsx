@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { ImportPage } from '@/components/data-import/ImportPage'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
 import { useMovementsAccess } from '@/hooks/access/movementsAccess'
 import { MovementsGuard } from '@/components/movements/MovementsGuard'
@@ -36,7 +37,7 @@ function ImportStatementPage() {
   // On finishing it returns to the file's period, which is usually the previous month.
   const listPath = `/movements/reconciliation?${new URLSearchParams({ account: account.id, ...periodOf(imported) })}`
   return (
-    <ImportPage title={t('importTitle', { account: account.name })} noun={NOUN} listPath={listPath} spec={statementImport}
+    <ImportPage title={t('importTitle', { account: accountLabel(account) })} noun={NOUN} listPath={listPath} spec={statementImport}
       preview={['date', 'description', 'reference', 'debit', 'credit', 'amount']}
       note={t('importNote')}
       send={async (rows, validateOnly) => {

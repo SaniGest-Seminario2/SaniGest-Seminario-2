@@ -3,6 +3,7 @@ import { toCents } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import type { AccountBalance } from '@/types/moneyAccounts'
 import type { MovementRow } from '@/types/movements'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 
 const t = translator('movements')
 
@@ -38,7 +39,7 @@ export const ONLY_DATES = t('onlyDates')
 
 /** What must be known to read the balances: which active accounts are missing and that the other filters do not count. */
 export function balanceNotes(accounts: readonly AccountBalance[], { filtered, canManage }: { filtered: boolean; canManage: boolean }): string[] {
-  const missing = accounts.filter((account) => account.active && account.closingBalance === null).map((account) => account.name)
+  const missing = accounts.filter((account) => account.active && account.closingBalance === null).map((account) => accountLabel(account))
   if (accounts.every((account) => account.closingBalance === null)) {
     if (accounts.some((account) => account.startingBalance !== null)) return [BEFORE_BALANCES]
     return canManage ? [NO_STARTING_BALANCES] : []

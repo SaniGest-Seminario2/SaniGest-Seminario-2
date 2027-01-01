@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
@@ -58,10 +59,11 @@ class SchemaMigrationTest {
         assertEquals(after, rows("existing"));
     }
 
-    /** With the name V3 turned into a code, to compare the rest. */
+    /** With the names V3 and V7 turned into codes, to compare the rest. */
     private static List<String> asBefore(List<String> rows) {
         return rows.stream().map(row -> row.replace("\"GOODS_PURCHASE\"", "\"Compras de mercancía\"")
-            .replace("\"OTHER_INCOME\"", "\"Otros ingresos\"").replace("\"source_number\": null, ", "")).toList();
+            .replace("\"OTHER_INCOME\"", "\"Otros ingresos\"").replace("\"source_number\": null, ", "")
+            .replace("\"code\": \"GENERAL_CASH\", \"name\": null", "\"code\": \"GENERAL_CASH\", \"name\": \"Caja general\"")).toList();
     }
 
     private static final Map<String, String> MANUAL = Map.of("Aportación de socios", "OWNER_CONTRIBUTION",
@@ -117,6 +119,25 @@ class SchemaMigrationTest {
             String.class));
         assertEquals(MANUAL.size(), jdbc.queryForObject("SELECT count(*) FROM manual_movements WHERE concept = 'Pago de CMP-000001'",
             Integer.class));
+    }
+
+    @Test
+    void takesTheSpanishNameFromTheInitialAccountsTheCompanyDidNotRename() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        var jdbc = jdbc("existing");
+        jdbc.update("""
+            INSERT INTO money_accounts (id, company_id, code, name, type, active, created_at)
+            SELECT gen_random_uuid(), 20, code, name, 'CASH', TRUE, now()
+            FROM (VALUES ('GENERAL_CASH', 'Mostrador'), ('PETTY_CASH', 'Caja chica'),
+                         ('CARDS_RECEIVABLE', 'Tarjetas por liquidar'), (NULL, 'Caja general')) AS accounts (code, name)""");
+
+        startService("existing");
+
+        assertEquals(List.of("CARDS_RECEIVABLE: null", "GENERAL_CASH: Mostrador", "PETTY_CASH: null", "null: Caja general"),
+            jdbc.queryForList("SELECT concat(coalesce(code, 'null'), ': ', coalesce(name, 'null')) FROM money_accounts"
+                + " WHERE company_id = 20 ORDER BY code NULLS LAST", String.class));
+        assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
+            "UPDATE money_accounts SET name = NULL WHERE company_id = 20 AND code IS NULL"));
     }
 
     @Test

@@ -26,7 +26,7 @@ It needs the backend running, with the gateway on `:8082` and Keycloak on `:8080
 | `VITE_KEYCLOAK_URL` | Address of Keycloak | `http://localhost:8080` |
 | `VITE_KEYCLOAK_REALM` | Realm | `sanigest` |
 | `VITE_KEYCLOAK_CLIENT_ID` | Public client (PKCE S256) | `sanigest-local` |
-| `VITE_FEATURE_*` | One switch per module. `false` turns it off | `true`, except `VITE_FEATURE_ENGLISH` |
+| `VITE_FEATURE_*` | One switch per module. `false` turns it off | `true` |
 | `VITE_MOCK_*` | Simulates the API of a module in the browser, with MSW. Only with `npm run dev` | `false` |
 
 ## Scripts

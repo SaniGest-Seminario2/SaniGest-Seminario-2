@@ -6,13 +6,12 @@ const PRODUCT = 'Resma de papel carta'
 const PRICE_WITH_ITBIS = '383.50'
 const CUSTOMER = 'Ana Martínez'
 const SUPPLIER = 'Distribuidora Sol SRL'
-/** The company has two cash accounts, so the screen does not propose one. */
-const ACCOUNT = 'Caja general'
 
 type Texts = Parameters<typeof openModule>[1]
 
+/** The company has two cash accounts, so the screen does not propose one. */
 const payWith = (area: Page | Locator, texts: Texts) =>
-  area.getByRole('combobox', { name: texts.common.account, exact: true }).selectOption({ label: ACCOUNT })
+  area.getByRole('combobox', { name: texts.common.account, exact: true }).selectOption({ label: texts.movements.accountName_GENERAL_CASH })
 
 async function addProduct(page: Page, texts: Texts) {
   await openModule(page, texts, 'pos')

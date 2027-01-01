@@ -25,6 +25,7 @@ import com.sanigest.billing.dtos.summary.AccountBalance;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
+import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementOrigin;
 import com.sanigest.billing.enums.type.MoneyAccountType;
@@ -85,6 +86,7 @@ public class MovementGrpcMapper {
     static final String CATEGORY = "MOVEMENT_CATEGORY_";
     static final String CONCEPT = "MOVEMENT_CONCEPT_";
     private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
+    private static final String ACCOUNT_NAME = "MONEY_ACCOUNT_NAME_";
     private static final String ACTIVITY = "CASH_FLOW_ACTIVITY_";
     private static final String METHOD = "PAYMENT_METHOD_";
     static final int DEFAULT_SIZE = 20;
@@ -229,10 +231,10 @@ public class MovementGrpcMapper {
                 .setUploadedAt(toTimestamp(movement.getSupportUploadedAt())));
         }
         if (movement.getAccountId() != null) builder.setAccount(toAccountRef(movement.getAccountId(),
-            movement.getAccountName()));
+            movement.getAccountName(), movement.getAccountNameCode()));
         if (movement.getDestinationAccountId() != null) {
             builder.setDestinationAccount(toAccountRef(movement.getDestinationAccountId(),
-                movement.getDestinationAccountName()));
+                movement.getDestinationAccountName(), movement.getDestinationAccountNameCode()));
         }
         return builder.build();
     }
@@ -284,7 +286,8 @@ public class MovementGrpcMapper {
 
     public com.sanigest.contract.billing.v1.MoneyAccount toAccount(MoneyAccount moneyAccount) {
         return com.sanigest.contract.billing.v1.MoneyAccount.newBuilder().setId(moneyAccount.getId().toString())
-            .setName(moneyAccount.getName()).setActive(moneyAccount.isActive())
+            .setName(orEmpty(moneyAccount.getName())).setNameCode(toNameCode(moneyAccount.getNameCode()))
+            .setActive(moneyAccount.isActive())
             .setType(toProto(com.sanigest.contract.billing.v1.MoneyAccountType.class, ACCOUNT, moneyAccount.getType()))
             .build();
     }
@@ -362,7 +365,13 @@ public class MovementGrpcMapper {
         return value == null ? "" : formatMoney(value);
     }
 
-    private static MoneyAccountRef toAccountRef(UUID id, String name) {
-        return MoneyAccountRef.newBuilder().setId(id.toString()).setName(name).build();
+    private static MoneyAccountRef toAccountRef(UUID id, String name, MoneyAccountName nameCode) {
+        return MoneyAccountRef.newBuilder().setId(id.toString()).setName(orEmpty(name))
+            .setNameCode(toNameCode(nameCode)).build();
+    }
+
+    private static com.sanigest.contract.billing.v1.MoneyAccountName toNameCode(MoneyAccountName nameCode) {
+        return nameCode == null ? com.sanigest.contract.billing.v1.MoneyAccountName.MONEY_ACCOUNT_NAME_UNSPECIFIED
+            : toProto(com.sanigest.contract.billing.v1.MoneyAccountName.class, ACCOUNT_NAME, nameCode);
     }
 }

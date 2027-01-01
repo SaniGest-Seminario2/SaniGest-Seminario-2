@@ -112,6 +112,7 @@ it.each([
   ['/movements?view=flow', 'Income and expenses', 'Expense breakdown'],
   [STATEMENT, 'Bank reconciliation', /^There are no bank lines in this period/],
   [`/movements/reconciliation/import?account=${BANK}`, 'Import bank statement for Banreservas', /^Download the statement from your bank/],
+  [`/movements/reconciliation/import?account=${accountIdOf(1, 'CARDS_RECEIVABLE')}`, 'Import bank statement for Card payments to be settled', /^Download the statement from your bank/],
   ['/dashboard', 'Dashboard', 'Best sellers'],
   ['/reports/income-statement', 'Financial reports', 'Profit before tax'],
   ['/reports/cash-flow', 'Financial reports', 'Net change in cash'],

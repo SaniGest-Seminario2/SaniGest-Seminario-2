@@ -10,8 +10,8 @@ const textsOf = (language: keyof typeof resources) => new Set(Object.values(reso
 const [allSpanish, allEnglish] = [textsOf('es'), textsOf('en')]
 
 export const english = new Set([...allEnglish].filter((text) => !allSpanish.has(text)))
-/** They are test data too: the names of a customer, a store and an account. */
-const DATA = ['Consumidor final', 'Almacén principal', 'Tarjetas por liquidar']
+/** They are test data too: the names of a customer and a store. */
+const DATA = ['Consumidor final', 'Almacén principal']
 const spanish = new Set([...allSpanish].filter((text) => !allEnglish.has(text) && !text.includes('{{') && !DATA.includes(text)))
 
 /** On-screen texts and labels that match the Spanish ones exactly. The print-only issuer header is skipped: it stays in Spanish on paper. */

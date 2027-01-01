@@ -21,6 +21,7 @@ import com.sanigest.billing.dtos.summary.MovementSummary.DayFlow;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementConcept;
 import com.sanigest.billing.enums.category.MovementOrigin;
@@ -114,16 +115,21 @@ class MovementServiceIntegrationTest {
     }
 
     private UUID accountId(String name) {
-        return accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getName().equals(name)).findFirst()
+        return accounts.list(10).stream().filter(account -> nameOf(account).equals(name)).findFirst()
             .orElseThrow().getId();
+    }
+
+    /** The one the company wrote or, if it has not named it, its code. */
+    private static String nameOf(MoneyAccount account) {
+        return account.getNameCode() == null ? account.getName() : account.getNameCode().name();
     }
 
     private RegisterMovementCommand manual(MovementType type, MovementCategory category, String concept, String amount,
             String date, UUID key) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
         return new RegisterMovementCommand(10, type, LocalDate.parse(date), category, concept,
-            transfer ? null : PaymentMethod.CASH, accountId("Caja general"),
-            transfer ? accountId("Caja chica") : null, null, null, new BigDecimal(amount), null, key);
+            transfer ? null : PaymentMethod.CASH, accountId("GENERAL_CASH"),
+            transfer ? accountId("PETTY_CASH") : null, null, null, new BigDecimal(amount), null, key);
     }
 
     private Movement register(MovementType type, MovementCategory category, String concept, String amount, String date) {
@@ -134,7 +140,7 @@ class MovementServiceIntegrationTest {
         var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED,
             InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
         receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal(amount),
-            LocalDate.parse(date), PaymentMethod.TRANSFER, accountId("Caja general"), reference, null, invoice.getVersion(), UUID.randomUUID()),
+            LocalDate.parse(date), PaymentMethod.TRANSFER, accountId("GENERAL_CASH"), reference, null, invoice.getVersion(), UUID.randomUUID()),
             ACTOR, "Ana", TODAY, "REC-");
         return invoice;
     }
@@ -185,7 +191,7 @@ class MovementServiceIntegrationTest {
         assertNull(collection.getConcept());
         assertEquals(MovementConcept.COLLECTION, collection.getConceptCode());
         assertEquals(invoice.getNumber(), collection.getSourceNumber());
-        assertEquals("Caja general", collection.getAccountName());
+        assertEquals(MoneyAccountName.GENERAL_CASH, collection.getAccountNameCode());
         assertEquals("Ana", collection.getCreatedByName());
         assertEquals(collection.getId(), service.get(10, collection.getId()).getId());
     }
@@ -206,7 +212,7 @@ class MovementServiceIntegrationTest {
         var itbis = invoice.getItbis();
         var date = LocalDate.parse("2027-01-05");
         var first = receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("1000.00"), date,
-            PaymentMethod.CASH, accountId("Caja general"), null, null, invoice.getVersion(), UUID.randomUUID(),
+            PaymentMethod.CASH, accountId("GENERAL_CASH"), null, null, invoice.getVersion(), UUID.randomUUID(),
             new BigDecimal("100.00"), null), ACTOR, "Ana", TODAY, "REC-");
         assertEquals(new BigDecimal("900.00"), first.payment().getReceived());
         assertEquals(invoice.getTotal().subtract(new BigDecimal("1000.00")), first.invoice().getBalance());
@@ -224,14 +230,14 @@ class MovementServiceIntegrationTest {
 
         var error = org.junit.jupiter.api.Assertions.assertThrows(ServiceException.class,
             () -> receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("50.00"), date,
-                PaymentMethod.CASH, accountId("Caja general"), null, null, second.invoice().getVersion(),
+                PaymentMethod.CASH, accountId("GENERAL_CASH"), null, null, second.invoice().getVersion(),
                 UUID.randomUUID(), null, new BigDecimal("0.01")), ACTOR, "Ana", TODAY, "REC-"));
         assertEquals("itbisWithheld: itbisOverBilled(amount=0.00)", error.getMessage());
     }
 
     @Test
     void cashFlowGroupsTheSameMoneyByActivity() {
-        startWith("Caja general", "1000.00", "2027-01-01");
+        startWith("GENERAL_CASH", "1000.00", "2027-01-01");
         collect("300.00", "2027-01-20", "TRX-77");
         collect("50.00", "2027-01-22", "TRX-78");
         receive(paid(UUID.randomUUID(), "PAG-000001", "120.00", "2027-01-21", PurchaseRecordedEvent.Type.EXPENSE,
@@ -287,7 +293,7 @@ class MovementServiceIntegrationTest {
     @Test
     void cashSalesAreIncomeOnTheirIssueDate() {
         collect("300.00", "2027-01-20", "TRX-77");
-        var invoice = cashSale(new CashPayment(PaymentMethod.CARD, accountId("Tarjetas por liquidar"), "V-1"));
+        var invoice = cashSale(new CashPayment(PaymentMethod.CARD, accountId("CARDS_RECEIVABLE"), "V-1"));
         invoices.create(new CreateInvoiceCommand(Invoices.invoice(10, InvoiceStatus.DRAFT,
             InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
@@ -299,14 +305,14 @@ class MovementServiceIntegrationTest {
         assertEquals(MovementType.INCOME, sale.getType());
         assertEquals(MovementCategory.CASH_SALE, sale.getCategory());
         assertEquals(PaymentMethod.CARD, sale.getMethod());
-        assertEquals("Tarjetas por liquidar", sale.getAccountName());
+        assertEquals(MoneyAccountName.CARDS_RECEIVABLE, sale.getAccountNameCode());
         assertEquals(invoice.getId(), sale.getSourceId());
         assertNull(sale.getCreatedByName());
     }
 
     @Test
     void oldCashSalesAppearWithoutMethodNorAccount() {
-        cashSale(new CashPayment(PaymentMethod.CASH, accountId("Caja general"), null));
+        cashSale(new CashPayment(PaymentMethod.CASH, accountId("GENERAL_CASH"), null));
         jdbc.update("UPDATE invoices SET payment_method = NULL, payment_account_id = NULL");
         var sale = byOrigin(MovementOrigin.CASH_SALE);
         assertNull(sale.getMethod());
@@ -323,12 +329,12 @@ class MovementServiceIntegrationTest {
 
     @Test
     void cashPurchasesAreExpensesAndAnUnknownAccountStaysUnspecified() {
-        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("Caja chica")), 1);
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("PETTY_CASH")), 1);
         var purchase = byOrigin(MovementOrigin.CASH_PURCHASE);
         assertEquals("CMP-000001", purchase.getNumber());
         assertEquals(MovementType.EXPENSE, purchase.getType());
         assertEquals(MovementCategory.GOODS_PURCHASE, purchase.getCategory());
-        assertEquals("Caja chica", purchase.getAccountName());
+        assertEquals(MoneyAccountName.PETTY_CASH, purchase.getAccountNameCode());
 
         // From another company, and an old one without a method or account: none goes to quarantine.
         receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accounts.list(11).getFirst().getId()), 2);
@@ -413,7 +419,7 @@ class MovementServiceIntegrationTest {
         var command = manual(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Reembolso", "10.00", "2027-01-25", key);
         var first = service.register(command, ACTOR, "Carla", TODAY);
         assertEquals(first.getId(), service.register(command, ACTOR, "Carla", TODAY).getId());
-        assertEquals("Caja general", first.getAccountName());
+        assertEquals(MoneyAccountName.GENERAL_CASH, first.getAccountNameCode());
         assertEquals("Carla", first.getCreatedByName());
         assertNotNull(first.getCreatedAt());
 
@@ -429,8 +435,8 @@ class MovementServiceIntegrationTest {
 
     @Test
     void accountsBelongToTheCompanyAndStartWithDefaults() {
-        assertEquals(List.of("Caja chica", "Caja general", "Tarjetas por liquidar"),
-            accounts.list(10).stream().map(MoneyAccount::getName).toList());
+        assertEquals(List.of("GENERAL_CASH", "PETTY_CASH", "CARDS_RECEIVABLE"),
+            accounts.list(10).stream().map(MovementServiceIntegrationTest::nameOf).toList());
         var bank = accounts.create(new SaveMoneyAccountCommand(10, null, "Banco BHD", MoneyAccountType.BANK, true));
         assertEquals(4, accounts.list(10).size());
         assertEquals(3, accounts.list(11).size());
@@ -442,7 +448,39 @@ class MovementServiceIntegrationTest {
         // Deactivated: it accepts no new movements; nor does one from another company.
         accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(10, bank.getId(), "account"));
-        assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("Caja chica"), "account"));
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("PETTY_CASH"), "account"));
+    }
+
+    /** What is not stored is not seen by the unique index: it cannot be repeated in any language. */
+    @Test
+    void theNamesOfTheInitialAccountsCannotBeRepeated() {
+        UUID pettyCash = accountId("PETTY_CASH");
+        for (String name : List.of("caja general", "General Cash")) {
+            assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.create(
+                new SaveMoneyAccountCommand(10, null, name, MoneyAccountType.CASH, true)));
+            assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.update(
+                new SaveMoneyAccountCommand(10, pettyCash, name, MoneyAccountType.CASH, true)));
+        }
+    }
+
+    @Test
+    void anInitialAccountIsRenamedAndGoesBackToTheNameOfTheSystem() {
+        UUID pettyCash = accountId("PETTY_CASH");
+        var renamed = accounts.update(new SaveMoneyAccountCommand(10, pettyCash, "Caja del taller", MoneyAccountType.CASH, true));
+        assertNull(renamed.getNameCode());
+        assertEquals("Caja del taller", renamed.getName());
+
+        // Its old name is free; while another one has it, it cannot go back.
+        var another = accounts.create(new SaveMoneyAccountCommand(10, null, "Petty cash", MoneyAccountType.CASH, true));
+        assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.update(
+            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true)));
+        accounts.update(new SaveMoneyAccountCommand(10, another.getId(), "Otra", MoneyAccountType.CASH, true));
+        assertEquals(MoneyAccountName.PETTY_CASH, accounts.update(
+            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true)).getNameCode());
+
+        // One the company created has no other name.
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.update(
+            new SaveMoneyAccountCommand(10, another.getId(), null, MoneyAccountType.CASH, true)));
     }
 
     private void startWith(String account, String amount, String date) {
@@ -450,12 +488,12 @@ class MovementServiceIntegrationTest {
             LocalDate.parse(date)), TODAY);
     }
 
-    /** "opening → closing" of each account, by name. */
+    /** "opening → closing" of each account, in the order of the list. */
     private List<String> balances(String from, String to) {
         return accounts.calculateBalances(10, from == null ? null : LocalDate.parse(from),
             to == null ? null : LocalDate.parse(to))
-            .stream().map(accountBalance -> accountBalance.account()
-                .getName() + ": " + accountBalance.opening() + " → " + accountBalance.closing()).toList();
+            .stream().map(accountBalance -> nameOf(accountBalance.account())
+                + ": " + accountBalance.opening() + " → " + accountBalance.closing()).toList();
     }
 
     @Test
@@ -465,22 +503,22 @@ class MovementServiceIntegrationTest {
         register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Multa", "30.00", "2027-01-12");
         register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
         collect("300.00", "2027-01-20", "TRX-77");
-        assertEquals(List.of("Caja chica: null → null", "Caja general: null → null", "Tarjetas por liquidar: null → null"),
+        assertEquals(List.of("GENERAL_CASH: null → null", "PETTY_CASH: null → null", "CARDS_RECEIVABLE: null → null"),
             balances(null, null));
         assertTrue(list(all()).balances().stream().allMatch(accountBalance -> accountBalance.opening() == null));
 
-        startWith("Caja general", "1000.00", "2027-01-10");
-        startWith("Caja chica", "50.00", "2027-01-15");
-        assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1000.00 → 1170.00",
-            "Tarjetas por liquidar: null → null"), balances(null, null));
-        // The opening one is that of the start of day "from"; "to" is included. Caja chica started within the period.
-        assertEquals(List.of("Caja chica: 50.00 → 250.00", "Caja general: 1100.00 → 870.00",
-            "Tarjetas por liquidar: null → null"), balances("2027-01-12", "2027-01-15"));
+        startWith("GENERAL_CASH", "1000.00", "2027-01-10");
+        startWith("PETTY_CASH", "50.00", "2027-01-15");
+        assertEquals(List.of("GENERAL_CASH: 1000.00 → 1170.00", "PETTY_CASH: 50.00 → 250.00",
+            "CARDS_RECEIVABLE: null → null"), balances(null, null));
+        // The opening one is that of the start of day "from"; "to" is included. Petty cash started within the period.
+        assertEquals(List.of("GENERAL_CASH: 1100.00 → 870.00", "PETTY_CASH: 50.00 → 250.00",
+            "CARDS_RECEIVABLE: null → null"), balances("2027-01-12", "2027-01-15"));
         // Before the opening balance it is unknown how much there was.
-        assertEquals(List.of("Caja chica: null → null", "Caja general: 1000.00 → 1070.00",
-            "Tarjetas por liquidar: null → null"), balances("2027-01-01", "2027-01-14"));
-        assertEquals(List.of("Caja chica: 250.00 → 250.00", "Caja general: 1170.00 → 1170.00",
-            "Tarjetas por liquidar: null → null"), balances("2027-01-21", null));
+        assertEquals(List.of("GENERAL_CASH: 1000.00 → 1070.00", "PETTY_CASH: null → null",
+            "CARDS_RECEIVABLE: null → null"), balances("2027-01-01", "2027-01-14"));
+        assertEquals(List.of("GENERAL_CASH: 1170.00 → 1170.00", "PETTY_CASH: 250.00 → 250.00",
+            "CARDS_RECEIVABLE: null → null"), balances("2027-01-21", null));
 
         // The list adds up the accounts with a balance and does not depend on the other filters.
         var page = list(query("", LocalDate.parse("2027-01-12"), MovementType.EXPENSE, null, null));
@@ -500,13 +538,13 @@ class MovementServiceIntegrationTest {
 
     @Test
     void aVoidedMovementStaysListedButCountsNowhere() {
-        startWith("Caja general", "1000.00", "2027-01-10");
-        startWith("Caja chica", "0.00", "2027-01-10");
+        startWith("GENERAL_CASH", "1000.00", "2027-01-10");
+        startWith("PETTY_CASH", "0.00", "2027-01-10");
         register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Correcto", "100.00", "2027-01-12");
         var wrong = register(MovementType.EXPENSE, MovementCategory.OTHER_EXPENSE, "Equivocado", "30.00", "2027-01-12");
         var transfer = register(MovementType.INTERNAL_TRANSFER, null, "Reposición", "200.00", "2027-01-15");
-        assertEquals(List.of("Caja chica: 0.00 → 200.00", "Caja general: 1000.00 → 870.00",
-            "Tarjetas por liquidar: null → null"), balances(null, null));
+        assertEquals(List.of("GENERAL_CASH: 1000.00 → 870.00", "PETTY_CASH: 0.00 → 200.00",
+            "CARDS_RECEIVABLE: null → null"), balances(null, null));
 
         var voided = voidIt(wrong.getId());
         assertTrue(voided.isVoided());
@@ -515,8 +553,8 @@ class MovementServiceIntegrationTest {
         assertEquals("Carla", voided.getCreatedByName());
         voidIt(transfer.getId());
 
-        assertEquals(List.of("Caja chica: 0.00 → 0.00", "Caja general: 1000.00 → 1100.00",
-            "Tarjetas por liquidar: null → null"), balances(null, null));
+        assertEquals(List.of("GENERAL_CASH: 1000.00 → 1100.00", "PETTY_CASH: 0.00 → 0.00",
+            "CARDS_RECEIVABLE: null → null"), balances(null, null));
         var page = list(all());
         assertEquals(List.of("MOV-000003", "MOV-000002", "MOV-000001"), page.page().items());
         assertEquals(new BigDecimal("0.00"), page.summary().expense());
@@ -576,12 +614,12 @@ class MovementServiceIntegrationTest {
         assertEquals("\uFEFF\"Reference\";\"Date\";\"Description\";\"Category\";\"Type\";\"Source\";\"Method\";\"Amount\";"
             + "\"Account\";\"To account\";\"Status\"", english[0]);
         assertEquals("\"REC-000001\";\"2027-01-11\";\"Payment for FAC-000001\";\"Customer payments\";\"Income\";"
-            + "\"Customer payments\";\"Bank transfer\";\"300.00\";\"Caja general\";\"\";\"Active\"", english[3]);
+            + "\"Customer payments\";\"Bank transfer\";\"300.00\";\"General cash\";\"\";\"Active\"", english[3]);
 
         jdbc.update("INSERT INTO manual_movements (id, company_id, number, type, movement_date, category, concept, method, "
             + "account_id, amount, idempotency_key, created_by, created_by_name, created_at) SELECT gen_random_uuid(), 10, "
             + "'X-' || n, 'INCOME', '2027-01-01', 'OTHER_INCOME', 'x', 'CASH', ?, 1, gen_random_uuid(), "
-            + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4998) n", accountId("Caja general"));
+            + "gen_random_uuid(), 'x', now() FROM generate_series(1, 4998) n", accountId("GENERAL_CASH"));
         var error = assertThrows(ServiceException.class, () -> service.export(all(), List::size));
         assertEquals("exportTooLarge(total=5,001|max=5,000)", error.getMessage());
         assertEquals(5000, service.export(query("", null, MovementType.INCOME, null, null), List::size).intValue());
@@ -619,26 +657,26 @@ class MovementServiceIntegrationTest {
 
     @Test
     void balancesIncludeCashSalesAndPurchasesOfTheirAccount() {
-        var sale = cashSale(new CashPayment(PaymentMethod.CARD, accountId("Tarjetas por liquidar"), "V-1"));
-        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("Caja chica")), 1);
+        var sale = cashSale(new CashPayment(PaymentMethod.CARD, accountId("CARDS_RECEIVABLE"), "V-1"));
+        receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accountId("PETTY_CASH")), 1);
         receive(cashPurchase(null, null), 2);
-        startWith("Tarjetas por liquidar", "0.00", sale.getIssueDate().toString());
-        startWith("Caja chica", "10.00", "2027-01-21");
+        startWith("CARDS_RECEIVABLE", "0.00", sale.getIssueDate().toString());
+        startWith("PETTY_CASH", "10.00", "2027-01-21");
         // Without an account it counts in none. A balance may be negative.
-        assertEquals(List.of("Caja chica: 10.00 → -70.00", "Caja general: null → null",
-            "Tarjetas por liquidar: 0.00 → " + sale.getTotal()), balances(null, null));
+        assertEquals(List.of("GENERAL_CASH: null → null", "PETTY_CASH: 10.00 → -70.00",
+            "CARDS_RECEIVABLE: 0.00 → " + sale.getTotal()), balances(null, null));
     }
 
     @Test
     void theStartingBalanceCanBeCorrectedButNotDatedInTheFuture() {
-        startWith("Caja general", "10.00", "2027-01-10");
-        startWith("Caja general", "20.00", "2027-01-11");
-        var account = accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getName().equals("Caja general"))
+        startWith("GENERAL_CASH", "10.00", "2027-01-10");
+        startWith("GENERAL_CASH", "20.00", "2027-01-11");
+        var account = accounts.list(10).stream().filter(moneyAccount -> nameOf(moneyAccount).equals("GENERAL_CASH"))
             .findFirst().orElseThrow();
         assertEquals(new BigDecimal("20.00"), account.getStartingBalance());
         assertEquals(LocalDate.parse("2027-01-11"), account.getStartingDate());
 
-        assertFails(ErrorCode.INVALID_ARGUMENT, () -> startWith("Caja general", "1.00", "2027-01-26"));
+        assertFails(ErrorCode.INVALID_ARGUMENT, () -> startWith("GENERAL_CASH", "1.00", "2027-01-26"));
         assertFails(ErrorCode.NOT_FOUND, () -> accounts.startWith(
             new StartingBalanceCommand(11, account.getId(), BigDecimal.TEN, TODAY), TODAY));
         // Renaming it does not erase it.

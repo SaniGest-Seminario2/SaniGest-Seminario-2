@@ -2489,7 +2489,9 @@ export interface components {
         };
         AccountBalanceBody: {
             id: string;
-            name: string;
+            name: string | null;
+            /** @enum {string|null} */
+            nameCode: "GENERAL_CASH" | "PETTY_CASH" | "CARDS_RECEIVABLE" | null;
             /** @enum {string} */
             type: "CASH" | "BANK" | "CARD";
             active: boolean;
@@ -3304,14 +3306,18 @@ export interface components {
         };
         MoneyAccountBody: {
             id: string;
-            name: string;
+            name: string | null;
+            /** @enum {string|null} */
+            nameCode: "GENERAL_CASH" | "PETTY_CASH" | "CARDS_RECEIVABLE" | null;
             /** @enum {string} */
             type: "CASH" | "BANK" | "CARD";
             active: boolean;
         };
         "MoneyAccountBody.Ref": {
             id: string;
-            name: string;
+            name: string | null;
+            /** @enum {string|null} */
+            nameCode: "GENERAL_CASH" | "PETTY_CASH" | "CARDS_RECEIVABLE" | null;
         };
         MonthClosingBody: {
             /** Format: int64 */

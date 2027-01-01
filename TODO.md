@@ -446,8 +446,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - The guides inside `src/`, `services/`, `libraries/` and `infrastructure/` were deleted instead: what was worth keeping is in the README of the backend, and what was pending, in [Small pending items](#small-pending-items).
   - The JMeter plans, their script and its options still have Spanish names.
   - Done when: no `.md` file of the repository is in Spanish, the commands in each README work when copied, and the diagram shows every service of `compose.yml`.
-- [ ] **FIX-03 · Finish the English interface** · S
-  - Turn on `VITE_FEATURE_ENGLISH` after a full walkthrough in English. Required before production.
+- [x] **FIX-03 · Finish the English interface** · S
+  - Done. English is on by default, so every image is built with it. Every screen was opened with the 8 roles and, as owner, at phone width.
+  - The initial money accounts were stored with their name in Spanish: now they are a code, as the main warehouse, and each reader sees them in their language.
+  - The platform area, which asks for a second factor, was not opened by hand: `companyEnglish.test.tsx` checks it in English.
   - Done when: every screen has been opened in English with each of the 8 roles, no Spanish text remains except data and official terms, and the flag is on in every environment.
 
 ### Phase 1. Foundations for connected modules

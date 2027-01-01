@@ -16,6 +16,7 @@ import { runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
 import { Actions, Alert, Button, Modal, MoneyInput, SelectField, TextAreaField, TextField } from '@/components/ui'
 import { useCreateMovementMutation } from '@/apis/movements/movementsApi'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { categoryLabel } from '@/services/movements/labels'
 import {
   CONCEPT_MAX, movementFormDefaults, movementSchema, NOTES_MAX, PARTY_MAX, REFERENCE_MAX, toMovementRequest, visibleFields,
@@ -86,7 +87,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
   const accounts = useGetMoneyAccountsQuery({ companyId })
   const accountOptions = [
     { value: '', label: accounts.isLoading ? common('loadingAccounts') : common('selectAccount') },
-    ...(accounts.data ?? []).filter((account) => account.active).map((account) => ({ value: account.id, label: account.name })),
+    ...(accounts.data ?? []).filter((account) => account.active).map((account) => ({ value: account.id, label: accountLabel(account) })),
   ]
   /** With `retry` it is not known whether it was recorded: only that same body can be repeated. */
   const [notice, setNotice] = useState<{ text: string; retry?: CreateMovementRequest } | null>(null)

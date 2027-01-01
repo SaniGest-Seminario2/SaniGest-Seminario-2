@@ -2,6 +2,8 @@ import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
+import type { MoneyAccount } from '@/types/moneyAccounts'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
 import { registeredToast } from '@/services/movements/format'
 import { useMovementsAccess } from '@/hooks/access/movementsAccess'
@@ -80,7 +82,7 @@ function ReconciliationPage() {
 type Props = {
   companyId: number
   accountId: string
-  accounts: readonly { id: string; name: string }[]
+  accounts: readonly MoneyAccount[]
   onAccount: (id: string) => void
 }
 type ReconciliationDialog = { kind: 'choose' | 'register'; line: StatementLine } | { kind: 'delete' }
@@ -201,7 +203,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
       <ListPanel
         caption={t('statementLines')}
         filter={[
-          { label: doc('account'), value: accountId, onChange: onAccount, options: accounts.map((account) => ({ value: account.id, label: account.name })) },
+          { label: doc('account'), value: accountId, onChange: onAccount, options: accounts.map((account) => ({ value: account.id, label: accountLabel(account) })) },
           {
             label: doc('status'), value: view, options: Object.entries(VIEWS).map(([value, label]) => ({ value, label })),
             onChange: (value) => list.setFilter('status', value === 'PENDING' ? undefined : value as StatementView),

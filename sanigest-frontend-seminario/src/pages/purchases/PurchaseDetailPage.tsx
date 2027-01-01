@@ -133,7 +133,7 @@ function PurchaseDetailContent({ purchase }: { purchase: PurchaseDetail }) {
   const doc = usePrintTranslator('documents')
   const t = usePrintTranslator('purchases')
   const inventory = usePrintTranslator('inventory')
-  const paymentItems = useCashPaymentItems(purchase, doc)
+  const paymentItems = useCashPaymentItems(purchase)
   const { several, nameOf } = useWarehouses(purchase.companyId)
   return (
     <>

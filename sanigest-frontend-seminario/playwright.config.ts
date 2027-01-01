@@ -33,7 +33,6 @@ export default defineConfig<AppOptions>({
   webServer: {
     command: 'npx vite build --outDir test-dist && npx vite preview --outDir test-dist --port 3000 --strictPort',
     url: APP_URL,
-    env: { VITE_FEATURE_ENGLISH: 'true' },
     reuseExistingServer: false,
     timeout: 120_000,
   },

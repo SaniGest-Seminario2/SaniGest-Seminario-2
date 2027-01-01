@@ -1,5 +1,6 @@
 import { useParams } from 'react-router'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { useGetMoneyAccountsQuery } from '@/apis/money-accounts/moneyAccountsApi'
 import { Indicators } from '@/components/common/Indicators'
 import { RecordStatus } from '@/components/common/RecordStatus'
@@ -57,11 +58,13 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
 
 function NoteCard({ note: creditNote, companyId, invoicePath }: { note: CreditNote; companyId: number; invoicePath: string }) {
   const doc = usePrintTranslator('documents', { taxDocument: true })
+  const accountTexts = usePrintTranslator('movements', { taxDocument: true })
   const { canResend } = useInvoicesAccess()
   const [resend, { isLoading, error }] = useResendCreditNoteMutation()
   const refunds = toCents(creditNote.refunded) > 0n
   const { data: accounts } = useGetMoneyAccountsQuery({ companyId }, { skip: !refunds })
-  const refund = [creditNote.refundMethod && doc(`method_${creditNote.refundMethod}`), accounts?.find((account) => account.id === creditNote.refundAccount)?.name, creditNote.refundReference]
+  const refundAccount = accounts?.find((account) => account.id === creditNote.refundAccount)
+  const refund = [creditNote.refundMethod && doc(`method_${creditNote.refundMethod}`), refundAccount && accountLabel(refundAccount, accountTexts), creditNote.refundReference]
   return (
     <Panel as="article" className={styles.panel}>
       <DocumentHeader title={creditNote.electronic ? ELECTRONIC_CREDIT_NOTE_DOCUMENT : CREDIT_NOTE_DOCUMENT} name={creditNote.issuerName} taxId={creditNote.issuerTaxId} details={creditNote.issuer} />

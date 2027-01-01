@@ -21,6 +21,7 @@ import {
 import { useMovementsAccess } from '@/hooks/access/movementsAccess'
 import { fileSize, methodLabel, signedAmount } from '@/services/movements/format'
 import { supportProblem, VOID_REASON_MAX, voidSchema } from '@/schemas/movements'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { categoryLabel, conceptLabel } from '@/services/movements/labels'
 import { SUPPORT_TYPES, type MovementDetail, type MovementOrigin, type MovementType } from '@/types/movements'
 import styles from './Movements.module.css'
@@ -230,8 +231,8 @@ function detailItems(movementDetail: MovementDetail, { t, doc }: PrintedTexts) {
     { label: doc('origin'), value: t(`origin_${movementDetail.origin}`) },
     { label: t('method'), value: methodLabel(movementDetail, t) },
     // What was recorded before the account was requested does not have it.
-    { label: t('account'), value: movementDetail.account?.name ?? t('noAccount') },
-    ...(transfer ? [{ label: t('target'), value: movementDetail.destinationAccount?.name }] : []),
+    { label: t('account'), value: movementDetail.account ? accountLabel(movementDetail.account, t) : t('noAccount') },
+    ...(transfer ? [{ label: t('target'), value: movementDetail.destinationAccount && accountLabel(movementDetail.destinationAccount, t) }] : []),
     { label: t('entity'), value: movementDetail.party },
     { label: t('voucher'), value: movementDetail.reference },
     { label: doc('remarks'), value: movementDetail.notes },

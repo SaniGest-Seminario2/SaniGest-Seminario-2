@@ -6,6 +6,7 @@ import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
 import com.sanigest.contract.billing.v1.ListMoneyAccountsResponse;
 import com.sanigest.contract.billing.v1.ListMovementsResponse;
 import com.sanigest.contract.billing.v1.MoneyAccount;
+import com.sanigest.contract.billing.v1.MoneyAccountName;
 import com.sanigest.contract.billing.v1.MoneyAccountRef;
 import com.sanigest.contract.billing.v1.MoneyAccountType;
 import com.sanigest.contract.billing.v1.Movement;
@@ -88,7 +89,8 @@ public final class MovementRestMapper {
     }
 
     public static MoneyAccountBody toAccount(MoneyAccount moneyAccount) {
-        return new MoneyAccountBody(moneyAccount.getId(), moneyAccount.getName(),
+        return new MoneyAccountBody(moneyAccount.getId(), emptyToNull(moneyAccount.getName()),
+            accountNameCode(moneyAccount.getNameCode()),
             domainName(moneyAccount.getType(), ACCOUNT), moneyAccount.getActive());
     }
 
@@ -98,7 +100,8 @@ public final class MovementRestMapper {
 
     public static AccountBalanceBody toBalance(AccountBalance accountBalance) {
         var moneyAccount = accountBalance.getAccount();
-        return new AccountBalanceBody(moneyAccount.getId(), moneyAccount.getName(),
+        return new AccountBalanceBody(moneyAccount.getId(), emptyToNull(moneyAccount.getName()),
+            accountNameCode(moneyAccount.getNameCode()),
             domainName(moneyAccount.getType(), ACCOUNT), moneyAccount.getActive(),
             emptyToNull(accountBalance.getStartingBalance()), emptyToNull(accountBalance.getStartingDate()),
             emptyToNull(accountBalance.getOpeningBalance()), emptyToNull(accountBalance.getClosingBalance()));
@@ -159,8 +162,14 @@ public final class MovementRestMapper {
             movementSummary.getCategoriesList().stream().map(MovementRestMapper::categoryName).toList());
     }
 
+    private static String accountNameCode(MoneyAccountName nameCode) {
+        return nameCode == MoneyAccountName.MONEY_ACCOUNT_NAME_UNSPECIFIED ? null
+            : domainName(nameCode, "MONEY_ACCOUNT_NAME_");
+    }
+
     private static MoneyAccountBody.Ref toAccountRef(MoneyAccountRef account) {
-        return new MoneyAccountBody.Ref(account.getId(), account.getName());
+        return new MoneyAccountBody.Ref(account.getId(), emptyToNull(account.getName()),
+            accountNameCode(account.getNameCode()));
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {

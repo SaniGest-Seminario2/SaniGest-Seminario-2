@@ -4,21 +4,25 @@ import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
 import com.sanigest.billing.dtos.command.StartingBalanceCommand;
 import com.sanigest.billing.dtos.summary.AccountBalance;
 import com.sanigest.billing.entity.MoneyAccount;
+import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.exceptions.MoneyAccountErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository.AccountFlow;
 import com.sanigest.billing.utils.facade.MovementFacade;
+import com.sanigest.billing.utils.text.MovementTexts;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 
 import java.text.Collator;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -41,18 +45,23 @@ public class MoneyAccountService {
         this.accounts = accounts;
     }
 
-    /** Active and inactive, by name. A company without accounts gets the initial ones. */
+    /**
+     * Active and inactive: first the initial ones the company has not named, then by name. A company without
+     * accounts gets the initial ones.
+     */
     @Transactional
     public List<MoneyAccount> list(long companyId) {
         ensureDefaults(companyId);
         var byName = Collator.getInstance(Locale.of("es", "DO"));
         return accounts.findByCompanyId(companyId).stream()
-            .sorted(Comparator.comparing(MoneyAccount::getName, byName)).toList();
+            .sorted(Comparator.comparing(MoneyAccount::getNameCode, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(MoneyAccount::getName, Comparator.nullsFirst(byName))).toList();
     }
 
     @Transactional
     public MoneyAccount create(SaveMoneyAccountCommand command) {
         ensureDefaults(command.companyId());
+        requireFreeName(command, null);
         return save(MoneyAccount.create(command.companyId(), command.name(), command.type()));
     }
 
@@ -60,6 +69,9 @@ public class MoneyAccountService {
     public MoneyAccount update(SaveMoneyAccountCommand command) {
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
             .orElseThrow(MoneyAccountErrors::notFound);
+        var nameCode = MoneyAccountName.of(account.getCode()).orElse(null);
+        if (command.name() == null && nameCode == null) throw invalidArgument("name", PaymentPolicy.REQUIRED);
+        requireFreeName(command, nameCode);
         account.update(command.name(), command.type(), command.active());
         return save(account);
     }
@@ -121,12 +133,36 @@ public class MoneyAccountService {
         if (!accounts.existsByCompanyId(companyId)) accounts.insertDefaults(companyId);
     }
 
+    /**
+     * The unique index does not see the names of the initial accounts, which are not stored. It runs before changing the
+     * account: the query would write it.
+     *
+     * @param nameCode the one the account has if the command brings no name
+     */
+    private void requireFreeName(SaveMoneyAccountCommand command, MoneyAccountName nameCode) {
+        var names = foldedNamesOf(command.name(), nameCode);
+        boolean repeated = accounts.findByCompanyId(command.companyId()).stream()
+            .filter(other -> !other.getId().equals(command.accountId()))
+            .anyMatch(other -> !Collections.disjoint(names, foldedNamesOf(other.getName(), other.getNameCode())));
+        if (repeated) throw duplicateName();
+    }
+
     private MoneyAccount save(MoneyAccount account) {
         try {
             return accounts.saveAndFlush(account);
         } catch (DataIntegrityViolationException exception) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, MoneyAccountErrors.DUPLICATE_NAME);
+            throw duplicateName();
         }
+    }
+
+    /** What its readers see, in every language. */
+    private static Set<String> foldedNamesOf(String name, MoneyAccountName nameCode) {
+        var names = name == null ? MovementTexts.accountNames(nameCode) : List.of(name);
+        return names.stream().map(text -> text.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
+    }
+
+    private static ServiceException duplicateName() {
+        return new ServiceException(ErrorCode.ALREADY_EXISTS, MoneyAccountErrors.DUPLICATE_NAME);
     }
 
     private static ServiceException invalidArgument(String field, String message) {

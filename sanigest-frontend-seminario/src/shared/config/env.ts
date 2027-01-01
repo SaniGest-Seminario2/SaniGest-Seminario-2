@@ -29,12 +29,9 @@ function readFlag(value: string | undefined, fallback = false): boolean {
  * them with `vi.stubEnv`; in the build Vite replaces each variable with its literal value.
  */
 export const featureFlags = {
-  /**
-   * Language selector in Mi perfil. Off by default until all the modules are translated (docs/i18n.md): with it off
-   * the interface is always in Spanish.
-   */
+  /** Language selector in Mi perfil and the company's language. With it off the interface is always in Spanish. */
   get english(): boolean {
-    return readFlag(import.meta.env.VITE_FEATURE_ENGLISH)
+    return readFlag(import.meta.env.VITE_FEATURE_ENGLISH, true)
   },
   /** "Configuración" tab in Empresa y equipo. On by default: the backend already implements it. */
   get companySettings(): boolean {
