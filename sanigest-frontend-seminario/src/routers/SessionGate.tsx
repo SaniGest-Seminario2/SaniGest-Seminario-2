@@ -8,10 +8,11 @@ import { selectAuthStatus } from '@/store/slices/authSlice'
 import { initAuth, login, logout } from '@/services/auth/keycloak'
 import { CLIENTS_PATH, startsInClients } from '@/hooks/clients/useClients'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
-import { readLastCompanyId, selectCompany } from '@/services/company/lastCompany'
+import { readCompanyInUseId, readLastCompanyId, selectCompany } from '@/services/company/lastCompany'
 import { useGetMyPermissionsQuery } from '@/apis/company/permissionsApi'
 import { InvitationLanding } from '@/components/invitations/InvitationLanding'
 import { ACCEPT_PATH, hasPendingInvitation } from '@/services/invitations/pendingInvitation'
+import { forgetReturnPath, readReturnPath } from '@/services/auth/returnPath'
 import { isInPlatform } from '@/services/auth/platformAccess'
 import { usePlatformAccess } from '@/hooks/auth/usePlatformAccess'
 import { getErrorMessage } from '@/errors/apiError'
@@ -28,6 +29,9 @@ const t = translator('layout')
 const COMPANY_FREE_PATHS = new Set(['/welcome', '/clients', '/companies/new', '/invitations', '/invitations/accept', '/profile'])
 
 const isCompanyFree = (path: string) => COMPANY_FREE_PATHS.has(path) || path.startsWith('/platform')
+
+/** The destination may carry filters (`?q=`), which are not part of the path. */
+const hasArrived = (path: string, destination: string) => path.startsWith(destination.split('?')[0])
 
 const BOOTSTRAP_CONFLICT = t('emailInUse')
 
@@ -91,7 +95,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
   // win.
   const [redirectTo, setRedirectTo] = useState<string | null>(null)
   // On reaching the destination it is forgotten (adjustment during render, without an effect).
-  if (redirectTo !== null && location.pathname.startsWith(redirectTo)) setRedirectTo(null)
+  if (redirectTo !== null && hasArrived(location.pathname, redirectTo)) setRedirectTo(null)
   // Legitimate effect: the decision reads external storage (the tab's company, pending invitation) and dispatches to Redux,
   // so it cannot be calculated during render. It runs only once per startup (`decided`).
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -101,12 +105,16 @@ export function SessionGate({ children }: { children: ReactNode }) {
     const isActive = (id: number | null) => id !== null && active.some((company) => company.companyId === id)
     // Invitation captured before the login (Keycloak always returns to `/`): it goes to accept it without asking for a company.
     const pendingInvitation = hasPendingInvitation()
-    if (!isActive(companyId)) {
-      const remembered = readLastCompanyId()
+    // The address this tab was opened with: it is returned to as soon as there is a company to see it with.
+    const returnPath = readReturnPath()
+    let hasCompany = isActive(companyId)
+    if (!hasCompany) {
+      const remembered = [readLastCompanyId(), returnPath === null ? null : readCompanyInUseId()].find(isActive) ?? null
       // Not even with a single company is it entered directly: after logging in it is chosen on the welcome page, or in "Mis
       // clientes".
-      if (isActive(remembered)) {
-        selectCompany(dispatch, remembered as number)
+      if (remembered !== null) {
+        selectCompany(dispatch, remembered)
+        hasCompany = true
       } else if (!pendingInvitation && !isCompanyFree(location.pathname)) {
         setRedirectTo(startsInClients(active) ? CLIENTS_PATH : '/welcome')
       }
@@ -117,12 +125,19 @@ export function SessionGate({ children }: { children: ReactNode }) {
       // Returns from changing the name or the password in Keycloak. Without an active company, the profile leads to the welcome
       // page.
       setRedirectTo('/profile')
+    } else if (returnPath !== null && (hasCompany || isCompanyFree(returnPath.split('?')[0]))) {
+      setRedirectTo(returnPath)
     } else if (platform && isInPlatform() && !location.pathname.startsWith('/platform')) {
       setRedirectTo('/platform')
     }
     setDecided(true)
   }, [decided, companies.data, companyId, dispatch, location.pathname, platform])
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Only on arrival: changing the language reloads the page, and the address would be lost on the way.
+  useEffect(() => {
+    if (decided && redirectTo === null) forgetReturnPath()
+  }, [decided, redirectTo])
 
   useApplyLanguage(decided)
 
@@ -156,7 +171,7 @@ export function SessionGate({ children }: { children: ReactNode }) {
     }
     return <LoadingScreen message={t('loadingCompanies')} />
   }
-  if (redirectTo !== null && !location.pathname.startsWith(redirectTo)) {
+  if (redirectTo !== null && !hasArrived(location.pathname, redirectTo)) {
     return <Navigate to={redirectTo} replace />
   }
   if (companyId !== null && permissions.data?.companyId !== companyId) {

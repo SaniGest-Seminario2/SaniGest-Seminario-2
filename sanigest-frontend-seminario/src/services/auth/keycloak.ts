@@ -11,10 +11,8 @@ import { language } from '@/shared/i18n'
 
 /**
  * The realm only registers `http://localhost:3000/` as a redirect URI and Keycloak rejects any other route
- * ("Parámetro no válido: redirect_uri"). That is why it always returns to the root: after the login the original
- * route is lost. It is not kept in storage to recover it, because on `/invitations/accept` it carries the
- * invitation token.
- * When the realm accepts `http://localhost:3000/*`, it will be possible to return to the current URL.
+ * ("Parámetro no válido: redirect_uri"). That is why it always returns to the root. The route the application was opened
+ * with is kept by `returnPath.ts`, and an invitation's, which carries a token, by `pendingInvitation.ts`.
  */
 const REDIRECT_URI = `${window.location.origin}/`
 
