@@ -21,7 +21,10 @@ def test_one_side_is_completed_with_the_default_span():
 
 
 def test_explicit_range_and_single_day():
-    assert (resolve_test_range("2026-12-01", "2026-12-31").start, resolve_test_range("2026-12-24", "2026-12-24").end) == (date(2026, 12, 1), TODAY)
+    assert (
+        resolve_test_range("2026-12-01", "2026-12-31").start,
+        resolve_test_range("2026-12-24", "2026-12-24").end,
+    ) == (date(2026, 12, 1), TODAY)
 
 
 @pytest.mark.parametrize("start, end", [
