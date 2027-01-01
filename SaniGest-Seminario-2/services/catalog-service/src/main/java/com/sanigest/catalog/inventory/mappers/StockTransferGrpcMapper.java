@@ -1,14 +1,14 @@
 package com.sanigest.catalog.inventory.mappers;
 
-import static com.sanigest.catalog.utils.ContractValues.*;
+import static com.sanigest.catalog.mappers.ContractValues.*;
 
-import com.sanigest.catalog.dtos.ProductQuery;
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
-import com.sanigest.catalog.inventory.dtos.StockTransfer;
-import com.sanigest.catalog.inventory.dtos.StockTransferAction;
-import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
-import com.sanigest.catalog.inventory.enums.StockTransferStatus;
+import com.sanigest.catalog.dtos.query.ProductQuery;
+import com.sanigest.catalog.inventory.dtos.command.SaveStockTransferCommand;
+import com.sanigest.catalog.inventory.dtos.query.StockTransferQuery;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.StockTransfer;
+import com.sanigest.catalog.inventory.dtos.view.StockTransferAction;
+import com.sanigest.catalog.inventory.enums.status.StockTransferStatus;
 import com.sanigest.catalog.inventory.exceptions.StockTransferErrors;
 import com.sanigest.contract.catalog.v1.ListStockTransfersRequest;
 import com.sanigest.contract.catalog.v1.ListStockTransfersResponse;
@@ -18,11 +18,11 @@ import com.sanigest.contract.catalog.v1.StockTransferActionRequest;
 import com.sanigest.contract.catalog.v1.StockTransferDraft;
 import com.sanigest.contract.catalog.v1.StockTransferLine;
 import com.sanigest.contract.catalog.v1.StockTransferQuantity;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
-import com.sanigest.validation.SerialNumbers;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
 
 import jakarta.validation.Validator;
 

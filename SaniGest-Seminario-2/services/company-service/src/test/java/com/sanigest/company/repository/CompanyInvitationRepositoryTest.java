@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.security.InvitationTokenGenerator;
 
 import java.sql.Timestamp;
@@ -22,7 +22,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

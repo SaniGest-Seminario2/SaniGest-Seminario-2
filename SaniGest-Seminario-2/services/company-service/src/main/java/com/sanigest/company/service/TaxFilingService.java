@@ -1,14 +1,14 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.TaxFilings;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.TaxForm;
+import com.sanigest.company.dtos.view.TaxFilings;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.type.TaxForm;
 import com.sanigest.company.exceptions.TaxFilingErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.TaxFilingRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.LocalDate;

@@ -10,7 +10,7 @@ import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.mappers.ErrorMapper;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.user.UserServiceClient;

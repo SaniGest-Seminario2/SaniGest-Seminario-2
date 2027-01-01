@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.validation.ValidationErrors;
 
 /**

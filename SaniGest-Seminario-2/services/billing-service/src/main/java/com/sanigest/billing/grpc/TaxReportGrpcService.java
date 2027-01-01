@@ -2,7 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.TaxReportGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.SalesTaxReportFacade;
+import com.sanigest.billing.utils.facade.SalesTaxReportFacade;
 import com.sanigest.contract.billing.v1.It1Draft;
 import com.sanigest.contract.billing.v1.Sales607Response;
 import com.sanigest.contract.billing.v1.SalesIt1Response;
@@ -11,8 +11,8 @@ import com.sanigest.contract.billing.v1.SalesTaxReportRequest;
 import com.sanigest.contract.billing.v1.SalesTaxReportServiceGrpc;
 import com.sanigest.contract.billing.v1.SaveIt1DraftRequest;
 import com.sanigest.contract.billing.v1.Voided608Response;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

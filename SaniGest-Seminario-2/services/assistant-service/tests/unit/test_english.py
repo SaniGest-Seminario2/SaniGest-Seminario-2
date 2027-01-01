@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from app.assistant import agent as agent_module
-from app.assistant import catalog, english, help_guide, tools
+from app.assistant import tools
 from app.assistant.agent import NO_PERMISSION, Agent
-from app.assistant.english import translate
-from app.assistant.prompt import system_prompt
+from app.assistant.texts import catalog, english, help_guide
+from app.assistant.texts.english import translate
+from app.assistant.texts.prompt import system_prompt
 from app.clients.backends import Caller
 from app.config.settings import Settings
 from tests.fakes import FakeBackends, FakeModel, access, reply, text, use
@@ -21,7 +22,8 @@ MONTH = {"desde": "2026-12-01", "hasta": "2026-12-24"}
 
 def fixed_texts() -> set[str]:
     suggestions = [suggestion for topic in catalog.TOPICS for suggestion in topic.suggestions]
-    links = re.findall(r'Link\("([^"]+)"', Path(tools.__file__).read_text(encoding="utf-8"))
+    sources = (source.read_text(encoding="utf-8") for source in Path(tools.__file__).parent.glob("*.py"))
+    links = [link for source in sources for link in re.findall(r'Link\("([^"]+)"', source)]
     return {
         *(topic.name for topic in catalog.TOPICS),
         catalog.HELP_NAME,

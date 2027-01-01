@@ -1,9 +1,9 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.UUID;

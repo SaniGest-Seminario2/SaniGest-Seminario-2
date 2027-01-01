@@ -1,7 +1,7 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
-import com.sanigest.catalog.inventory.dtos.Warehouse;
+import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
+import com.sanigest.catalog.inventory.dtos.view.Warehouse;
 
 import java.sql.ResultSet;
 import java.sql.SQLException;

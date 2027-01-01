@@ -1,5 +1,7 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
 import com.sanigest.notification.policy.NotificationRetryPolicy;
 
 import java.time.Duration;

@@ -7,11 +7,11 @@ import com.sanigest.contract.purchasing.v1.ReceivedInvoiceResponse;
 import com.sanigest.contract.purchasing.v1.ReceivedInvoiceServiceGrpc;
 import com.sanigest.contract.purchasing.v1.RespondReceivedInvoiceRequest;
 import com.sanigest.contract.purchasing.v1.SimulateReceivedInvoiceRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.ReceivedInvoiceGrpcMapper;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
-import com.sanigest.purchasing.service.ReceivedInvoiceFacade;
+import com.sanigest.purchasing.utils.facade.ReceivedInvoiceFacade;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

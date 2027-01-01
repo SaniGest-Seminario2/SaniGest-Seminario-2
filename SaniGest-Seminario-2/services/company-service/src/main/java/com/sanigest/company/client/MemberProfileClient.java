@@ -1,11 +1,11 @@
 package com.sanigest.company.client;
 
-import com.sanigest.company.dtos.MemberProfile;
+import com.sanigest.company.dtos.integration.MemberProfile;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.UserProfile;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 

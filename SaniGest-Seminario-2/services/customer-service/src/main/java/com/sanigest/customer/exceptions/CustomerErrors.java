@@ -1,7 +1,7 @@
 package com.sanigest.customer.exceptions;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 /** Errors of the customer: a single text per situation, for whoever raises or maps them. */
 public final class CustomerErrors {

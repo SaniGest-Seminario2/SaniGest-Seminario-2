@@ -1,16 +1,16 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.Report607;
-import com.sanigest.billing.dtos.Report608;
+import com.sanigest.billing.dtos.report.Report607;
+import com.sanigest.billing.dtos.report.Report608;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.policy.Report607Policy;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.repository.VoidedRangeRepository;
+import com.sanigest.billing.utils.time.BusinessCalendar;
 
 import java.time.YearMonth;
 import java.time.ZoneId;

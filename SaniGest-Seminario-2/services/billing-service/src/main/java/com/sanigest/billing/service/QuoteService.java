@@ -1,18 +1,19 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.QuoteCommand;
-import com.sanigest.billing.dtos.QuoteQuery;
-import com.sanigest.billing.entity.InvoiceLine;
+import com.sanigest.billing.dtos.command.QuoteCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
-import com.sanigest.billing.enums.QuoteStatus;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.enums.status.QuoteStatus;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.QuoteErrors;
-import com.sanigest.billing.repository.QuoteNumberSequence;
 import com.sanigest.billing.repository.QuoteRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.sequence.QuoteNumberSequence;
+import com.sanigest.billing.utils.facade.QuoteFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
@@ -139,7 +140,7 @@ public class QuoteService {
         if (quote.getVersion() != expected) throw versionConflict(QuoteErrors.VERSION_CONFLICT);
     }
 
-    static void requireOpen(Quote quote) {
+    public static void requireOpen(Quote quote) {
         if (quote.getStatus() != QuoteStatus.OPEN) {
             throw versionConflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED
                 : QuoteErrors.REJECTED);

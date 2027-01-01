@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.HashSet;

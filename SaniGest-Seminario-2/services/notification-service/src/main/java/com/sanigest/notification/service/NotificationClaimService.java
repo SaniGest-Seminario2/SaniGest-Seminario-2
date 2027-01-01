@@ -1,8 +1,11 @@
 package com.sanigest.notification.service;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.dtos.ClaimedNotification;
 import com.sanigest.notification.entity.Notification;
-import com.sanigest.notification.enums.NotificationStatus;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
+import com.sanigest.notification.policy.NotificationRetryPolicy;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 
@@ -17,9 +20,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.dtos.ClaimedNotification;
-import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
-import com.sanigest.notification.policy.NotificationRetryPolicy;
 
 /**
  * Claims notifications and recovers abandoned claims, each operation in a short transaction that ends <b>before</b> any

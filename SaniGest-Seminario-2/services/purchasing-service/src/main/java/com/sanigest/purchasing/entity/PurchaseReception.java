@@ -1,5 +1,7 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;

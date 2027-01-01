@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.config;
 
-import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
+import com.sanigest.purchasing.client.provider.ElectronicReception;
+import com.sanigest.purchasing.client.provider.SimulatedReceivedInvoiceProvider;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;

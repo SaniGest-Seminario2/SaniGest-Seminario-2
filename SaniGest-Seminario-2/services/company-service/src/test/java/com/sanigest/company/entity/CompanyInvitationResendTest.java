@@ -3,8 +3,8 @@ package com.sanigest.company.entity;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
 

@@ -1,6 +1,6 @@
 package com.sanigest.authorization;
 
-import com.sanigest.cache.CacheService;
+import com.sanigest.cache.service.CacheService;
 
 import java.time.Duration;
 import java.util.Map;

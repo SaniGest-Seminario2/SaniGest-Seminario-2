@@ -1,7 +1,7 @@
 package com.sanigest.company.repository;
 
 import com.sanigest.company.entity.CompanyInvitation;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.status.InvitationStatus;
 
 import java.time.Instant;
 import java.util.List;
@@ -28,10 +28,10 @@ public interface CompanyInvitationRepository extends JpaRepository<CompanyInvita
 
     Optional<CompanyInvitation> findByTokenHash(String tokenHash);
 
-    long countByCompanyIdAndStatusAndExpiresAtAfter(Long companyId, com.sanigest.company.enums.InvitationStatus status, Instant now);
+    long countByCompanyIdAndStatusAndExpiresAtAfter(Long companyId, com.sanigest.company.enums.status.InvitationStatus status, Instant now);
 
     long countByCompanyIdAndStatusAndRoleAndExpiresAtAfter(Long companyId, InvitationStatus status,
-                                                           com.sanigest.company.enums.CompanyRole role, Instant now);
+                                                           com.sanigest.company.enums.permission.CompanyRole role, Instant now);
 
     /**
      * Reads the invitation with {@code SELECT ... FOR UPDATE}: it serializes the acceptances (and future
@@ -59,14 +59,14 @@ public interface CompanyInvitationRepository extends JpaRepository<CompanyInvita
     @Query("SELECT i FROM CompanyInvitation i WHERE i.company.id = :companyId AND i.role IN :roles "
         + "AND (:email = '' OR i.email = :email) AND ("
         + " :filter = 'ALL'"
-        + " OR (:filter = 'PENDING' AND i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt > :now)"
-        + " OR (:filter = 'EXPIRED' AND (i.status = com.sanigest.company.enums.InvitationStatus.EXPIRED"
-        + "     OR (i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt <= :now)))"
-        + " OR (:filter = 'ACCEPTED' AND i.status = com.sanigest.company.enums.InvitationStatus.ACCEPTED)"
-        + " OR (:filter = 'REVOKED' AND i.status = com.sanigest.company.enums.InvitationStatus.REVOKED)"
-        + " OR (:filter = 'DECLINED' AND i.status = com.sanigest.company.enums.InvitationStatus.DECLINED))")
+        + " OR (:filter = 'PENDING' AND i.status = com.sanigest.company.enums.status.InvitationStatus.PENDING AND i.expiresAt > :now)"
+        + " OR (:filter = 'EXPIRED' AND (i.status = com.sanigest.company.enums.status.InvitationStatus.EXPIRED"
+        + "     OR (i.status = com.sanigest.company.enums.status.InvitationStatus.PENDING AND i.expiresAt <= :now)))"
+        + " OR (:filter = 'ACCEPTED' AND i.status = com.sanigest.company.enums.status.InvitationStatus.ACCEPTED)"
+        + " OR (:filter = 'REVOKED' AND i.status = com.sanigest.company.enums.status.InvitationStatus.REVOKED)"
+        + " OR (:filter = 'DECLINED' AND i.status = com.sanigest.company.enums.status.InvitationStatus.DECLINED))")
     Page<CompanyInvitation> search(@Param("companyId") Long companyId,
-                                   @Param("roles") java.util.Collection<com.sanigest.company.enums.CompanyRole> roles,
+                                   @Param("roles") java.util.Collection<com.sanigest.company.enums.permission.CompanyRole> roles,
                                    @Param("email") String email,
                                    @Param("filter") String filter,
                                    @Param("now") Instant now,
@@ -74,7 +74,7 @@ public interface CompanyInvitationRepository extends JpaRepository<CompanyInvita
 
     /** Pending, valid invitations for a normalized email, with the company loaded (no N+1). */
     @Query("SELECT i FROM CompanyInvitation i JOIN FETCH i.company WHERE i.email = :email "
-        + "AND i.status = com.sanigest.company.enums.InvitationStatus.PENDING AND i.expiresAt > :now "
+        + "AND i.status = com.sanigest.company.enums.status.InvitationStatus.PENDING AND i.expiresAt > :now "
         + "ORDER BY i.createdAt DESC")
     List<CompanyInvitation> findPendingForRecipient(@Param("email") String email, @Param("now") Instant now,
                                                     Pageable pageable);

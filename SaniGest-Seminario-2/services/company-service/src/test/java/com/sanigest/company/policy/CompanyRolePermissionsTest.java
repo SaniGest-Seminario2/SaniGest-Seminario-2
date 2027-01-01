@@ -1,10 +1,10 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyPermission.*;
+import static com.sanigest.company.enums.permission.CompanyPermission.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
 
 import java.util.Arrays;
 import java.util.EnumSet;

@@ -1,6 +1,6 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.enums.status.SimulatedResult;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;

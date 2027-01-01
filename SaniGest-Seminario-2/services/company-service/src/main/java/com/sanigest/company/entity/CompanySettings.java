@@ -1,8 +1,8 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.enums.FiscalReceiptType;
-import com.sanigest.company.enums.InvoicingMode;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
+import com.sanigest.company.enums.type.FiscalReceiptType;
+import com.sanigest.company.enums.type.InvoicingMode;
 
 import jakarta.persistence.*;
 

@@ -1,6 +1,6 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.StatementRow;
+import com.sanigest.billing.dtos.command.StatementRow;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

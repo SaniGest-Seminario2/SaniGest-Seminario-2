@@ -13,10 +13,10 @@ from zoneinfo import ZoneInfo
 import grpc
 import jwt
 
-from app.assistant import catalog
 from app.assistant.agent import Agent, ModelUnavailable, Turn
-from app.assistant.english import translate
-from app.assistant.limits import LimitExceeded, QuestionLimiter
+from app.assistant.guards.limits import LimitExceeded, QuestionLimiter
+from app.assistant.texts import catalog
+from app.assistant.texts.english import translate
 from app.clients.backends import (
     BackendDenied,
     BackendExhausted,

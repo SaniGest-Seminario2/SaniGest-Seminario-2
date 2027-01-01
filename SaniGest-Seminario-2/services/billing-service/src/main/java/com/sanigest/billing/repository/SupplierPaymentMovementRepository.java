@@ -1,6 +1,6 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.enums.MovementCategory;
+import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 
 import java.math.BigDecimal;

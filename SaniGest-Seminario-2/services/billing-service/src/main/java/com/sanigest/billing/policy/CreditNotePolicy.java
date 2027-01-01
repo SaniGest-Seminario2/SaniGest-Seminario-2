@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.HashSet;

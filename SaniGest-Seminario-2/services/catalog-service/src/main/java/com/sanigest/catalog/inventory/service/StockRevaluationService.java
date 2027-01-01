@@ -1,18 +1,18 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.dtos.StockRevaluation;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.dtos.view.StockRevaluation;
 import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.exceptions.StockRevaluationErrors;
-import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
-import com.sanigest.catalog.inventory.policy.InventoryValue;
+import com.sanigest.catalog.inventory.messaging.outbox.StockValueOutbox;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockRevaluationRepository;
 import com.sanigest.catalog.inventory.repository.WarehouseRepository;
+import com.sanigest.catalog.inventory.utils.calculator.InventoryValue;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.time.ZoneOffset;

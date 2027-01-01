@@ -2,7 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.CashGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.CashSessionFacade;
+import com.sanigest.billing.utils.facade.CashSessionFacade;
 import com.sanigest.contract.billing.v1.CashSessionDetailResponse;
 import com.sanigest.contract.billing.v1.CashSessionResponse;
 import com.sanigest.contract.billing.v1.CashSessionServiceGrpc;
@@ -15,9 +15,9 @@ import com.sanigest.contract.billing.v1.ListSessionsResponse;
 import com.sanigest.contract.billing.v1.OpenSessionRequest;
 import com.sanigest.contract.billing.v1.RegisterCollectionRequest;
 import com.sanigest.contract.billing.v1.RegisterCollectionResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

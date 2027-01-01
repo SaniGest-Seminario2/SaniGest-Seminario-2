@@ -3,25 +3,25 @@ package com.sanigest.purchasing.service;
 import static com.sanigest.purchasing.support.PurchaseCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.OpeningPayable;
-import com.sanigest.purchasing.dtos.PayableQuery;
-import com.sanigest.purchasing.dtos.PurchaseQuery;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.dtos.Report606;
-import com.sanigest.purchasing.dtos.WithholdingCommand;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.OpeningPayable;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.query.PayableQuery;
+import com.sanigest.purchasing.dtos.query.PurchaseQuery;
+import com.sanigest.purchasing.dtos.report.Report606;
+import com.sanigest.purchasing.dtos.result.ImportResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
@@ -170,7 +170,7 @@ class OpeningPayableIntegrationTest {
     void isNotAPurchase() {
         var opening = opening("F-1");
         assertEquals(0, purchases.list(new PurchaseQuery(10, 0, 20, "", null, null, null, null,
-            com.sanigest.purchasing.enums.PurchaseSort.values()[0], ALL), purchase -> purchase).page().totalElements());
+            com.sanigest.purchasing.enums.sort.PurchaseSort.values()[0], ALL), purchase -> purchase).page().totalElements());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> purchases.get(10, opening.getId())).getCode());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> notes.list(10, opening.getId())).getCode());
         var own = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,

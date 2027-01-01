@@ -1,25 +1,25 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.EffectivePermissions;
-import com.sanigest.company.dtos.MembershipView;
-import com.sanigest.company.dtos.MyCompanyView;
-import com.sanigest.company.dtos.PermissionCheck;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.EffectivePermissions;
+import com.sanigest.company.dtos.view.MembershipView;
+import com.sanigest.company.dtos.view.MyCompanyView;
+import com.sanigest.company.dtos.view.PermissionCheck;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.MembershipStatus;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.repository.MonthClosingRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.Languages;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.Comparator;
 import java.util.EnumSet;

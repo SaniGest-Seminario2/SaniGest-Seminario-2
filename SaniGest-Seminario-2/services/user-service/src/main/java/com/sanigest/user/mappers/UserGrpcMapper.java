@@ -1,8 +1,8 @@
 package com.sanigest.user.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.user.dtos.UserProfile;
 import com.sanigest.user.dtos.UserResponse;
 

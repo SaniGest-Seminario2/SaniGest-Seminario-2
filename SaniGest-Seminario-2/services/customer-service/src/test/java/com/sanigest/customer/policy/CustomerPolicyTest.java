@@ -3,14 +3,14 @@ package com.sanigest.customer.policy;
 import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;

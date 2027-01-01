@@ -1,20 +1,21 @@
 package com.sanigest.company.client;
 
+import com.sanigest.cache.service.CacheService;
+import com.sanigest.cache.service.NoOpCacheService;
+import com.sanigest.cache.utils.CacheKeys;
+import com.sanigest.company.config.properties.CurrentUserCacheProperties;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.utils.text.EmailNormalizer;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
-
-import com.sanigest.cache.CacheKeys;
-import com.sanigest.cache.CacheService;
-import com.sanigest.cache.NoOpCacheService;
-import com.sanigest.company.config.CurrentUserCacheProperties;
 
 import java.time.Duration;
 import java.util.Objects;
@@ -27,8 +28,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.security.oauth2.jwt.Jwt;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.utils.EmailNormalizer;
 
 /**
  * Resolves the internal identity (User Service UUID) of the user authenticated in the current gRPC call.

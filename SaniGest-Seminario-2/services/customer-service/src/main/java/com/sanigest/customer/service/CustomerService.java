@@ -1,17 +1,18 @@
 package com.sanigest.customer.service;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.dtos.CustomerPage;
-import com.sanigest.customer.dtos.CustomerQuery;
-import com.sanigest.customer.dtos.ImportResult;
-import com.sanigest.customer.dtos.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.page.CustomerPage;
+import com.sanigest.customer.dtos.query.CustomerQuery;
+import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerSort;
+import com.sanigest.customer.enums.sort.CustomerSort;
 import com.sanigest.customer.exceptions.CustomerErrors;
 import com.sanigest.customer.repository.CustomerRepository;
-import com.sanigest.customer.repository.CustomerSpecifications;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.utils.facade.CustomerFacade;
+import com.sanigest.customer.utils.specification.CustomerSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.ArrayList;
 import java.util.HashSet;

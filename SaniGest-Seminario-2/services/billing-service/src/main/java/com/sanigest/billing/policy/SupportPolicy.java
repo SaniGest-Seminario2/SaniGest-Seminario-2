@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Arrays;

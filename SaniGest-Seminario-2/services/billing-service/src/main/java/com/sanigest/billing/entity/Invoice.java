@@ -1,18 +1,21 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
-import com.sanigest.billing.policy.InvoiceCalculator;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.entity.embeddable.IssuerDetails;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

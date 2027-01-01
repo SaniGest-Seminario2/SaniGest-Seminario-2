@@ -1,9 +1,9 @@
 package com.sanigest.catalog.inventory.policy;
 
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 /** Rules of an adjustment that do not depend on the stored stock. */

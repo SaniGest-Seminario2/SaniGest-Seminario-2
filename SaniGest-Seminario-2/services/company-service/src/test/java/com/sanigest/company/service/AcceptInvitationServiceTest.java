@@ -5,19 +5,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.company.exceptions.InvitationErrors;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -131,10 +132,10 @@ class AcceptInvitationServiceTest {
 
         assertEquals(removed.getId(), result.membershipId(), "It reuses the row: keeps the company-user uniqueness");
         assertEquals(CompanyRole.ACCOUNTANT, removed.getRole());
-        assertEquals(com.sanigest.company.enums.MembershipStatus.ACTIVE, removed.getStatus());
-        verify(audit).record(eq(com.sanigest.company.enums.AuditAction.INVITATION_ACCEPTED), eq(USER), eq(10L), eq(USER),
+        assertEquals(com.sanigest.company.enums.status.MembershipStatus.ACTIVE, removed.getStatus());
+        verify(audit).record(eq(com.sanigest.company.enums.action.AuditAction.INVITATION_ACCEPTED), eq(USER), eq(10L), eq(USER),
             eq("INVITATION"), eq(INVITATION), any());
-        verify(audit).record(eq(com.sanigest.company.enums.AuditAction.MEMBER_REJOINED), eq(USER), eq(10L), eq(USER),
+        verify(audit).record(eq(com.sanigest.company.enums.action.AuditAction.MEMBER_REJOINED), eq(USER), eq(10L), eq(USER),
             eq("MEMBERSHIP"), eq(removed.getId()), any());
     }
 

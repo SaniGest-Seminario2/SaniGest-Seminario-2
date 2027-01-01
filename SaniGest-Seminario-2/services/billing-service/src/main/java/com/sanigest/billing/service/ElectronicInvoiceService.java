@@ -1,17 +1,18 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.config.ElectronicInvoicing;
-import com.sanigest.billing.dtos.ElectronicInvoiceDocument;
-import com.sanigest.billing.dtos.ElectronicInvoiceResult;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.entity.ElectronicInvoice;
+import com.sanigest.billing.client.provider.ElectronicInvoicing;
+import com.sanigest.billing.dtos.integration.ElectronicInvoiceDocument;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.result.ElectronicInvoiceResult;
 import com.sanigest.billing.entity.CreditNote;
+import com.sanigest.billing.entity.ElectronicInvoice;
 import com.sanigest.billing.entity.FiscalDocument;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.messaging.InvoiceMailOutbox;
+import com.sanigest.billing.messaging.outbox.InvoiceMailOutbox;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.worker.ElectronicInvoiceSender;
 
 import java.time.Clock;
 import java.time.Duration;

@@ -7,19 +7,19 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.billing.client.ReminderDirectoryClient;
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.contract.billing.event.CollectionReminderEvent;
 import com.sanigest.contract.billing.event.CollectionReminderEvent.Document;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

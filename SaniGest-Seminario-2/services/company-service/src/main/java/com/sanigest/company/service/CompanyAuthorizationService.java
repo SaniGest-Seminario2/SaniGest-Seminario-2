@@ -1,15 +1,16 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.dtos.view.CompanyAccess;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.policy.CountryPermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -17,7 +18,6 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.company.dtos.CompanyAccess;
 
 /**
  * Evaluates an actor's company authorization (RBAC) within a specific company.

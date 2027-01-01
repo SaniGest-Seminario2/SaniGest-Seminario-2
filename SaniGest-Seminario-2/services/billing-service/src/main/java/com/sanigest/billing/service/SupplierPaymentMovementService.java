@@ -1,6 +1,6 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.enums.MovementCategory;
+import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.repository.SupplierPaymentMovementRepository;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;

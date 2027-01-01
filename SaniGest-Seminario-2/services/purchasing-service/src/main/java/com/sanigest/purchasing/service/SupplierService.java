@@ -1,21 +1,22 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.SupplierBalance;
-import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.command.UpdateSupplierCommand;
+import com.sanigest.purchasing.dtos.query.SupplierQuery;
+import com.sanigest.purchasing.dtos.result.ImportResult;
+import com.sanigest.purchasing.dtos.summary.SupplierBalance;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierSort;
+import com.sanigest.purchasing.enums.sort.SupplierSort;
+import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.SupplierErrors;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.SupplierSpecifications;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
+import com.sanigest.purchasing.utils.facade.SupplierFacade;
+import com.sanigest.purchasing.utils.specification.SupplierSpecifications;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

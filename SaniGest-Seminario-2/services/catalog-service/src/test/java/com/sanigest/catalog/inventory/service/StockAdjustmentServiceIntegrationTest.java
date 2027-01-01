@@ -4,17 +4,17 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand.Line;
-import com.sanigest.catalog.inventory.dtos.StockAdjustment;
-import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
-import com.sanigest.catalog.inventory.dtos.StockReservation;
-import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand.Line;
+import com.sanigest.catalog.inventory.dtos.query.StockMovementQuery;
+import com.sanigest.catalog.inventory.dtos.view.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.view.StockReservation;
+import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.HashSet;
 import java.util.List;

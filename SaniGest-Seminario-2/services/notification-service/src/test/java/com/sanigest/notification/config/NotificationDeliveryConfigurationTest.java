@@ -3,17 +3,18 @@ package com.sanigest.notification.config;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
-import com.sanigest.notification.service.NotificationClaimService;
-import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
-import com.sanigest.notification.messaging.NotificationDeliveryScheduler;
-import com.sanigest.notification.service.NotificationDeliveryStateService;
-import com.sanigest.notification.service.NotificationDeliveryWorker;
-import com.sanigest.notification.messaging.NotificationPayloadCleanupScheduler;
-import com.sanigest.notification.service.NotificationPayloadCleanupService;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
 import com.sanigest.notification.mail.SmtpEmailSender;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
+import com.sanigest.notification.scheduler.NotificationDeliveryScheduler;
+import com.sanigest.notification.scheduler.NotificationPayloadCleanupScheduler;
+import com.sanigest.notification.service.NotificationClaimService;
 import com.sanigest.notification.service.NotificationDeliveryDataLoader;
-import com.sanigest.notification.templates.NotificationRendererRegistry;
+import com.sanigest.notification.service.NotificationDeliveryStateService;
+import com.sanigest.notification.service.NotificationPayloadCleanupService;
+import com.sanigest.notification.utils.registry.NotificationRendererRegistry;
+import com.sanigest.notification.worker.NotificationDeliveryWorker;
 
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;

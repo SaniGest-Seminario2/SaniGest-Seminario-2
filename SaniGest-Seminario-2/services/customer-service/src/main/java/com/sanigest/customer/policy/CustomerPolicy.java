@@ -1,11 +1,11 @@
 package com.sanigest.customer.policy;
 
-import com.sanigest.customer.dtos.CreateCustomerCommand;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.validation.format.DominicanTaxId;
 
 /**
  * Business rules of creation that combine several fields. No Spring or database: it is pure, tested code.

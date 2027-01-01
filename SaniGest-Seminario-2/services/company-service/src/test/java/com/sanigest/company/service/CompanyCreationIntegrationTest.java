@@ -4,15 +4,17 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.grpc.CompanyGrpcService;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
@@ -27,7 +29,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -46,7 +47,6 @@ import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.client.CurrentUserResolver;
 
 /**
  * Company creation against a real PostgreSQL. Without @DataJpaTest's test transaction: each operation
@@ -58,7 +58,7 @@ import com.sanigest.company.client.CurrentUserResolver;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
-    com.sanigest.company.service.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     com.sanigest.company.service.CompanyAuthorizationService.class,
     com.sanigest.company.service.SubscriptionAccessService.class, com.sanigest.company.service.AuditService.class,
     com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
@@ -90,8 +90,8 @@ class CompanyCreationIntegrationTest {
         jdbc.execute("DELETE FROM companies");
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(USER, "carlos@example.com", true));
         grpc = new CompanyGrpcService(companyService, validator, resolver,
-            org.mockito.Mockito.mock(com.sanigest.company.service.CompanyInvitationFacade.class),
-            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+            org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyInvitationFacade.class),
+            new com.sanigest.company.mappers.CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
     }
 
     @Test

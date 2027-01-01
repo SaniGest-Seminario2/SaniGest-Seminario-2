@@ -1,12 +1,12 @@
 package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.exceptions.ProductErrors;
-import com.sanigest.catalog.inventory.dtos.Kardex;
-import com.sanigest.catalog.inventory.dtos.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.view.Kardex;
 import com.sanigest.catalog.inventory.repository.KardexRepository;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.util.Locale;

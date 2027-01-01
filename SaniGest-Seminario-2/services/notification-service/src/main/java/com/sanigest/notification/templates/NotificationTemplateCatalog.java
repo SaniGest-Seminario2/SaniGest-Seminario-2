@@ -1,8 +1,14 @@
 package com.sanigest.notification.templates;
 
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.messaging.handler.CollectionReminderEventHandler;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.handler.InvoiceIssuedEventHandler;
+import com.sanigest.notification.messaging.handler.SubscriptionNoticeEventHandler;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -12,12 +18,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.handlers.CollectionReminderEventHandler;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
-import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
-import com.sanigest.validation.Languages;
 
 /**
  * Closed catalog of templates: which template corresponds to each {@link NotificationType}, with which versions,

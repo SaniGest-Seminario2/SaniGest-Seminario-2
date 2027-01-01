@@ -1,8 +1,9 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.StatementRow;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.dtos.command.StatementRow;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;

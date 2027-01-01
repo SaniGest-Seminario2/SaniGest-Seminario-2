@@ -1,8 +1,8 @@
 package com.sanigest.gateway.grpc;
 
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorMapper;
-import com.sanigest.gateway.config.CorrelationIdWebFilter;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.mappers.ErrorMapper;
+import com.sanigest.gateway.filter.CorrelationIdWebFilter;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.http.response.ApiResponse;
 

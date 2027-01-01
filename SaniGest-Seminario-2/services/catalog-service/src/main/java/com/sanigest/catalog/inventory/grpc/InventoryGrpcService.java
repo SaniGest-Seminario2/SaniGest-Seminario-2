@@ -2,8 +2,8 @@ package com.sanigest.catalog.inventory.grpc;
 
 import com.sanigest.catalog.inventory.mappers.InventoryGrpcMapper;
 import com.sanigest.catalog.inventory.mappers.StockTransferGrpcMapper;
-import com.sanigest.catalog.inventory.service.InventoryFacade;
-import com.sanigest.catalog.inventory.service.StockTransferFacade;
+import com.sanigest.catalog.inventory.utils.facade.InventoryFacade;
+import com.sanigest.catalog.inventory.utils.facade.StockTransferFacade;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CloseStockTransferRequest;
@@ -45,7 +45,7 @@ import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateStockTransferRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.Warehouse;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

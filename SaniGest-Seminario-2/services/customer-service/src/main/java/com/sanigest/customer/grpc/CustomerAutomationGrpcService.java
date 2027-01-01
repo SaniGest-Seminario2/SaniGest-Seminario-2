@@ -4,10 +4,10 @@ import com.sanigest.contract.customer.v1.CustomerAutomationServiceGrpc;
 import com.sanigest.contract.customer.v1.GetReminderContactRequest;
 import com.sanigest.contract.customer.v1.ReminderContactResponse;
 import com.sanigest.customer.service.CustomerService;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 
 import io.grpc.stub.StreamObserver;
 

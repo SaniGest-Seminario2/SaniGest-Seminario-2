@@ -1,11 +1,11 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.purchasing.dtos.PurchasesIt1;
-import com.sanigest.purchasing.dtos.Report606;
+import com.sanigest.purchasing.dtos.report.PurchasesIt1;
+import com.sanigest.purchasing.dtos.report.Report606;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.entity.SupplierNote;
-import com.sanigest.purchasing.enums.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.policy.PurchasesIt1Policy;
 import com.sanigest.purchasing.policy.Report606Policy;
 import com.sanigest.purchasing.repository.PurchaseRepository;

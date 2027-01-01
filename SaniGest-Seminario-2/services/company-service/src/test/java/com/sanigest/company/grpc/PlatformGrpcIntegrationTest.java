@@ -6,22 +6,24 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.client.provider.SimulatedPaymentGateway;
 import com.sanigest.company.config.SubscriptionConfig;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanySubscription;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
-import com.sanigest.company.payment.SimulatedPaymentGateway;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
+import com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.company.service.*;
 import com.sanigest.company.support.MutableClock;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.PlatformServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.InsecureChannelCredentials;
@@ -44,7 +46,6 @@ import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -566,9 +567,9 @@ class PlatformGrpcIntegrationTest {
     }
 
     private long company(String name) {
-        return companies.create(new com.sanigest.company.dtos.CreateCompanyCommand(name, name + " SRL",
-            String.valueOf(nextTaxId++), com.sanigest.company.enums.CompanyType.PERSONA_JURIDICA,
-            com.sanigest.company.enums.EconomicActivity.COMERCIO, "contacto@uno.test", "DO", "Santo Domingo", "Santo Domingo Este",
+        return companies.create(new com.sanigest.company.dtos.command.CreateCompanyCommand(name, name + " SRL",
+            String.valueOf(nextTaxId++), com.sanigest.company.enums.type.CompanyType.PERSONA_JURIDICA,
+            com.sanigest.company.enums.category.EconomicActivity.COMERCIO, "contacto@uno.test", "DO", "Santo Domingo", "Santo Domingo Este",
             "DOP", "Calle 1"), OWNER).getId();
     }
 

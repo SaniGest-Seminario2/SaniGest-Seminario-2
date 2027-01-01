@@ -5,22 +5,27 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.exceptions.InvitationErrors;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
+import com.sanigest.company.security.InvitationTokenEncryptionService;
+import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -33,7 +38,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -51,10 +55,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
-import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
-import com.sanigest.company.security.InvitationTokenEncryptionService;
-import com.sanigest.company.security.InvitationTokenGenerator;
 
 /**
  * Creation of invitations against a real PostgreSQL, with the partial index and the constraints of the SQL
@@ -70,7 +70,7 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
-        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
         com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class

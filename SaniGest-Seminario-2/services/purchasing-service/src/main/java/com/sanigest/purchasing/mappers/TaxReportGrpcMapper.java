@@ -16,12 +16,12 @@ import com.sanigest.contract.purchasing.v1.Row606Kind;
 import com.sanigest.contract.purchasing.v1.WithheldIt1;
 import com.sanigest.contract.purchasing.v1.WithheldTotal;
 import com.sanigest.contract.purchasing.v1.WithholdingConcept;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.PurchasesIt1;
-import com.sanigest.purchasing.dtos.Report606;
-import com.sanigest.purchasing.policy.Report606File;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.dtos.report.PurchasesIt1;
+import com.sanigest.purchasing.dtos.report.Report606;
+import com.sanigest.purchasing.utils.export.Report606File;
 
 import java.time.YearMonth;
 import java.util.regex.Pattern;

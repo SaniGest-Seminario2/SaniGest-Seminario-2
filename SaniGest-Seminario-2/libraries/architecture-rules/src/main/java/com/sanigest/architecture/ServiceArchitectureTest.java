@@ -27,6 +27,11 @@ public abstract class ServiceArchitectureTest {
     }
 
     @Test
+    void everyClassIsInThePackageOfItsCategory() {
+        ArchitectureRules.classesAreInTheirCategory(base).check(production);
+    }
+
+    @Test
     void policiesDoNotDependOnSpringPersistenceOrClients() {
         ArchitectureRules.policiesArePure(base).check(production);
     }

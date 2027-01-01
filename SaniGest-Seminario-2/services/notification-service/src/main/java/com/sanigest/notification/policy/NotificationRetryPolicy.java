@@ -1,19 +1,18 @@
 package com.sanigest.notification.policy;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
-
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /**
  * Classifies a delivery's failures and decides what to do with the notification. It reuses the existing classifications:

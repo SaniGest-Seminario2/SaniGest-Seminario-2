@@ -1,6 +1,6 @@
 package com.sanigest.notification.dtos;
 
-import com.sanigest.notification.enums.MailDeliveryMode;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
 
 import java.time.Instant;
 import java.util.Objects;

@@ -1,12 +1,12 @@
 package com.sanigest.user.client;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.security.service.ServiceClientProperties;
-import com.sanigest.security.service.ServiceTokenException;
-import com.sanigest.security.service.ServiceTokenProvider;
-import com.sanigest.user.config.KeycloakAccountProperties;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.security.identity.ServiceClientProperties;
+import com.sanigest.security.identity.ServiceTokenException;
+import com.sanigest.security.identity.ServiceTokenProvider;
+import com.sanigest.user.config.properties.KeycloakAccountProperties;
 
 import java.io.IOException;
 import java.net.URI;

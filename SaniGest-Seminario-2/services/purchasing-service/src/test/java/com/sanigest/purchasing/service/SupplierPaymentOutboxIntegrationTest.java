@@ -5,20 +5,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
+import com.sanigest.purchasing.worker.SupplierPaymentBackfill;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -140,7 +141,7 @@ class SupplierPaymentOutboxIntegrationTest {
     void aCashPurchaseIsPublishedWhenRegisteredNotAsADraft() {
         var draft = cash(PurchaseStatus.DRAFT);
         assertTrue(events().isEmpty());
-        purchases.update(new com.sanigest.purchasing.dtos.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
+        purchases.update(new com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
             purchase(10, purchase.getSupplierId(), PurchaseStatus.REGISTERED, PaymentCondition.CASH)),
             Map.of(PRODUCT, "Papel bond carta"));
 

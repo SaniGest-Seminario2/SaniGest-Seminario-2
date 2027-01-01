@@ -1,10 +1,10 @@
 package com.sanigest.security;
 
 import com.sanigest.http.response.ApiResponse;
+import com.sanigest.security.jwt.JwtValidationConfig;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
-import com.sanigest.security.jwt.JwtValidationConfig;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;

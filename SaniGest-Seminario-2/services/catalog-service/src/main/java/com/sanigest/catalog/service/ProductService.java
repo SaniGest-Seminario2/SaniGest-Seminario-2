@@ -1,22 +1,23 @@
 package com.sanigest.catalog.service;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.dtos.ImportResult;
-import com.sanigest.catalog.dtos.ProductQuery;
-import com.sanigest.catalog.dtos.ProductSummary;
-import com.sanigest.catalog.dtos.UpdateProductCommand;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.UpdateProductCommand;
+import com.sanigest.catalog.dtos.query.ProductQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
+import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.ProductSort;
+import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.messaging.ProductCostOutbox;
+import com.sanigest.catalog.messaging.outbox.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
-import com.sanigest.catalog.repository.ProductSkuCounter;
-import com.sanigest.catalog.repository.ProductSpecifications;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.repository.sequence.ProductSkuCounter;
+import com.sanigest.catalog.utils.facade.ProductFacade;
+import com.sanigest.catalog.utils.specification.ProductSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;

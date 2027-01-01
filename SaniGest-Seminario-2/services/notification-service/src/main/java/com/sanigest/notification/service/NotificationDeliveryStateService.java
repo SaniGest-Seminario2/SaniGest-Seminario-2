@@ -1,5 +1,6 @@
 package com.sanigest.notification.service;
 
+import com.sanigest.notification.dtos.EmailDeliveryResult;
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
@@ -13,7 +14,6 @@ import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
 
 /**
  * Transitions of a claimed notification, each in its own short transaction. All of them require
@@ -133,14 +133,14 @@ public class NotificationDeliveryStateService {
     }
 
     /** Only codes with safe characters; anything else is replaced, never stored as is. */
-    static String sanitize(String errorCode) {
+    public static String sanitize(String errorCode) {
         if (errorCode == null || !SAFE_CODE.matcher(errorCode).matches()) {
             return UNKNOWN_ERROR;
         }
         return errorCode;
     }
 
-    static String messageId(String value) {
+    public static String messageId(String value) {
         return value != null && value.length() <= Notification.SMTP_MESSAGE_ID_MAX && SAFE_MESSAGE_ID.matcher(value).matches()
             ? value : null;
     }

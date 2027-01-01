@@ -3,25 +3,27 @@ package com.sanigest.company.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
+import com.sanigest.company.client.provider.SimulatedPaymentGateway;
 import com.sanigest.company.config.SubscriptionConfig;
-import com.sanigest.company.dtos.CreateCompanyCommand;
-import com.sanigest.company.dtos.CompanySettingsValues;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.entity.CompanySettings;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
-import com.sanigest.company.payment.SimulatedPaymentGateway;
+import com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
 import com.sanigest.company.support.MutableClock;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -34,7 +36,6 @@ import java.util.concurrent.Executors;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.function.Executable;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -465,11 +466,11 @@ class SubscriptionIntegrationTest {
     @Test
     void aCompanyWritesToSaniGestAtMostOnceEveryTenMinutes() {
         long id = company();
-        var ana = new com.sanigest.company.dtos.CurrentUserIdentity(OWNER, "ana@example.com", true);
+        var ana = new com.sanigest.company.dtos.integration.CurrentUserIdentity(OWNER, "ana@example.com", true);
         assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "   corto   "));
         assertThrows(ServiceException.class, () -> billing.contactSupport(id, ana, "x".repeat(1001)));
         assertThrows(ServiceException.class, () -> billing.contactSupport(id,
-            new com.sanigest.company.dtos.CurrentUserIdentity(java.util.UUID.randomUUID(), "otra@example.com", true),
+            new com.sanigest.company.dtos.integration.CurrentUserIdentity(java.util.UUID.randomUUID(), "otra@example.com", true),
             "No soy de esta empresa"));
         assertEquals(List.of(), notices(id));
 
@@ -619,7 +620,7 @@ class SubscriptionIntegrationTest {
         transaction.executeWithoutResult(status -> access.requireSeatToActivate(id, CompanyRole.CASHIER));
     }
 
-    private com.sanigest.company.dtos.CheckoutResult pay(long id, String card) {
+    private com.sanigest.company.dtos.result.CheckoutResult pay(long id, String card) {
         var checkout = billing.startCheckout(id, OWNER, SubscriptionPlan.PRO);
         return billing.confirmCheckout(id, OWNER, checkout.getId(), card);
     }

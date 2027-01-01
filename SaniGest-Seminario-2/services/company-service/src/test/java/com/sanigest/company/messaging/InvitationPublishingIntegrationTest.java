@@ -18,25 +18,28 @@ import java.util.function.BooleanSupplier;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.support.MutableClock;
 import com.sanigest.messaging.kafka.contract.MessagingService;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
+import com.sanigest.outbox.worker.OutboxRelay;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.AdminClientConfig;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -47,8 +50,6 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
-import com.sanigest.outbox.OutboxRelay;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -69,7 +70,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.support.MutableClock;
 
 /**
  * An invitation's event from the use case to a real Kafka (Testcontainers), published by libraries/outbox. The rounds are
@@ -95,7 +95,7 @@ import com.sanigest.company.support.MutableClock;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
-        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
         com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class, InvitationPublishingIntegrationTest.Beans.class

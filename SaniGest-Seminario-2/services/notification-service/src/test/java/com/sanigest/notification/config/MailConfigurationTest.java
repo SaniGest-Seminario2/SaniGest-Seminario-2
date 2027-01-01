@@ -8,7 +8,8 @@ import org.springframework.boot.mail.autoconfigure.MailSenderAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.mail.javamail.JavaMailSender;
-import com.sanigest.notification.enums.MailDeliveryMode;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
 
 /** Validation of the SMTP configuration and the sender on startup. Without network. */
 class MailConfigurationTest {

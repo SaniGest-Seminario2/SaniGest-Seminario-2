@@ -1,20 +1,20 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.Report607;
-import com.sanigest.billing.dtos.Report607.Consumer;
-import com.sanigest.billing.dtos.Report607.Kind;
-import com.sanigest.billing.dtos.Report607.PaymentForms;
-import com.sanigest.billing.dtos.Report607.Problem;
-import com.sanigest.billing.dtos.Report607.Row;
-import com.sanigest.billing.dtos.Report607.Totals;
-import com.sanigest.billing.dtos.Report607.Withheld;
+import com.sanigest.billing.dtos.report.Report607;
+import com.sanigest.billing.dtos.report.Report607.Consumer;
+import com.sanigest.billing.dtos.report.Report607.Kind;
+import com.sanigest.billing.dtos.report.Report607.PaymentForms;
+import com.sanigest.billing.dtos.report.Report607.Problem;
+import com.sanigest.billing.dtos.report.Report607.Row;
+import com.sanigest.billing.dtos.report.Report607.Totals;
+import com.sanigest.billing.dtos.report.Report607.Withheld;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.entity.SaleTaxes;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

@@ -13,24 +13,24 @@ import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
-import com.sanigest.customer.dtos.CustomerPage;
-import com.sanigest.customer.dtos.CustomerQuery;
-import com.sanigest.customer.dtos.ImportResult;
-import com.sanigest.customer.dtos.UpdateCustomerCommand;
-import com.sanigest.customer.enums.CustomerSort;
-import com.sanigest.customer.exceptions.CustomerErrors;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.page.CustomerPage;
+import com.sanigest.customer.dtos.query.CustomerQuery;
+import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.customer.utils.EmailNormalizer;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ImportRows;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.sort.CustomerSort;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.customer.exceptions.CustomerErrors;
+import com.sanigest.customer.utils.text.EmailNormalizer;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
@@ -43,7 +43,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.validation.TextNormalizer.blankToNull;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and

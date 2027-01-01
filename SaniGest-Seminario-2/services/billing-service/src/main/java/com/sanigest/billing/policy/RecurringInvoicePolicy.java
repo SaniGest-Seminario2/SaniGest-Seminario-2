@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.RecurringInvoiceCommand;
+import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
 import com.sanigest.validation.ValidationErrors;
 
 /** Rules of a recurring invoice; the lines follow the same ones as an invoice ({@link InvoicePolicy}). */

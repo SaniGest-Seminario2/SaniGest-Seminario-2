@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.contract.billing.v1.It1Draft;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 

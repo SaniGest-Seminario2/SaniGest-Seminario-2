@@ -3,13 +3,13 @@ package com.sanigest.purchasing.service;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.enums.SupplierCategory;
-import com.sanigest.purchasing.enums.SupplierPaymentTerm;
-import com.sanigest.purchasing.enums.SupplierSort;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.query.SupplierQuery;
+import com.sanigest.purchasing.enums.category.SupplierCategory;
+import com.sanigest.purchasing.enums.sort.SupplierSort;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.enums.type.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.type.SupplyType;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
 import java.util.List;

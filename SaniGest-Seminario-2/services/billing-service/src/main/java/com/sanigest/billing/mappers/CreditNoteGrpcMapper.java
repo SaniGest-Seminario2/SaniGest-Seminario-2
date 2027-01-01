@@ -2,20 +2,20 @@ package com.sanigest.billing.mappers;
 
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.*;
 
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.ElectronicInvoice;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.CreditNoteErrors;
 import com.sanigest.billing.policy.CreditNotePolicy;
 import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreditNoteLine;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.SerialNumbers;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
 
 import java.util.ArrayList;
 import java.util.UUID;

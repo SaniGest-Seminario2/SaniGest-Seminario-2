@@ -2,14 +2,14 @@ package com.sanigest.company.entity;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Duration;
 import java.time.Instant;

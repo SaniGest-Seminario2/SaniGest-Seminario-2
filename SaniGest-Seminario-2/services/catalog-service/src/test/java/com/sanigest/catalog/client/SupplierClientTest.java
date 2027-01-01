@@ -7,8 +7,8 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 
 import io.grpc.Status;

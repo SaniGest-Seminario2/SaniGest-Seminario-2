@@ -1,12 +1,12 @@
 package com.sanigest.user.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
-import com.sanigest.user.entity.User;
-import com.sanigest.user.enums.UserStatus;
 import com.sanigest.user.entity.IdentityAuditEvent;
+import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.IdentityAuditAction;
+import com.sanigest.user.enums.UserStatus;
 import com.sanigest.user.repository.IdentityAuditEventRepository;
 import com.sanigest.user.repository.UserRepository;
 

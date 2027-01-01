@@ -3,8 +3,8 @@ package com.sanigest.billing.migration;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.BillingServiceApplication;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementType;
 
 import java.nio.charset.StandardCharsets;
 import java.sql.DriverManager;

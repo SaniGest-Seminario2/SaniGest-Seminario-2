@@ -1,12 +1,12 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
-import com.sanigest.catalog.inventory.dtos.Warehouse;
+import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
+import com.sanigest.catalog.inventory.dtos.view.Warehouse;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.inventory.policy.WarehousePolicy;
 import com.sanigest.catalog.inventory.repository.WarehouseRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

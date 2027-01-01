@@ -4,11 +4,14 @@ import static com.sanigest.notification.templates.TemplateTestSupport.COMPANY_IN
 import static com.sanigest.notification.templates.TemplateTestSupport.variables;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.config.FrontendProperties;
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
+import com.sanigest.notification.config.properties.FrontendProperties;
+import com.sanigest.notification.dtos.CompanyInvitationTemplateData;
 import com.sanigest.notification.dtos.RenderedEmail;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
+import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -21,9 +24,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.notification.dtos.CompanyInvitationTemplateData;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.policy.EmailSubjectPolicy;
 
 /**
  * §33. Synthetic untrusted data. These tests do not replace a full security audit. The log and exception tests of the

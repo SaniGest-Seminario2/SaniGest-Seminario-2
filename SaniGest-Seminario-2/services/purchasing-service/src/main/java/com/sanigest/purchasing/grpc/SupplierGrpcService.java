@@ -9,12 +9,12 @@ import com.sanigest.contract.purchasing.v1.ListSuppliersResponse;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierServiceGrpc;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.SupplierGrpcMapper;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
-import com.sanigest.purchasing.service.SupplierFacade;
+import com.sanigest.purchasing.utils.facade.SupplierFacade;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

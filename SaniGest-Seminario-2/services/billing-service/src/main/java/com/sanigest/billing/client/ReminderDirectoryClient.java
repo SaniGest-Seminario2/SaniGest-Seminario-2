@@ -1,9 +1,9 @@
 package com.sanigest.billing.client;
 
-import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
 import com.sanigest.contract.company.v1.GetReminderSenderRequest;
 import com.sanigest.contract.customer.v1.GetReminderContactRequest;
-import com.sanigest.errors.RemoteErrors;
+import com.sanigest.errors.exceptions.RemoteErrors;
 import com.sanigest.grpc.company.CompanyAutomationClient;
 import com.sanigest.grpc.customer.CustomerAutomationClient;
 
@@ -33,7 +33,7 @@ public class ReminderDirectoryClient {
 
     /**
      * @return empty if the plan does not include them or the subscription is read-only
-     * @throws com.sanigest.errors.ServiceException if Company Service does not answer or fails
+     * @throws com.sanigest.errors.exceptions.ServiceException if Company Service does not answer or fails
      */
     public Optional<InvoiceSender> findSender(long companyId) {
         try {
@@ -47,7 +47,7 @@ public class ReminderDirectoryClient {
 
     /**
      * @return empty if the customer has no email address
-     * @throws com.sanigest.errors.ServiceException if Customer Service does not answer or fails
+     * @throws com.sanigest.errors.exceptions.ServiceException if Customer Service does not answer or fails
      */
     public Optional<String> customerEmail(long companyId, UUID customerId) {
         try {

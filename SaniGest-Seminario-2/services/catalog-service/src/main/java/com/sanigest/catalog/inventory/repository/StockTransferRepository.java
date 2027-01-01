@@ -1,11 +1,11 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.enums.ProductUnit;
-import com.sanigest.catalog.inventory.dtos.SaveStockTransferCommand;
-import com.sanigest.catalog.inventory.dtos.StockTransfer;
-import com.sanigest.catalog.inventory.dtos.StockTransferAction;
-import com.sanigest.catalog.inventory.dtos.StockTransferQuery;
-import com.sanigest.catalog.inventory.enums.StockTransferStatus;
+import com.sanigest.catalog.enums.type.ProductUnit;
+import com.sanigest.catalog.inventory.dtos.command.SaveStockTransferCommand;
+import com.sanigest.catalog.inventory.dtos.query.StockTransferQuery;
+import com.sanigest.catalog.inventory.dtos.view.StockTransfer;
+import com.sanigest.catalog.inventory.dtos.view.StockTransferAction;
+import com.sanigest.catalog.inventory.enums.status.StockTransferStatus;
 import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;

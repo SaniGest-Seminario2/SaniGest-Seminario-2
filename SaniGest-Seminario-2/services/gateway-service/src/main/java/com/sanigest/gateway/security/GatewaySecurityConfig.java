@@ -1,6 +1,7 @@
 package com.sanigest.gateway.security;
 
-import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.gateway.config.properties.GatewayCorsProperties;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.security.jwt.JwtValidationConfig;
 

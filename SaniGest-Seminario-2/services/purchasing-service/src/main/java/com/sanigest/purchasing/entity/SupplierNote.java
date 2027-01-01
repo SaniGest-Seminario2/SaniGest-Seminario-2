@@ -1,9 +1,11 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

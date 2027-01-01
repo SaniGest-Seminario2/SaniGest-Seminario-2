@@ -1,10 +1,10 @@
 package com.sanigest.billing.grpc;
 
-import com.sanigest.billing.service.PlatformUsageFacade;
+import com.sanigest.billing.utils.facade.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
 import com.sanigest.contract.billing.v1.PlatformUsageServiceGrpc;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

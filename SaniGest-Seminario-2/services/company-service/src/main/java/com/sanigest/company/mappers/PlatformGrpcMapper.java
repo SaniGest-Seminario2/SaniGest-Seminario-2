@@ -1,20 +1,20 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.company.config.SubscriptionProperties;
-import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PlatformViews.Access;
-import com.sanigest.company.dtos.PlatformViews.CompanyDetail;
-import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
-import com.sanigest.company.dtos.PlatformViews.CompanyRow;
-import com.sanigest.company.dtos.PlatformViews.Payment;
-import com.sanigest.company.dtos.PlatformViews.Summary;
-import com.sanigest.company.enums.PlatformSituation;
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
+import com.sanigest.company.config.properties.SubscriptionProperties;
+import com.sanigest.company.dtos.query.PageQuery;
+import com.sanigest.company.dtos.view.PlatformViews.Access;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyDetail;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyFilter;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyRow;
+import com.sanigest.company.dtos.view.PlatformViews.Payment;
+import com.sanigest.company.dtos.view.PlatformViews.Summary;
+import com.sanigest.company.enums.status.PlatformSituation;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.time.Instant;

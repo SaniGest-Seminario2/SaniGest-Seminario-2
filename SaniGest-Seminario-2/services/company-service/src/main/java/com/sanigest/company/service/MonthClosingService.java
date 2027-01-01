@@ -1,13 +1,13 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.MonthClosing;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.dtos.view.MonthClosing;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
 import com.sanigest.company.exceptions.MonthClosingErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.MonthClosingRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.LocalDate;

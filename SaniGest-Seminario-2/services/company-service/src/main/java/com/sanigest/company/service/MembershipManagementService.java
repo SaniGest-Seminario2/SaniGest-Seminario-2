@@ -1,23 +1,23 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.MemberQuery;
-import com.sanigest.company.dtos.MembershipView;
-import com.sanigest.company.dtos.OwnershipTransfer;
+import com.sanigest.company.dtos.query.MemberQuery;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.MembershipView;
+import com.sanigest.company.dtos.view.OwnershipTransfer;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
 import com.sanigest.company.exceptions.MembershipErrors;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.util.Collection;

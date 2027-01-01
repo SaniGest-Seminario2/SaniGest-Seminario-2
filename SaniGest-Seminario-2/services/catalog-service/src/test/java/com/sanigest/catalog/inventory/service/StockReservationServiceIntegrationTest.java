@@ -4,7 +4,7 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.inventory.dtos.StockReservation;
+import com.sanigest.catalog.inventory.dtos.view.StockReservation;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.contract.inventory.event.StockMovementEvent;

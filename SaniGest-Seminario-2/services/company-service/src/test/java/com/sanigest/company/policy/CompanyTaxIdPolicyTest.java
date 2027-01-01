@@ -3,7 +3,7 @@ package com.sanigest.company.policy;
 import static com.sanigest.company.policy.CompanyTaxIdPolicy.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyType;
+import com.sanigest.company.enums.type.CompanyType;
 
 import java.util.Optional;
 

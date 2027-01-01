@@ -1,9 +1,9 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.SupplierNote;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

@@ -1,17 +1,17 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.PostedMovement;
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
-import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.inventory.policy.LotAllocation;
-import com.sanigest.catalog.inventory.repository.StockMovementRepository;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.PostedMovement;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockLotRepository;
+import com.sanigest.catalog.inventory.repository.StockMovementRepository;
 import com.sanigest.catalog.inventory.repository.StockSerialRepository;
+import com.sanigest.catalog.inventory.utils.calculator.InventoryValue;
+import com.sanigest.catalog.inventory.utils.calculator.LotAllocation;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
 
 import java.math.BigDecimal;
 import java.time.Instant;

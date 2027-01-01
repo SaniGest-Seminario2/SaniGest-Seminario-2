@@ -1,9 +1,9 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

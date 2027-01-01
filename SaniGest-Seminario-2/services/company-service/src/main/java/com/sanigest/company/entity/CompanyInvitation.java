@@ -1,13 +1,13 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.utils.text.EmailNormalizer;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.persistence.*;
 

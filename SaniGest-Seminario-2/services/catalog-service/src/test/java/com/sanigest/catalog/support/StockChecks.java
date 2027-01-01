@@ -1,6 +1,6 @@
 package com.sanigest.catalog.support;
 
-import com.sanigest.catalog.inventory.dtos.StockShortage;
+import com.sanigest.catalog.inventory.dtos.view.StockShortage;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 

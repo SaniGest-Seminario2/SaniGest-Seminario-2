@@ -4,12 +4,12 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.dtos.Kardex;
-import com.sanigest.catalog.inventory.dtos.KardexQuery;
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.view.Kardex;
+import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 import com.sanigest.catalog.inventory.mappers.InventoryGrpcMapper;
 import com.sanigest.catalog.service.ProductService;
 import com.sanigest.catalog.support.StockChecks;
@@ -19,7 +19,7 @@ import com.sanigest.contract.inventory.event.StockMovementEvent.Line;
 import com.sanigest.contract.inventory.event.StockMovementEvent.Source;
 import com.sanigest.contract.inventory.event.StockMovementEvent.SourceType;
 import com.sanigest.contract.inventory.event.StockValuedEvent;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.time.LocalDate;

@@ -5,8 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.PaymentCondition;
 import com.sanigest.billing.policy.InvoicePolicy;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.IncomeType;
@@ -18,8 +18,8 @@ import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 
@@ -98,7 +98,7 @@ class InvoiceGrpcMapperTest {
     @Test
     void anIssuedCashInvoiceSaysHowAndWhereItWasPaid() {
         var values = mapper.toCommand(create(input())).values();
-        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, values.cashPayment().method());
+        assertEquals(com.sanigest.billing.enums.type.PaymentMethod.CASH, values.cashPayment().method());
         assertEquals(ACCOUNT, values.cashPayment().accountId().toString());
 
         var missing = input().clearPaymentMethod().clearPaymentAccountId();
@@ -120,12 +120,12 @@ class InvoiceGrpcMapperTest {
     @Test
     void theIncomeTypeAndOtherTaxesAreOptional() {
         var plain = mapper.toCommand(create(input())).values();
-        assertEquals(com.sanigest.billing.enums.IncomeType.OPERATIONS, plain.incomeType());
+        assertEquals(com.sanigest.billing.enums.type.IncomeType.OPERATIONS, plain.incomeType());
         assertEquals(0, plain.taxes().added().signum());
 
         var values = mapper.toCommand(create(input().setIncomeType(IncomeType.INCOME_TYPE_RENTAL)
             .setTaxes(SaleTaxes.newBuilder().setLegalTip("20").setOtherTaxes("4.50")))).values();
-        assertEquals(com.sanigest.billing.enums.IncomeType.RENTAL, values.incomeType());
+        assertEquals(com.sanigest.billing.enums.type.IncomeType.RENTAL, values.incomeType());
         assertEquals(0, new BigDecimal("24.50").compareTo(values.taxes().added()));
     }
 

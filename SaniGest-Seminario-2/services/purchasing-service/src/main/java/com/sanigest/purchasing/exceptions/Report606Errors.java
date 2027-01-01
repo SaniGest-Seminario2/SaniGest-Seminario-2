@@ -1,6 +1,6 @@
 package com.sanigest.purchasing.exceptions;
 
-import com.sanigest.purchasing.policy.Report606File;
+import com.sanigest.purchasing.utils.export.Report606File;
 
 /** Errors of the report606: a single text per situation, for whoever raises or maps them. */
 public final class Report606Errors {

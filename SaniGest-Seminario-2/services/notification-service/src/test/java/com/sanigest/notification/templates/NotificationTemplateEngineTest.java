@@ -6,9 +6,10 @@ import static com.sanigest.notification.templates.TemplateTestSupport.ES_DO;
 import static com.sanigest.notification.templates.TemplateTestSupport.variables;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.sanigest.notification.dtos.TemplateIdentifier;
 
 /** §32. Real templates from the classpath; without external services or waits. */
 class NotificationTemplateEngineTest {

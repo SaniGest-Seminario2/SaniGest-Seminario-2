@@ -1,17 +1,17 @@
 package com.sanigest.purchasing.support;
 
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.ExpenseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseLineCommand;
-import com.sanigest.purchasing.enums.AssetCategory;
-import com.sanigest.purchasing.enums.ExpenseCategory;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.ReceptionStatus;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.ExpenseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
+import com.sanigest.purchasing.enums.category.AssetCategory;
+import com.sanigest.purchasing.enums.category.ExpenseCategory;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

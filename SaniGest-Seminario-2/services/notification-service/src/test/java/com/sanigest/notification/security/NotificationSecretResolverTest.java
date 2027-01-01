@@ -5,10 +5,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.enums.NotificationStatus;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.support.ConsumedInvitations;
@@ -39,9 +42,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /** §32. Time with {@code Clock.fixed}; without waits. Material produced with Company Service's shared encryption. */
 class NotificationSecretResolverTest {

@@ -12,7 +12,7 @@ import com.sanigest.customer.service.CustomerService;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.customer.CustomerAutomationClient;
-import com.sanigest.security.service.ServiceAuthenticationProperties;
+import com.sanigest.security.identity.ServiceAuthenticationProperties;
 
 import io.grpc.InsecureChannelCredentials;
 import io.grpc.Status;

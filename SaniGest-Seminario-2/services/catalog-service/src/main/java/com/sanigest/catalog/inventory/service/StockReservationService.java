@@ -1,15 +1,15 @@
 package com.sanigest.catalog.inventory.service;
 
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.LotStock;
-import com.sanigest.catalog.inventory.dtos.StockReservation;
-import com.sanigest.catalog.inventory.dtos.StockShortage;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
-import com.sanigest.catalog.inventory.policy.LotAllocation;
-import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.LotStock;
+import com.sanigest.catalog.inventory.dtos.view.StockReservation;
+import com.sanigest.catalog.inventory.dtos.view.StockShortage;
 import com.sanigest.catalog.inventory.repository.ProcessedStockMovementRepository;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockLotRepository;
 import com.sanigest.catalog.inventory.repository.StockReservationRepository;
+import com.sanigest.catalog.inventory.utils.calculator.LotAllocation;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
 
 import java.math.BigDecimal;
 import java.time.Duration;

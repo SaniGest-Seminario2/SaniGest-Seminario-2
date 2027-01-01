@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
+import com.sanigest.gateway.config.properties.GatewayCorsProperties;
 import com.sanigest.security.jwt.JwtValidationConfig;
 
 import java.security.KeyPair;

@@ -2,7 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.QuoteGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.QuoteFacade;
+import com.sanigest.billing.utils.facade.QuoteFacade;
 import com.sanigest.contract.billing.v1.ChangeQuoteStatusRequest;
 import com.sanigest.contract.billing.v1.ConvertQuoteRequest;
 import com.sanigest.contract.billing.v1.CreateQuoteRequest;
@@ -12,9 +12,9 @@ import com.sanigest.contract.billing.v1.ListQuotesResponse;
 import com.sanigest.contract.billing.v1.QuoteResponse;
 import com.sanigest.contract.billing.v1.QuoteServiceGrpc;
 import com.sanigest.contract.billing.v1.UpdateQuoteRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

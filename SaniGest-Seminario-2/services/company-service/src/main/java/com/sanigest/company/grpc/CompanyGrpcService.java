@@ -1,20 +1,25 @@
 package com.sanigest.company.grpc;
 
-import com.sanigest.company.dtos.CreateCompanyCommand;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
+import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
+import com.sanigest.company.mappers.SubscriptionGrpcMapper;
 import com.sanigest.company.policy.CompanyTaxIdPolicy;
 import com.sanigest.company.service.CompanyService;
-import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
+import com.sanigest.company.utils.facade.CompanyManagementFacade;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 import com.sanigest.security.jwt.PlatformAccess;
-import com.sanigest.validation.DominicanTaxId;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.DominicanTaxId;
 import io.grpc.stub.StreamObserver;
 import java.time.Duration;
 import java.util.function.Supplier;
@@ -22,11 +27,6 @@ import jakarta.validation.Validator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
-import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
-import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
-import com.sanigest.company.mappers.SubscriptionGrpcMapper;
-import com.sanigest.company.service.CompanyManagementFacade;
 
 @Component
 public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBase {

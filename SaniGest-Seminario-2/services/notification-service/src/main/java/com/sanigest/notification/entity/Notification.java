@@ -1,8 +1,9 @@
 package com.sanigest.notification.entity;
 
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.policy.RecipientPolicy;
 
 import jakarta.persistence.*;
 
@@ -11,7 +12,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
-import com.sanigest.notification.policy.RecipientPolicy;
 
 /**
  * Delivery record of a notification through a channel to a recipient.

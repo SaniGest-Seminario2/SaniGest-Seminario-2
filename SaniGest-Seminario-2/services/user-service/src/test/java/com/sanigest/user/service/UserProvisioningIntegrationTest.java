@@ -1,14 +1,15 @@
 package com.sanigest.user.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.user.config.ClockConfig;
+import com.sanigest.user.config.PostgreSqlTestConfig;
 import com.sanigest.user.config.UserJpaTestConfig;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.UserStatus;
 import com.sanigest.user.repository.IdentityAuditEventRepository;
 import com.sanigest.user.repository.UserRepository;
-import com.sanigest.user.config.ClockConfig;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,7 +29,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
-
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -42,8 +42,6 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.*;
-
-import com.sanigest.user.config.PostgreSqlTestConfig;
 
 @DataJpaTest
 @ContextConfiguration(classes = UserJpaTestConfig.class)

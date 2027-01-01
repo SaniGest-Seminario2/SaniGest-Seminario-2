@@ -1,12 +1,13 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.RecurringInvoiceCommand;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.RecurrenceFrequency;
-import com.sanigest.billing.enums.RecurringInvoiceStatus;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.enums.status.RecurringInvoiceStatus;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.RecurrenceFrequency;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

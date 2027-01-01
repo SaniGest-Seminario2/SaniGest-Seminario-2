@@ -1,11 +1,11 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
-import com.sanigest.billing.dtos.StartingBalanceCommand;
-import com.sanigest.billing.dtos.VoidMovementCommand;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.command.StartingBalanceCommand;
+import com.sanigest.billing.dtos.command.VoidMovementCommand;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.stream.Collectors;

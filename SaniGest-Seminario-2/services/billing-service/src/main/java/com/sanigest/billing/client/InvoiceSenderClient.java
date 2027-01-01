@@ -1,10 +1,10 @@
 package com.sanigest.billing.client;
 
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.billing.entity.IssuerDetails;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.entity.embeddable.IssuerDetails;
 import com.sanigest.contract.company.v1.GetInvoiceSenderRequest;
 import com.sanigest.contract.company.v1.InvoiceSenderResponse;
-import com.sanigest.errors.RemoteErrors;
+import com.sanigest.errors.exceptions.RemoteErrors;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
 import io.grpc.StatusRuntimeException;
@@ -41,7 +41,7 @@ public class InvoiceSenderClient {
         return prefix == null ? "REC-" : prefix;
     }
 
-    /** @throws com.sanigest.errors.ServiceException if Company Service denies, does not answer or fails */
+    /** @throws com.sanigest.errors.exceptions.ServiceException if Company Service denies, does not answer or fails */
     public InvoiceSender get(long companyId, String authorization) {
         return toSender(fetchSender(companyId, authorization));
     }
@@ -49,7 +49,7 @@ public class InvoiceSenderClient {
     /**
      * Who signs the payment reminders; empty if the company's plan does not include them.
      *
-     * @throws com.sanigest.errors.ServiceException if Company Service denies, does not answer or
+     * @throws com.sanigest.errors.exceptions.ServiceException if Company Service denies, does not answer or
      * fails
      */
     public Optional<InvoiceSender> forReminders(long companyId, String authorization) {

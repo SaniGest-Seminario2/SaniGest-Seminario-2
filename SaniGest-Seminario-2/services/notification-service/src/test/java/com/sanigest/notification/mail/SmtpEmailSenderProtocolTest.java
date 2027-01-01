@@ -6,7 +6,11 @@ import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.sanigest.notification.dtos.EmailDeliveryResult;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.exceptions.MailDeliveryException;
 import com.sanigest.notification.mail.ScriptedSmtpServer.Script;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -18,10 +22,6 @@ import java.util.Properties;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.mail.autoconfigure.MailProperties;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
  * Classification with the real SMTP protocol ({@link JavaMailSenderImpl} + Angus Mail) against

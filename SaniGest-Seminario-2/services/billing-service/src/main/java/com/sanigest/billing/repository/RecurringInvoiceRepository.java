@@ -1,8 +1,9 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.dtos.RecurringInvoiceQuery;
+import com.sanigest.billing.dtos.query.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.utils.specification.InvoiceSpecifications;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
@@ -40,7 +41,7 @@ public interface RecurringInvoiceRepository extends JpaRepository<RecurringInvoi
 
     @Query("""
         SELECT r.id FROM RecurringInvoice r
-        WHERE r.status = com.sanigest.billing.enums.RecurringInvoiceStatus.ACTIVE AND r.nextDate <= :today
+        WHERE r.status = com.sanigest.billing.enums.status.RecurringInvoiceStatus.ACTIVE AND r.nextDate <= :today
         ORDER BY r.nextDate, r.id""")
     List<UUID> findDueIds(@Param("today") LocalDate today, Limit limit);
 

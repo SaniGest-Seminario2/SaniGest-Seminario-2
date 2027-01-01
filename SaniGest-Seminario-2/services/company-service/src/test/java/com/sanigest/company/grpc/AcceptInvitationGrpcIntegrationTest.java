@@ -10,10 +10,10 @@ import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.metrics.InvitationAcceptanceMetrics;
 import com.sanigest.company.repository.CompanyInvitationRepository;
@@ -22,9 +22,9 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
 import com.sanigest.company.service.AcceptInvitationService;
 import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.InvitationStatus;
@@ -37,6 +37,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.*;
@@ -68,7 +69,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -109,7 +109,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import({AcceptInvitationService.class, com.sanigest.company.service.AuditService.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
-    com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class,
     com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,
     com.sanigest.company.security.InvitationTokenEncryptionService.class})
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -155,7 +155,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var facade = new CompanyInvitationFacade(resolver, mock(CompanyInvitationService.class), acceptService,
             new InvitationAcceptanceMetrics(new SimpleMeterRegistry()));
         var grpc = new CompanyGrpcService(mock(CompanyService.class), validation.getValidator(), resolver, facade,
-            new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+            new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()))).start();
         resources.add(companyServer);

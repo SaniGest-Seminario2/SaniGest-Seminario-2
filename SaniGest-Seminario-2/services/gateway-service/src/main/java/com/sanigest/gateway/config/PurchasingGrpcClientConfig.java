@@ -8,7 +8,7 @@ import com.sanigest.grpc.purchasing.ReceivedInvoiceServiceClient;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceCredentialsInterceptor;
+import com.sanigest.security.identity.ServiceCredentialsInterceptor;
 
 import java.time.Duration;
 

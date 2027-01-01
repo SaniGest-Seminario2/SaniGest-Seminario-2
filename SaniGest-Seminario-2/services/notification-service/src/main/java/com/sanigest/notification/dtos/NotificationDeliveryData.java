@@ -2,9 +2,9 @@ package com.sanigest.notification.dtos;
 
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
 
 import java.time.Instant;
 import java.util.Objects;

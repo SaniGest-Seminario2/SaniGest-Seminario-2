@@ -4,25 +4,25 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.CustomerBalance;
-import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.dtos.ReceivableQuery;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.dtos.SaleQuery;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.query.InvoiceQuery;
+import com.sanigest.billing.dtos.query.ReceivableQuery;
+import com.sanigest.billing.dtos.query.SaleQuery;
+import com.sanigest.billing.dtos.result.ImportResult;
+import com.sanigest.billing.dtos.summary.CustomerBalance;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -109,7 +109,7 @@ class OpeningReceivableIntegrationTest {
         assertEquals(new ImportResult(1, List.of(0)), load(10, false, row("a-1", "999", "0"), row("A-2", "50", "0")));
         assertEquals(2, repository.count());
         // Another customer can have the same number; another company, too.
-        var other = new com.sanigest.billing.dtos.InvoiceCustomer(UUID.randomUUID(), "Otro", null, true);
+        var other = new com.sanigest.billing.dtos.integration.InvoiceCustomer(UUID.randomUUID(), "Otro", null, true);
         assertEquals(1, service.importAll(10, List.of(row("A-1", "5", "0")), List.of(other), ACTOR, false).newCount());
         assertEquals(1, load(11, false, row("A-1", "100", "0")).newCount());
     }

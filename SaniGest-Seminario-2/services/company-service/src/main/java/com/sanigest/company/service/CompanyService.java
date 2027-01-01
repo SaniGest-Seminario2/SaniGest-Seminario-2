@@ -1,10 +1,10 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CreateCompanyCommand;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 

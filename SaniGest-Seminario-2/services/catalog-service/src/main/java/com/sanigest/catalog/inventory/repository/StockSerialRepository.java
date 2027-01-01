@@ -1,15 +1,15 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.dtos.StockSerial;
-import com.sanigest.catalog.inventory.dtos.StockSerial.Reference;
-import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
-import com.sanigest.catalog.inventory.enums.SerialStatus;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.repository.ProductSpecifications;
+import com.sanigest.catalog.inventory.dtos.query.StockSerialQuery;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.dtos.view.StockSerial;
+import com.sanigest.catalog.inventory.dtos.view.StockSerial.Reference;
+import com.sanigest.catalog.inventory.enums.status.SerialStatus;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
+import com.sanigest.catalog.utils.specification.ProductSpecifications;
 import com.sanigest.paging.PageResult;
-import com.sanigest.validation.TextNormalizer;
+import com.sanigest.validation.utils.text.TextNormalizer;
 
 import java.sql.Types;
 import java.time.LocalDate;

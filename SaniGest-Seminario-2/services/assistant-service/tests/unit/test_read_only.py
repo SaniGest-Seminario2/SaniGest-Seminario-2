@@ -43,8 +43,11 @@ def test_only_reads():
 
 
 def test_the_model_cannot_touch_the_question_counter():
-    source = (REPO / "services/assistant-service/app/assistant/tools.py").read_text(encoding="utf-8")
-    assert "use_question" not in source and "return_question" not in source
+    sources = list((REPO / "services/assistant-service/app/assistant/tools").glob("*.py"))
+    assert sources
+    for source in sources:
+        content = source.read_text(encoding="utf-8")
+        assert "use_question" not in content and "return_question" not in content, source.name
 
 
 def test_each_service_grants_exactly_what_is_used():

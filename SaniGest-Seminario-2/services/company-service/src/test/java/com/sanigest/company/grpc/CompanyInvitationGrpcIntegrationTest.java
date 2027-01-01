@@ -5,25 +5,26 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
+import com.sanigest.company.client.CurrentUserResolver;
 import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.config.InvitationConfig;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
-import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
 import com.sanigest.contract.company.v1.InvitationStatus;
@@ -35,6 +36,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.*;
@@ -60,7 +62,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -79,7 +80,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /**
  * CreateInvitation end to end within Company Service, against a real PostgreSQL:
@@ -97,11 +97,11 @@ import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
-        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
         com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, CompanyService.class,
-    com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNoticeOutbox.class,
+    com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class,
     com.sanigest.company.config.SubscriptionConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -141,7 +141,7 @@ class CompanyInvitationGrpcIntegrationTest {
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitationService,
                 mock(com.sanigest.company.service.AcceptInvitationService.class),
-                new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+                new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         var companyServer = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(grpc, new GrpcAuthenticationInterceptor(decoder()))).start();
         resources.add(companyServer);

@@ -9,6 +9,8 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.gateway.mappers.catalog.ProductRestMapper;
+import com.sanigest.gateway.mappers.invoice.InvoiceRestMapper;
 
 import org.junit.jupiter.api.Test;
 

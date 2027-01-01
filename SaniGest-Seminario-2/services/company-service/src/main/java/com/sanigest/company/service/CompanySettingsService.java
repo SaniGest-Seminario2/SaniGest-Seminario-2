@@ -1,20 +1,20 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.dtos.CompanySettingsView;
-import com.sanigest.company.dtos.InvoiceSenderView;
-import com.sanigest.company.dtos.ReminderSenderView;
-import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
+import com.sanigest.company.dtos.command.UpdateCompanySettingsCommand;
+import com.sanigest.company.dtos.integration.InvoiceSenderView;
+import com.sanigest.company.dtos.integration.ReminderSenderView;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
+import com.sanigest.company.dtos.view.CompanySettingsView;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanySettings;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.InvoicingMode;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.type.InvoicingMode;
 import com.sanigest.company.exceptions.CompanySettingsErrors;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySettingsRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.Optional;

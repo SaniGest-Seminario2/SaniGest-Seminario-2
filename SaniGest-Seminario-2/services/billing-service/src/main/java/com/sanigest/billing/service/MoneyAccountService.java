@@ -1,15 +1,16 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.AccountBalance;
-import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
-import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.command.StartingBalanceCommand;
+import com.sanigest.billing.dtos.summary.AccountBalance;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.exceptions.MoneyAccountErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository.AccountFlow;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.utils.facade.MovementFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.text.Collator;
 import java.time.LocalDate;

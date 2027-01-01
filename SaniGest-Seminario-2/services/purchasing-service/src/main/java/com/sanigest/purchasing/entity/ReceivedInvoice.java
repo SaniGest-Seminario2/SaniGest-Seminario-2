@@ -1,10 +1,12 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.dtos.AdditionalTax;
-import com.sanigest.purchasing.dtos.IncomingInvoice;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
-import com.sanigest.purchasing.utils.SearchText;
+import com.sanigest.purchasing.dtos.command.AdditionalTax;
+import com.sanigest.purchasing.dtos.integration.IncomingInvoice;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.ReceivedInvoiceLine;
+import com.sanigest.purchasing.enums.status.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

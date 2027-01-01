@@ -1,17 +1,17 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.company.dtos.CheckoutResult;
-import com.sanigest.company.dtos.SubscriptionView;
+import com.sanigest.company.dtos.result.CheckoutResult;
+import com.sanigest.company.dtos.view.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.contract.company.v1.ConfirmSubscriptionCheckoutResponse;
 import com.sanigest.contract.company.v1.SubscriptionCheckoutResponse;
 import com.sanigest.contract.company.v1.SubscriptionPayment;
 import com.sanigest.contract.company.v1.SubscriptionPlanInfo;
 import com.sanigest.contract.company.v1.SubscriptionResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.UUID;

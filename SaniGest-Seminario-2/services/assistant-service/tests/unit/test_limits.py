@@ -1,6 +1,6 @@
 import pytest
 
-from app.assistant.limits import LimitExceeded, QuestionLimiter
+from app.assistant.guards.limits import LimitExceeded, QuestionLimiter
 
 
 def test_limits_per_minute_and_day_are_per_user():

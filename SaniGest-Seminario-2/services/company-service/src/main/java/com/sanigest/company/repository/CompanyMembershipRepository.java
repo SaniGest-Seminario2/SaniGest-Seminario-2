@@ -1,9 +1,8 @@
 package com.sanigest.company.repository;
 
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.MembershipStatus;
-
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
 
 import jakarta.persistence.LockModeType;
 

@@ -2,10 +2,10 @@ package com.sanigest.billing.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

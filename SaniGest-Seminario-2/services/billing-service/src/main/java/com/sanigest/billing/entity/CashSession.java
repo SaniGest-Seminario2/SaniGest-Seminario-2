@@ -1,7 +1,7 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.enums.CashSessionStatus;
-import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.enums.status.CashSessionStatus;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

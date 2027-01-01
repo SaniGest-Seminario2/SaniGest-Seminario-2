@@ -1,7 +1,7 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.type.CompanyType;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;

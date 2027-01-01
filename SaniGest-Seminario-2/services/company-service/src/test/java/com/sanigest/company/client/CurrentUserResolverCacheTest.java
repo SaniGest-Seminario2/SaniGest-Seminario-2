@@ -6,8 +6,8 @@ import static org.mockito.Mockito.*;
 import com.sanigest.company.support.InMemoryCacheService;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 
 import java.time.Duration;

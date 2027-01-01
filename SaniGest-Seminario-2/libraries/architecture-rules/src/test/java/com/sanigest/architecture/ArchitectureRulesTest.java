@@ -25,7 +25,8 @@ class ArchitectureRulesTest {
         var classes = new ClassFileImporter().importPackages(TIDY);
 
         var failures = Stream.concat(
-            Stream.of(ArchitectureRules.policiesArePure(TIDY), ArchitectureRules.persistenceStaysInRepositories(TIDY),
+            Stream.of(ArchitectureRules.classesAreInTheirCategory(TIDY), ArchitectureRules.policiesArePure(TIDY),
+                ArchitectureRules.persistenceStaysInRepositories(TIDY),
                 ArchitectureRules.repositoriesAreUsedByServices(TIDY),
                 ArchitectureRules.innerLayersDoNotUseServices(TIDY), ArchitectureRules.serviceMessagesAreInExceptions(TIDY),
                 ArchitectureRules.grpcSignaturesHaveNoEntities(TIDY),
@@ -34,6 +35,12 @@ class ArchitectureRulesTest {
             .flatMap(rule -> rule.evaluate(classes).getFailureReport().getDetails().stream()).toList();
 
         assertEquals(List.of(), failures);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"AnnotatedFacade", "TemplateFacade"})
+    void aClassOutsideTheFolderOfItsCategoryFails(String facade) {
+        assertReported(ArchitectureRules.classesAreInTheirCategory(UNTIDY), facade);
     }
 
     @ParameterizedTest

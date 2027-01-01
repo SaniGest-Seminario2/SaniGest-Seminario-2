@@ -2,13 +2,13 @@ package com.sanigest.notification.integration;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.service.NotificationDeliveryWorker;
-import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.enums.InboxProcessingResult;
 import com.sanigest.notification.support.InboxDeliveries;
 import com.sanigest.notification.support.InvitationEventFixtures;
 import com.sanigest.notification.support.SmtpOutageProxy;
+import com.sanigest.notification.worker.NotificationDeliveryWorker;
 
 import io.micrometer.core.instrument.MeterRegistry;
 

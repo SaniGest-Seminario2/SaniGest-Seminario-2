@@ -1,25 +1,25 @@
 package com.sanigest.company.service;
 
-import static com.sanigest.company.enums.CompanyPermission.*;
+import static com.sanigest.company.enums.permission.CompanyPermission.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.dtos.CreateCompanyCommand;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -47,7 +47,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
     CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
-    com.sanigest.company.service.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     com.sanigest.company.service.AuditService.class, com.sanigest.company.config.ClockConfig.class})
 @DirtiesContext
 class CompanyAuthorizationIntegrationTest {

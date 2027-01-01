@@ -1,7 +1,9 @@
 package com.sanigest.notification.security;
 
 import com.sanigest.contract.company.event.InvitationTokenCipher;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 import java.util.Arrays;
 import java.util.Base64;
@@ -14,8 +16,6 @@ import java.util.regex.Pattern;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
  * Decryption keys taken from the configuration ({@link InvitationDecryptionProperties}): the key Company Service

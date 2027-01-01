@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.repository;
 
-import com.sanigest.purchasing.dtos.WithholdingRate;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.dtos.view.WithholdingRate;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
 
 import java.time.LocalDate;
 import java.util.List;

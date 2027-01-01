@@ -1,10 +1,11 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.CloseSessionCommand;
-import com.sanigest.billing.dtos.ExtendSessionCommand;
-import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.RegisterCollectionCommand;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.CloseSessionCommand;
+import com.sanigest.billing.dtos.command.ExtendSessionCommand;
+import com.sanigest.billing.dtos.command.OpenSessionCommand;
+import com.sanigest.billing.dtos.command.RegisterCollectionCommand;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

@@ -1,6 +1,6 @@
 package com.sanigest.company.repository;
 
-import com.sanigest.company.dtos.MonthClosing;
+import com.sanigest.company.dtos.view.MonthClosing;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;

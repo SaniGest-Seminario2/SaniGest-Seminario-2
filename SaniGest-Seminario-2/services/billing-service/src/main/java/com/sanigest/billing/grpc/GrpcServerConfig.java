@@ -6,9 +6,9 @@ import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceAuthenticationInterceptor;
-import com.sanigest.security.service.ServiceAuthenticationProperties;
-import com.sanigest.security.service.ServiceJwtDecoders;
+import com.sanigest.security.identity.ServiceAuthenticationInterceptor;
+import com.sanigest.security.identity.ServiceAuthenticationProperties;
+import com.sanigest.security.identity.ServiceJwtDecoders;
 
 import io.grpc.ServerInterceptors;
 

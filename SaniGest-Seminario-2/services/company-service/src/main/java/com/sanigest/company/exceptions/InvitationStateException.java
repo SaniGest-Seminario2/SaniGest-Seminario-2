@@ -1,7 +1,7 @@
 package com.sanigest.company.exceptions;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 /**
  * Invalid status transition of an invitation. The message is safe for the client: it never includes

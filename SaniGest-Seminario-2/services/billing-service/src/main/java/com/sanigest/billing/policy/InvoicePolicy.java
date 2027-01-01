@@ -1,10 +1,11 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceLineCommand;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

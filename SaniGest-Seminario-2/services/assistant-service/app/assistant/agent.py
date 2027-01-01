@@ -17,11 +17,13 @@ from typing import Any, Literal
 import anthropic
 from pydantic import Field, ValidationError
 
-from app.assistant import catalog, figures
-from app.assistant.catalog import Suggestion
-from app.assistant.english import translate
-from app.assistant.prompt import system_prompt
-from app.assistant.tools import TOOLS, Args, Context, Link, Tool, allowed_tools
+from app.assistant.guards import figures
+from app.assistant.texts import catalog
+from app.assistant.texts.catalog import Suggestion
+from app.assistant.texts.english import translate
+from app.assistant.texts.prompt import system_prompt
+from app.assistant.tools.base import Args, Context, Link, Tool
+from app.assistant.tools.registry import TOOLS, allowed_tools
 from app.clients.backends import (
     BackendDenied,
     BackendInvalid,

@@ -1,13 +1,14 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.SalePage;
-import com.sanigest.billing.dtos.SaleQuery;
+import com.sanigest.billing.dtos.page.SalePage;
+import com.sanigest.billing.dtos.query.SaleQuery;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.exceptions.SaleErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.SaleSpecifications;
-import com.sanigest.billing.repository.SaleTotalsQuery;
+import com.sanigest.billing.repository.query.SaleTotalsQuery;
+import com.sanigest.billing.utils.facade.SaleFacade;
+import com.sanigest.billing.utils.specification.SaleSpecifications;
 import com.sanigest.paging.PageResult;
 
 import java.util.UUID;

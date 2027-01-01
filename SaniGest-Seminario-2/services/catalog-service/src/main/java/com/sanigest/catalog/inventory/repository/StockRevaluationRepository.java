@@ -1,7 +1,7 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.dtos.StockRevaluation;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.view.StockRevaluation;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;

@@ -1,7 +1,7 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import java.util.Optional;
 

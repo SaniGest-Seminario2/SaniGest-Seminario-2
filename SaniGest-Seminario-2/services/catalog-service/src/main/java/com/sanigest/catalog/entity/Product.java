@@ -1,13 +1,13 @@
 package com.sanigest.catalog.entity;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.enums.ProductCategory;
-import com.sanigest.catalog.enums.ProductStatus;
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.catalog.enums.ProductUnit;
-import com.sanigest.catalog.enums.StockStatus;
-import com.sanigest.catalog.policy.ProductPricing;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.enums.category.ProductCategory;
+import com.sanigest.catalog.enums.status.ProductStatus;
+import com.sanigest.catalog.enums.status.StockStatus;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
+import com.sanigest.catalog.utils.calculator.ProductPricing;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

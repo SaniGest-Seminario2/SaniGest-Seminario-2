@@ -1,9 +1,9 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.client.ReminderDirectoryClient;
-import com.sanigest.billing.dtos.DueReminder;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.dtos.view.DueReminder;
 
 import java.time.LocalDate;
 import java.util.List;

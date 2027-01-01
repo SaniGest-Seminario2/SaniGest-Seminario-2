@@ -1,5 +1,7 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.FrontendProperties;
+import com.sanigest.notification.config.properties.NotificationTemplateProperties;
 import com.sanigest.notification.metrics.RenderingMetrics;
 import com.sanigest.notification.templates.NotificationTemplateCatalog;
 import com.sanigest.notification.templates.NotificationTemplateEngine;

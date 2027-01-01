@@ -1,22 +1,22 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.config.SubscriptionProperties;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.dtos.PageQuery;
-import com.sanigest.company.dtos.PlatformViews.Access;
-import com.sanigest.company.dtos.PlatformViews.CompanyDetail;
-import com.sanigest.company.dtos.PlatformViews.CompanyFilter;
-import com.sanigest.company.dtos.PlatformViews.CompanyRow;
-import com.sanigest.company.dtos.PlatformViews.Payment;
-import com.sanigest.company.dtos.PlatformViews.Summary;
+import com.sanigest.company.config.properties.SubscriptionProperties;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.query.PageQuery;
+import com.sanigest.company.dtos.view.PlatformViews.Access;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyDetail;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyFilter;
+import com.sanigest.company.dtos.view.PlatformViews.CompanyRow;
+import com.sanigest.company.dtos.view.PlatformViews.Payment;
+import com.sanigest.company.dtos.view.PlatformViews.Summary;
 import com.sanigest.company.entity.CompanySubscription;
-import com.sanigest.company.enums.PlatformAction;
-import com.sanigest.company.enums.PlatformSituation;
+import com.sanigest.company.enums.action.PlatformAction;
+import com.sanigest.company.enums.status.PlatformSituation;
 import com.sanigest.company.exceptions.PlatformErrors;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.PlatformRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.paging.PageResult;
 

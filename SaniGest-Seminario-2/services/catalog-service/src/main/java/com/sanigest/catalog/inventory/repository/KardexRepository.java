@@ -1,9 +1,9 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.inventory.dtos.Kardex;
-import com.sanigest.catalog.inventory.dtos.KardexQuery;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
+import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.view.Kardex;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;

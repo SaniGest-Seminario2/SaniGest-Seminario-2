@@ -1,8 +1,10 @@
 package com.sanigest.notification.templates;
 
 import com.sanigest.notification.config.NotificationTemplateConfiguration;
-import com.sanigest.notification.config.NotificationTemplateProperties;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.config.properties.NotificationTemplateProperties;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.notification.metrics.RenderingMetrics;
 
 import io.micrometer.core.instrument.MeterRegistry;
 
@@ -12,23 +14,21 @@ import java.util.Map;
 import java.util.Set;
 
 import org.thymeleaf.templatemode.TemplateMode;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.metrics.RenderingMetrics;
 
 /** Real engine and catalog (templates from the classpath), without a Spring context. ONLY dummy data. */
-final class TemplateTestSupport {
+public final class TemplateTestSupport {
 
-    static final Locale ES_DO = Locale.forLanguageTag("es-DO");
+    public static final Locale ES_DO = Locale.forLanguageTag("es-DO");
     static final TemplateIdentifier COMPANY_INVITATION_V1 = new TemplateIdentifier("company-invitation", 1, ES_DO);
     static final String DEMO_LINK = "https://app.example.com/invitations/accept#invitationId=00000000-0000-4000-8000-000000000001&token=DEMO";
 
     private TemplateTestSupport() {}
 
-    static NotificationTemplateProperties properties() {
+    public static NotificationTemplateProperties properties() {
         return new NotificationTemplateProperties("es-DO", "America/Santo_Domingo", false);
     }
 
-    static NotificationTemplateEngine engine(NotificationTemplateCatalog catalog, MeterRegistry registry) {
+    public static NotificationTemplateEngine engine(NotificationTemplateCatalog catalog, MeterRegistry registry) {
         ClassLoader classLoader = TemplateTestSupport.class.getClassLoader();
         return new NotificationTemplateEngine(catalog,
             NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, classLoader),

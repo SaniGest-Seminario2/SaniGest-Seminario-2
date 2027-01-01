@@ -2,7 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.RecurringInvoiceGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.RecurringInvoiceFacade;
+import com.sanigest.billing.utils.facade.RecurringInvoiceFacade;
 import com.sanigest.contract.billing.v1.ChangeRecurringInvoiceStatusRequest;
 import com.sanigest.contract.billing.v1.CreateRecurringInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetRecurringInvoiceRequest;
@@ -11,9 +11,9 @@ import com.sanigest.contract.billing.v1.ListRecurringInvoicesResponse;
 import com.sanigest.contract.billing.v1.RecurringInvoiceResponse;
 import com.sanigest.contract.billing.v1.RecurringInvoiceServiceGrpc;
 import com.sanigest.contract.billing.v1.UpdateRecurringInvoiceRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

@@ -4,42 +4,42 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.AccountBalance;
-import com.sanigest.billing.dtos.AttachSupportCommand;
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.mappers.MovementGrpcMapper;
-import com.sanigest.billing.support.Invoices;
-import com.sanigest.billing.dtos.MovementPage;
-import com.sanigest.billing.dtos.MovementQuery;
-import com.sanigest.billing.dtos.MovementSummary.CategoryTotal;
-import com.sanigest.billing.dtos.MovementSummary.DayFlow;
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
-import com.sanigest.billing.dtos.StartingBalanceCommand;
-import com.sanigest.billing.dtos.VoidMovementCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.command.StartingBalanceCommand;
+import com.sanigest.billing.dtos.command.VoidMovementCommand;
+import com.sanigest.billing.dtos.page.MovementPage;
+import com.sanigest.billing.dtos.query.MovementQuery;
+import com.sanigest.billing.dtos.summary.AccountBalance;
+import com.sanigest.billing.dtos.summary.MovementSummary.CategoryTotal;
+import com.sanigest.billing.dtos.summary.MovementSummary.DayFlow;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.entity.Movement;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.MoneyAccountType;
-import com.sanigest.billing.enums.MovementConcept;
-import com.sanigest.billing.enums.MovementOrigin;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.messaging.SupplierPaymentConsumer;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.category.MovementConcept;
+import com.sanigest.billing.enums.category.MovementOrigin;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.MoneyAccountType;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.mappers.MovementGrpcMapper;
+import com.sanigest.billing.messaging.consumer.SupplierPaymentConsumer;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
+import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
-import com.sanigest.contract.billing.v1.CashFlowRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.IncomingRecord;
 import com.sanigest.messaging.kafka.contract.MessagingService;
@@ -50,7 +50,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -589,7 +588,7 @@ class MovementServiceIntegrationTest {
     }
 
     private String csv(String language) {
-        return service.export(all(), movements -> new String(com.sanigest.billing.mappers.MovementCsv.of(movements, language),
+        return service.export(all(), movements -> new String(com.sanigest.billing.utils.export.MovementCsv.of(movements, language),
             java.nio.charset.StandardCharsets.UTF_8));
     }
 

@@ -1,8 +1,8 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
-import com.sanigest.company.payment.PaymentResult.SavedCard;
+import com.sanigest.company.dtos.result.PaymentResult.SavedCard;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 
 import jakarta.persistence.*;

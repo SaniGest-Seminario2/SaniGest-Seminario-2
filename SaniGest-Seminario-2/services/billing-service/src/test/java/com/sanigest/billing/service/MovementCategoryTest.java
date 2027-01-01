@@ -3,14 +3,14 @@ package com.sanigest.billing.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
-import com.sanigest.billing.enums.CashFlowActivity;
-import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.enums.MovementConcept;
-import com.sanigest.billing.enums.MovementOrigin;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.policy.MovementTexts;
-import com.sanigest.validation.Languages;
+import com.sanigest.billing.enums.category.CashFlowActivity;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.category.MovementConcept;
+import com.sanigest.billing.enums.category.MovementOrigin;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.text.MovementTexts;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.Arrays;
 import java.util.List;

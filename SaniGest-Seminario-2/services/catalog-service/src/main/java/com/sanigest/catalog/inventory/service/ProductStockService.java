@@ -2,17 +2,17 @@ package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.inventory.dtos.StockEntry;
-import com.sanigest.catalog.inventory.enums.StockMovementKind;
-import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
-import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.inventory.repository.StockMovementRepository;
+import com.sanigest.catalog.inventory.dtos.view.StockEntry;
+import com.sanigest.catalog.inventory.enums.type.StockMovementKind;
+import com.sanigest.catalog.inventory.messaging.outbox.StockValueOutbox;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.StockMovementRepository;
 import com.sanigest.catalog.inventory.repository.WarehouseRepository;
+import com.sanigest.catalog.inventory.utils.calculator.InventoryValue;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
 import com.sanigest.catalog.policy.ProductPolicy;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Instant;

@@ -1,14 +1,14 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ImportRows;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.OpeningPayable;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
+import com.sanigest.purchasing.dtos.command.OpeningPayable;
+import com.sanigest.purchasing.dtos.result.ImportResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 import com.sanigest.purchasing.exceptions.PayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;

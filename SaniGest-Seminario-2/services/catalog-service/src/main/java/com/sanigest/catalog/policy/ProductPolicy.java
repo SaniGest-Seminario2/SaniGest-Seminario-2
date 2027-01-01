@@ -1,11 +1,11 @@
 package com.sanigest.catalog.policy;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

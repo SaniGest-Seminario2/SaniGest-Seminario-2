@@ -1,12 +1,13 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.OpeningPayable;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.validation.DominicanTaxId;
-import com.sanigest.validation.TextNormalizer;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.dtos.command.OpeningPayable;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.DominicanTaxId;
+import com.sanigest.validation.utils.text.TextNormalizer;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

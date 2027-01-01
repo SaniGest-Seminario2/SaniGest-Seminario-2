@@ -1,7 +1,7 @@
 package com.sanigest.company.service;
 
 import com.sanigest.company.entity.AuditEvent;
-import com.sanigest.company.enums.AuditAction;
+import com.sanigest.company.enums.action.AuditAction;
 import com.sanigest.company.repository.AuditEventRepository;
 import com.sanigest.grpc.CorrelationId;
 

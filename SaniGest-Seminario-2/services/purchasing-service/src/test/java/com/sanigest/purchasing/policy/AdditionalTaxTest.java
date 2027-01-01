@@ -2,8 +2,8 @@ package com.sanigest.purchasing.policy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-import com.sanigest.purchasing.dtos.AdditionalTax;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.AdditionalTax;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
 
 import java.math.BigDecimal;
 import java.util.List;

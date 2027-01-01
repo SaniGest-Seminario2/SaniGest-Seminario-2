@@ -4,12 +4,12 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.inventory.event.StockMovementEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -107,8 +107,8 @@ class InvoiceStockOutboxIntegrationTest {
 
     @Test
     void invoiceWithOnlyServicesRegistersNothing() {
-        var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
-            com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
+        var onlyService = new com.sanigest.billing.dtos.command.InvoiceCommand(10, CUSTOMER,
+            com.sanigest.billing.enums.type.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.type.PaymentCondition.CASH,
             ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10),
             null, null, null);
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);

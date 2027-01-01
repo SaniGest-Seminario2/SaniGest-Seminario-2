@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

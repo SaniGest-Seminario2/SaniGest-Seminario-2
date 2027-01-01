@@ -1,7 +1,8 @@
 package com.sanigest.notification.entity;
 
-import com.sanigest.notification.dtos.ValidatedEvent;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.dtos.ValidatedEvent;
+import com.sanigest.notification.enums.status.InboxStatus;
 
 import jakarta.persistence.*;
 
@@ -9,7 +10,6 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import java.util.UUID;
-import com.sanigest.notification.enums.InboxStatus;
 
 /**
  * Inbox record of a consumed event ({@code inbox_events}). Only metadata for deduplication, auditing and

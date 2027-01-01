@@ -1,23 +1,24 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.PurchaseReceptions;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.ReceptionProduct;
-import com.sanigest.purchasing.dtos.ReceptionResult;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.result.ReceptionResult;
+import com.sanigest.purchasing.dtos.view.PurchaseReceptions;
+import com.sanigest.purchasing.dtos.view.ReceptionProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
-import com.sanigest.purchasing.entity.PurchaseReceptionLine;
-import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.ReceptionErrors;
-import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
+import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
-import com.sanigest.purchasing.repository.ReceptionNumberSequence;
+import com.sanigest.purchasing.repository.sequence.ReceptionNumberSequence;
+import com.sanigest.purchasing.utils.facade.ReceptionFacade;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

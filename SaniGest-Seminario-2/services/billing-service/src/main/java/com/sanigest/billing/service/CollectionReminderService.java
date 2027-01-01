@@ -1,21 +1,22 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.DueReminder;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.ReceivableQuery;
-import com.sanigest.billing.dtos.SentReminder;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.query.ReceivableQuery;
+import com.sanigest.billing.dtos.view.DueReminder;
+import com.sanigest.billing.dtos.view.SentReminder;
 import com.sanigest.billing.entity.CollectionReminder;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.enums.filter.ReceivableStatusFilter;
 import com.sanigest.billing.exceptions.CollectionReminderErrors;
 import com.sanigest.billing.exceptions.ReceivableErrors;
-import com.sanigest.billing.messaging.CollectionReminderOutbox;
+import com.sanigest.billing.messaging.outbox.CollectionReminderOutbox;
 import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.ReceivableSpecifications;
+import com.sanigest.billing.utils.facade.CollectionReminderFacade;
+import com.sanigest.billing.utils.specification.ReceivableSpecifications;
 import com.sanigest.contract.billing.event.CollectionReminderEvent;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.Clock;

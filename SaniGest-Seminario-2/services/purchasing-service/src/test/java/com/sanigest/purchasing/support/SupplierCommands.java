@@ -1,10 +1,10 @@
 package com.sanigest.purchasing.support;
 
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.enums.SupplierCategory;
-import com.sanigest.purchasing.enums.SupplierPaymentTerm;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.enums.category.SupplierCategory;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.enums.type.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.type.SupplyType;
 
 /** Valid creation commands for the tests. */
 public final class SupplierCommands {

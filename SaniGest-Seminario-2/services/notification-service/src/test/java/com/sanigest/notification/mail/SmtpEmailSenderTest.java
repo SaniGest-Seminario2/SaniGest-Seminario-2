@@ -4,10 +4,15 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.notification.enums.MailDeliveryMode;
-import com.sanigest.notification.config.NotificationMailProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.dtos.EmailDeliveryResult;
 import com.sanigest.notification.dtos.RenderedEmail;
 import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.utils.classifier.SmtpFailureClassifier;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -55,10 +60,6 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
 
 /**
  * §25: {@link SmtpEmailSender} with a mock {@link JavaMailSender} (without network). The MIME messages are built

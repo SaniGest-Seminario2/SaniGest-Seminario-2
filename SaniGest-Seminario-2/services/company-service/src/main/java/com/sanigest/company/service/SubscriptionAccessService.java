@@ -1,18 +1,18 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.client.provider.PaymentGateway;
 import com.sanigest.company.entity.CompanySubscription;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.exceptions.SubscriptionErrors;
-import com.sanigest.company.payment.PaymentGateway;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.util.Optional;

@@ -1,9 +1,17 @@
 package com.sanigest.notification.mail;
 
-import com.sanigest.notification.config.NotificationMailProperties;
-import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
-import com.sanigest.notification.enums.NotificationChannel;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.dtos.EmailDeliveryResult;
 import com.sanigest.notification.dtos.RenderedEmail;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.metrics.EmailDeliveryMetrics;
+import com.sanigest.notification.policy.EmailSubjectPolicy;
+import com.sanigest.notification.policy.RecipientPolicy;
+import com.sanigest.notification.policy.SmtpTargetPolicy;
+import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
+import com.sanigest.notification.utils.classifier.SmtpFailureClassifier;
 
 import jakarta.activation.DataHandler;
 import jakarta.mail.MessagingException;
@@ -32,13 +40,6 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.dtos.EmailDeliveryResult;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
-import com.sanigest.notification.metrics.EmailDeliveryMetrics;
-import com.sanigest.notification.policy.EmailSubjectPolicy;
-import com.sanigest.notification.policy.RecipientPolicy;
-import com.sanigest.notification.policy.SmtpTargetPolicy;
 
 /**
  * {@link EmailSender} on top of {@link JavaMailSender} (Jakarta Mail, autoconfigured by Spring Boot from

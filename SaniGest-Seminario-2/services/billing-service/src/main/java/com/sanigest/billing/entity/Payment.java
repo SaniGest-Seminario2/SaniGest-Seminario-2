@@ -1,8 +1,8 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

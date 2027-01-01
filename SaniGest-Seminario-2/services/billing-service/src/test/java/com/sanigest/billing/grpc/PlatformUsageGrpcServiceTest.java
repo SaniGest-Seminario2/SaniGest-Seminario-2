@@ -4,12 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.authorization.CurrentUserResolver;
+import com.sanigest.authorization.client.CurrentUserResolver;
 import com.sanigest.billing.repository.InvoiceQuotaRepository;
-import com.sanigest.billing.service.PlatformUsageFacade;
+import com.sanigest.billing.utils.facade.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
-import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;

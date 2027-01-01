@@ -2,12 +2,12 @@ package com.sanigest.company.mappers;
 
 import static com.sanigest.company.mappers.CompanyInvitationGrpcMapper.toTimestamp;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.dtos.CompanySettingsView;
-import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
-import com.sanigest.company.enums.FiscalReceiptType;
-import com.sanigest.company.enums.InvoicingMode;
-import com.sanigest.company.policy.CompanySettingsValidator;
+import com.sanigest.company.dtos.command.UpdateCompanySettingsCommand;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
+import com.sanigest.company.dtos.view.CompanySettingsView;
+import com.sanigest.company.enums.type.FiscalReceiptType;
+import com.sanigest.company.enums.type.InvoicingMode;
+import com.sanigest.company.utils.validator.CompanySettingsValidator;
 import com.sanigest.contract.company.v1.CompanySettingsResponse;
 import com.sanigest.contract.company.v1.DocumentSettings;
 import com.sanigest.contract.company.v1.FinanceSettings;
@@ -15,9 +15,9 @@ import com.sanigest.contract.company.v1.FiscalSettings;
 import com.sanigest.contract.company.v1.GeneralSettings;
 import com.sanigest.contract.company.v1.InventorySettings;
 import com.sanigest.contract.company.v1.UpdateCompanySettingsRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

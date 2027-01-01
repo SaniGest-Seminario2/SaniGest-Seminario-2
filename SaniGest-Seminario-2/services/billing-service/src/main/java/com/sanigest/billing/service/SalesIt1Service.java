@@ -1,16 +1,16 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.SalesIt1;
+import com.sanigest.billing.dtos.report.SalesIt1;
 import com.sanigest.billing.entity.It1Draft;
-import com.sanigest.billing.entity.It1Entries;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.entity.embeddable.It1Entries;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
 import com.sanigest.billing.policy.SalesIt1Policy;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.It1DraftRepository;
-import com.sanigest.billing.repository.It1SalesQuery;
 import com.sanigest.billing.repository.PaymentRepository;
+import com.sanigest.billing.repository.query.It1SalesQuery;
 
 import java.math.BigDecimal;
 import java.time.Clock;

@@ -1,9 +1,9 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import java.util.ArrayList;
 import java.util.List;

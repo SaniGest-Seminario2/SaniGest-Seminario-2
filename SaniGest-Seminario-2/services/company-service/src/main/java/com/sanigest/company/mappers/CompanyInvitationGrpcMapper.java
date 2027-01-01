@@ -1,21 +1,21 @@
 package com.sanigest.company.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.AcceptedCompanyInvitation;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.view.AcceptedCompanyInvitation;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
+import com.sanigest.company.utils.text.EmailNormalizer;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.Map;

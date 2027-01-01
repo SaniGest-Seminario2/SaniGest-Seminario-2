@@ -1,29 +1,29 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.exceptions.InvitationErrors;
-import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
-import com.sanigest.company.dtos.DeclinedInvitation;
-
-import com.sanigest.company.config.InvitationProperties;
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.dtos.InvitationQuery;
-import com.sanigest.company.dtos.InvitationView;
-import com.sanigest.company.dtos.MyInvitationView;
+import com.sanigest.company.config.properties.InvitationProperties;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.query.InvitationQuery;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.dtos.view.DeclinedInvitation;
+import com.sanigest.company.dtos.view.InvitationView;
+import com.sanigest.company.dtos.view.MyInvitationView;
 import com.sanigest.company.entity.CompanyInvitation;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.policy.MembershipManagementPolicy;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.utils.text.EmailNormalizer;
+import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.time.Clock;

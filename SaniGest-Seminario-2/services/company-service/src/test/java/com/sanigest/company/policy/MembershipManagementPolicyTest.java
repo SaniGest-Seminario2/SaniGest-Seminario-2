@@ -1,12 +1,12 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyRole.*;
+import static com.sanigest.company.enums.permission.CompanyRole.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.EnumSet;
 import java.util.UUID;

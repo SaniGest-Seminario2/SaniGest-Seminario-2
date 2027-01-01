@@ -10,20 +10,19 @@ import com.sanigest.contract.purchasing.v1.ExpenseInput;
 import com.sanigest.contract.purchasing.v1.ListPurchasesRequest;
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.PurchaseInput;
-import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
-import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.PurchaseLineInput;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
+import com.sanigest.contract.purchasing.v1.ReceptionLineInput;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
+import com.sanigest.contract.purchasing.v1.RegisterReceptionRequest;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
 import com.sanigest.contract.purchasing.v1.UpdatePurchaseRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.enums.PurchaseSort;
-
-import com.sanigest.purchasing.entity.PurchaseTaxes;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
+import com.sanigest.purchasing.enums.sort.PurchaseSort;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -73,7 +72,7 @@ class PurchaseGrpcMapperTest {
             .setIdempotencyKey(KEY).build());
         var values = command.values();
         assertEquals(UUID.fromString(KEY), command.idempotencyKey());
-        assertEquals(com.sanigest.purchasing.enums.PurchaseType.PURCHASE, values.type());
+        assertEquals(com.sanigest.purchasing.enums.type.PurchaseType.PURCHASE, values.type());
         assertEquals("B0100000001", values.ncf());
         assertEquals(BigDecimal.ZERO, values.lines().getFirst().discountPercent());
         assertNull(values.dueDate());
@@ -191,7 +190,7 @@ class PurchaseGrpcMapperTest {
         var services = mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
             .setPurchase(builder.setCostType(CostType.COST_TYPE_INSURANCE).setServicesAmount("25000")).build())
             .values();
-        assertEquals(com.sanigest.purchasing.enums.CostType.INSURANCE, services.costType());
+        assertEquals(com.sanigest.purchasing.enums.type.CostType.INSURANCE, services.costType());
         assertEquals(new BigDecimal("25000"), services.servicesAmount());
         assertTrue(invalid(builder.setServicesAmount("25000.01")).getMessage()
             .contains("servicesAmount: servicesOverNet"));

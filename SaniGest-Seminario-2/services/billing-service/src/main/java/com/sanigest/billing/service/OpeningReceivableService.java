@@ -1,14 +1,14 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.OpeningReceivable;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.result.ImportResult;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.exceptions.OpeningReceivableErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.ArrayList;
 import java.util.List;

@@ -15,13 +15,13 @@ import com.sanigest.contract.purchasing.v1.PayableResponse;
 import com.sanigest.contract.purchasing.v1.PayableServiceGrpc;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentRequest;
 import com.sanigest.contract.purchasing.v1.RegisterSupplierPaymentResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.PayableGrpcMapper;
 import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
-import com.sanigest.purchasing.service.OpeningPayableFacade;
-import com.sanigest.purchasing.service.PayableFacade;
+import com.sanigest.purchasing.utils.facade.OpeningPayableFacade;
+import com.sanigest.purchasing.utils.facade.PayableFacade;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

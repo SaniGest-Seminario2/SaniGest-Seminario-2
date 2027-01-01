@@ -1,15 +1,15 @@
 package com.sanigest.company.grpc;
 
 import com.sanigest.company.client.CurrentUserResolver;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.dtos.PageQuery;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.query.PageQuery;
 import com.sanigest.company.mappers.PlatformGrpcMapper;
 import com.sanigest.company.service.PlatformAdministrationService;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

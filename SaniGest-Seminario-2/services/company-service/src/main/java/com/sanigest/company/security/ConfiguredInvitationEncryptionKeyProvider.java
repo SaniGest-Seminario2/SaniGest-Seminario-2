@@ -1,6 +1,6 @@
 package com.sanigest.company.security;
 
-import com.sanigest.company.config.InvitationEncryptionProperties;
+import com.sanigest.company.config.properties.InvitationEncryptionProperties;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 
 import java.util.Arrays;
@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
  * Single key taken from {@code company.invitation.encryption.*} (environment variables or mounted secrets).

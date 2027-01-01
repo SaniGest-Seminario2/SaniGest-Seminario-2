@@ -4,23 +4,23 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CloseSessionCommand;
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.ExtendSessionCommand;
-import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.RegisterCollectionCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CloseSessionCommand;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.ExtendSessionCommand;
+import com.sanigest.billing.dtos.command.OpenSessionCommand;
+import com.sanigest.billing.dtos.command.RegisterCollectionCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.CashSessionStatus;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
+import com.sanigest.billing.enums.status.CashSessionStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
@@ -28,9 +28,9 @@ import com.sanigest.billing.repository.CashSessionRepository;
 import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -317,7 +317,7 @@ class CashSessionServiceIntegrationTest {
 
     private com.sanigest.billing.entity.Payment receive(Invoice invoice, PaymentMethod method, String date, String isrWithheld,
             UUID key, UUID actor) {
-        return receivables.register(new com.sanigest.billing.dtos.RegisterPaymentCommand(10, invoice.getId(),
+        return receivables.register(new com.sanigest.billing.dtos.command.RegisterPaymentCommand(10, invoice.getId(),
             new BigDecimal("1000.00"), LocalDate.parse(date), method, Invoices.account(10), "TRX-1", null,
             invoice.getVersion(), key, new BigDecimal(isrWithheld), null), actor, "Ana", TODAY, "REC-").payment();
     }
@@ -346,9 +346,9 @@ class CashSessionServiceIntegrationTest {
         assertEquals(new BigDecimal("1400.00"), expected(session));
     }
 
-    private static com.sanigest.billing.dtos.InvoiceCommand paidWith(PaymentMethod method) {
+    private static com.sanigest.billing.dtos.command.InvoiceCommand paidWith(PaymentMethod method) {
         var command = Invoices.cash(10, InvoiceStatus.ISSUED);
-        return new com.sanigest.billing.dtos.InvoiceCommand(command.companyId(), command.customerId(),
+        return new com.sanigest.billing.dtos.command.InvoiceCommand(command.companyId(), command.customerId(),
             command.receiptType(),
             command.paymentCondition(), command.issueDate(), command.dueDate(), command.notes(), command.status(),
             command.lines(),

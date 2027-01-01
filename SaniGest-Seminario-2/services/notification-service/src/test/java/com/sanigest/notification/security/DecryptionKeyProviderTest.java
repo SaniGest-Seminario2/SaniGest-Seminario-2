@@ -4,7 +4,9 @@ import static com.sanigest.notification.support.InvitationEventFixtures.base64;
 import static com.sanigest.notification.support.InvitationEventFixtures.testKey;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.config.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.security.ConfiguredDecryptionKeyProvider.State;
 
 import java.util.Base64;
@@ -13,8 +15,6 @@ import java.util.List;
 import javax.crypto.SecretKey;
 
 import org.junit.jupiter.api.Test;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /** §29: key provider. Only SYNTHETIC test keys; nothing depends on the developer's local keys. */
 class DecryptionKeyProviderTest {

@@ -4,24 +4,24 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.query.InvoiceQuery;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceListStatus;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceSort;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentStatus;
-import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.enums.filter.InvoiceListStatus;
+import com.sanigest.billing.enums.sort.InvoiceSort;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,7 +44,7 @@ class InvoiceServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
 
-    @Autowired private com.sanigest.billing.repository.NcfSequence ncfRanges;
+    @Autowired private com.sanigest.billing.repository.sequence.NcfSequence ncfRanges;
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -79,9 +79,9 @@ class InvoiceServiceIntegrationTest {
 
     @Test
     void anIssuedInvoiceKeepsItsIssuerAndADraftHasNone() {
-        var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false,
-            new com.sanigest.billing.entity.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago", "ventas@central.example"));
-        var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.CatalogItem("Resma", ProductType.PRODUCT,
+        var issuer = new com.sanigest.billing.dtos.integration.InvoiceIssuer("Ferretería Central", "131000009", false,
+            new com.sanigest.billing.entity.embeddable.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago", "ventas@central.example"));
+        var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.integration.CatalogItem("Resma", ProductType.PRODUCT,
             true, null, new BigDecimal("1000.00"), "BOX"), Invoices.SERVICE, ITEMS.get(Invoices.SERVICE));
         ncfRanges.setRange(10, "B02", 1, 100, LocalDate.parse("2027-12-31"));
         var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 0, null),
@@ -102,7 +102,7 @@ class InvoiceServiceIntegrationTest {
     @Test
     void aCashInvoiceKeepsItsPaymentAndTheAccountMustBeActiveInTheCompany() {
         var invoice = service.get(10, create(cash(10, InvoiceStatus.ISSUED)).getId());
-        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, invoice.getPaymentMethod());
+        assertEquals(com.sanigest.billing.enums.type.PaymentMethod.CASH, invoice.getPaymentMethod());
         assertEquals(Invoices.account(10), invoice.getPaymentAccountId());
 
         jdbc.update("UPDATE money_accounts SET active = FALSE WHERE company_id = 11");

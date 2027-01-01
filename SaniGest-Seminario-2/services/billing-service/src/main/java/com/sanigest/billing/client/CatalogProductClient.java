@@ -1,9 +1,9 @@
 package com.sanigest.billing.client;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.StockDemand;
-import com.sanigest.billing.dtos.StockShortage;
-import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.StockDemand;
+import com.sanigest.billing.dtos.view.StockShortage;
+import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
@@ -13,12 +13,11 @@ import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
 import com.sanigest.contract.catalog.v1.StockReservationLot;
-import com.sanigest.errors.RemoteErrors;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.RemoteErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
-
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -50,7 +49,7 @@ public class CatalogProductClient {
 
     /**
      * @return empty if the item does not exist in the company
-     * @throws com.sanigest.errors.ServiceException if Catalog Service denies, does not answer or
+     * @throws com.sanigest.errors.exceptions.ServiceException if Catalog Service denies, does not answer or
      * fails
      */
     public Optional<CatalogItem> find(long companyId, UUID productId, String authorization) {

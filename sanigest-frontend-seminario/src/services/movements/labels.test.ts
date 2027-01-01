@@ -25,7 +25,7 @@ it.each([
 })
 
 it("the categories are billing-service's, and none is repeated", () => {
-  const source = readJavaSource('billing-service', 'java/com/sanigest/billing/enums/MovementCategory.java').split('private final')[0]
+  const source = readJavaSource('billing-service', 'java/com/sanigest/billing/enums/category/MovementCategory.java').split('private final')[0]
   const codes = [...source.matchAll(/^ {4}([A-Z_]+)\((\w+)(?:, MovementType\.(\w+))?\)/gm)]
   expect([...MOVEMENT_CATEGORIES].sort()).toEqual(codes.map((code) => code[1]).sort())
   for (const type of ['INCOME', 'EXPENSE'] as const) {

@@ -1,5 +1,7 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.entity.embeddable.It1Entries;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;

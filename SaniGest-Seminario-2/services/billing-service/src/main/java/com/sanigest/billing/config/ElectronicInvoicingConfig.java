@@ -1,6 +1,7 @@
 package com.sanigest.billing.config;
 
-import com.sanigest.billing.client.SimulatedElectronicInvoiceProvider;
+import com.sanigest.billing.client.provider.ElectronicInvoicing;
+import com.sanigest.billing.client.provider.SimulatedElectronicInvoiceProvider;
 import com.sanigest.billing.repository.ElectronicSimulationRepository;
 
 import java.time.Clock;

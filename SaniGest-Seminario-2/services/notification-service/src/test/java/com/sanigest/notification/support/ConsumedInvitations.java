@@ -6,13 +6,13 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.metrics.InboxMetrics;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.security.DecryptionKeyProvider;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.security.InvitationTokenDecryptionService;
 
 import io.micrometer.core.instrument.MeterRegistry;

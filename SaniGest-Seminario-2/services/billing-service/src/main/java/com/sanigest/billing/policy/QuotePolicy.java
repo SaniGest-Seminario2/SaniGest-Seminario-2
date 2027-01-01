@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.QuoteCommand;
+import com.sanigest.billing.dtos.command.QuoteCommand;
 import com.sanigest.validation.ValidationErrors;
 
 /** Rules of a quote; the lines follow the same ones as an invoice ({@link InvoicePolicy}). */

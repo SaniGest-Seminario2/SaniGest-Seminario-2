@@ -1,11 +1,11 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.AttachSupportCommand;
-import com.sanigest.billing.dtos.CashFlow;
-import com.sanigest.billing.dtos.MovementPage;
-import com.sanigest.billing.dtos.MovementQuery;
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.dtos.VoidMovementCommand;
+import com.sanigest.billing.dtos.command.AttachSupportCommand;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.dtos.command.VoidMovementCommand;
+import com.sanigest.billing.dtos.page.MovementPage;
+import com.sanigest.billing.dtos.query.MovementQuery;
+import com.sanigest.billing.dtos.report.CashFlow;
 import com.sanigest.billing.entity.ManualMovement;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
@@ -13,14 +13,15 @@ import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.MovementErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
-import com.sanigest.billing.repository.MovementNumberSequence;
 import com.sanigest.billing.repository.MovementRepository;
-import com.sanigest.billing.repository.MovementSpecifications;
-import com.sanigest.billing.repository.MovementSummaryQuery;
 import com.sanigest.billing.repository.MovementSupportRepository;
 import com.sanigest.billing.repository.ReconciledMovementRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.query.MovementSummaryQuery;
+import com.sanigest.billing.repository.sequence.MovementNumberSequence;
+import com.sanigest.billing.utils.facade.MovementFacade;
+import com.sanigest.billing.utils.specification.MovementSpecifications;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.time.Clock;

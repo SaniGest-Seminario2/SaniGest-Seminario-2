@@ -1,7 +1,7 @@
 package com.sanigest.notification.policy;
 
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.validation.ValidEmail;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.validation.constraint.ValidEmail;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;

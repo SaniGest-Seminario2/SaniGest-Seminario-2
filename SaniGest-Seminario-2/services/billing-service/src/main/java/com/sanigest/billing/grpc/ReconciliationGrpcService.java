@@ -1,9 +1,9 @@
 package com.sanigest.billing.grpc;
 
-import com.sanigest.billing.dtos.Reconciliation;
+import com.sanigest.billing.dtos.view.Reconciliation;
 import com.sanigest.billing.mappers.ReconciliationGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.ReconciliationFacade;
+import com.sanigest.billing.utils.facade.ReconciliationFacade;
 import com.sanigest.contract.billing.v1.GetReconciliationRequest;
 import com.sanigest.contract.billing.v1.ImportStatementRequest;
 import com.sanigest.contract.billing.v1.ImportStatementResponse;
@@ -16,8 +16,8 @@ import com.sanigest.contract.billing.v1.ReconciliationResponse;
 import com.sanigest.contract.billing.v1.ReconciliationServiceGrpc;
 import com.sanigest.contract.billing.v1.StatementLine;
 import com.sanigest.contract.billing.v1.UndoReconciliationRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

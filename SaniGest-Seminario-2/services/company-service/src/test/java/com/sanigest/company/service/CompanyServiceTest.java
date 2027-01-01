@@ -5,12 +5,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.CreateCompanyCommand;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 
@@ -73,7 +73,7 @@ class CompanyServiceTest {
 
         InOrder order = inOrder(memberships, audit);
         order.verify(memberships).save(any());
-        order.verify(audit).record(eq(com.sanigest.company.enums.AuditAction.COMPANY_CREATED), eq(OWNER), any(), eq(OWNER),
+        order.verify(audit).record(eq(com.sanigest.company.enums.action.AuditAction.COMPANY_CREATED), eq(OWNER), any(), eq(OWNER),
             eq("MEMBERSHIP"), any(), eq("role=OWNER"));
     }
 

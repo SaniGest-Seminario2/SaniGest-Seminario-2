@@ -1,16 +1,16 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.config.SubscriptionProperties;
-import com.sanigest.company.dtos.CheckoutResult;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.dtos.RenewalCharge;
-import com.sanigest.company.dtos.SubscriptionView;
+import com.sanigest.company.client.provider.PaymentGateway;
+import com.sanigest.company.config.properties.SubscriptionProperties;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.result.CheckoutResult;
+import com.sanigest.company.dtos.view.RenewalCharge;
+import com.sanigest.company.dtos.view.SubscriptionView;
 import com.sanigest.company.entity.SubscriptionCheckout;
-import com.sanigest.company.enums.SubscriptionPlan;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.exceptions.SubscriptionErrors;
-import com.sanigest.company.payment.PaymentGateway;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.UUID;
 

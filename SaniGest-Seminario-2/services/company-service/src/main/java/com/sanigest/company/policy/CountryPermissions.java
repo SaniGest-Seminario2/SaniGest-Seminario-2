@@ -1,6 +1,6 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.enums.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyPermission;
 
 /** Permissions that depend on the company's country as well as the role. Everything else is in every country. */
 public final class CountryPermissions {

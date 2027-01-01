@@ -1,11 +1,14 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
+import com.sanigest.billing.entity.embeddable.CreditNoteLine;
+import com.sanigest.billing.entity.embeddable.IssuerDetails;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

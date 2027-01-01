@@ -11,14 +11,14 @@ import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
-import com.sanigest.errors.CommonErrors;
 import com.sanigest.customer.mappers.CustomerGrpcMapper;
 import com.sanigest.customer.metrics.CustomerOperationMetrics;
-import com.sanigest.customer.service.CustomerFacade;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.customer.utils.facade.CustomerFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import io.grpc.stub.StreamObserver;
 

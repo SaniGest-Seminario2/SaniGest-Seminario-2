@@ -3,28 +3,29 @@ package com.sanigest.company.e2e;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
+import com.sanigest.outbox.worker.OutboxRelay;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
 
 import java.net.URI;
 import java.net.URLDecoder;
@@ -58,8 +59,6 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
-import com.sanigest.outbox.OutboxAutoConfiguration;
-import com.sanigest.outbox.OutboxRelay;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
@@ -109,7 +108,7 @@ import org.testcontainers.utility.MountableFile;
     CompanyInvitationService.class, CompanyAuthorizationService.class,
         com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    InvitationTokenEncryptionService.class, com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class,
     com.sanigest.company.service.AuditService.class, CompanyInvitationDeliveryE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -216,7 +215,7 @@ class CompanyInvitationDeliveryE2ETest {
     @Autowired private OutboxRelay publisher;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.sanigest.company.repository.CompanyInvitationRepository invitationRows;
-    @Autowired private com.sanigest.company.service.InvitationDeliveryOutbox deliveryOutbox;
+    @Autowired private com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox deliveryOutbox;
     @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
 
     // First: it checks absolute offsets of the topic.

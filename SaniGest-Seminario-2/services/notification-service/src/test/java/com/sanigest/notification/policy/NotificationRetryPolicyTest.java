@@ -2,7 +2,12 @@ package com.sanigest.notification.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Classification;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Discard;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Expire;
@@ -11,9 +16,6 @@ import com.sanigest.notification.policy.NotificationRetryPolicy.Kind;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Phase;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Retry;
 import com.sanigest.notification.policy.NotificationRetryPolicy.Unknown;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
-import com.sanigest.notification.enums.DecryptionFailure;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -23,8 +25,6 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /** §34: exponential backoff with jitter, attempt limits and decisions by classification. Without real waits. */
 class NotificationRetryPolicyTest {

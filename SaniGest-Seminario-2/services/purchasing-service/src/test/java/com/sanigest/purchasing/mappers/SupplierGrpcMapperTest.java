@@ -5,13 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.contract.purchasing.v1.CreateSupplierRequest;
 import com.sanigest.contract.purchasing.v1.ImportSuppliersRequest;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.SupplierCategory;
-import com.sanigest.purchasing.enums.SupplierPaymentTerm;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.enums.SupplyType;
+import com.sanigest.purchasing.enums.category.SupplierCategory;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.enums.type.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.type.SupplyType;
 import com.sanigest.purchasing.support.SupplierCommands;
 
 import jakarta.validation.Validation;
@@ -86,7 +86,7 @@ class SupplierGrpcMapperTest {
         assertEquals(20, query.size());
         assertEquals("sol", query.text());
         assertNull(query.status());
-        assertEquals(com.sanigest.purchasing.enums.SupplierSort.NAME_ASC, query.sort());
+        assertEquals(com.sanigest.purchasing.enums.sort.SupplierSort.NAME_ASC, query.sort());
 
         var exception = assertThrows(ServiceException.class, () -> mapper.toQuery(
             com.sanigest.contract.purchasing.v1.ListSuppliersRequest.newBuilder().setCompanyId(10).setSize(101)
@@ -119,7 +119,7 @@ class SupplierGrpcMapperTest {
     @Test
     void responseUsesPrefixedEnumsAndEmptyValuesForMissingData() {
         UUID actor = UUID.randomUUID();
-        var cash = new com.sanigest.purchasing.dtos.CreateSupplierCommand(10, "Sol", null, null, null, null, null,
+        var cash = new com.sanigest.purchasing.dtos.command.CreateSupplierCommand(10, "Sol", null, null, null, null, null,
             SupplyType.PRODUCTS, null, SupplierPaymentTerm.CASH, null, SupplierStatus.ACTIVE, null);
         var response = mapper.toResponse(Supplier.create(cash, actor));
 

@@ -2,14 +2,14 @@ package com.sanigest.company.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.config.InvitationEncryptionProperties;
+import com.sanigest.company.config.properties.InvitationEncryptionProperties;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenCryptoException;
 import com.sanigest.contract.company.event.InvitationTokenFormat;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -23,7 +23,6 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 class InvitationTokenEncryptionServiceTest {
 

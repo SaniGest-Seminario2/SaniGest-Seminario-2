@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
 
 /**
  * Metrics of invitation decryption. Bounded labels: {@code reason} ({@link DecryptionFailure}),

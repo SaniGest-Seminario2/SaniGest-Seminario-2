@@ -68,19 +68,26 @@ layers = [
 # Generated messages, not the server.
 ignored_imports = [
     "app.clients.** -> app.grpc.generated.**",
-    "app.assistant.tools -> app.grpc.generated.**",
+    "app.assistant.tools.** -> app.grpc.generated.**",
+]
+
+[[tool.importlinter.contracts]]
+name = "Layers of the assistant"
+type = "layers"
+containers = ["app.assistant"]
+exhaustive = true
+layers = [
+    "agent",
+    "tools",
+    "texts | guards",
 ]
 
 [[tool.importlinter.contracts]]
 name = "Rules and texts of the assistant are pure"
 type = "forbidden"
 source_modules = [
-    "app.assistant.catalog",
-    "app.assistant.english",
-    "app.assistant.figures",
-    "app.assistant.help_guide",
-    "app.assistant.limits",
-    "app.assistant.prompt",
+    "app.assistant.guards",
+    "app.assistant.texts",
     "app.security.access",
 ]
 forbidden_modules = ["app.clients", "app.grpc", "app.config", "anthropic", "grpc", "fastapi", "httpx"]

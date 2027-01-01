@@ -1,5 +1,6 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
 import com.sanigest.notification.security.ConfiguredDecryptionKeyProvider;
 
 import org.slf4j.Logger;

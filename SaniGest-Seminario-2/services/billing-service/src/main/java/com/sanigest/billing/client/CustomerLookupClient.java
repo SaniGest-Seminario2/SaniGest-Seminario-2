@@ -1,10 +1,10 @@
 package com.sanigest.billing.client;
 
-import com.sanigest.billing.dtos.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.FindCustomersRequest;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
-import com.sanigest.errors.RemoteErrors;
+import com.sanigest.errors.exceptions.RemoteErrors;
 import com.sanigest.grpc.customer.CustomerServiceClient;
 
 import io.grpc.Status;
@@ -33,7 +33,7 @@ public class CustomerLookupClient {
 
     /**
      * @return empty if the customer does not exist in the company
-     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or
+     * @throws com.sanigest.errors.exceptions.ServiceException if Customer Service denies, does not answer or
      * fails
      */
     public Optional<InvoiceCustomer> find(long companyId, UUID customerId, String authorization) {
@@ -55,7 +55,7 @@ public class CustomerLookupClient {
     /**
      * Customers with any of the documents (digits only) or names, up to 100 of each; those that do not exist do not appear.
      *
-     * @throws com.sanigest.errors.ServiceException if Customer Service denies, does not answer or fails
+     * @throws com.sanigest.errors.exceptions.ServiceException if Customer Service denies, does not answer or fails
      */
     public List<InvoiceCustomer> findAll(long companyId, List<String> taxIds, List<String> names, String authorization) {
         try {

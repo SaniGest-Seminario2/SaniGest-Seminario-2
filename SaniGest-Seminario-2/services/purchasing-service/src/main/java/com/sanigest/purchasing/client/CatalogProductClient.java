@@ -7,12 +7,12 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.StockedSerial;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.RemoteErrors;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.RemoteErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
-import com.sanigest.purchasing.dtos.CatalogProduct;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -45,7 +45,7 @@ public class CatalogProductClient {
 
     /**
      * @return empty if the product does not exist in the company
-     * @throws com.sanigest.errors.ServiceException if Catalog Service denies, does not respond or
+     * @throws com.sanigest.errors.exceptions.ServiceException if Catalog Service denies, does not respond or
      * fails
      */
     public Optional<CatalogProduct> find(long companyId, UUID productId, String authorization) {

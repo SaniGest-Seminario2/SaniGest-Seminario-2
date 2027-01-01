@@ -5,9 +5,10 @@ from datetime import date
 
 import pytest
 
-from app.assistant import catalog, help_guide
-from app.assistant.prompt import system_prompt
-from app.assistant.tools import TOOLS, Context, allowed_tools
+from app.assistant.texts import catalog, help_guide
+from app.assistant.texts.prompt import system_prompt
+from app.assistant.tools.base import Context
+from app.assistant.tools.registry import TOOLS, allowed_tools
 from app.clients.backends import BackendDenied, Caller
 from app.grpc.generated import receivable_pb2
 from app.security.access import Access

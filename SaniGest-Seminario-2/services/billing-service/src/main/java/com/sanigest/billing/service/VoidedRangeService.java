@@ -1,14 +1,15 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.ElectronicVoidResult;
+import com.sanigest.billing.dtos.result.ElectronicVoidResult;
 import com.sanigest.billing.entity.VoidedRange;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.VoidType;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.type.VoidType;
 import com.sanigest.billing.exceptions.VoidedRangeErrors;
-import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.repository.VoidedRangeRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.sequence.NcfSequence;
+import com.sanigest.billing.worker.VoidedRangeSender;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.Duration;

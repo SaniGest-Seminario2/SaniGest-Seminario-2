@@ -1,6 +1,7 @@
 package com.sanigest.notification.metrics;
 
-import com.sanigest.notification.enums.MailDeliveryMode;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.type.MailDeliveryMode;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -9,7 +10,6 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.MailDeliveryFailure;
 
 /**
  * SMTP delivery metrics. Bounded labels: {@code mode}, {@code errorCategory} ({@link MailDeliveryFailure}),

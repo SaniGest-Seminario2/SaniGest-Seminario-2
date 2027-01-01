@@ -1,15 +1,15 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.purchasing.dtos.Withholdable;
-import com.sanigest.purchasing.dtos.WithholdingCommand;
-import com.sanigest.purchasing.dtos.WithholdingRate;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.view.Withholdable;
+import com.sanigest.purchasing.dtos.view.WithholdingRate;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.entity.SupplierNote;
 import com.sanigest.purchasing.entity.SupplierPayment;
-import com.sanigest.purchasing.entity.Withholding;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
 import com.sanigest.purchasing.exceptions.WithholdingErrors;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;

@@ -1,6 +1,6 @@
 package com.sanigest.company.metrics;
 
-import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.enums.ErrorCode;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;

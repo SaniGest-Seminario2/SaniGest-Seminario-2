@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.WithholdingCommand;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;

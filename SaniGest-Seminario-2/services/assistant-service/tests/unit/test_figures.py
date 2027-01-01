@@ -2,7 +2,7 @@ from decimal import Decimal as D
 
 import pytest
 
-from app.assistant.figures import extract_amounts, known_amounts, unsupported_amounts
+from app.assistant.guards.figures import extract_amounts, known_amounts, unsupported_amounts
 
 
 @pytest.mark.parametrize("text, expected", [

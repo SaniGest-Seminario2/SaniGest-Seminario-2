@@ -1,7 +1,7 @@
 package com.sanigest.company.repository;
 
-import com.sanigest.company.dtos.TaxFilings;
-import com.sanigest.company.enums.TaxForm;
+import com.sanigest.company.dtos.view.TaxFilings;
+import com.sanigest.company.enums.type.TaxForm;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;

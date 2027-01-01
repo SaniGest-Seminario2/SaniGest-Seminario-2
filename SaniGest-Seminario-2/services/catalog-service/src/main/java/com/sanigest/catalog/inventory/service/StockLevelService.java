@@ -2,20 +2,20 @@ package com.sanigest.catalog.inventory.service;
 
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.inventory.dtos.StockLevel;
-import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
-import com.sanigest.catalog.inventory.dtos.StockLot;
-import com.sanigest.catalog.inventory.dtos.StockLotQuery;
-import com.sanigest.catalog.inventory.dtos.StockSerial;
-import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockLotQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockSerialQuery;
+import com.sanigest.catalog.inventory.dtos.view.StockLevel;
+import com.sanigest.catalog.inventory.dtos.view.StockLot;
+import com.sanigest.catalog.inventory.dtos.view.StockSerial;
 import com.sanigest.catalog.inventory.exceptions.StockLevelErrors;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockLotRepository;
 import com.sanigest.catalog.inventory.repository.StockSerialRepository;
 import com.sanigest.catalog.inventory.repository.WarehouseRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.time.OffsetDateTime;

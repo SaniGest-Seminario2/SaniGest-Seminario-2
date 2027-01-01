@@ -6,6 +6,9 @@ import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenCryptoException;
 import com.sanigest.contract.company.event.InvitationTokenFormat;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 import java.time.Duration;
 import java.util.Arrays;
@@ -14,9 +17,6 @@ import java.util.Objects;
 import javax.crypto.SecretKey;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /**
  * Recovers an invitation's original token from the material Company Service encrypted.

@@ -1,5 +1,6 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.NotificationMailProperties;
 import com.sanigest.notification.policy.SmtpTargetPolicy;
 import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
 

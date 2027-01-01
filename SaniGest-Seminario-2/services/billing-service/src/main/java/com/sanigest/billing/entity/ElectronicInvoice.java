@@ -1,10 +1,10 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.ElectronicInvoiceResult;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.billing.enums.ElectronicDocumentType;
-import com.sanigest.billing.enums.ElectronicStatus;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.dtos.result.ElectronicInvoiceResult;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.type.ElectronicDocumentType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

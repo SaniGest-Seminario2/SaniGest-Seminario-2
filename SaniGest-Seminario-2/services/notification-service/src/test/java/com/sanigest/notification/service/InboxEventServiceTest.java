@@ -5,18 +5,27 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
+import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.dtos.ValidatedEvent;
+import com.sanigest.notification.entity.InboxEvent;
 import com.sanigest.notification.entity.Notification;
 import com.sanigest.notification.entity.NotificationPayload;
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.notification.dtos.ValidatedEvent;
-import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.entity.RejectedKafkaMessage;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.enums.status.InboxStatus;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.InboxErrors;
-import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
+import com.sanigest.notification.exceptions.UnsupportedEventException;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.handler.IncomingEventHandler;
+import com.sanigest.notification.messaging.validation.EventValidator;
+import com.sanigest.notification.metrics.InboxMetrics;
+import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
+import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 import com.sanigest.notification.support.InvitationEventFixtures;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -37,15 +46,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.QueryTimeoutException;
-import com.sanigest.notification.entity.InboxEvent;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.enums.InboxStatus;
-import com.sanigest.notification.exceptions.UnsupportedEventException;
-import com.sanigest.notification.repository.InboxEventRepository;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.handlers.IncomingEventHandler;
-import com.sanigest.notification.metrics.InboxMetrics;
-import com.sanigest.notification.validation.EventValidator;
 
 /**
  * Logic of {@link InboxEventService} with mock repositories and a fixed clock. The transactional and concurrency
@@ -321,7 +321,7 @@ class InboxEventServiceTest {
             // Only JdbcClient on Notification DB (closes and supersession of invitations).
             com.sanigest.notification.repository.InvitationObsolescenceRepository.class);
         for (Class<?> type : List.of(InboxEventService.class, CompanyInvitationEventHandler.class,
-                com.sanigest.notification.handlers.CompanyInvitationClosedEventHandler.class)) {
+                com.sanigest.notification.messaging.handler.CompanyInvitationClosedEventHandler.class)) {
             for (Constructor<?> constructor : type.getConstructors()) {
                 for (Class<?> parameter : constructor.getParameterTypes()) {
                     assertTrue(allowed.contains(parameter), type.getSimpleName() + " depends on " + parameter.getName());

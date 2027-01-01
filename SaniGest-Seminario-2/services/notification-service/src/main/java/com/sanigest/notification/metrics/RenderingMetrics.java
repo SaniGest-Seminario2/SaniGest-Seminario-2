@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 
 /**
  * Metrics of email preparation. Bounded labels: {@code notificationType}, {@code templateKey},

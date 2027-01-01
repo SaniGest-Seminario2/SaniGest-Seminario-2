@@ -2,6 +2,8 @@ package com.sanigest.notification.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.support.InvitationEventFixtures;
 
 import java.io.Serializable;
@@ -14,8 +16,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
  * §33. Limitation: these tests only check what the object controls (its array, its view, its API). They cannot prove

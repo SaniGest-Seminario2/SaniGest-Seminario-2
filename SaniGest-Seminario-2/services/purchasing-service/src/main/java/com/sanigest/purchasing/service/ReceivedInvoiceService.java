@@ -1,19 +1,20 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
-import com.sanigest.purchasing.dtos.IncomingInvoice;
-import com.sanigest.purchasing.dtos.ReceivedInvoiceQuery;
-import com.sanigest.purchasing.dtos.ReceivedInvoiceView;
-import com.sanigest.purchasing.dtos.ReceivedInvoiceView.PurchaseLink;
+import com.sanigest.purchasing.dtos.integration.IncomingInvoice;
+import com.sanigest.purchasing.dtos.query.ReceivedInvoiceQuery;
+import com.sanigest.purchasing.dtos.view.ReceivedInvoiceView;
+import com.sanigest.purchasing.dtos.view.ReceivedInvoiceView.PurchaseLink;
 import com.sanigest.purchasing.entity.ReceivedInvoice;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.ReceivedInvoiceStatus;
+import com.sanigest.purchasing.enums.status.ReceivedInvoiceStatus;
 import com.sanigest.purchasing.exceptions.ReceivedInvoiceErrors;
 import com.sanigest.purchasing.repository.ReceivedInvoiceRepository;
-import com.sanigest.purchasing.repository.ReceivedInvoiceSpecifications;
 import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.utils.specification.ReceivedInvoiceSpecifications;
+import com.sanigest.purchasing.worker.ReceivedInvoiceResponder;
 
 import java.time.Clock;
 import java.time.Duration;

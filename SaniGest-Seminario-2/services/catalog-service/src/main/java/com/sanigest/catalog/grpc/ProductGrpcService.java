@@ -2,7 +2,7 @@ package com.sanigest.catalog.grpc;
 
 import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
-import com.sanigest.catalog.service.ProductFacade;
+import com.sanigest.catalog.utils.facade.ProductFacade;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
@@ -14,8 +14,8 @@ import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;

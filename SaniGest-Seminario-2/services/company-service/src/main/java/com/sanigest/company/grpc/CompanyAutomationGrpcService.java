@@ -1,12 +1,12 @@
 package com.sanigest.company.grpc;
 
-import com.sanigest.company.dtos.ReminderSenderView;
+import com.sanigest.company.dtos.integration.ReminderSenderView;
 import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.contract.company.v1.CompanyAutomationServiceGrpc;
 import com.sanigest.contract.company.v1.GetReminderSenderRequest;
 import com.sanigest.contract.company.v1.ReminderSenderResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 
 import io.grpc.stub.StreamObserver;
 

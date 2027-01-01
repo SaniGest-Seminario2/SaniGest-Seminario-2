@@ -1,16 +1,16 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.enums.ProductTracking;
-import com.sanigest.catalog.enums.ProductUnit;
-import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.enums.status.StockStatus;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.inventory.dtos.StockLevel;
-import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
-import com.sanigest.catalog.inventory.policy.BusinessDay;
-import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.repository.ProductSpecifications;
+import com.sanigest.catalog.inventory.dtos.query.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.view.StockLevel;
+import com.sanigest.catalog.inventory.utils.calculator.InventoryValue;
+import com.sanigest.catalog.inventory.utils.time.BusinessDay;
+import com.sanigest.catalog.utils.specification.ProductSpecifications;
 import com.sanigest.paging.PageResult;
-import com.sanigest.validation.TextNormalizer;
+import com.sanigest.validation.utils.text.TextNormalizer;
 
 import java.math.BigDecimal;
 import java.sql.ResultSet;

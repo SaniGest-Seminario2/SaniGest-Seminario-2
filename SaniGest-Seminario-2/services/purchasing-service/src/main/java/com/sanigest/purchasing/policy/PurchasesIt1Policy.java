@@ -1,15 +1,16 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.PurchasesIt1;
-import com.sanigest.purchasing.dtos.PurchasesIt1.Split;
-import com.sanigest.purchasing.dtos.PurchasesIt1.Withheld;
-import com.sanigest.purchasing.dtos.Report606;
-import com.sanigest.purchasing.dtos.Report606.Kind;
-import com.sanigest.purchasing.dtos.Report606.Row;
+import com.sanigest.purchasing.dtos.report.PurchasesIt1;
+import com.sanigest.purchasing.dtos.report.PurchasesIt1.Split;
+import com.sanigest.purchasing.dtos.report.PurchasesIt1.Withheld;
+import com.sanigest.purchasing.dtos.report.Report606;
+import com.sanigest.purchasing.dtos.report.Report606.Kind;
+import com.sanigest.purchasing.dtos.report.Report606.Row;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.entity.PurchaseLine;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.entity.Withholding;
+import com.sanigest.purchasing.entity.embeddable.PurchaseLine;
+import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;

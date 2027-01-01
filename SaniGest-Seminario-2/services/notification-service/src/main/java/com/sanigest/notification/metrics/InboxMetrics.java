@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.InboxProcessingResult;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
 
 /**
  * Metrics of the Inbox and of the consumer. Low-cardinality labels: {@code result}, {@code reason} (prefix of the

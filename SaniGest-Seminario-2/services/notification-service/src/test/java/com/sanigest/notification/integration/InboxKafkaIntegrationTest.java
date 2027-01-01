@@ -6,13 +6,13 @@ import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.MessagingService;
 import com.sanigest.messaging.kafka.contract.RecordHandler;
-import com.sanigest.notification.config.NotificationKafkaProperties;
-import com.sanigest.notification.validation.EventValidator;
+import com.sanigest.notification.config.properties.NotificationKafkaProperties;
+import com.sanigest.notification.enums.status.InboxStatus;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.EventValidator;
+import com.sanigest.notification.metrics.InboxMetrics;
 import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.metrics.InboxMetrics;
-import com.sanigest.notification.enums.InboxStatus;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
 import com.sanigest.notification.service.RejectedMessageService;
 import com.sanigest.notification.support.InvitationEventFixtures;
 

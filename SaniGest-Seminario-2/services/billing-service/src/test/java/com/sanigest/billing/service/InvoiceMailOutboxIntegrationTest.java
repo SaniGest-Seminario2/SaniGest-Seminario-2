@@ -4,14 +4,14 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 
 import java.util.List;
 import java.util.Map;

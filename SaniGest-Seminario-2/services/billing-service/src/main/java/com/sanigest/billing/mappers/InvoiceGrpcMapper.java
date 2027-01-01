@@ -1,29 +1,29 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.validation.TextNormalizer.blankToNull;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.billing.dtos.CashPayment;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.FiscalSequences;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceLineCommand;
-import com.sanigest.billing.dtos.InvoicePage;
-import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.InvoiceTotals;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.command.CashPayment;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.page.InvoicePage;
+import com.sanigest.billing.dtos.query.InvoiceQuery;
+import com.sanigest.billing.dtos.summary.InvoiceTotals;
+import com.sanigest.billing.dtos.view.FiscalSequences;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.entity.InvoiceLine;
-import com.sanigest.billing.entity.IssuerDetails;
-import com.sanigest.billing.entity.SaleTaxes;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceListStatus;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceSort;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.SimulatedResult;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.entity.embeddable.IssuerDetails;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.filter.InvoiceListStatus;
+import com.sanigest.billing.enums.sort.InvoiceSort;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.SimulatedResult;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.exceptions.VoidedRangeErrors;
 import com.sanigest.billing.policy.InvoicePolicy;
@@ -42,11 +42,11 @@ import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.contract.billing.v1.VoidedFiscalRange;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.validation.SerialNumbers;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -502,7 +502,7 @@ public class InvoiceGrpcMapper {
     }
 
     /** Money, percentages and rates: always with 2 decimals ({@code "18.00"}). */
-    static String formatMoney(BigDecimal value) {
+    public static String formatMoney(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 

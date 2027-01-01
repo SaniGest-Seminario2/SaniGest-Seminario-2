@@ -3,8 +3,8 @@ package com.sanigest.notification.templates;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.sanigest.notification.enums.NotificationType;
-import com.sanigest.validation.Languages;
+import com.sanigest.notification.enums.type.NotificationType;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.io.IOException;
 import java.nio.file.Files;

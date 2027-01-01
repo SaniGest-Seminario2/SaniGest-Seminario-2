@@ -67,7 +67,7 @@ class SaniGestFullStackE2ETest {
     static String taxId() {
         return java.util.concurrent.ThreadLocalRandom.current().ints(100_000_000, 1_000_000_000)
             .mapToObj(Integer::toString)
-            .filter(com.sanigest.validation.DominicanTaxId::isValidRnc)
+            .filter(com.sanigest.validation.format.DominicanTaxId::isValidRnc)
             .findFirst().orElseThrow();
     }
 

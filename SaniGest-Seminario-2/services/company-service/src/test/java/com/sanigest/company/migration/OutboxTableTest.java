@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.ClockConfig;
 import com.sanigest.messaging.kafka.contract.DomainEvent;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
+import com.sanigest.outbox.dtos.OutboxMessage;
+import com.sanigest.outbox.service.OutboxWriter;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -14,9 +17,6 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
-import com.sanigest.outbox.OutboxAutoConfiguration;
-import com.sanigest.outbox.OutboxMessage;
-import com.sanigest.outbox.OutboxWriter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;

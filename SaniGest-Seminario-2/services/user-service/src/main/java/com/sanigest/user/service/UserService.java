@@ -1,16 +1,16 @@
 package com.sanigest.user.service;
 
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.dtos.UserResponse;
 import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.UserStatus;
 import com.sanigest.user.mappers.UserMapper;
 import com.sanigest.user.repository.UserRepository;
-import com.sanigest.validation.DominicanPhone;
-import com.sanigest.validation.Languages;
+import com.sanigest.validation.format.DominicanPhone;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.Collection;
 import java.util.List;

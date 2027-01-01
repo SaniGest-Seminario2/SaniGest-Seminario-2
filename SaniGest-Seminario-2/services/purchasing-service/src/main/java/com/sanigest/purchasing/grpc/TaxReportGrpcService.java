@@ -5,12 +5,12 @@ import com.sanigest.contract.purchasing.v1.Purchases606FileResponse;
 import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.contract.purchasing.v1.Purchases606Response;
 import com.sanigest.contract.purchasing.v1.PurchasesIt1Response;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
-import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
-import com.sanigest.security.grpc.GrpcSecurityContext;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.purchasing.mappers.TaxReportGrpcMapper;
-import com.sanigest.purchasing.service.Report606Facade;
+import com.sanigest.purchasing.metrics.PurchasingOperationMetrics;
+import com.sanigest.purchasing.utils.facade.Report606Facade;
+import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;
 

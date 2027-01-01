@@ -1,47 +1,51 @@
 package com.sanigest.catalog.inventory.mappers;
 
-import static com.sanigest.catalog.utils.ContractValues.REQUIRED;
-import static com.sanigest.catalog.utils.ContractValues.formatAmount;
-import static com.sanigest.catalog.utils.ContractValues.parseDate;
-import static com.sanigest.catalog.utils.ContractValues.parseMoney;
-import static com.sanigest.catalog.utils.ContractValues.nameOrUnspecified;
-import static com.sanigest.catalog.utils.ContractValues.orEmpty;
-import static com.sanigest.catalog.utils.ContractValues.parseUuid;
-import static com.sanigest.catalog.utils.ContractValues.formatQuantity;
-import static com.sanigest.catalog.utils.ContractValues.parseQuantity;
-import static com.sanigest.catalog.utils.ContractValues.requiredQuantity;
-import static com.sanigest.catalog.utils.ContractValues.requiredStock;
-import static com.sanigest.catalog.utils.ContractValues.toTimestamp;
-import static com.sanigest.catalog.utils.ContractValues.toDomain;
-import static com.sanigest.catalog.utils.ContractValues.unitCost;
-import static com.sanigest.validation.TextNormalizer.blankToNull;
+import static com.sanigest.catalog.mappers.ContractValues.REQUIRED;
+import static com.sanigest.catalog.mappers.ContractValues.formatAmount;
+import static com.sanigest.catalog.mappers.ContractValues.parseDate;
+import static com.sanigest.catalog.mappers.ContractValues.parseMoney;
+import static com.sanigest.catalog.mappers.ContractValues.nameOrUnspecified;
+import static com.sanigest.catalog.mappers.ContractValues.orEmpty;
+import static com.sanigest.catalog.mappers.ContractValues.parseUuid;
+import static com.sanigest.catalog.mappers.ContractValues.formatQuantity;
+import static com.sanigest.catalog.mappers.ContractValues.parseQuantity;
+import static com.sanigest.catalog.mappers.ContractValues.requiredQuantity;
+import static com.sanigest.catalog.mappers.ContractValues.requiredStock;
+import static com.sanigest.catalog.mappers.ContractValues.toTimestamp;
+import static com.sanigest.catalog.mappers.ContractValues.toDomain;
+import static com.sanigest.catalog.mappers.ContractValues.unitCost;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
-import com.sanigest.catalog.dtos.ProductQuery;
-import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.dtos.query.ProductQuery;
+import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.StockSettings;
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.dtos.Kardex;
-import com.sanigest.catalog.inventory.dtos.KardexQuery;
-import com.sanigest.catalog.inventory.dtos.LotQuantity;
-import com.sanigest.catalog.inventory.dtos.MovedLot;
-import com.sanigest.catalog.inventory.dtos.RevalueStockCommand;
-import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
-import com.sanigest.catalog.inventory.dtos.StockAdjustment;
-import com.sanigest.catalog.inventory.dtos.StockLevel;
-import com.sanigest.catalog.inventory.dtos.StockLevelQuery;
-import com.sanigest.catalog.inventory.dtos.StockLot;
-import com.sanigest.catalog.inventory.dtos.StockLotQuery;
-import com.sanigest.catalog.inventory.dtos.StockMovement;
-import com.sanigest.catalog.inventory.dtos.StockMovementQuery;
-import com.sanigest.catalog.inventory.dtos.StockReservation;
-import com.sanigest.catalog.inventory.dtos.StockRevaluation;
-import com.sanigest.catalog.inventory.dtos.Warehouse;
-import com.sanigest.catalog.inventory.enums.StockAdjustmentReason;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
+import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
+import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockLevelQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockLotQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockMovementQuery;
+import com.sanigest.catalog.inventory.dtos.query.StockSerialQuery;
+import com.sanigest.catalog.inventory.dtos.view.Kardex;
+import com.sanigest.catalog.inventory.dtos.view.LotQuantity;
+import com.sanigest.catalog.inventory.dtos.view.MovedLot;
+import com.sanigest.catalog.inventory.dtos.view.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.view.StockLevel;
+import com.sanigest.catalog.inventory.dtos.view.StockLot;
+import com.sanigest.catalog.inventory.dtos.view.StockMovement;
+import com.sanigest.catalog.inventory.dtos.view.StockReservation;
+import com.sanigest.catalog.inventory.dtos.view.StockRevaluation;
+import com.sanigest.catalog.inventory.dtos.view.StockSerial;
+import com.sanigest.catalog.inventory.dtos.view.Warehouse;
+import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
+import com.sanigest.catalog.inventory.utils.export.KardexCsv;
 import com.sanigest.contract.catalog.v1.AdjustStockRequest;
 import com.sanigest.contract.catalog.v1.CreateWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
+import com.sanigest.contract.catalog.v1.FindStockedSerialsResponse;
 import com.sanigest.contract.catalog.v1.GetKardexRequest;
 import com.sanigest.contract.catalog.v1.GetKardexResponse;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
@@ -54,35 +58,32 @@ import com.sanigest.contract.catalog.v1.ListStockLotsRequest;
 import com.sanigest.contract.catalog.v1.ListStockLotsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
+import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockResponse;
 import com.sanigest.contract.catalog.v1.RevalueStockRequest;
+import com.sanigest.contract.catalog.v1.SerialStatus;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockMovementLot;
-import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
+import com.sanigest.contract.catalog.v1.StockRevaluationResponse;
 import com.sanigest.contract.catalog.v1.StockShortage;
+import com.sanigest.contract.catalog.v1.StockedSerial;
 import com.sanigest.contract.catalog.v1.UpdateStockLevelRequest;
 import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
-import com.sanigest.validation.Languages;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.SerialNumbers;
+import com.sanigest.validation.utils.text.Languages;
 
 import com.google.protobuf.ByteString;
-import com.sanigest.catalog.inventory.dtos.StockSerial;
-import com.sanigest.catalog.inventory.dtos.StockSerialQuery;
-import com.sanigest.contract.catalog.v1.FindStockedSerialsResponse;
-import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
-import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
-import com.sanigest.contract.catalog.v1.SerialStatus;
-import com.sanigest.contract.catalog.v1.StockedSerial;
-import com.sanigest.validation.SerialNumbers;
 
 import jakarta.validation.Validator;
 
@@ -247,7 +248,7 @@ public class InventoryGrpcMapper {
         return id;
     }
 
-    public ReserveStockResponse toResponse(List<com.sanigest.catalog.inventory.dtos.StockShortage> shortages) {
+    public ReserveStockResponse toResponse(List<com.sanigest.catalog.inventory.dtos.view.StockShortage> shortages) {
         var response = ReserveStockResponse.newBuilder();
         shortages.forEach(stockShortage -> response.addShortages(StockShortage.newBuilder()
             .setProductId(stockShortage.productId().toString())
@@ -301,7 +302,7 @@ public class InventoryGrpcMapper {
         if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
         var query = new KardexQuery(request.getCompanyId(), productId,
             optionalUuid(request.getWarehouseId(), "warehouseId", errors), from, to,
-            toDomain(com.sanigest.catalog.inventory.enums.StockMovementKind.class, request.getKind(), "STOCK_MOVEMENT_KIND_",
+            toDomain(com.sanigest.catalog.inventory.enums.type.StockMovementKind.class, request.getKind(), "STOCK_MOVEMENT_KIND_",
                 null, "kind", errors),
             request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
         errors.validate(validator, query);
@@ -500,7 +501,7 @@ public class InventoryGrpcMapper {
         var errors = new ValidationErrors();
         var query = new StockSerialQuery(request.getCompanyId(), optionalUuid(request.getWarehouseId(), "warehouseId", errors),
             optionalUuid(request.getProductId(), "productId", errors),
-            toDomain(com.sanigest.catalog.inventory.enums.SerialStatus.class, request.getStatus(), "SERIAL_STATUS_", null, "status", errors),
+            toDomain(com.sanigest.catalog.inventory.enums.status.SerialStatus.class, request.getStatus(), "SERIAL_STATUS_", null, "status", errors),
             request.getQuery().strip(), request.getPage(), request.getSize() == 0 ? ProductQuery.DEFAULT_SIZE : request.getSize());
         errors.validate(validator, query);
         throwIfAny(errors);

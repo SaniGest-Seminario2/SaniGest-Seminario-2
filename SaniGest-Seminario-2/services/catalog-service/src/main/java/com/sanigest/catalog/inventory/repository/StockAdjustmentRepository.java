@@ -1,7 +1,7 @@
 package com.sanigest.catalog.inventory.repository;
 
-import com.sanigest.catalog.inventory.dtos.AdjustStockCommand;
-import com.sanigest.catalog.inventory.dtos.StockAdjustment;
+import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
+import com.sanigest.catalog.inventory.dtos.view.StockAdjustment;
 
 import java.sql.Types;
 import java.time.OffsetDateTime;

@@ -1,10 +1,15 @@
 package com.sanigest.notification.service;
 
+import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.dtos.ValidatedEvent;
+import com.sanigest.notification.entity.InboxEvent;
+import com.sanigest.notification.entity.RejectedKafkaMessage;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
 import com.sanigest.notification.exceptions.InboxErrors;
 import com.sanigest.notification.exceptions.InvalidEventException;
-import com.sanigest.notification.dtos.ValidatedEvent;
-import com.sanigest.notification.dtos.KafkaRecordMetadata;
-import com.sanigest.notification.entity.RejectedKafkaMessage;
+import com.sanigest.notification.exceptions.UnsupportedEventException;
+import com.sanigest.notification.messaging.handler.IncomingEventHandler;
+import com.sanigest.notification.repository.InboxEventRepository;
 import com.sanigest.notification.repository.RejectedKafkaMessageRepository;
 
 import java.time.Clock;
@@ -19,11 +24,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.entity.InboxEvent;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.exceptions.UnsupportedEventException;
-import com.sanigest.notification.repository.InboxEventRepository;
-import com.sanigest.notification.handlers.IncomingEventHandler;
 
 /**
  * Transactional processing of the Inbox. Each call is <b>one</b> PostgreSQL transaction that includes the Inbox

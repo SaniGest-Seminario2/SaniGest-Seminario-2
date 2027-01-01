@@ -1,9 +1,10 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.dtos.QuoteQuery;
+import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
-import com.sanigest.billing.enums.QuoteStatus;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.enums.status.QuoteStatus;
+import com.sanigest.billing.utils.specification.InvoiceSpecifications;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;

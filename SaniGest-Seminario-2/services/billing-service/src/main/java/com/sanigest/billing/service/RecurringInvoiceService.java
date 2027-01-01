@@ -1,16 +1,17 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.RecurringInvoiceCommand;
-import com.sanigest.billing.dtos.RecurringInvoiceQuery;
+import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.query.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
-import com.sanigest.billing.enums.RecurringInvoiceStatus;
+import com.sanigest.billing.enums.status.RecurringInvoiceStatus;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.utils.facade.RecurringInvoiceFacade;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
 import java.time.LocalDate;
