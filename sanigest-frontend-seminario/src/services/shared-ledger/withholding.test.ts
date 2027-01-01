@@ -37,6 +37,7 @@ describe('form', () => {
   it('requires a tax, and a base greater than 0 within what is left', () => {
     expect(withholdingIssues(withholdingDefaults(), available)).toEqual([])
     expect(withholdingIssues(valuesOf({}), available)[0].path).toBe('withholding.isrConcept')
+    expect(withholdingIssues(valuesOf({}), { ...available, isr: '0.00' })[0].path).toBe('withholding.itbisConcept')
     expect(withholdingIssues(valuesOf({ isrConcept: 'ISR_RENT', isrBase: '100.00' }), available)).toEqual([])
     expect(withholdingIssues(valuesOf({ isrConcept: 'ISR_RENT', isrBase: '100.01', itbisConcept: 'ITBIS_SECURITY' }), available))
       .toEqual([{ path: 'withholding.isrBase', message: overBase('100.00') }, { path: 'withholding.itbisBase', message: 'Debe ser mayor que 0' }])

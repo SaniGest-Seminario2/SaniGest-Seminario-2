@@ -358,8 +358,12 @@ describe('register payment', () => {
     const { user } = setup(`/payables/${FIRST}`)
     await openFromDetail(user)
     await user.click(within(getDialog()).getByLabelText('Retener impuestos al proveedor'))
-    expect((await within(getDialog()).findByLabelText(/^Retención de ISR/) as HTMLSelectElement).disabled).toBe(true)
-    expect((within(getDialog()).getByLabelText(/^Retención de ITBIS/) as HTMLSelectElement).disabled).toBe(false)
+    expect((await within(getDialog()).findByLabelText(/^Retención de ITBIS/) as HTMLSelectElement).disabled).toBe(false)
+    // The ISR is explained, without a list that has nothing to choose.
+    expect(within(getDialog()).queryByLabelText(/^Retención de ISR/)).toBeNull()
+    expect(within(getDialog()).getByText(/el ISR no se retiene sobre bienes/)).toBeTruthy()
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText('Elige qué impuesto se retiene')).toBeTruthy()
   })
 
   it('the response updates the detail without waiting for the refetch and invalidates the purchase and the supplier', async () => {
