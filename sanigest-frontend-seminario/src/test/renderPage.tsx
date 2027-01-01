@@ -2,8 +2,8 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { Provider } from 'react-redux'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/shared/auth/authSlice'
+import { makeStore } from '@/store/store'
+import { tokenReceived } from '@/store/slices/authSlice'
 
 /**
  * Mounts a page with a logged-in session and a memory router. `/` and the other routes are markers, to be able

@@ -1,14 +1,32 @@
 import { dirname, relative, resolve } from 'node:path'
 
-/** Layers of src/, from the one that knows nothing about the rest to the one that assembles them all. */
-const LAYERS = ['shared', 'features', 'pages', 'layouts', 'app']
+/**
+ * Folders of src/, from the one that knows nothing about the rest to the one that assembles them all: each one only imports
+ * from its own line and the ones above. A longer path wins over a shorter one.
+ */
+const LAYERS = [
+  ['shared'],
+  ['types'],
+  ['errors'],
+  ['store/slices'],
+  ['apis/client'],
+  ['constants', 'schemas', 'services'],
+  ['apis'],
+  ['contexts'],
+  ['hooks'],
+  ['components'],
+  ['pages'],
+  ['layouts'],
+  ['store'],
+  ['routers'],
+]
 
 /**
- * Folders of src/features/, from the most basic to the ones that use the most: each one may only import from those before
- * it, so two features never depend on each other. What two of them need goes in an earlier one or in shared/, and a screen
- * that joins several goes in pages/.
+ * Modules of the application, from the most basic to the ones that use the most. Inside `types`, `services`, `apis`, `hooks`…
+ * each one may only import from those before it, so two modules never depend on each other. What two of them need goes in an
+ * earlier one, and a screen that joins several is a page.
  */
-export const FEATURES = [
+export const MODULES = [
   // Who the user is, what they may do and how their company is set up.
   'company', 'auth', 'access', 'data-import', 'session', 'subscription', 'company-settings', 'team',
   // Who is traded with and what is traded.
@@ -23,27 +41,58 @@ export const FEATURES = [
   'invitations', 'onboarding', 'companies', 'profile', 'platform',
 ]
 
+/** Folders with one subfolder or one file (`types/moneyAccounts.ts`) for each module. */
+const BY_MODULE = ['types', 'constants', 'schemas', 'services', 'apis', 'contexts', 'hooks', 'components']
+/** Their subfolders that belong to no module. */
+const COMMON = ['common', 'ui', 'client']
+/** Files with a name of their own. */
+const OWNERS = { receptions: 'purchases', receivedInvoices: 'purchases' }
+
 /** Only for the tests and for the simulated backend that main.tsx starts in development. */
 const SUPPORT = ['mocks', 'test']
 
+const RULE_FILE = 'eslint-rules/moduleBoundaries.js'
+
+const inside = (path, folder) => path === folder || path.startsWith(`${folder}/`)
+
+function layerOf(path) {
+  const folder = LAYERS.flat().filter((name) => inside(path, name)).sort((a, b) => b.length - a.length)[0]
+  return { folder, level: LAYERS.findIndex((names) => names.includes(folder)) }
+}
+
+/** The module of a file and whether the name is a known one; null if it belongs to none. */
+function moduleOf(path) {
+  const [folder, name, ...rest] = path.split('/')
+  if (!BY_MODULE.includes(folder) || COMMON.includes(name)) return null
+  const file = name.replace(/\..*$/, '')
+  const id = Object.hasOwn(OWNERS, file) ? OWNERS[file] : file.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`)
+  // A loose file with another name (`types/documents.ts`) is common to all; a folder has to be of a module.
+  return MODULES.includes(id) || rest.length > 0 ? id : null
+}
+
+function modulesViolation(from, to) {
+  const [module, target] = [moduleOf(from), moduleOf(to)]
+  for (const name of [module, target]) {
+    if (name && !MODULES.includes(name)) return `The module "${name}" is missing from MODULES, in ${RULE_FILE}.`
+  }
+  if (!target || module === target) return null
+  if (!module) return BY_MODULE.includes(from.split('/')[0]) ? `"${from}" is common to every module and cannot depend on "${target}".` : null
+  return MODULES.indexOf(target) > MODULES.indexOf(module)
+    ? `The module "${module}" comes before "${target}" and cannot depend on it: see MODULES, in ${RULE_FILE}.`
+    : null
+}
+
 /** Why a file cannot import another one, both relative to src/ and with `/`, or null if it can. */
 export function violation(from, to) {
-  const [layer, feature] = from.split('/')
-  const [targetLayer, targetFeature] = to.split('/')
-  if (!LAYERS.includes(layer)) return null
-  if (SUPPORT.includes(targetLayer)) return `"${layer}" cannot use "${targetLayer}": it is only for tests and development.`
-  if (LAYERS.indexOf(targetLayer) > LAYERS.indexOf(layer)) {
-    return `"${layer}" cannot import from "${targetLayer}": the dependencies go ${[...LAYERS].reverse().join(' → ')}.`
+  const [source, target] = [layerOf(from), layerOf(to)]
+  if (!from.includes('/') || SUPPORT.some((folder) => inside(from, folder))) return null
+  if (SUPPORT.some((folder) => inside(to, folder))) return `"${to}" is only for tests and development.`
+  if (source.level < 0) return `"${from}" is in a folder that is missing from LAYERS, in ${RULE_FILE}.`
+  if (target.level > source.level) return `"${source.folder}" cannot import from "${target.folder}": see LAYERS, in ${RULE_FILE}.`
+  if (source.folder === 'pages' && target.folder === 'pages' && from.split('/')[1] !== to.split('/')[1]) {
+    return 'A page cannot import from another module\'s pages: what they share is a component, a hook or a service.'
   }
-  if (layer === 'features' && targetLayer === 'features' && targetFeature !== feature) {
-    const [position, targetPosition] = [feature, targetFeature].map((name) => FEATURES.indexOf(name))
-    if (position < 0) return `"features/${feature}" is missing from FEATURES, in eslint-rules/moduleBoundaries.js.`
-    if (targetPosition < 0) return `"features/${targetFeature}" is missing from FEATURES, in eslint-rules/moduleBoundaries.js.`
-    if (targetPosition > position) {
-      return `"features/${feature}" comes before "features/${targetFeature}" and cannot depend on it: see FEATURES, in eslint-rules/moduleBoundaries.js.`
-    }
-  }
-  return null
+  return modulesViolation(from, to)
 }
 
 /** Keeps the dependencies between the folders of src/ in a single direction, also with relative paths and `import()`. */

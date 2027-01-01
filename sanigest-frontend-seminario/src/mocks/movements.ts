@@ -1,14 +1,14 @@
 import { delay, http, HttpResponse } from 'msw'
-import { methodLabel } from '@/features/movements/model/format'
-import { categoryLabel, conceptLabel } from '@/features/movements/model/labels'
+import { methodLabel } from '@/services/movements/format'
+import { categoryLabel, conceptLabel } from '@/services/movements/labels'
 import {
   accountSchema, movementSchema, startingBalanceSchema, supportProblem, toMovementRequest, voidSchema,
-} from '@/features/movements/model/schemas'
+} from '@/schemas/movements'
 import {
   MOVEMENT_CATEGORIES, MOVEMENT_ORIGINS, MOVEMENT_TYPES, ORIGIN_LABELS, PAYMENT_METHODS, TYPE_LABELS, type CreateMovementRequest,
   type MovementDetail, type MovementRow, type MovementsSummary,
-} from '@/features/movements/model/types'
-import type { AccountBalance, MoneyAccount, StartingBalance } from '@/features/money-accounts/model/types'
+} from '@/types/movements'
+import type { AccountBalance, MoneyAccount, StartingBalance } from '@/types/moneyAccounts'
 import { apiBaseUrl } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import { addDays, todayIso } from '@/shared/lib/businessDate'

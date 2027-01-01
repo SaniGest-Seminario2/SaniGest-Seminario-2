@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { agingOf, daysOverdue, isOverdue } from '@/features/receivables/model/aging'
-import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/features/receivables/model/schemas'
+import { agingOf, daysOverdue, isOverdue } from '@/services/receivables/aging'
+import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/schemas/receivables'
 import { apiUrl, server } from '@/test/server'
 import { resetCustomersMock } from './customers'
 import { createReceivablesHandlers, RECEIVABLES_SEED, resetReceivablesMock } from './receivables'

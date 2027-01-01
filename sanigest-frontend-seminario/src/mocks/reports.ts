@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
-import { daysBetween, MAX_RANGE_DAYS } from '@/features/dashboard/model/period'
-import type { CashFlow, CashFlowActivity, IncomeStatement, MovementTotal, ReportRange } from '@/features/reports/model/types'
+import { daysBetween, MAX_RANGE_DAYS } from '@/services/dashboard/period'
+import type { CashFlow, CashFlowActivity, IncomeStatement, MovementTotal, ReportRange } from '@/types/reports'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addMoney, fromCents, signedCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { companyOf, dateParam, MOCK_LATENCY_MS, respond } from './support'

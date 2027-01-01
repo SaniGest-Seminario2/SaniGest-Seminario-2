@@ -1,8 +1,8 @@
 import { http } from 'msw'
 import {
-  calculateWithholding, isElectronicCompany, ISR_CONCEPTS, ITBIS_CONCEPTS, withholdingDefaults, type Withholding, type WithholdingInput,
-  type WithholdingRate, type WithholdingValues,
-} from '@/features/shared-ledger/model/withholding'
+  calculateWithholding, isElectronicCompany, withholdingDefaults, type Withholding, type WithholdingRate, type WithholdingValues,
+} from '@/services/shared-ledger/withholding'
+import { ISR_CONCEPTS, ITBIS_CONCEPTS, type WithholdingInput } from '@/types/sharedLedger'
 import { apiBaseUrl } from '@/shared/config/env'
 import { companyOf, respond } from './support'
 

@@ -1,5 +1,5 @@
 import { HttpResponse } from 'msw'
-import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { isIsoDate } from '@/shared/lib/businessDate'
 
 /** Common utilities of the simulated backends: the same shape rules as the gateway. */
 

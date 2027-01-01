@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
-import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from '@/features/customers/model/schemas'
-import type { CustomerDetail, CustomerListItem, CustomersSummary } from '@/features/customers/model/types'
+import { CUSTOMER_FORM_DEFAULTS, customerSchema, type CustomerFormInput } from '@/schemas/customers'
+import type { CustomerDetail, CustomerListItem, CustomersSummary } from '@/types/customers'
 import { apiBaseUrl } from '@/shared/config/env'
 import {
   companyOf, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respond, seedRnc, splitVersion,

@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { EXCESS_OVER_CASH } from '@/features/cash/model/cashMath'
+import { EXCESS_OVER_CASH } from '@/services/cash/cashMath'
 import { apiUrl, server } from '@/test/server'
 import { createCashHandlers, NO_OPEN_SESSION, OTHER_CASHIER, OTHER_CASHIER_ID, resetCashMock, SESSION_NOT_FOUND } from './cash'
 import { resetCustomersMock } from './customers'

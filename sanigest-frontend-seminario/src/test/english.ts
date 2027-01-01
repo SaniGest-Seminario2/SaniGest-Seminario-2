@@ -1,5 +1,5 @@
 import { screen } from '@testing-library/react'
-import { ISSUER } from '@/features/invoices/model/printedTexts'
+import { ISSUER } from '@/services/invoices/printedTexts'
 import { resources } from '@/shared/i18n'
 
 /** For a module's tests in English: the texts that only belong to one language and the ones left untranslated. */

@@ -2,7 +2,7 @@
 
 > **Estado: implementado** en company-service y el gateway (ver `docs/company-settings.md` del backend). La pestaña
 > *Empresa y equipo → Configuración* está encendida por defecto (`VITE_FEATURE_COMPANY_SETTINGS`) y consume la API real.
-> Si el backend cambia algo, actualizar este documento y `src/features/company-settings/model/types.ts` en el mismo PR.
+> Si el backend cambia algo, actualizar este documento y `src/types/companySettings.ts` en el mismo PR.
 
 Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
 company-service.

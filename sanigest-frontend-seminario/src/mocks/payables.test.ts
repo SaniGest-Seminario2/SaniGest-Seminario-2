@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/features/shared-ledger/model/schemas'
-import { DATE_BEFORE_DOCUMENT } from '@/features/payables/model/schemas'
+import { AMOUNT_OVER_BALANCE, REFERENCE_REQUIRED } from '@/schemas/sharedLedger'
+import { DATE_BEFORE_DOCUMENT } from '@/schemas/payables'
 import { apiUrl, server } from '@/test/server'
 import { createPayablesHandlers, PAYABLES_SEED, payableIdOf, resetPayablesMock } from './payables'
 import { resetSuppliersMock } from './suppliers'

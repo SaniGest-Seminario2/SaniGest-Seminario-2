@@ -1,6 +1,6 @@
 import { useSelector } from 'react-redux'
 import { useNavigation } from 'react-router'
-import { baseApi } from '@/shared/api'
+import { baseApi } from '@/apis/client'
 import { translator } from '@/shared/i18n'
 import styles from './NavigationProgress.module.css'
 

@@ -1,14 +1,15 @@
 import { faBuilding, faClipboardList, faCreditCard, faTableCellsLarge } from '@fortawesome/free-solid-svg-icons'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
-import { loginWithCode } from '@/features/auth/keycloak'
-import { setInPlatform, usePlatformAccess } from '@/features/auth/platformAccess'
+import { loginWithCode } from '@/services/auth/keycloak'
+import { setInPlatform } from '@/services/auth/platformAccess'
+import { usePlatformAccess } from '@/hooks/auth/usePlatformAccess'
 import { AppLayout } from './AppLayout'
 import type { AppModule } from './modules'
-import { NotFoundPage } from '@/shared/components/StatusPages'
+import { NotFoundPage } from '@/components/common/StatusPages'
 import { translator } from '@/shared/i18n'
-import { Button } from '@/shared/ui'
-import { MessageScreen } from '@/shared/ui/screens'
+import { Button } from '@/components/ui'
+import { MessageScreen } from '@/components/ui/screens'
 
 const t = translator('platform')
 const layout = translator('layout')

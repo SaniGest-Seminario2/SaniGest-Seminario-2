@@ -1,6 +1,6 @@
 import { delay, http } from 'msw'
-import { conceptLabel } from '@/features/movements/model/labels'
-import type { AccountMovement, StatementLine, StatementRow } from '@/features/reconciliation/model/types'
+import { conceptLabel } from '@/services/movements/labels'
+import type { AccountMovement, StatementLine, StatementRow } from '@/types/reconciliation'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays } from '@/shared/lib/businessDate'
 import { fromCents, signedCents } from '@/shared/lib/decimal'

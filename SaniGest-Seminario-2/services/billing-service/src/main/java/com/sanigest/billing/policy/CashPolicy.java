@@ -14,7 +14,7 @@ import java.util.List;
 /**
  * Cash register rules without state or dependencies: the form of each operation and the split of a collection among
  * its methods. What depends on the shift or the invoice (versions, balance) is checked by {@code CashSessionService}
- * with the rows locked. The texts match the frontend's (src/features/cash/model/cashMath.ts).
+ * with the rows locked. The texts match the frontend's (src/services/cash/cashMath.ts).
  */
 public final class CashPolicy {
 

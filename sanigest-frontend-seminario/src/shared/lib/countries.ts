@@ -1,5 +1,5 @@
 import { language } from '@/shared/i18n'
-import type { SelectOption } from '@/shared/ui'
+import type { SelectOption } from './uiTypes'
 
 /** ISO 3166-1 alpha-2 codes, which are what is stored. The names come from `Intl.DisplayNames` in the screen's language. */
 const CODES = (

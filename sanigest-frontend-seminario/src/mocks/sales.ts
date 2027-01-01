@@ -1,7 +1,7 @@
 import { delay, http } from 'msw'
 import {
   PAYMENT_CONDITIONS, PAYMENT_STATUSES, SALES_SORTS, type PaymentCondition, type ReceiptType, type Sale, type SalesSummary,
-} from '@/features/sales/model/types'
+} from '@/types/sales'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -9,7 +9,7 @@ import { findMockCustomer } from './customers'
 import { companyOf, dateParam, enumParam, fold, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
 
 /**
- * Simulated sales backend (contract proposed in src/features/sales/api/contract.md): for the tests (MSW in Node) and,
+ * Simulated sales backend (contract proposed in src/apis/sales/contract.md): for the tests (MSW in Node) and,
  * with VITE_MOCK_SALES, in the browser. Read-only and **standalone**: 30 issued invoices of its own (`FAC-95xxxx`,
  * which do not exist in `/invoices`) in the last 3 months, with the customers of the customer mock. No drafts.
  *

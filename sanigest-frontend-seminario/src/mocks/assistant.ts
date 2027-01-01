@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { MAX_QUESTION, type AssistantAnswer, type AssistantCapabilities, type Suggestion } from '@/features/assistant/model/types'
+import { MAX_QUESTION, type AssistantAnswer, type AssistantCapabilities, type Suggestion } from '@/types/assistant'
 import { apiBaseUrl } from '@/shared/config/env'
 import { companyOf, MOCK_LATENCY_MS, respond } from './support'
 

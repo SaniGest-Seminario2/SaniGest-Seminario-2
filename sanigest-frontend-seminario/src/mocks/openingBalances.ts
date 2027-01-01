@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
+import { OPENING_BALANCE } from '@/services/shared-ledger/openingBalance'
 import { apiBaseUrl } from '@/shared/config/env'
 import { companyOf, maskedConflict, NOT_FOUND, respond } from './support'
 

@@ -1,5 +1,5 @@
-import type { StockSerial } from '@/features/inventory/api/inventoryApi'
-import { isSerial, serialsProblem } from '@/features/inventory/model/serials'
+import type { StockSerial } from '@/types/inventory'
+import { isSerial, serialsProblem } from '@/services/inventory/serials'
 import { translator } from '@/shared/i18n'
 
 /** Simulated serial numbers, with the server's rules. Their quantities belong to the products mock. */

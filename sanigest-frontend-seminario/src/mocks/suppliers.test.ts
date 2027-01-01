@@ -1,8 +1,8 @@
 import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, server } from '@/test/server'
-import type { SupplierListItem } from '@/features/suppliers/model/types'
-import type { Page } from '@/shared/api'
+import type { SupplierListItem } from '@/types/suppliers'
+import type { Page } from '@/types/api'
 import { createSuppliersHandlers, resetSuppliersMock, SEED_EXTRA, validateCreateSupplier } from './suppliers'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))

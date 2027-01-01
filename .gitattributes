@@ -8,4 +8,4 @@ Caddyfile text eol=lf
 
 # Generated files: the same bytes on every system, so that regenerating them shows no differences.
 SaniGest-Seminario-2/services/gateway-service/openapi.json text eol=lf linguist-generated
-sanigest-frontend-seminario/src/shared/api/schema.d.ts text eol=lf linguist-generated
+sanigest-frontend-seminario/src/types/schema.d.ts text eol=lf linguist-generated

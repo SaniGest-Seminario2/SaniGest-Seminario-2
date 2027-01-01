@@ -3,7 +3,7 @@
 > **Estado.** Alta, listado, ficha y edición: **implementados** en purchasing-service y el gateway (ver
 > `docs/supplier-api.md` del backend). Todo está detrás de `VITE_FEATURE_SUPPLIERS` (encendido por defecto).
 > `src/mocks/suppliers.ts` simula el contrato en los tests y, con `VITE_MOCK_SUPPLIERS=true`, en el navegador.
-> Si el backend cambia algo, actualizar este documento y `src/features/suppliers/model/types.ts` en el mismo PR.
+> Si el backend cambia algo, actualizar este documento y `src/types/suppliers.ts` en el mismo PR.
 
 Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
 company-service por gRPC, documento normalizado (solo dígitos) y correos comparados en minúsculas.
@@ -16,7 +16,7 @@ company-service por gRPC, documento normalizado (solo dígitos) y correos compar
 | `POST` | `/companies/{companyId}/suppliers/import` | 200 → `{newCount, existingRows}`; ver `docs/supplier-api.md` del backend | `SUPPLIERS_CREATE` |
 
 - **Permiso**: `SUPPLIERS_CREATE` (OWNER, ADMIN y PURCHASING_MANAGER en `CompanyRolePermissions`). El frontend lo
-  consulta en `src/features/access/suppliersAccess.ts` para mostrar la ruta y el menú.
+  consulta en `src/hooks/access/suppliersAccess.ts` para mostrar la ruta y el menú.
 - El alta **no es idempotente** y el frontend no la reintenta: tras un 504, repetirla puede devolver 409.
 - El actor (`createdBy`) sale del JWT, nunca del cuerpo.
 

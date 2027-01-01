@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import type { ProductDetail, ProductListItem, ProductSummary } from '@/features/products/model/types'
-import type { Page } from '@/shared/api'
+import type { ProductDetail, ProductListItem, ProductSummary } from '@/types/products'
+import type { Page } from '@/types/api'
 import { apiUrl, server } from '@/test/server'
 import { createProductsHandlers, PRODUCTS_SEED_EXTRA, resetProductsMock, stockStatusOf } from './products'
 

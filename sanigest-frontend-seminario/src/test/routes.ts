@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
-import { routes as onDemand } from '@/app/router'
+import { routes as onDemand } from '@/routers/router'
 
 /** Downloads the code of every screen, so that a test finds it as soon as it navigates. The download has its own tests (`page.test.tsx`). */
 async function loaded(route: RouteObject): Promise<RouteObject> {

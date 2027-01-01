@@ -253,7 +253,7 @@ jobs:
       - name: Check that the API types are up to date
         run: |
           npm run api:types
-          if ! git diff --exit-code --stat -- src/shared/api/schema.d.ts; then
+          if ! git diff --exit-code --stat -- src/types/schema.d.ts; then
             echo "::error::schema.d.ts does not match the gateway's openapi.json: run 'npm run api:types' and commit it."
             exit 1
           fi

@@ -19,3 +19,11 @@ export function formatBusinessDate(isoDate: string | null): string {
 
 /** `"18.00"` → `"18"`: that is how rates and discounts are shown in the fields. */
 export const trimPercent = (value: string) => value.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1')
+
+/** `YYYY-MM-DD` that exists in the calendar (not `2026-02-30`). */
+export function isIsoDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value)
+  if (!match) return false
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])))
+  return date.toISOString().slice(0, 10) === value
+}

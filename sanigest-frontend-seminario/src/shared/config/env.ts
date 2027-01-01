@@ -63,7 +63,7 @@ export const featureFlags = {
   },
   /**
    * Purchases and expenses (`/purchases/...` routes and menu). purchasing-service implements them;
-   * the contract is in src/features/purchases/api/contract.md.
+   * the contract is in src/apis/purchases/contract.md.
    */
   get purchases(): boolean {
     return flag(import.meta.env.VITE_FEATURE_PURCHASES, true)
@@ -77,7 +77,7 @@ export const featureFlags = {
   },
   /**
    * Sales (`/sales` and `/sales/:invoiceId` routes, and their menu): read-only query of the issued invoices.
-   * billing-service implements it (the backend's docs/sale-api.md; notes in src/features/sales/api/contract.md).
+   * billing-service implements it (the backend's docs/sale-api.md; notes in src/apis/sales/contract.md).
    */
   get sales(): boolean {
     return flag(import.meta.env.VITE_FEATURE_SALES, true)
@@ -111,14 +111,14 @@ export const featureFlags = {
   },
   /**
    * Accounts receivable (`/receivables/...` routes and menu), served by billing-service; contract
-   * in src/features/receivables/api/contract.md.
+   * in src/apis/receivables/contract.md.
    */
   get receivables(): boolean {
     return flag(import.meta.env.VITE_FEATURE_RECEIVABLES, true)
   },
   /**
    * Accounts payable (`/payables/...` routes and menu). purchasing-service implements them; the
-   * contract is in src/features/payables/api/contract.md.
+   * contract is in src/apis/payables/contract.md.
    */
   get payables(): boolean {
     return flag(import.meta.env.VITE_FEATURE_PAYABLES, true)
@@ -126,7 +126,7 @@ export const featureFlags = {
   /**
    * Cash register and collections (`/cash` and `/cash/sessions` routes, and their menu). billing-service
    * implements them: contract in the backend's docs/cash-api.md (notes in
-   * src/features/cash/api/contract.md).
+   * src/apis/cash/contract.md).
    */
   get cash(): boolean {
     return flag(import.meta.env.VITE_FEATURE_CASH, true)
@@ -154,19 +154,19 @@ export const featureFlags = {
   get mockProducts(): boolean {
     return flag(import.meta.env.VITE_MOCK_PRODUCTS)
   },
-  /** MSW handlers for purchases and expenses (src/features/purchases/api/contract.md) in the browser. */
+  /** MSW handlers for purchases and expenses (src/apis/purchases/contract.md) in the browser. */
   get mockPurchases(): boolean {
     return flag(import.meta.env.VITE_MOCK_PURCHASES)
   },
   /**
-   * MSW handlers for invoices (src/features/invoices/api/contract.md) in the browser, to work without
+   * MSW handlers for invoices (src/apis/invoices/contract.md) in the browser, to work without
    * billing-service. It also registers the customer mock: the form chooses the customer from that list.
    */
   get mockInvoices(): boolean {
     return flag(import.meta.env.VITE_MOCK_INVOICES)
   },
   /**
-   * MSW handlers for accounts receivable and collections (src/features/receivables/api/contract.md) in the browser.
+   * MSW handlers for accounts receivable and collections (src/apis/receivables/contract.md) in the browser.
    * It is a standalone mock, with its own invoices (`FAC-9xxxxx`): it also registers the customer mock and disables
    * the links to the invoices, which do not exist in billing-service.
    */
@@ -174,7 +174,7 @@ export const featureFlags = {
     return flag(import.meta.env.VITE_MOCK_RECEIVABLES)
   },
   /**
-   * MSW handlers for accounts payable and payments (src/features/payables/api/contract.md) in the browser. Standalone
+   * MSW handlers for accounts payable and payments (src/apis/payables/contract.md) in the browser. Standalone
    * mock, with its own purchases (`CMP-9xxxxx`) and the suppliers of the supplier mock: it registers that one too and
    * disables the links to the purchases, which do not exist in purchasing-service.
    */

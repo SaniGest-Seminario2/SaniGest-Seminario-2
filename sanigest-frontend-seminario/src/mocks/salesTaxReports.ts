@@ -1,6 +1,6 @@
-import type { Range608, Report607, Report608, Row607 } from '@/features/reports/model/salesTaxReports'
-import { addMonths } from '@/features/reports/model/monthClosing'
-import { NO_ADDED_TAXES } from '@/features/shared-ledger/model/addedTaxes'
+import type { Range608, Report607, Report608, Row607 } from '@/services/reports/salesTaxReports'
+import { addMonths } from '@/services/reports/monthClosing'
+import { NO_ADDED_TAXES } from '@/services/shared-ledger/addedTaxes'
 import { taxReportHandler } from './report606'
 
 /**

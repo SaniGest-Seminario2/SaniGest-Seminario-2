@@ -1,14 +1,14 @@
 import { delay, http } from 'msw'
 import {
   appliedByTender, cashDifference, closingNotesRequired, collectionTotals, NOTES_MAX, NOTES_REQUIRED, toTenders, validateCollection,
-} from '@/features/cash/model/cashMath'
+} from '@/services/cash/cashMath'
 import {
   SESSION_STATUSES, TENDER_METHODS, type CashSessionDetail, type Collection, type CreateCollectionResponse, type SessionTotals,
   type TenderMethod,
-} from '@/features/cash/model/types'
-import type { CashSession } from '@/features/cash-session/api/currentSessionApi'
-import { extensionLimit, hoursRange, MAX_HOURS, plusHours } from '@/features/cash/model/sessionTime'
-import type { ReceivableDetail } from '@/features/receivables/model/types'
+} from '@/types/cash'
+import type { CashSession } from '@/types/cashSession'
+import { extensionLimit, hoursRange, MAX_HOURS, plusHours } from '@/services/cash/sessionTime'
+import type { ReceivableDetail } from '@/types/receivables'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'

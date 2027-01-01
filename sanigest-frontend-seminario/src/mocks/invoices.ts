@@ -1,31 +1,31 @@
 import { delay, http } from 'msw'
 import {
   creditPreview, excludesItbis, quantitiesLeft, onlyLeft, serialsLeft, type CreateCreditNoteRequest, type CreditNote,
-} from '@/features/invoices/model/creditNotes'
-import { toInvoiceRequest } from '@/features/invoices/model/mappers'
-import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/features/invoices/model/schemas'
-import { NCF_SERIES, PAYMENT_CONDITIONS, type PaymentStatus, type ReceiptType } from '@/shared/types/documents'
+} from '@/services/invoices/creditNotes'
+import { toInvoiceRequest } from '@/services/invoices/mappers'
+import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/schemas/invoices'
+import { NCF_SERIES, PAYMENT_CONDITIONS, type PaymentStatus, type ReceiptType } from '@/types/documents'
 import {
   STATUS_FILTERS, type CreateInvoiceRequest, type InvoiceDetail, type InvoiceLine, type InvoiceStatus, type InvoiceSummary,
   type InvoicesTotals, type IssuerDetails,
-} from '@/features/invoices/model/types'
+} from '@/types/invoices'
 import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, ONLY_CASH, type CashPaymentValues,
-} from '@/features/shared-ledger/model/cashPayment'
-import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
-import type { QuoteDetail } from '@/features/quotes/model/types'
-import type { RecurringDetail } from '@/features/recurring-invoices/model/types'
-import type { ProductType, ProductUnit } from '@/features/products/model/types'
+} from '@/services/shared-ledger/cashPayment'
+import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes } from '@/services/shared-ledger/addedTaxes'
+import type { AddedTaxes } from '@/types/sharedLedger'
+import type { QuoteDetail } from '@/types/quotes'
+import type { RecurringDetail } from '@/types/recurringInvoices'
+import type { ProductType, ProductUnit } from '@/types/products'
 import { apiBaseUrl } from '@/shared/config/env'
 import { DATE_IN_FUTURE } from '@/shared/forms/decimalFields'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
-import { addDays, todayIso } from '@/shared/lib/businessDate'
-import { toApiPath } from '@/shared/forms/fieldPaths'
-import { isIsoDate } from '@/shared/hooks/useListQueryParams'
+import { addDays, todayIso, isIsoDate } from '@/shared/lib/businessDate'
+import { toApiPath } from '@/errors/fieldPaths'
 import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } from '@/shared/lib/decimal'
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
-import { insufficientStock, linesOverStock } from '@/features/invoices/model/stock'
+import { insufficientStock, linesOverStock } from '@/services/invoices/stock'
 import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
 import { isInStock, notAvailable, notInDocument, serialsError } from './serials'
 import {

@@ -1,14 +1,14 @@
 import { delay, http } from 'msw'
-import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
-import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/features/payables/model/schemas'
+import { AMOUNT_OVER_BALANCE } from '@/schemas/sharedLedger'
+import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/schemas/payables'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
   PurchaseType, SupplierPayment, Withholdable,
-} from '@/features/payables/model/types'
-import { PURCHASE_TYPES } from '@/shared/types/documents'
-import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/shared-ledger/model/aging'
-import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
-import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/features/shared-ledger/model/types'
+} from '@/types/payables'
+import { PURCHASE_TYPES } from '@/types/documents'
+import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/services/shared-ledger/aging'
+import { OPENING_BALANCE } from '@/services/shared-ledger/openingBalance'
+import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/types/sharedLedger'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -19,7 +19,7 @@ import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS,
 
 /**
  * Simulated accounts payable and supplier payments backend (contract proposed in
- * src/features/payables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
+ * src/apis/payables/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
  *
  * It is **standalone**, as the accounts receivable one was: purchasing-service does not move `balance` or
  * `paymentStatus` yet, so it uses its own purchases (`CMP-9xxxxx`, which do not exist in `/purchases`) and the

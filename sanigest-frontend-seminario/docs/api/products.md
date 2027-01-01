@@ -3,7 +3,7 @@
 > **Estado.** **Implementado** en catalog-service y el gateway (ver `docs/product-api.md` del backend). Todo está detrás
 > de `VITE_FEATURE_PRODUCTS` (encendido por defecto). `src/mocks/products.ts` simula el contrato en los tests y, con
 > `VITE_MOCK_PRODUCTS=true` y `npm run dev`, en el navegador.
-> Si el backend cambia algo, actualizar este documento y `src/features/products/model/types.ts` en el mismo PR.
+> Si el backend cambia algo, actualizar este documento y `src/types/products.ts` en el mismo PR.
 
 Sigue las convenciones de [proveedores](suppliers.md): ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`,
 `400` con `campo: mensaje; ...`, autorización en company-service y `409` sin motivo.

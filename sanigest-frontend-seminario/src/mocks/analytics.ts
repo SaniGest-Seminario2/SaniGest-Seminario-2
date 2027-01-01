@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { ITEM_TYPES, type Alerts, type DailyPurchase, type DailySale, type SalesProjection, type TopProduct } from '@/features/dashboard/model/types'
+import { ITEM_TYPES, type Alerts, type DailyPurchase, type DailySale, type SalesProjection, type TopProduct } from '@/types/dashboard'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'

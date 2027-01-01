@@ -1,13 +1,13 @@
 import { delay, http } from 'msw'
-import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/receivables/model/aging'
-import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/features/receivables/model/schemas'
-import { isOnlyWithheld } from '@/features/shared-ledger/model/schemas'
+import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/services/receivables/aging'
+import { paymentSchema, toPaymentRequest, AMOUNT_OVER_BALANCE } from '@/schemas/receivables'
+import { isOnlyWithheld } from '@/schemas/sharedLedger'
 import {
   AGING_BUCKETS, PAYMENT_METHODS, REMINDER_DAYS, SORTS, STATUS_FILTERS, type CreatePaymentRequest, type CreatePaymentResponse, type Payment, type PaymentMethod,
   type OpeningReceivable, type PaymentStatus, type ReceivableDetail, type ReceivableSummary, type ReceivablesTotals,
   type ReminderDay,
-} from '@/features/receivables/model/types'
-import { withholdingDefaults, type Bases } from '@/features/shared-ledger/model/withholding'
+} from '@/types/receivables'
+import { withholdingDefaults, type Bases } from '@/services/shared-ledger/withholding'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
@@ -17,7 +17,7 @@ import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS,
 
 /**
  * Simulated accounts receivable and collections backend (contract proposed in
- * src/features/receivables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
+ * src/apis/receivables/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
  * browser.
  *
  * It is **standalone**: billing-service's real invoices cannot be modified from here, so it uses its own invoices

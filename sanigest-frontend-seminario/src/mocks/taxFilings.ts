@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { firstFilingDay, TAX_FORMS, type TaxFilingEvent, type TaxFilings } from '@/features/reports/model/taxFilings'
+import { firstFilingDay, TAX_FORMS, type TaxFilingEvent, type TaxFilings } from '@/services/reports/taxFilings'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, maskedConflict, MOCK_LATENCY_MS, respond } from './support'

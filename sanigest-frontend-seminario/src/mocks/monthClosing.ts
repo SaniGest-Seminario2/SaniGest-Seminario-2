@@ -1,5 +1,5 @@
 import { delay, http } from 'msw'
-import { addMonths, endOfMonth, REASON_MAX, type MonthClosing, type MonthClosingEvent } from '@/features/reports/model/monthClosing'
+import { addMonths, endOfMonth, REASON_MAX, type MonthClosing, type MonthClosingEvent } from '@/services/reports/monthClosing'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, maskedConflict, MOCK_LATENCY_MS, respond } from './support'

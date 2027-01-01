@@ -11,7 +11,7 @@
 > **Filtros del listado en la URL**: `q`, `status` (`ACTIVE`, `INACTIVE`) y `page`, los mismos nombres que el API; no
 > se perdió ninguno. `sort` no se expone en la pantalla (el servidor usa `name,asc`). La búsqueda distingue acentos
 > ("vasquez" no encuentra "Vásquez"): limitación del backend, pendiente de una columna normalizada.
-> Si algo cambia, actualizar este documento y `src/features/customers/model/types.ts` en el mismo PR.
+> Si algo cambia, actualizar este documento y `src/types/customers.ts` en el mismo PR.
 
 Sigue las convenciones del backend: rutas bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
 company-service por gRPC, documento normalizado (solo dígitos) y correo en minúsculas.

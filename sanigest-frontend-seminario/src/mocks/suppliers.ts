@@ -1,9 +1,9 @@
 import { delay, http } from 'msw'
-import { supplierFieldsSchema, type SupplierFormInput } from '@/features/suppliers/model/schemas'
+import { supplierFieldsSchema, type SupplierFormInput } from '@/schemas/suppliers'
 import {
   SUPPLIER_CATEGORIES, SUPPLIER_CATEGORY_LABELS, type CreateSupplierRequest, type SupplierBody,
   type SupplierDetail, type SupplierListItem,
-} from '@/features/suppliers/model/types'
+} from '@/types/suppliers'
 import { apiBaseUrl } from '@/shared/config/env'
 import { CREDIT_CONTACT_REQUIRED } from '@/shared/forms/fieldSchemas'
 import {

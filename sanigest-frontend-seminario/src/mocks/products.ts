@@ -1,21 +1,20 @@
 import { delay, http, HttpResponse } from 'msw'
 import {
   ADJUSTMENT_REASONS, countedProblem, needsDifference, NOTES_REQUIRED, stockDifference, type AdjustStockRequest, type StockAdjustment,
-} from '@/features/inventory/model/adjustments'
-import { toCreateProductRequest } from '@/features/products/model/mappers'
-import { calculatePricing, calculateStockValue } from '@/features/products/model/pricing'
-import { productSchema, type ProductFormInput } from '@/features/products/model/schemas'
+} from '@/services/inventory/adjustments'
+import { toCreateProductRequest } from '@/services/products/mappers'
+import { calculatePricing, calculateStockValue } from '@/services/products/pricing'
+import { productSchema, type ProductFormInput } from '@/schemas/products'
 import {
   categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest,
   type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus,
-} from '@/features/products/model/types'
-import { TAX_RATES } from '@/shared/types/documents'
+} from '@/types/products'
+import { TAX_RATES } from '@/types/documents'
 import type {
-  KardexEntry, KardexPage, StockMovement, RevalueStockRequest, StockRevaluation,
-} from '@/features/inventory/model/stockMovements'
-import type { StockLevel, StockLot, StockSerial } from '@/features/inventory/api/inventoryApi'
-import type { Warehouse } from '@/features/warehouses/api/warehousesApi'
-import { SERIAL_STATUSES } from '@/features/inventory/model/serials'
+  KardexEntry, KardexPage, StockMovement, RevalueStockRequest, StockRevaluation, StockLevel, StockLot, StockSerial,
+} from '@/types/inventory'
+import type { Warehouse } from '@/types/warehouses'
+import { SERIAL_STATUSES } from '@/services/inventory/serials'
 import { apiBaseUrl } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import { todayIso } from '@/shared/lib/businessDate'

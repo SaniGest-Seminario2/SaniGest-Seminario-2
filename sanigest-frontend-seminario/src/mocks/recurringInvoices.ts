@@ -1,8 +1,8 @@
 import { delay, http } from 'msw'
-import { recurringSchema, toRecurringRequest } from '@/features/recurring-invoices/model/form'
+import { recurringSchema, toRecurringRequest } from '@/services/recurring-invoices/form'
 import {
   RECURRING_STATUSES, type CreateRecurringRequest, type RecurringDetail, type RecurringSummary,
-} from '@/features/recurring-invoices/model/types'
+} from '@/types/recurringInvoices'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { sumAmounts } from '@/shared/lib/decimal'

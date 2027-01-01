@@ -1,6 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
-import type { StockTransfer, StockTransferLine, StockTransferStatus, TransferDraft, TransferQuantity } from '@/features/inventory/api/transfersApi'
-import { pendingOf, pendingSerials, TRANSFER_STATUSES } from '@/features/inventory/model/transfers'
+import type { StockTransfer, StockTransferLine, StockTransferStatus, TransferDraft, TransferQuantity } from '@/types/inventory'
+import { pendingOf, pendingSerials, TRANSFER_STATUSES } from '@/services/inventory/transfers'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addQuantities, compareQuantities } from '@/shared/lib/quantity'
 import { companyOf, enumParam, maskedConflict, NOT_FOUND, queryInt, respond } from './support'

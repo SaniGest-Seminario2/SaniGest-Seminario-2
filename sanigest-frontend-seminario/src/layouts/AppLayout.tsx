@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
-import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
+import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner'
 import { Header } from './Header'
 import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'

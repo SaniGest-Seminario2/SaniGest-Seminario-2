@@ -11,7 +11,7 @@
     "test": "vitest",
     "test:browser": "playwright test",
     "typecheck": "tsc -b",
-    "api:types": "openapi-typescript ../SaniGest-Seminario-2/services/gateway-service/openapi.json -o src/shared/api/schema.d.ts"
+    "api:types": "openapi-typescript ../SaniGest-Seminario-2/services/gateway-service/openapi.json -o src/types/schema.d.ts"
   },
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "^6.7.2",

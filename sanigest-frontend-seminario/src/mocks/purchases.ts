@@ -1,31 +1,30 @@
 import { delay, http } from 'msw'
-import { toApiPath, toPurchaseRequest } from '@/features/purchases/model/mappers'
-import { defaultCostType, defaultNature } from '@/features/purchases/model/costType'
-import { receptionSchema } from '@/features/purchases/model/receptionSchema'
-import { purchaseSchema, registrationIssues, type PurchaseFormValues } from '@/features/purchases/model/schemas'
+import { toApiPath, toPurchaseRequest } from '@/services/purchases/mappers'
+import { defaultCostType, defaultNature } from '@/services/purchases/costType'
+import { receptionSchema } from '@/schemas/receptions'
+import { purchaseSchema, registrationIssues, type PurchaseFormValues } from '@/schemas/purchases'
 import {
   netTotal, notePreview, supplierNoteSchema,
   type CreateSupplierNoteRequest, type SupplierNote, type SupplierNoteKind, type SupplierNotes,
-} from '@/features/purchases/model/supplierNotes'
+} from '@/services/purchases/supplierNotes'
 import {
   addMoney, calculateExpense, calculateLine, halfOf, subtractMoney, sumAmounts, toCents,
-} from '@/features/purchases/model/totals'
-import { NO_TAXES, taxesFormValues, type PurchaseTaxes } from '@/features/purchases/model/taxes'
-import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes, type AddedTaxes } from '@/features/shared-ledger/model/addedTaxes'
-import { PURCHASE_TYPES, type PurchaseType } from '@/shared/types/documents'
+} from '@/services/purchases/totals'
+import { NO_TAXES, taxesFormValues } from '@/services/purchases/taxes'
 import {
-  STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail, type PurchaseLine,
-  type PurchaseReceptions, type Reception, type ReceptionStatus, type CreateReceptionRequest, type PurchaseStatus, type PurchaseSummary,
-  type PurchasesTotals,
-} from '@/features/purchases/model/types'
+  type PurchaseTaxes, STATUS_FILTERS, type CreatePurchaseRequest, type ExpenseCategory, type PaymentStatus, type PurchaseDetail,
+  type PurchaseLine, type PurchaseReceptions, type Reception, type ReceptionStatus, type CreateReceptionRequest, type PurchaseStatus,
+  type PurchaseSummary, type PurchasesTotals,
+} from '@/types/purchases'
+import { addedTaxesFormValues, NO_ADDED_TAXES, withTaxes } from '@/services/shared-ledger/addedTaxes'
+import type { AddedTaxes, PaymentMethod } from '@/types/sharedLedger'
+import { PURCHASE_TYPES, type PurchaseType } from '@/types/documents'
 import {
   CASH_PAYMENT_FIELDS, ONLY_CASH, type CashPaymentValues,
-} from '@/features/shared-ledger/model/cashPayment'
-import type { PaymentMethod } from '@/features/shared-ledger/model/types'
+} from '@/services/shared-ledger/cashPayment'
 import { apiBaseUrl } from '@/shared/config/env'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
-import { isIsoDate } from '@/shared/hooks/useListQueryParams'
-import { todayIso } from '@/shared/lib/businessDate'
+import { isIsoDate, todayIso } from '@/shared/lib/businessDate'
 import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
 import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
 import { alreadyInStock, isInStock, notAvailable, serialsError } from './serials'
@@ -37,7 +36,7 @@ import {
 
 /**
  * Simulated purchases and expenses backend, faithful to the proposed contract
- * (src/features/purchases/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PURCHASES, in the
+ * (src/apis/purchases/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PURCHASES, in the
  * browser. It stores the write body of each registered document and derives from it the amounts (with the same rule
  * as the preview), the list and the indicators.
  *
