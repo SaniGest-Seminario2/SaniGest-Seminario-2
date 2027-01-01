@@ -5,9 +5,11 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyModule;
 import com.sanigest.company.grpc.CompanyGrpcService;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.contract.company.v1.CompanyResponse;
@@ -26,6 +28,7 @@ import jakarta.validation.Validator;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -57,7 +60,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+@Import({CompanyService.class, CompanyModuleService.class, com.sanigest.company.service.SubscriptionService.class,
     com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     com.sanigest.company.service.CompanyAuthorizationService.class,
     com.sanigest.company.service.SubscriptionAccessService.class, com.sanigest.company.service.AuditService.class,
@@ -112,6 +115,32 @@ class CompanyCreationIntegrationTest {
         assertEquals(USER, membership.get("user_id"));
         assertEquals("OWNER", membership.get("role"));
         assertEquals("ACTIVE", membership.get("status"));
+    }
+
+    @Test
+    void storesOnlyTheModulesChosenWhenRegisteringWithWhatTheyNeed() {
+        var created = companyService.create(request(Map.of(CompanyModule.POS, false, CompanyModule.WAREHOUSES, true,
+            CompanyModule.ACCOUNTING, false, CompanyModule.BUDGETS, true)), USER);
+
+        // WAREHOUSES was already on by default: nothing is stored.
+        assertEquals(Map.of("POS", false, "ACCOUNTING", true, "BUDGETS", true), jdbc.queryForList(
+                "SELECT module, enabled FROM company_modules WHERE company_id = ? AND updated_by = ?", created.getId(), USER)
+            .stream().collect(Collectors.toMap(row -> (String) row.get("module"), row -> (Boolean) row.get("enabled"))));
+    }
+
+    @Test
+    void aModuleThatCannotBeTurnedOffRejectsTheWholeRegistration() {
+        var error = assertThrows(ServiceException.class,
+            () -> companyService.create(request(Map.of(CompanyModule.SALES, false)), USER));
+        assertEquals("module: moduleAlwaysOn", error.getMessage());
+        assertEquals(0, count("companies"));
+    }
+
+    private static CreateCompanyCommand request(Map<CompanyModule, Boolean> modules) {
+        var base = CompanyServiceTest.request();
+        return new CreateCompanyCommand(base.name(), base.legalName(), base.taxId(), base.companyType(),
+            base.economicActivity(), base.email(), base.country(), base.province(), base.municipality(), base.currency(),
+            base.address(), modules);
     }
 
     @Test

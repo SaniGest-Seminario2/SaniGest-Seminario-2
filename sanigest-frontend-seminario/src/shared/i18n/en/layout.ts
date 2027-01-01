@@ -75,6 +75,8 @@ export default {
 
   noAccess: 'No access',
   noAccessText: 'Your role in this company doesn’t allow you to see this page.',
+  moduleOff: 'Module turned off',
+  moduleOffText: 'Your company doesn’t use this module. The owner or an administrator can turn it on in Company and team, Modules.',
   notFound: 'Page not found',
   notFoundText: 'This address doesn’t exist.',
   pageFailed: 'Something went wrong',

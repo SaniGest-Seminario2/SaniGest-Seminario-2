@@ -270,7 +270,7 @@ class CompanyInvitationServiceIntegrationTest {
         assertEquals(membershipsBefore, jdbc.queryForObject("SELECT count(*) FROM company_memberships", Integer.class));
         // The Company DB has no user tables: profiles live in User Service and identities in Keycloak. audit_events
         // only stores internal IDs and codes (see AuditService), never the invitee's email.
-        assertEquals(List.of("assistant_usage", "audit_events", "companies", "company_activity", "company_invitations", "company_memberships", "company_settings", "company_subscriptions", "flyway_schema_history", "month_closings",
+        assertEquals(List.of("assistant_usage", "audit_events", "companies", "company_activity", "company_invitations", "company_memberships", "company_modules", "company_settings", "company_subscriptions", "flyway_schema_history", "month_closings",
             "outbox_events", "platform_accesses",
             "subscription_checkouts", "subscription_payments", "subscription_trials", "tax_filings"),
             jdbc.queryForList(

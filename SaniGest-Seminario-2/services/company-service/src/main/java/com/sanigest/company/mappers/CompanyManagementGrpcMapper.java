@@ -306,7 +306,8 @@ public class CompanyManagementGrpcMapper {
             .setMembershipId(effectivePermissions.membershipId().toString())
             .setRole(toProto(effectivePermissions.role()))
             .addAllPermissions(effectivePermissions.permissions().stream().map(Enum::name).toList())
-            .setReadOnly(effectivePermissions.readOnly()).build();
+            .setReadOnly(effectivePermissions.readOnly())
+            .addAllDisabledModules(effectivePermissions.disabledModules().stream().map(Enum::name).toList()).build();
     }
 
     public CheckPermissionsResponse toResponse(PermissionCheck check) {

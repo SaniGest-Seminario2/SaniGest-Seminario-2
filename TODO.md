@@ -489,7 +489,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: a contract test builds every row of the posting table in section 6 from one event, without calling another service, and an event stored before the change still deserializes in every consumer.
     - `PostingTableContractTest` (billing-service) covers every row with a published event. Cash shifts, depreciation and payroll add theirs with `TRE-04`, `AST-02` and `PAY-06`.
     - Goods returned to a supplier are two entries, one per event: the note goes against 5.2 and the stock leaves 1.1.04 against 5.2, which keeps the difference.
-- [ ] **FND-03 · Modules that each company turns on or off** · M · company-service, gateway, frontend · Needs: none
+- [x] **FND-03 · Modules that each company turns on or off** · M · company-service, gateway, frontend · Needs: none
   - **Data:** `company_modules (company_id, module, enabled, updated_by, updated_at)`, key `(company_id, module)`. No row means the default of the module.
   - **Modules:** always on: `CUSTOMERS`, `PRODUCTS`, `SALES`, `PURCHASES`, `CASH_AND_BANKS`, `TAXES`, `REPORTS`. Switchable: `POS`, `WAREHOUSES`, `ACCOUNTING`, `FIXED_ASSETS`, `BUDGETS`, `APPROVALS`, `PAYROLL`, `ASSISTANT` and those of phase 11. `FIXED_ASSETS` and `BUDGETS` need `ACCOUNTING`: turning on one turns on what it needs, and turning off `ACCOUNTING` warns about them.
   - **Rule:** a class `CompanyModulePermissions` in `policy/` says which permissions belong to each module. `GetMyPermissions` and `CheckPermissions` remove those of disabled modules, so every service obeys without changes. A permission shared by two modules stays while one is on. A module with no permission of its own (`POS`) only hides its screen.
@@ -498,6 +498,9 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Suggestions in onboarding** by `EconomicActivity`: `COMERCIO` → POS, warehouses; `SERVICIOS` → neither; `MANUFACTURA` → warehouses, assets; `OTRO` → none. Accounting always suggested. The user decides.
   - **Screen:** Empresa → Módulos (`/team/modules`): cards with name, what it does, switch and plan. The menu in `layouts/modules.ts` reads it.
   - Turning a module off hides it and never deletes data; the confirmation says so.
+  - Done: `CompanyModule` holds the defaults and what each module needs, and O2 is still open, so every module is in both plans. `ACCOUNTING`, `FIXED_ASSETS`, `BUDGETS`, `APPROVALS` and `PAYROLL` start off and the screen does not offer them: the task that builds one gives it its permissions in `CompanyModulePermissions` and its texts in `constants/company.ts`, and adds it to sign-up.
+  - Done: the assistant had no permission of its own, so `ASSISTANT_USE` was added (every role, also in read-only). `POS` and `WAREHOUSES` share theirs with sales and products: turning them off hides their screens (`RequireModule`), not their routes in the API.
+  - Checked with `ASSISTANT`, the only switchable module that exists with a service: off, its routes answer 403 to the owner. `ACC-01` repeats it with `ACCOUNTING`.
   - Done when: with `ACCOUNTING` off, its menu disappears, its routes answer 403 with any role, and turning it on again shows the same data plus what happened meanwhile.
 - [ ] **FND-04 · Audit log of business documents** · L · all services · Needs: none
   - **Today:** `audit_events` in company-service is insert-only, with triggers, but only covers company, members, settings, closings and filings.

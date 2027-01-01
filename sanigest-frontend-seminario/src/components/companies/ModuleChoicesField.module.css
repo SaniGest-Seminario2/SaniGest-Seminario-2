@@ -1,0 +1,16 @@
+.choices {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.choices legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.choices > p:first-of-type {
+  margin: 0;
+  color: var(--color-text-muted);
+}

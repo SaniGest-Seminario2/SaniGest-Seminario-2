@@ -15,6 +15,16 @@ export function NoAccessPage() {
   )
 }
 
+/** The company turned the module off. Its data stays. */
+export function ModuleOffPage() {
+  return (
+    <>
+      <PageHeader title={t('moduleOff')} />
+      <Panel><EmptyState title={t('moduleOffText')} /></Panel>
+    </>
+  )
+}
+
 export function NotFoundPage() {
   return <MessageScreen title={t('notFound')} message={t('notFoundText')} />
 }

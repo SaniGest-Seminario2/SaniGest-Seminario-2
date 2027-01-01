@@ -82,7 +82,8 @@ public final class CompanyRestMapper {
     public static EffectivePermissionsBody toPermissions(EffectivePermissionsResponse response) {
         return new EffectivePermissionsBody(response.getCompanyId(), response.getMembershipId(),
             toRole(response.getRole()),
-            List.copyOf(response.getPermissionsList()), response.getReadOnly());
+            List.copyOf(response.getPermissionsList()), response.getReadOnly(),
+            List.copyOf(response.getDisabledModulesList()));
     }
 
     public static PermissionCheckBody permissionCheck(CheckPermissionsResponse response) {

@@ -109,7 +109,8 @@ public class CompanyQueryService {
         CompanyAccess access = authorization.requireActiveMembership(companyId, userId);
         var permissions = CompanyRolePermissions.getPermissions(access.role()).stream().filter(access::can)
             .sorted(Comparator.comparing(Enum::name)).toList();
-        return new EffectivePermissions(companyId, access.membershipId(), access.role(), permissions, access.readOnly());
+        return new EffectivePermissions(companyId, access.membershipId(), access.role(), permissions, access.readOnly(),
+            access.disabledModules().stream().sorted().toList());
     }
 
     /**

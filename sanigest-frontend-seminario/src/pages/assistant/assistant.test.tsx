@@ -20,7 +20,7 @@ afterAll(() => server.close())
 
 const ASK = apiUrl('/companies/:id/assistant/ask')
 
-function setup(permissions = ['COMPANY_READ']) {
+function setup(permissions = ['ASSISTANT_USE']) {
   server.use(permissionsHandler({ 1: permissions, 2: permissions }), ...createAssistantHandlers({ latency: 0 }))
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
@@ -42,7 +42,7 @@ describe('Assistant', () => {
   it('does not appear with the flag off', async () => {
     vi.stubEnv('VITE_FEATURE_ASSISTANT', 'false')
     const { store } = setup()
-    await waitFor(() => expect(JSON.stringify(store.getState())).toContain('COMPANY_READ'))
+    await waitFor(() => expect(JSON.stringify(store.getState())).toContain('ASSISTANT_USE'))
     expect(screen.queryByRole('button', { name: 'Asistente' })).toBeNull()
   })
 

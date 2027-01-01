@@ -6,6 +6,7 @@ import com.sanigest.company.enums.category.EconomicActivity;
 import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
+import com.sanigest.company.mappers.CompanyModuleGrpcMapper;
 import com.sanigest.company.mappers.CompanySettingsGrpcMapper;
 import com.sanigest.company.mappers.SubscriptionGrpcMapper;
 import com.sanigest.company.policy.CompanyTaxIdPolicy;
@@ -63,7 +64,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
                 DominicanTaxId.normalize(request.getTaxId()),
                     companyType, economicActivity,
                     request.getEmail(), request.getCountry(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
-                    request.getAddress());
+                    request.getAddress(), CompanyModuleGrpcMapper.toChoices(request.getModulesMap(), errors));
             if (request.getLegalName().isBlank() && request.getName().isBlank()) {
                 errors.validate(validator, command, "legalName");
             } else {
@@ -320,6 +321,30 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             public void recordSuccess(CompanySettingsResponse response, Duration elapsed) {
                 log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
             }
+        });
+    }
+
+    // ------------------------------------------------------------------------------------------------------------
+    // Modules
+    // ------------------------------------------------------------------------------------------------------------
+
+    @Override
+    public void listCompanyModules(ListCompanyModulesRequest request, StreamObserver<CompanyModulesResponse> observer) {
+        unary("ListCompanyModules", observer, () -> {
+            Long companyId = managementMapper.companyId(request.getCompanyId());
+            return CompanyModuleGrpcMapper.toResponse(companyId, management.listModules(companyId));
+        });
+    }
+
+    @Override
+    public void updateCompanyModule(UpdateCompanyModuleRequest request, StreamObserver<CompanyModulesResponse> observer) {
+        unary("UpdateCompanyModule", observer, () -> {
+            Long companyId = managementMapper.companyId(request.getCompanyId());
+            var errors = new ValidationErrors();
+            var module = CompanyModuleGrpcMapper.toModule(request.getModule(), errors);
+            if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+            return CompanyModuleGrpcMapper.toResponse(companyId,
+                management.updateModule(companyId, module, request.getEnabled()));
         });
     }
 

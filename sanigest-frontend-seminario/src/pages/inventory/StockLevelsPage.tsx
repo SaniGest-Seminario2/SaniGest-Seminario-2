@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { STOCK_STATUS_LABELS, STOCK_STATUSES, type StockStatus } from '@/types/products'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -35,15 +36,16 @@ function StockLevelsPage() {
   const companyId = useActiveCompanyId() as number
   const { canAdjustStock } = useProductsAccess()
   const { several } = useWarehouses(companyId)
+  const hasWarehouses = useModuleEnabled('WAREHOUSES')
   return (
     <>
       <PageHeader title={t('stockTitle')} description={t('stockDescription')}
         actions={(
           <>
-            {several && <LinkButton to="/inventory/transfers">{t('transfers')}</LinkButton>}
+            {hasWarehouses && several && <LinkButton to="/inventory/transfers">{t('transfers')}</LinkButton>}
             <LinkButton to="/inventory/lots">{t('lots')}</LinkButton>
             <LinkButton to="/inventory/serials">{t('serials')}</LinkButton>
-            <LinkButton to="/inventory/warehouses">{t('warehouses')}</LinkButton>
+            {hasWarehouses && <LinkButton to="/inventory/warehouses">{t('warehouses')}</LinkButton>}
             {canAdjustStock && <LinkButton to="/products/count">{products('stockCount')}</LinkButton>}
           </>
         )} />

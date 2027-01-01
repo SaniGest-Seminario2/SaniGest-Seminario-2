@@ -272,7 +272,7 @@ public class SubscriptionService {
      */
     @Transactional
     public void useAssistantQuestion(Long companyId, UUID actorId) {
-        var companyAccess = authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
+        var companyAccess = authorization.requirePermission(companyId, actorId, CompanyPermission.ASSISTANT_USE);
         if (companyAccess.readOnly()) {
             throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SubscriptionErrors.ASSISTANT_READ_ONLY);
         }

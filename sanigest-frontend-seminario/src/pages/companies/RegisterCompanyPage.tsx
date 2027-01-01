@@ -7,8 +7,10 @@ import { selectCompany } from '@/services/company/lastCompany'
 import { sessionApi } from '@/apis/session/sessionApi'
 import { isApiError, isUncertainWrite } from '@/errors/apiError'
 import { applyServerErrors } from '@/errors/applyServerErrors'
+import { ModuleChoicesField } from '@/components/companies/ModuleChoicesField'
+import { suggestModules } from '@/services/company/suggestedModules'
 import { translator } from '@/shared/i18n'
-import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS } from '@/types/company'
+import { COMPANY_TYPE_LABELS, ECONOMIC_ACTIVITY_LABELS, type CompanyModule, type ModuleChoices } from '@/types/company'
 import {
   Actions, Alert, Button, LinkButton, OnboardingLayout, onboardingStyles as s, Panel, SelectField, TextField,
 } from '@/components/ui'
@@ -32,10 +34,15 @@ const countryOptions = COMPANY_COUNTRIES.map((code) => ({ value: code, label: co
 const companyTypeOptions = COMPANY_TYPES.map((value) => ({ value, label: COMPANY_TYPE_LABELS[value] }))
 const activityOptions = ECONOMIC_ACTIVITIES.map((value) => ({ value, label: ECONOMIC_ACTIVITY_LABELS[value] }))
 
+/** The ones that exist and can be turned off, in the order they are shown. */
+const OPTIONAL_MODULES = ['POS', 'WAREHOUSES', 'ASSISTANT'] as const satisfies readonly CompanyModule[]
+
 export function RegisterCompanyPage() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const [createCompany, { isLoading }] = useCreateCompanyMutation()
+  /** Only the ones the user touched: the rest follow the activity. */
+  const [touchedModules, setTouchedModules] = useState<ModuleChoices>({})
   const [formError, setFormError] = useState<string | null>(null)
   // Synchronous lock against double submission: `isLoading` only changes on the next render, so two submits in a row
   // (double click, repeated Enter) would both get through. POST /companies is not idempotent: it would create two
@@ -49,13 +56,18 @@ export function RegisterCompanyPage() {
     },
   })
 
+  const activity = useWatch({ control, name: 'economicActivity' })
+  const suggested = suggestModules(activity)
+  const modules: ModuleChoices = Object.fromEntries(
+    OPTIONAL_MODULES.map((module) => [module, touchedModules[module] ?? suggested.includes(module)]))
+
   async function submit(values: CompanyFormOutput) {
     if (submitting.current) return
     submitting.current = true
     setFormError(null)
     try {
       // The currency is fixed for now (DOP); the backend validates it as an ISO code.
-      const company = await createCompany({ ...values, currency: 'DOP' }).unwrap()
+      const company = await createCompany({ ...values, currency: 'DOP', modules }).unwrap()
       selectCompany(dispatch, company.id)
       navigate('/companies/plan', { replace: true })
     } catch (error) {
@@ -102,6 +114,8 @@ export function RegisterCompanyPage() {
             <SelectField label={common('municipality')} required options={municipalityOptions(province, NO_PLACE)} {...register('municipality')} error={errors.municipality?.message} />
           </div>
           <TextField label={common('address')} placeholder={common('addressPlaceholder')} autoComplete="street-address" {...register('address')} error={errors.address?.message} />
+          <ModuleChoicesField choices={modules}
+            onChange={(module, enabled) => setTouchedModules((touched) => ({ ...touched, [module]: enabled }))} />
           <p className={formStyles.note}>{t('currency')}</p>
           <Actions>
             <LinkButton to="/" className={s.link}>{common('cancel')}</LinkButton>

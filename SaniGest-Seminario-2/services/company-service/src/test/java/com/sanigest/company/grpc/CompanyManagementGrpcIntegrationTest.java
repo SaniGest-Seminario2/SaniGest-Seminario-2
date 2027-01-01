@@ -105,6 +105,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
+    com.sanigest.company.service.CompanyModuleService.class,
     CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
     com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     AuditService.class, InvitationDeliveryOutbox.class,
@@ -132,6 +133,7 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private CompanySettingsService settingsService;
     @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
     @Autowired private com.sanigest.company.service.TaxFilingService taxFilings;
+    @Autowired private com.sanigest.company.service.CompanyModuleService modules;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -162,7 +164,7 @@ class CompanyManagementGrpcIntegrationTest {
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
             mock(com.sanigest.company.service.SubscriptionBillingService.class),
             mock(com.sanigest.company.service.CompanyActivityService.class),
-            monthClosing, taxFilings);
+            monthClosing, taxFilings, modules);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -516,6 +518,31 @@ class CompanyManagementGrpcIntegrationTest {
         var inventory = InventorySettings.newBuilder();
         for (int alertDay : days) inventory.addExpiryAlertDays(alertDay);
         return settingsRequest(company, version).setInventory(inventory).build();
+    }
+
+    @Test
+    void aModuleIsSwitchedOverGrpcAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+
+        var switched = call(owner, client::updateCompanyModule,
+            UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule("POS").setEnabled(false).build());
+        var listed = call(owner, client::listCompanyModules,
+            ListCompanyModulesRequest.newBuilder().setCompanyId(company).build());
+
+        assertEquals(switched, listed);
+        assertEquals(CompanyModuleState.newBuilder().setModule("POS").setPlan("BASIC").build(),
+            listed.getModulesList().stream().filter(state -> state.getModule().equals("POS")).findFirst().orElseThrow());
+        assertEquals(List.of("ACCOUNTING"), listed.getModulesList().stream()
+            .filter(state -> state.getModule().equals("BUDGETS")).findFirst().orElseThrow().getRequirementsList());
+        assertTrue(call(owner, client::getMyPermissions, GetMyPermissionsRequest.newBuilder().setCompanyId(company).build())
+            .getDisabledModulesList().contains("POS"));
+        for (String module : List.of("", "CASINO", "SALES")) {
+            assertEquals(Status.Code.INVALID_ARGUMENT, failure(owner, client::updateCompanyModule,
+                UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule(module).build()).getCode(), module);
+        }
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(user("stranger"), client::listCompanyModules,
+            ListCompanyModulesRequest.newBuilder().setCompanyId(company).build()).getCode());
     }
 
     @Test

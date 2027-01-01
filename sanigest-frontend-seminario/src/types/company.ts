@@ -19,6 +19,12 @@ export const ECONOMIC_ACTIVITY_LABELS: Readonly<Record<EconomicActivity, string>
 }
 
 /** Body of `POST /companies`. `taxId` with digits only; empty `legalName` ⇒ the backend uses `name`. */
-export type CreateCompanyRequest = Omit<CompanyBody, 'id' | 'ownerId'>
+export type CreateCompanyRequest = Omit<CompanyBody, 'id' | 'ownerId'> & { modules: ModuleChoices }
 
 export type CompanyBody = Schemas['CompanyBody']
+
+/** A part of SaniGest that the company turns on or off. */
+export type CompanyModuleBody = Schemas['CompanyModuleBody']
+export type CompanyModule = CompanyModuleBody['module']
+/** Modules turned on or off; the rest keep their default. */
+export type ModuleChoices = Partial<Record<CompanyModule, boolean>>

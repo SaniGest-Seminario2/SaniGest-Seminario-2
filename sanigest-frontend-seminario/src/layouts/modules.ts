@@ -16,6 +16,7 @@ import { useReceivablesAccess } from '@/hooks/access/receivablesAccess'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
 import { useSuppliersAccess } from '@/hooks/access/suppliersAccess'
+import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
 import type { Permission } from '@/types/permissions'
 import { translator } from '@/shared/i18n'
 
@@ -47,12 +48,18 @@ const useNewCustomerVisible = () => {
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
 const useStockVisible = () => useProductsAccess().canSeeHistory
-const useStockManaged = () => useProductsAccess().canAdjustStock
+const useWarehousesVisible = () => {
+  const enabled = useModuleEnabled('WAREHOUSES')
+  return useProductsAccess().canAdjustStock && enabled
+}
 const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useDashboardVisible = () => useDashboardAccess().canRead
 const useSalesVisible = () => useSalesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
-const usePosVisible = () => useInvoicesAccess().canCreate
+const usePosVisible = () => {
+  const enabled = useModuleEnabled('POS')
+  return useInvoicesAccess().canCreate && enabled
+}
 const useReceivablesVisible = () => useReceivablesAccess().canRead
 const usePayablesVisible = () => usePayablesAccess().canRead
 const useMovementsVisible = () => useMovementsAccess().canRead
@@ -82,7 +89,7 @@ export const GROUP_ICONS: Readonly<Record<string, IconDefinition>> = {
 export const APP_MODULES: readonly AppModule[] = [
   // Behind VITE_FEATURE_DASHBOARD and REPORTS_READ (`useDashboardAccess` decides it).
   { to: '/dashboard', label: t('dashboard'), icon: faTableCellsLarge, useVisible: useDashboardVisible },
-  // Behind VITE_FEATURE_INVOICES: it issues invoices, so it requires the same as creating them.
+  // Behind VITE_FEATURE_INVOICES and the POS module: it issues invoices, so it requires the same as creating them.
   { to: '/pos', label: t('pos'), icon: faCashRegister, group: t('groupSell'), useVisible: usePosVisible },
   // Behind VITE_FEATURE_INVOICES and INVOICES_READ (`useInvoicesAccess` decides it).
   { to: '/invoices', label: t('invoicing'), icon: faReceipt, group: t('groupSell'), useVisible: useInvoicesVisible },
@@ -103,10 +110,11 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/suppliers', label: t('suppliers'), icon: faTruck, group: t('groupCatalog'), useVisible: useSuppliersVisible },
   // Behind VITE_FEATURE_PRODUCTS and PRODUCTS_READ (`useProductsAccess` decides it).
   { to: '/products', label: t('products'), icon: faBox, group: t('groupCatalog'), useVisible: useProductsVisible },
-  // Behind VITE_FEATURE_PRODUCTS and INVENTORY_READ. The transfers and the warehouses, in the menu only for whoever can change them.
+  // Behind VITE_FEATURE_PRODUCTS and INVENTORY_READ. The transfers and the warehouses, in the menu only for whoever can change them,
+  // and with the WAREHOUSES module on.
   { to: '/inventory', label: t('stock'), icon: faBoxesStacked, group: t('groupInventory'), useVisible: useStockVisible },
-  { to: '/inventory/transfers', label: t('transfers'), icon: faDolly, group: t('groupInventory'), useVisible: useStockManaged },
-  { to: '/inventory/warehouses', label: t('warehouses'), icon: faWarehouse, group: t('groupInventory'), useVisible: useStockManaged },
+  { to: '/inventory/transfers', label: t('transfers'), icon: faDolly, group: t('groupInventory'), useVisible: useWarehousesVisible },
+  { to: '/inventory/warehouses', label: t('warehouses'), icon: faWarehouse, group: t('groupInventory'), useVisible: useWarehousesVisible },
   // Behind VITE_FEATURE_MOVEMENTS and FINANCE_READ (`useMovementsAccess` decides it), both of them.
   { to: '/movements', label: t('movements'), icon: faRightLeft, group: t('groupMoney'), useVisible: useMovementsVisible },
   { to: '/movements/reconciliation', label: t('reconciliation'), icon: faBuildingColumns, group: t('groupMoney'), useVisible: useMovementsVisible },

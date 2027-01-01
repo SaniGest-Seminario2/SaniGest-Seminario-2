@@ -1,5 +1,7 @@
 package com.sanigest.gateway.controllers.company;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.*;
@@ -23,6 +25,7 @@ class CompanyGatewayControllerTest {
         var backend = new CompanyServiceGrpc.CompanyServiceImplBase() {
             @Override public void createCompany(CreateCompanyRequest request, StreamObserver<CompanyResponse> observer) {
                 if (request.getName().isBlank()) { observer.onError(Status.INVALID_ARGUMENT.withDescription("name required").asRuntimeException()); return; }
+                if (request.getName().equals("Modules")) assertEquals(Map.of("POS", false), request.getModulesMap());
                 observer.onNext(CompanyResponse.newBuilder().setId(42).setName(request.getName()).setOwnerId("user-1").setCountry(request.getCountry())
                     .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("COMERCIO").build()); observer.onCompleted();
             }
@@ -43,6 +46,11 @@ class CompanyGatewayControllerTest {
                 .bodyValue(Map.of("name", "Acme", "country", "DO")).exchange().expectStatus().isCreated().expectBody()
                 .jsonPath("$.success").isEqualTo(true).jsonPath("$.data.id").isEqualTo(42).jsonPath("$.data.name").isEqualTo("Acme").jsonPath("$.data.ownerId").isEqualTo("user-1")
                 .jsonPath("$.data.country").isEqualTo("DO");
+            // A module without a value keeps its default.
+            webClient.post().uri("/companies").header("Authorization", "Bearer test-token")
+                .header("Content-Type", "application/json")
+                .bodyValue("{\"name\": \"Modules\", \"modules\": {\"POS\": false, \"ASSISTANT\": null}}")
+                .exchange().expectStatus().isCreated();
             }
         }
     }

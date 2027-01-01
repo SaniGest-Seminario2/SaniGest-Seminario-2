@@ -5,9 +5,12 @@ import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.permission.CompanyPermission;
 import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
+import com.sanigest.company.policy.CompanyModulePermissions;
+import com.sanigest.company.policy.CompanyModulePolicy;
 import com.sanigest.company.policy.CompanyRolePermissions;
 import com.sanigest.company.policy.CountryPermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
+import com.sanigest.company.repository.CompanyModuleSwitchRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -27,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>Always in the context of {@code companyId}: a role in one company never authorizes in another.</li>
  *   <li>{@code userId} is the already resolved actor's internal UUID (CurrentUserResolver), never Keycloak's
  *       {@code sub} or a value sent by the client. This service does not call User Service.</li>
- *   <li>A single query per evaluation and no cache: a suspension applies on the next query.</li>
+ *   <li>No cache: a suspension or a module turned off applies on the next query.</li>
  *   <li>Database errors are propagated; they are never turned into a grant.</li>
  * </ul>
  * An isolated check is not atomic with the later modification: sensitive operations must authorize and modify
@@ -38,10 +41,12 @@ public class CompanyAuthorizationService {
 
     private final CompanyMembershipRepository memberships;
     private final SubscriptionAccessService subscriptions;
+    private final CompanyModuleSwitchRepository modules;
 
     public CompanyAuthorizationService(CompanyMembershipRepository memberships,
-        SubscriptionAccessService subscriptions) {
+        SubscriptionAccessService subscriptions, CompanyModuleSwitchRepository modules) {
         this.memberships = memberships;
+        this.modules = modules;
         this.subscriptions = subscriptions;
     }
 
@@ -86,16 +91,18 @@ public class CompanyAuthorizationService {
             return access;
         }
         if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)
-                && CountryPermissions.includes(access.country(), permission)) {
+                && CountryPermissions.includes(access.country(), permission)
+                && CompanyModulePermissions.includes(access.disabledModules(), permission)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, CompanyAuthorizationErrors.READ_ONLY);
         }
         throw CompanyAuthorizationErrors.denied();
     }
 
     private CompanyAccess toAccess(CompanyMembership membership, Long companyId, UUID userId) {
+        var plan = subscriptions.planOf(companyId);
         return new CompanyAccess(membership.getId(), companyId, userId, membership.getRole(),
-            subscriptions.isReadOnly(companyId),
-            subscriptions.planOf(companyId), membership.getCompany().getCountry());
+            subscriptions.isReadOnly(companyId), plan, membership.getCompany().getCountry(),
+            CompanyModulePolicy.disabledModules(modules.findChoices(companyId), plan));
     }
 
     /** ACTIVE access, if it exists, without throwing: for informative decisions (CheckPermissions). */

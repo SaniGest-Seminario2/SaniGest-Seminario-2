@@ -75,6 +75,23 @@ describe('RegisterCompanyPage', () => {
     expect(sessionStorage.getItem('sanigest.lastCompanyId')).toBe('42')
   })
 
+  it('suggests the modules of the activity and keeps what the user chose', async () => {
+    let body: Record<string, unknown> = {}
+    server.use(http.post(apiUrl('/companies'), async ({ request }) => {
+      body = (await request.json()) as Record<string, unknown>
+      return ok({ ...body, id: 42, ownerId: 'u1' }, 201)
+    }))
+    renderPage('/companies/new', <RegisterCompanyPage />)
+    const isMarked = (name: string) => (screen.getByRole('checkbox', { name }) as HTMLInputElement).checked
+    expect(['Punto de venta', 'Almacenes', 'Asistente'].map(isMarked)).toEqual([true, true, true])
+    const user = await fillValid()
+    await user.click(screen.getByRole('checkbox', { name: 'Asistente' }))
+    await user.selectOptions(screen.getByLabelText(/Actividad económica/), 'MANUFACTURA')
+    expect(['Punto de venta', 'Almacenes', 'Asistente'].map(isMarked)).toEqual([false, true, false])
+    await submitForm(user)
+    await waitFor(() => expect(body.modules).toEqual({ POS: false, WAREHOUSES: true, ASSISTANT: false }))
+  })
+
   it("shows the server's 400 errors in each field", async () => {
     server.use(http.post(apiUrl('/companies'), () =>
       fail(400, 'Error de validación', 'email: Debe ser un correo electrónico válido; body: Algo general')))

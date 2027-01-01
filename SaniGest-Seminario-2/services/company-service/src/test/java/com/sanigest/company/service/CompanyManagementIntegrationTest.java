@@ -11,6 +11,7 @@ import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.dtos.query.InvitationQuery;
 import com.sanigest.company.dtos.query.MemberQuery;
 import com.sanigest.company.dtos.query.PageQuery;
+import com.sanigest.company.dtos.view.CompanyModuleView;
 import com.sanigest.company.dtos.view.CompanySettingsValues;
 import com.sanigest.company.dtos.view.MyCompanyView;
 import com.sanigest.company.entity.Company;
@@ -20,6 +21,7 @@ import com.sanigest.company.enums.permission.CompanyPermission;
 import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyModule;
 import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.enums.type.TaxForm;
 import com.sanigest.company.exceptions.InvitationErrors;
@@ -88,7 +90,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class, CompanySettingsService.class,
+    CompanyModuleService.class, MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class, CompanySettingsService.class,
     CompanyInvitationService.class, AcceptInvitationService.class, AuditService.class, InvitationDeliveryOutbox.class,
     CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
     CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
@@ -126,6 +128,7 @@ class CompanyManagementIntegrationTest {
     @Autowired private CompanySettingsService settings;
     @Autowired private MonthClosingService months;
     @Autowired private TaxFilingService filings;
+    @Autowired private CompanyModuleService modules;
     @Autowired private CompanyInvitationService invitations;
     @Autowired private AcceptInvitationService acceptance;
     @Autowired private CompanyRepository companies;
@@ -237,6 +240,69 @@ class CompanyManagementIntegrationTest {
         assertCode(ErrorCode.PERMISSION_DENIED,
             () -> filings.get(fixture.id(), member(fixture.company, CompanyRole.CASHIER), month));
         assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(fixture.id(), UUID.randomUUID(), month));
+    }
+
+    // --- Modules ------------------------------------------------------------------------------------------------
+
+    @Test
+    void aModuleTurnedOffTakesItsPermissionFromEveryoneInThatCompanyUntilItIsTurnedOnAgain() {
+        var fixture = fixture();
+        var other = fixture();
+        UUID cashier = member(fixture.company, CompanyRole.CASHIER);
+
+        modules.update(fixture.id(), fixture.owner, CompanyModule.ASSISTANT, false);
+        for (UUID user : List.of(fixture.owner, cashier)) {
+            assertFalse(queries.checkPermissions(fixture.id(), user, List.of(CompanyPermission.ASSISTANT_USE)).allowed());
+            var mine = queries.getMyPermissions(fixture.id(), user);
+            assertFalse(mine.permissions().contains(CompanyPermission.ASSISTANT_USE));
+            assertTrue(mine.disabledModules().contains(CompanyModule.ASSISTANT));
+        }
+        assertTrue(queries.checkPermissions(other.id(), other.owner, List.of(CompanyPermission.ASSISTANT_USE)).allowed(),
+            "Each company, its own");
+        assertFalse(queries.getMyPermissions(other.id(), other.owner).disabledModules().contains(CompanyModule.ASSISTANT));
+
+        modules.update(fixture.id(), fixture.owner, CompanyModule.ASSISTANT, true);
+        assertTrue(queries.checkPermissions(fixture.id(), cashier, List.of(CompanyPermission.ASSISTANT_USE)).allowed());
+    }
+
+    @Test
+    void switchingAModuleDragsTheRelatedOnesAndIsAuditedOnce() {
+        var fixture = fixture();
+        assertFalse(enabled(modules.list(fixture.id(), fixture.owner)).contains(CompanyModule.ACCOUNTING));
+
+        var on = enabled(modules.update(fixture.id(), fixture.owner, CompanyModule.BUDGETS, true));
+        assertTrue(on.containsAll(List.of(CompanyModule.ACCOUNTING, CompanyModule.BUDGETS)));
+        modules.update(fixture.id(), fixture.owner, CompanyModule.BUDGETS, true);
+        var off = enabled(modules.update(fixture.id(), fixture.owner, CompanyModule.ACCOUNTING, false));
+        assertFalse(off.contains(CompanyModule.ACCOUNTING) || off.contains(CompanyModule.BUDGETS));
+
+        assertEquals(List.of("ACCOUNTING enabled=false", "ACCOUNTING enabled=true", "BUDGETS enabled=false",
+                "BUDGETS enabled=true"),
+            jdbc.queryForList("SELECT target_id || ' ' || details FROM audit_events WHERE company_id = ? "
+                + "AND action = 'COMPANY_MODULE_CHANGED' AND actor_user_id = ? ORDER BY target_id, details", String.class,
+                fixture.id(), fixture.owner));
+    }
+
+    @Test
+    void onlyWhoManagesTheSettingsSwitchesModulesAndTheBasicOnesStayOn() {
+        var fixture = fixture();
+        UUID accountant = member(fixture.company, CompanyRole.ACCOUNTANT);
+        var sales = modules.list(fixture.id(), accountant).stream()
+            .filter(view -> view.module() == CompanyModule.SALES).findFirst().orElseThrow();
+        assertTrue(sales.enabled() && sales.locked());
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> modules.update(fixture.id(), accountant, CompanyModule.POS, false));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> modules.list(fixture.id(), member(fixture.company, CompanyRole.CASHIER)));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> modules.update(fixture.id(), fixture().owner, CompanyModule.POS, false));
+        assertEquals("module: moduleAlwaysOn", assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> modules.update(fixture.id(), fixture.owner, CompanyModule.SALES, false)).getMessage());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM company_modules WHERE company_id = ?", Integer.class,
+            fixture.id()));
+    }
+
+    private static List<CompanyModule> enabled(List<CompanyModuleView> views) {
+        return views.stream().filter(CompanyModuleView::enabled).map(CompanyModuleView::module).toList();
     }
 
     // --- Members ------------------------------------------------------------------------------------------------

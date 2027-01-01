@@ -22,6 +22,7 @@ class CompanyRolePermissionsTest {
     void everyRoleHasAnExplicitNonEmptyPolicy(CompanyRole role) {
         assertFalse(CompanyRolePermissions.getPermissions(role).isEmpty(), role + " without a policy");
         assertTrue(CompanyRolePermissions.hasPermission(role, COMPANY_READ));
+        assertTrue(CompanyRolePermissions.hasPermission(role, ASSISTANT_USE));
     }
 
     @Test
@@ -48,7 +49,7 @@ class CompanyRolePermissionsTest {
     void viewerHasExactlyTheAuthorizedReadPermissions() {
         assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ,
                 INVOICES_READ, PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
-                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ, DGII_MODULES),
+                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ, ASSISTANT_USE, DGII_MODULES),
             CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
     }
 

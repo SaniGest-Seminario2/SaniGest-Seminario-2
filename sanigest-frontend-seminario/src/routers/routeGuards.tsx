@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
+import type { CompanyModule } from '@/types/company'
 import type { Permission } from '@/types/permissions'
 import { Navigate, Outlet } from 'react-router'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
 import { useAnyPermission, usePermission, useActivePermissions } from '@/hooks/company/usePermission'
 import { useCashAccess } from '@/hooks/access/cashAccess'
 import { useDashboardAccess } from '@/hooks/access/dashboardAccess'
 import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
 import { usePlatformAccess } from '@/hooks/auth/usePlatformAccess'
 import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
-import { NoAccessPage } from '@/components/common/StatusPages'
+import { ModuleOffPage, NoAccessPage } from '@/components/common/StatusPages'
 import { Spinner } from '@/components/ui'
 
 /** Without an active company it goes to the welcome page, which lists the user's companies or offers to register one. */
@@ -30,14 +32,22 @@ function HomeRedirect() {
   const cash = useCashAccess().canOperate
   const { canRead: invoices, canCreate: sells } = useInvoicesAccess()
   const purchases = usePurchasesAccess().canRead
+  const pointOfSale = useModuleEnabled('POS')
   if (isLoading) return <Spinner />
-  const home = dashboard ? '/dashboard' : cash && sells ? '/pos' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
+  const home = dashboard ? '/dashboard' : cash && sells && pointOfSale ? '/pos' : cash ? '/cash' : invoices ? '/invoices' : purchases ? '/purchases' : '/team'
   return <Navigate to={home} replace />
 }
 
 export function RequireCompany() {
   const companyId = useActiveCompanyId()
   return companyId !== null ? <Outlet /> : <Navigate to={NO_COMPANY_PATH} replace />
+}
+
+/** Screens of a module with no permission of its own. While the permissions load, each page waits by itself. */
+export function RequireModule({ module }: { module: CompanyModule }) {
+  const enabled = useModuleEnabled(module)
+  const { permissions } = useActivePermissions()
+  return enabled || permissions === null ? <Outlet /> : <ModuleOffPage />
 }
 
 /** SaniGest accounts do not register companies (the server rejects it too): a normal account is used. */

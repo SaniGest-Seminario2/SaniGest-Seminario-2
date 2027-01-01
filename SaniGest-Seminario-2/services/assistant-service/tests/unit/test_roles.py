@@ -33,7 +33,7 @@ FULL = {tool.name for tool in TOOLS}
 
 
 def test_the_documented_matrix_was_read():
-    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (52, 8, 17)
+    assert (len(MATRIX["OWNER"]), len(MATRIX["CASHIER"]), len(MATRIX["VIEWER"])) == (53, 9, 18)
 
 
 @pytest.mark.parametrize("role, tools", [

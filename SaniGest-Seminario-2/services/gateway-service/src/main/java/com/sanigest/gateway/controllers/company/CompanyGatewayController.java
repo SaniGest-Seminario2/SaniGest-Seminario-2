@@ -14,6 +14,10 @@ import io.grpc.Context;
 import io.grpc.StatusRuntimeException;
 import io.grpc.stub.StreamObserver;
 
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -31,8 +35,17 @@ public class CompanyGatewayController {
     private final CompanyServiceClient client;
     public CompanyGatewayController(CompanyServiceClient client) { this.client = client; }
 
+    /** @param modules the ones turned on or off when registering; the rest have their default */
     public record CreateBody(String name, String legalName, String taxId, String companyType, String economicActivity,
-                             String email, String country, String province, String municipality, String currency, String address) {}
+                             String email, String country, String province, String municipality, String currency, String address,
+                             @Nullable Map<String, Boolean> modules) {}
+    /** Without the ones that arrive without a value: they keep their default. */
+    private static Map<String, Boolean> chosenModules(CreateBody body) {
+        if (body.modules() == null) return Map.of();
+        return body.modules().entrySet().stream().filter(choice -> choice.getValue() != null)
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+
     private static String textValue(String value) { return value == null ? "" : value; }
 
     @PostMapping
@@ -46,7 +59,8 @@ public class CompanyGatewayController {
             .setEconomicActivity(textValue(body.economicActivity()))
             .setEmail(textValue(body.email())).setCountry(textValue(body.country()))
             .setProvince(textValue(body.province())).setMunicipality(textValue(body.municipality()))
-            .setCurrency(textValue(body.currency())).setAddress(textValue(body.address())).build();
+            .setCurrency(textValue(body.currency())).setAddress(textValue(body.address()))
+            .putAllModules(chosenModules(body)).build();
         return Mono.<CompanyResponse>create(sink -> {
             Context.CancellableContext context = Context.current().withCancellation();
             sink.onCancel(() -> context.cancel(null));

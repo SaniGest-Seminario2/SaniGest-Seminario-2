@@ -80,7 +80,7 @@ Imports go in one direction only, and `npm run lint` checks it ([eslint-rules/mo
 - Visible texts go in `src/shared/i18n`, in Spanish and English ([docs/i18n.md](docs/i18n.md)).
 - Server state only with RTK Query. The slices are for the session, the active company and the interface.
 - Tokens are kept in memory only, never in `localStorage`.
-- The menu, routes and actions follow the permissions of the active membership (`usePermission`). The backend is still the authority.
+- The menu, routes and actions follow the permissions of the active membership (`usePermission`) and the modules that the company has on (`useModuleEnabled`). The backend is still the authority.
 - Totals on screen are preliminary: what the server returns is what is shown.
 
 ## API notes
