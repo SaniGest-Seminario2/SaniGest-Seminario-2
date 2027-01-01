@@ -11,8 +11,7 @@ afterEach(() => vi.unstubAllEnvs())
 describe('featureFlags without .env (this is how the deployed image is built)', () => {
   it.each(names)('%s: the modules that are on and the mocks off', (name) => {
     vi.stubEnv(variableName(name), '')
-    // English is turned on when all the modules are translated (docs/i18n.md).
-    expect(featureFlags[name]).toBe(!isMock(name) && name !== 'english')
+    expect(featureFlags[name]).toBe(!isMock(name))
   })
 
   it.each(names)('%s: obeys its variable', (name) => {
