@@ -86,7 +86,7 @@ describe.each(RECORDS)('%s', (list, documentType, id) => {
     const row = (await within(table).findByText('Ana Pérez')).closest('tr') as HTMLElement
     expect(row.textContent).toContain('23/12/2026 11:04')
     expect(row.textContent).toContain('Total: RD$ 50,000.00 → RD$ 45,000.00')
-    expect(queries).toEqual([{ documentType, documentId: id, page: '0', size: '20' }])
+    expect(queries).toEqual([{ documentType, documentId: id, page: '0', size: '10' }])
     expect(router.state.location.search).toBe('?tab=audit')
   })
 

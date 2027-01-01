@@ -1,4 +1,5 @@
 import { useLocation, useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { getErrorMessage } from '@/errors/apiError'
 import { ListPanel } from '@/components/common/ListPanel'
 import { useListQueryParams } from '@/hooks/common/useListQueryParams'
@@ -49,7 +50,7 @@ const COLUMNS: readonly Column<PlatformPayment>[] = [
 function SubscriptionPayments() {
   const list = useListQueryParams<PaymentResult>({ statuses: RESULTS })
   const { data, error, isFetching, refetch } = useGetPlatformPaymentsQuery(
-    { page: list.page, size: 20, result: list.status }, { refetchOnMountOrArgChange: true })
+    { page: list.page, size: TABLE_PAGE_SIZE, result: list.status }, { refetchOnMountOrArgChange: true })
   return (
     <ListPanel
       caption={t('payments')}
@@ -78,7 +79,7 @@ function SubscribedCompanies({ situation }: { situation: SubscriptionSituation }
   const location = useLocation()
   const list = useListQueryParams({})
   const { data, error, isFetching, refetch } = useGetPlatformCompaniesQuery(
-    { page: list.page, size: 20, q: list.q, situation }, { refetchOnMountOrArgChange: true })
+    { page: list.page, size: TABLE_PAGE_SIZE, q: list.q, situation }, { refetchOnMountOrArgChange: true })
   const { label, date, empty } = TABS[situation]
   const columns: readonly Column<PlatformCompany>[] = [
     NAME, PLAN, STATUS,

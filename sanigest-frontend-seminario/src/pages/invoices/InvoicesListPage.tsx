@@ -1,5 +1,6 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { QUOTES_PATH, RECURRING_PATH } from '@/services/invoices/paths'
 import { getErrorMessage } from '@/errors/apiError'
@@ -27,7 +28,6 @@ import { INVOICES_TITLE, INVOICES_DESCRIPTION, MOCK_BADGE, EMPTY, RANGE_ERROR, S
 const t = translator('invoices')
 const common = translator('common')
 const doc = translator('documents')
-const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
 type InvoiceFilters = { status: InvoiceStatusFilter; paymentCondition: PaymentCondition }
@@ -65,7 +65,7 @@ function InvoicesListPage() {
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const { data, error, isFetching, refetch } = useGetInvoicesQuery(rangeError ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, from, to,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, ...list.filters, from, to,
   })
   // Creation and record carry it so as to return to the list with the same filters.
   const fromList: FromList = { from: location.pathname + location.search }

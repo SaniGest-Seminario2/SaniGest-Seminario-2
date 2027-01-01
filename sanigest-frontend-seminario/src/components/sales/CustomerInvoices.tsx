@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useSalesAccess } from '@/hooks/access/salesAccess'
 import { NO_INVOICES, NO_SALES_ACCESS } from '@/constants/customers'
 import { isAnnulled } from '@/services/invoices/creditNotes'
@@ -17,7 +18,6 @@ import type { Sale } from '@/types/sales'
 const t = translator('customers')
 const doc = translator('documents')
 
-const PAGE_SIZE = 10
 
 type CustomerInvoicesProps = { companyId: number; customerId: string }
 
@@ -31,7 +31,7 @@ function CustomerInvoicesList({ companyId, customerId }: CustomerInvoicesProps) 
   const { canOpenInvoice } = useSalesAccess()
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetSalesQuery(
-    { companyId, customerId, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, customerId, page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: `/customers/${customerId}?tab=invoices` }
   const columns: readonly Column<Sale>[] = [
     { key: 'number', header: doc('invoice'), render: (sale) => (canOpenInvoice ? <Link to={`/invoices/${sale.invoiceId}`} state={from}>{sale.number}</Link> : sale.number) },

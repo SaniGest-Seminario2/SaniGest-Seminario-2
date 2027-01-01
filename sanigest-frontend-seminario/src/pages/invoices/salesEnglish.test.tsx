@@ -60,7 +60,7 @@ function openScreen(path: string) {
 }
 
 it.each([
-  ['/invoices', 'Invoicing', 'FAC-000001'],
+  ['/invoices?page=1', 'Invoicing', 'FAC-000001'],
   ['/invoices/new', 'Invoicing', 'New invoice'],
   [invoicePath(3), 'Invoicing', 'Credit note'],
   ['/invoices/quotes', 'Quotes', 'COT-000001'],

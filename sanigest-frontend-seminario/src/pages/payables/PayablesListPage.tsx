@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { SupplierPicker } from '@/components/suppliers/SupplierPicker'
 import { PURCHASE_TYPE_LABELS } from '@/types/purchases'
@@ -40,7 +41,6 @@ const t = translator('payables')
 const common = translator('common')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
 type PayableFilters = { status: LedgerStatusFilter; aging: AgingBucket; type: PurchaseType; includePaid: 'true' }
@@ -67,7 +67,7 @@ function PayablesListPage() {
   const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const { data, error, isFetching, refetch } = useGetPayablesQuery(rangeError ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, status, aging, type, supplierId, from, to,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, status, aging, type, supplierId, from, to,
     includePaid: !status && includePaid === 'true',
   })
   const [paying, setPaying] = useState<string | null>(null)

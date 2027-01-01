@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useGetCustomerPaymentsQuery } from '@/apis/receivables/receivablesApi'
 import record from '@/components/common/record.module.css'
 import { paymentColumns } from '@/components/shared-ledger/paymentColumns'
@@ -16,7 +17,6 @@ const t = translator('customers')
 const doc = translator('documents')
 const receivables = translator('receivables')
 
-const PAGE_SIZE = 10
 
 type CustomerPaymentsProps = { companyId: number; customerId: string }
 
@@ -35,7 +35,7 @@ export function CustomerPayments(customer: CustomerPaymentsProps) {
 function CustomerPaymentsList({ companyId, customerId }: CustomerPaymentsProps) {
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetCustomerPaymentsQuery(
-    { companyId, customerId, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, customerId, page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: `/customers/${customerId}?tab=payments` }
   const rows = data?.items.map(({ payment, ...invoice }) => ({ ...payment, ...invoice }))
   const [number, date, ...rest] = paymentColumns(receivables('receipt'), rows ?? [])

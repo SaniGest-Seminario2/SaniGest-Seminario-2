@@ -85,7 +85,7 @@ describe('SuppliersListPage', () => {
     await waitFor(() => expect(screen.queryByRole('cell', { name: 'Comercial La Duarte' })).toBeNull())
     const withQ = requests.filter((request) => request.has('q'))
     expect(withQ).toHaveLength(1)
-    expect(Object.fromEntries(withQ[0])).toEqual({ q: 'oficentro', size: '20' })
+    expect(Object.fromEntries(withQ[0])).toEqual({ q: 'oficentro', size: '10' })
   })
 
   it('the status filter queries the server and goes back to the first page', async () => {
@@ -101,9 +101,13 @@ describe('SuppliersListPage', () => {
   it('paginates with Anterior/Siguiente only if there is more than one page', async () => {
     const requests = useMock()
     renderAt()
-    expect(await screen.findByText('Mostrando 20 registros')).toBeTruthy()
-    await userEvent.click(within(screen.getByRole('navigation', { name: 'Paginación' })).getByRole('button', { name: 'Siguiente' }))
+    expect(await screen.findByText('Mostrando 10 registros')).toBeTruthy()
+    const nextButton = () => within(screen.getByRole('navigation', { name: 'Paginación' })).getByRole<HTMLButtonElement>('button', { name: 'Siguiente' })
+    await userEvent.click(nextButton())
     await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('1'))
+    await waitFor(() => expect(nextButton().disabled).toBe(false))
+    await userEvent.click(nextButton())
+    await waitFor(() => expect(requests.at(-1)?.get('page')).toBe('2'))
     expect(await screen.findByText('Mostrando 8 registros')).toBeTruthy()
   })
 

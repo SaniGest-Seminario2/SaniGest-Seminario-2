@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetCustomerBalancesQuery, useGetCustomersQuery, useGetCustomersSummaryQuery } from '@/apis/customers/customersApi'
 import { useReceivablesAccess } from '@/hooks/access/receivablesAccess'
@@ -23,7 +24,6 @@ const t = translator('customers')
 const common = translator('common')
 const doc = translator('documents')
 
-export const CUSTOMERS_PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = '—'
 
@@ -57,7 +57,7 @@ function CustomersListPage() {
   const location = useLocation()
   const list = useListQueryParams<CustomerStatus>({ statuses: STATUSES })
   const { data, error, isFetching, refetch } = useGetCustomersQuery({
-    companyId, page: list.page, size: CUSTOMERS_PAGE_SIZE, q: list.q || undefined, status: list.status,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, q: list.q || undefined, status: list.status,
   })
   // billing-service calculates the balance with the invoices on credit: if it fails, the list goes on and the column stays at
   // "—".

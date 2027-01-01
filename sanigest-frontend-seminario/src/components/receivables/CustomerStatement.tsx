@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useReceivablesAccess } from '@/hooks/access/receivablesAccess'
 import { CustomerBalanceField } from '@/components/customers/CustomerBalanceField'
 import { NO_ACCOUNTS, NO_RECEIVABLES_ACCESS } from '@/constants/customers'
@@ -17,7 +18,6 @@ import type { ReceivableSummary } from '@/types/receivables'
 const t = translator('customers')
 const doc = translator('documents')
 
-const PAGE_SIZE = 10
 
 type StatementProps = { companyId: number; customerId: string }
 
@@ -36,7 +36,7 @@ export function CustomerStatement(customer: StatementProps) {
 function StatementAccounts({ companyId, customerId }: StatementProps) {
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetReceivablesQuery(
-    { companyId, customerId, includePaid: true, sort: '-dueDate', page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, customerId, includePaid: true, sort: '-dueDate', page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: `/customers/${customerId}?tab=statement` }
   const columns: readonly Column<ReceivableSummary>[] = [
     { key: 'number', header: doc('invoice'), render: (receivable) => <Link to={`/receivables/${receivable.invoiceId}`} state={from}>{receivable.invoiceNumber}</Link> },

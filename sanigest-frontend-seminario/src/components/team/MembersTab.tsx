@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetMeQuery } from '@/apis/session/sessionApi'
 import { MembershipStatusBadge, RoleBadge } from '@/components/common/memberBadges'
@@ -25,7 +26,6 @@ const t = translator('team')
 const common = translator('common')
 const doc = translator('documents')
 
-export const PAGE_SIZE = 20
 const MAX_PAGE = 10_000
 /** Same as the backend (`q`, max. 100). */
 const SEARCH_MAX = 100
@@ -66,7 +66,7 @@ export function MembersTab() {
   const companyId = useActiveCompanyId() as number
   const { status, role, q: searchText, page, update } = useMemberFilters()
   const { data, error, isFetching, refetch } = useGetMembersQuery({
-    companyId, page, size: PAGE_SIZE, status, role, ...(searchText ? { q: searchText } : {}),
+    companyId, page, size: TABLE_PAGE_SIZE, status, role, ...(searchText ? { q: searchText } : {}),
   })
   const { data: me } = useGetMeQuery()
   const actor = useActor()

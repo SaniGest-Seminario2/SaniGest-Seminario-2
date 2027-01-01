@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
 import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
@@ -21,7 +22,6 @@ import { QUOTES_TITLE, QUOTES_DESCRIPTION, EMPTY } from '@/constants/quotes'
 const t = translator('quotes')
 const common = translator('common')
 const doc = translator('documents')
-const PAGE_SIZE = 20
 const FILTERS = { status: QUOTE_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: t('all') }, ...QUOTE_STATUSES.map((value) => ({ value, label: QUOTE_STATUS_LABELS[value] }))]
 
@@ -44,7 +44,7 @@ function QuotesListPage() {
   const location = useLocation()
   const list = useListQueryParams<never, { status: QuoteStatus }>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetQuotesQuery({
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, ...list.filters,
   })
   const fromList: FromList = { from: location.pathname + location.search }
   return (

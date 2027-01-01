@@ -104,7 +104,7 @@ describe('list', () => {
     expect(screen.queryByLabelText('Filtrar registros')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
       .toEqual(['Cliente', 'Documento', 'Vencimiento', 'Monto original', 'Saldo', 'Estado', 'Acciones'])
-    expect(await screen.findByText('Mostrando 13 de 13 registros')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 de 13 registros')).toBeTruthy()
     for (const label of ['Saldo pendiente', 'Vencido', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Cobrado en el período']) {
       expect(indicatorValue(label)).toMatch(/^RD\$ /)
     }
@@ -123,7 +123,7 @@ describe('list', () => {
 
   it('filters in the URL: status, click on a bucket (and another click removes it) and "Incluir pagadas"', async () => {
     const { router, user } = setup('/receivables')
-    await screen.findByText('Mostrando 13 de 13 registros')
+    await screen.findByText('Mostrando 10 de 13 registros')
     await user.selectOptions(getSelect('Estado'), 'Vencida')
     expect(currentSearch(router).get('status')).toBe('OVERDUE')
     expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
@@ -140,7 +140,7 @@ describe('list', () => {
 
     await user.click(screen.getByLabelText(INCLUDE_PAID))
     expect(currentSearch(router).get('includePaid')).toBe('true')
-    expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
+    expect(await screen.findByText('Mostrando 10 de 15 registros')).toBeTruthy()
   })
 
   it('on opening with filters in the URL, it applies them (customer included)', async () => {
@@ -151,7 +151,7 @@ describe('list', () => {
   })
 
   it('"Ver detalle" leads to the detail page', async () => {
-    const { router, user } = setup('/receivables')
+    const { router, user } = setup('/receivables?q=FAC-900001')
     const row = (await screen.findByText('FAC-900001')).closest('tr') as HTMLElement
     await user.click(within(row).getByRole('link', { name: 'Ver detalle' }))
     expect(router.state.location.pathname).toBe(`/receivables/${FIRST}`)
@@ -186,7 +186,7 @@ describe('detail page', () => {
 describe('standalone mock', () => {
   it('marks "Datos de prueba" and disables the links to the invoices', async () => {
     vi.stubEnv('VITE_MOCK_RECEIVABLES', 'true')
-    const { user } = setup('/receivables')
+    const { user } = setup('/receivables?q=FAC-900001')
     const number = await screen.findByText('FAC-900001')
     expect(screen.getByText(MOCK_BADGE)).toBeTruthy()
     expect(number.tagName).toBe('SPAN')
@@ -199,7 +199,7 @@ describe('standalone mock', () => {
   })
 
   it('with the real backend, the number links to the invoice', async () => {
-    setup('/receivables')
+    setup('/receivables?q=FAC-900001')
     expect((await screen.findByRole('link', { name: 'FAC-900001' })).getAttribute('href')).toBe(`/invoices/${FIRST}`)
   })
 })
@@ -463,8 +463,8 @@ describe('register collection', () => {
   })
 
   it('from the list: only on rows with a balance, and the toast at the end', async () => {
-    const { user } = setup('/receivables?includePaid=true')
-    await screen.findByText('Mostrando 15 de 15 registros')
+    const { user } = setup('/receivables?includePaid=true&page=1')
+    await screen.findByText('Mostrando 5 de 15 registros')
     const paidRow = within(screen.getByRole('table')).getAllByText('Pagada')[0].closest('tr') as HTMLElement
     expect(within(paidRow).queryByRole('button', { name: 'Registrar cobro' })).toBeNull()
     const row = screen.getByText('FAC-900001').closest('tr') as HTMLElement
@@ -553,7 +553,7 @@ describe('automatic reminders', () => {
 
   it('does not appear without RECEIVABLES_MANAGE', async () => {
     setup('/receivables')
-    await screen.findByText('Mostrando 13 de 13 registros')
+    await screen.findByText('Mostrando 10 de 13 registros')
     expect(screen.queryByRole('button', { name: NAME })).toBeNull()
   })
 })
@@ -567,7 +567,7 @@ describe('permissions', () => {
 
   it.each([['BILLER', BILLER], ['ACCOUNTANT', ACCOUNTANT], ['VIEWER', VIEWER]])('%s: sees the list and the detail page, but does not collect', async (_role, permissions) => {
     setup('/receivables', { permissions })
-    await screen.findByText('Mostrando 13 de 13 registros')
+    await screen.findByText('Mostrando 10 de 13 registros')
     expect(screen.queryByRole('button', { name: 'Registrar cobro' })).toBeNull()
     cleanupAndOpen(`/receivables/${FIRST}`, permissions)
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
@@ -647,7 +647,7 @@ describe('backend contract', () => {
   })
 
   it('without INVOICES_READ the document number does not link', async () => {
-    setup('/receivables', { permissions: ['RECEIVABLES_READ', 'PAYMENTS_READ', 'CUSTOMERS_READ'] })
+    setup('/receivables?q=FAC-900001', { permissions: ['RECEIVABLES_READ', 'PAYMENTS_READ', 'CUSTOMERS_READ'] })
     const number = await screen.findByText('FAC-900001')
     expect(number.closest('a')).toBeNull()
   })

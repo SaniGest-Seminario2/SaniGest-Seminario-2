@@ -1,4 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
 import { getErrorMessage } from '@/errors/apiError'
@@ -19,7 +20,6 @@ const t = translator('inventory')
 const common = translator('common')
 const products = translator('products')
 
-const PAGE_SIZE = 20
 const EXPIRY_OPTIONS = [
   { value: '', label: t('allLots') }, ...EXPIRY_FILTERS.map((value) => ({ value, label: expiryFilterLabel(value) })),
 ]
@@ -40,7 +40,7 @@ function LotsPage() {
   const { warehouse, expiry } = list.filters
   // The warehouse in the URL is only known to be valid once they have loaded.
   const { data, error, isFetching, refetch } = useGetStockLotsQuery(isLoading ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, query: list.q, warehouseId: warehouse, expiresUntil: expiry && expiresUntil(expiry),
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, query: list.q, warehouseId: warehouse, expiresUntil: expiry && expiresUntil(expiry),
   }, { refetchOnMountOrArgChange: true })
 
   const columns: readonly Column<StockLot>[] = [

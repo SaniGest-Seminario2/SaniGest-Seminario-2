@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { PLAN_LABELS, type PlanCode, type SubscriptionStatus } from '@/types/subscription'
 import { getErrorMessage } from '@/errors/apiError'
 import { ListPanel } from '@/components/common/ListPanel'
@@ -25,7 +26,7 @@ export function PlatformCompaniesPage() {
   const location = useLocation()
   const list = useListQueryParams<SubscriptionStatus, { plan: PlanCode }>({ statuses: PLATFORM_STATUSES, filters: { plan: PLANS } })
   const { data, error, isFetching, refetch } = useGetPlatformCompaniesQuery(
-    { page: list.page, size: 20, q: list.q, status: list.status, plan: list.filters.plan }, { refetchOnMountOrArgChange: true })
+    { page: list.page, size: TABLE_PAGE_SIZE, q: list.q, status: list.status, plan: list.filters.plan }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: location.pathname + location.search }
   return (
     <>

@@ -114,6 +114,7 @@ describe('transfers', () => {
     const router = openScreen(LIST)
     await userEvent.click(await mainRegion().findByRole('link', { name: '+ Nueva transferencia' }))
     await userEvent.selectOptions(await mainRegion().findByLabelText(/^Almacén que recibe/), BRANCH)
+    await userEvent.type(mainRegion().getByLabelText('Buscar producto'), 'papel')
     const paper = await mainRegion().findByLabelText(`Cantidad a enviar de ${PAPER}`)
     expect(paper.closest('tr')?.textContent).toContain('120')
     await userEvent.type(paper, '10')
@@ -180,7 +181,7 @@ describe('transfers', () => {
 
   it('the form asks for what is missing, and warns about what is not available without preventing the draft', async () => {
     const { sent, branchId } = await createBackend()
-    openScreen(`${LIST}/new`)
+    openScreen(`${LIST}/new?q=papel`)
     const paper = await mainRegion().findByLabelText(`Cantidad a enviar de ${PAPER}`)
     await clickButton(mainRegion(), 'Guardar borrador')
     expect(mainRegion().getByText('Selecciona el almacén que recibe')).toBeTruthy()
@@ -219,7 +220,7 @@ describe('transfers', () => {
     const { draft, sent, mainId, branchId, stock } = await createBackend()
     const { id } = await draft({ [PAPER_ID]: '10' })
     sent.length = 0
-    const router = openScreen(`${LIST}/${id}/edit`)
+    const router = openScreen(`${LIST}/${id}/edit?q=papel`)
     expect((await mainRegion().findByLabelText<HTMLInputElement>(`Cantidad a enviar de ${PAPER}`)).value).toBe('10')
     await userEvent.selectOptions(mainRegion().getByLabelText(/^Almacén de donde sale/), BRANCH)
     await userEvent.selectOptions(mainRegion().getByLabelText(/^Almacén que recibe/), MAIN)

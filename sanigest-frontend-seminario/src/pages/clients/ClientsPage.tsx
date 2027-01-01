@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useAppDispatch } from '@/hooks/common/useAppDispatch'
 import { selectCompany } from '@/services/company/lastCompany'
 import { useGetPurchasesIt1Query, useGetSalesIt1Query } from '@/apis/reports/it1Api'
@@ -28,7 +29,6 @@ const common = translator('common')
 
 const CLIENTS_TITLE = translator('layout')('myClients')
 /** Each client is six queries: only those of the visible page are requested. */
-export const PAGE_SIZE = 10
 /** The DGII's forms are only for Dominican companies; another country's would answer 403. */
 const DGII_COUNTRY = 'DO'
 const FRESH = { refetchOnMountOrArgChange: true } as const
@@ -54,7 +54,7 @@ export function ClientsPage() {
   const clients = clientsOf(data)
   const term = normalizeForSearch(search.trim())
   const found = term ? clients.filter((client) => normalizeForSearch(client.companyName).includes(term)) : clients
-  const totalPages = Math.ceil(found.length / PAGE_SIZE)
+  const totalPages = Math.ceil(found.length / TABLE_PAGE_SIZE)
   // A client that removes the access may leave the last page without rows.
   const current = Math.max(0, Math.min(page, totalPages - 1))
   const pending = invitations?.length ?? 0
@@ -101,9 +101,9 @@ export function ClientsPage() {
           month: monthLabel(month), due: formatBusinessDate(formDueDate('606', month)), dueIt1: formatBusinessDate(formDueDate('IT1', month)),
         })}
       </p>
-      <DataTable caption={CLIENTS_TITLE} columns={columns} rows={found.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
+      <DataTable caption={CLIENTS_TITLE} columns={columns} rows={found.slice(current * TABLE_PAGE_SIZE, (current + 1) * TABLE_PAGE_SIZE)}
         rowKey={(company) => String(company.companyId)} emptyState={<p>{t('noMatch')}</p>}
-        footer={<Pagination page={{ page: current, size: PAGE_SIZE, totalElements: found.length, totalPages }} onPageChange={setPage} />} />
+        footer={<Pagination page={{ page: current, size: TABLE_PAGE_SIZE, totalElements: found.length, totalPages }} onPageChange={setPage} />} />
       <p className={styles.note}>
         {t('it1Note')}
       </p>

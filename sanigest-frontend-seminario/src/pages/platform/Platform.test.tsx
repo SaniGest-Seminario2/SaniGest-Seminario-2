@@ -154,7 +154,7 @@ describe('panel screens', () => {
     expect(row.textContent).toContain('Pago pendiente')
     await userEvent.selectOptions(screen.getByLabelText('Estado'), 'Vencida')
     await userEvent.selectOptions(screen.getByLabelText('Plan'), 'Pro')
-    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&status=READ_ONLY&plan=PRO'))
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=10&status=READ_ONLY&plan=PRO'))
   })
 
   it('the detail page is not requested until the reason is typed, and it is sent', async () => {
@@ -275,9 +275,9 @@ describe('panel screens', () => {
     const { queries } = renderApp('/platform/subscriptions')
     expect(await screen.findByText('Fondos insuficientes')).toBeTruthy()
     await userEvent.selectOptions(screen.getByLabelText('Resultado'), 'Rechazados')
-    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&result=DECLINED'))
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=10&result=DECLINED'))
     await userEvent.click(screen.getByRole('tab', { name: 'Renovaciones fallidas' }))
-    await waitFor(() => expect(queries.at(-1)).toBe('?size=20&situation=RENEWAL_FAILED'))
+    await waitFor(() => expect(queries.at(-1)).toBe('?size=10&situation=RENEWAL_FAILED'))
     expect(await screen.findByRole('columnheader', { name: 'Queda en solo lectura' })).toBeTruthy()
     expect(await screen.findByText('25/12/2026')).toBeTruthy()
   })

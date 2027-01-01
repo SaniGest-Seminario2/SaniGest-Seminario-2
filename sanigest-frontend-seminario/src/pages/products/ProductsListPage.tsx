@@ -1,4 +1,5 @@
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { getErrorMessage } from '@/errors/apiError'
 import { Indicators } from '@/components/common/Indicators'
@@ -24,7 +25,6 @@ const t = translator('products')
 const common = translator('common')
 const doc = translator('documents')
 
-const PRODUCTS_PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = '—'
 const STOCK_CLASSES: Readonly<Record<StockStatus, string>> = {
@@ -86,7 +86,7 @@ function ProductsListPage() {
   const location = useLocation()
   const list = useListQueryParams<never, ProductFilters>({ filters: FILTERS })
   const { data, error, isFetching, refetch } = useGetProductsQuery({
-    companyId, page: list.page, size: PRODUCTS_PAGE_SIZE, q: list.q || undefined, type: list.filters.type, stockStatus: list.filters.stockStatus,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, q: list.q || undefined, type: list.filters.type, stockStatus: list.filters.stockStatus,
     withoutCost: canSeeCosts && list.filters.withoutCost === 'true' ? true : undefined,
   })
   // Creation, record and edit carry it so as to return to the list with the same filters.

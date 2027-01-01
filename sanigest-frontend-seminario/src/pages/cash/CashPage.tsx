@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetReceivableQuery, useGetReceivablesQuery } from '@/apis/receivables/receivablesApi'
 import type { ReceivableSummary } from '@/types/receivables'
@@ -40,7 +41,6 @@ import { translator } from '@/shared/i18n'
 const common = translator('common')
 const t = translator('cash')
 
-const PAGE_SIZE = 20
 
 export function CashRoute() {
   return <CashGuard need="operate"><CashPage /></CashGuard>
@@ -68,7 +68,7 @@ function CashPage() {
   const [toast, showToast] = useToast()
   const list = useListQueryParams({})
   const pending = useGetReceivablesQuery(
-    { companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined },
+    { companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined },
     { skip: !canReadReceivables },
   )
 

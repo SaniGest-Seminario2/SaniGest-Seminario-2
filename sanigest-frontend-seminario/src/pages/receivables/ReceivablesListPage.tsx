@@ -1,6 +1,7 @@
 import { skipToken } from '@reduxjs/toolkit/query'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { usePermission } from '@/hooks/company/usePermission'
 import { CustomerPicker } from '@/components/customers/CustomerPicker'
@@ -39,7 +40,6 @@ const t = translator('receivables')
 const common = translator('common')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
 type ReceivableFilters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
@@ -64,7 +64,7 @@ function ReceivablesListPage() {
   const { status, aging, includePaid } = list.filters
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const { data, error, isFetching, refetch } = useGetReceivablesQuery(rangeError ? skipToken : {
-    companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, status, aging, customerId, from, to,
+    companyId, page: list.page, size: TABLE_PAGE_SIZE, search: list.q || undefined, status, aging, customerId, from, to,
     includePaid: !status && includePaid === 'true',
   })
   const [paying, setPaying] = useState<string | null>(null)

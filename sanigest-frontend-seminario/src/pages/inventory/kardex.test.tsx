@@ -108,7 +108,7 @@ it('filters by date and movement, and exports the same filter', async () => {
   await waitFor(() => expect(sentTo('/kardex/export')).toHaveLength(1))
   const query = Object.fromEntries(new URL(sentTo('/kardex/export')[0].url).searchParams)
   expect(query).toEqual({ kind: 'INITIAL', from: '2020-01-01', language: 'es-DO' })
-  expect(Object.fromEntries(new URL(sentTo('/kardex').at(-1)!.url).searchParams)).toEqual({ kind: 'INITIAL', from: '2020-01-01', size: '20' })
+  expect(Object.fromEntries(new URL(sentTo('/kardex').at(-1)!.url).searchParams)).toEqual({ kind: 'INITIAL', from: '2020-01-01', size: '10' })
 
   const before = sentTo('/kardex').length
   await userEvent.type(screen.getByLabelText('Hasta'), '2019-01-01')

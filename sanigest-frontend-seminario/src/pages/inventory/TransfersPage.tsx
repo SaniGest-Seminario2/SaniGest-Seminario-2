@@ -1,3 +1,4 @@
+import { TABLE_PAGE_SIZE } from '@/constants/pagination'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -18,7 +19,6 @@ const t = translator('transfers')
 const common = translator('common')
 const doc = translator('documents')
 
-const PAGE_SIZE = 20
 const STATUS_OPTIONS = [
   { value: '', label: t('allStatuses') }, ...TRANSFER_STATUSES.map((value) => ({ value, label: TRANSFER_STATUS_LABELS[value] })),
 ]
@@ -34,7 +34,7 @@ function TransfersPage() {
   const { several, isLoading, nameOf } = useWarehouses(companyId)
   const list = useListQueryParams<StockTransferStatus>({ statuses: TRANSFER_STATUSES })
   const { data, error, isFetching, refetch } = useGetTransfersQuery(
-    { companyId, status: list.status, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
+    { companyId, status: list.status, page: list.page, size: TABLE_PAGE_SIZE }, { refetchOnMountOrArgChange: true })
 
   const columns: readonly Column<StockTransfer>[] = [
     { key: 'number', header: t('number'), render: (transfer) => <RecordLink to={`/inventory/transfers/${transfer.id}`}>{transfer.number}</RecordLink> },

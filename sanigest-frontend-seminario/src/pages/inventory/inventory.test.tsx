@@ -109,7 +109,7 @@ const optionsOf = (select: HTMLElement) => [...(select as HTMLSelectElement).opt
 
 describe('stock by warehouse', () => {
   it('with a single warehouse it does not mention it', async () => {
-    await setup('/inventory')
+    await setup('/inventory?q=papel')
     await screen.findByRole('table', { name: 'Existencias' })
     await mainRegion().findByText('Papel bond A4')
     expect(mainRegion().queryByRole('columnheader', { name: 'Almacén' })).toBeNull()
@@ -148,7 +148,7 @@ describe('stock by warehouse', () => {
 
   it('whoever only reads changes nothing, and without INVENTORY_READ there is no access', async () => {
     const reader = ALL.filter((part) => part !== 'INVENTORY_MANAGE')
-    await setup('/inventory', { permissions: reader })
+    await setup('/inventory?q=papel', { permissions: reader })
     await mainRegion().findByText('Papel bond A4')
     expect(mainRegion().queryByRole('button', { name: /^Editar límites/ })).toBeNull()
     expect(screen.queryByRole('link', { name: 'Almacenes', current: false })?.closest('nav')).toBeFalsy()
@@ -309,11 +309,12 @@ describe('products', () => {
   })
 
   it('counts one warehouse at a time, also what has never been in it', async () => {
-    const { sent, branchId } = await setup('/products/count', { branch: { [PAPER_ID]: '30' } })
+    const { sent, branchId } = await setup('/products/count?q=papel', { branch: { [PAPER_ID]: '30' } })
     await userEvent.selectOptions(await mainRegion().findByLabelText('Almacén'), BRANCH)
     await waitFor(() => expect(mainRegion().getByLabelText('Contado de Papel bond A4').closest('tr')?.textContent).toContain('30'))
     await userEvent.type(mainRegion().getByLabelText('Contado de Papel bond A4'), '29')
-    await userEvent.type(mainRegion().getByLabelText('Contado de Archivador esencial'), '4')
+    await retypeText(mainRegion().getByLabelText('Buscar producto'), 'archivador')
+    await userEvent.type(await mainRegion().findByLabelText('Contado de Archivador esencial'), '4')
     // What was typed belongs to this warehouse.
     expect(mainRegion().getByLabelText<HTMLSelectElement>('Almacén').disabled).toBe(true)
     await userEvent.click(mainRegion().getByRole('button', { name: 'Registrar conteo' }))
