@@ -925,12 +925,13 @@ def reconcile_bank(recorder: Recorder, month: date) -> None:
         movements = movements[:-2]  # Not yet in the bank.
     groups: dict[str, list[dict]] = {}
     for movement in movements:  # The bank settles the cards in one line, already net of its commission.
-        cards = "tarjeta" in movement["concept"]
+        # A movement that nobody described has no concept.
+        cards = "tarjeta" in (movement["concept"] or "")
         groups.setdefault(f"cards:{movement['date']}" if cards else movement["id"], []).append(movement)
     rows, seen = [], {}
     for group in groups.values():
         amount = sum((Decimal(movement["amount"]) for movement in group), Decimal(0))
-        who = (group[0]["party"] or group[0]["concept"]).upper()
+        who = (group[0]["party"] or group[0]["concept"] or group[0]["sourceNumber"]).upper()
         row = {"date": group[0]["date"], "description": f"{'CR' if amount > 0 else 'DB'} {who}"[:120],
                "reference": group[0]["reference"] or "", "amount": str(amount)}  # fmt: skip
         same = tuple(row.values())
