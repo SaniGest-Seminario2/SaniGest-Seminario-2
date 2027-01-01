@@ -3,6 +3,7 @@ package com.sanigest.catalog.migration;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.CatalogServiceApplication;
+import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.catalog.support.StockChecks;
 
 import java.nio.charset.StandardCharsets;
@@ -44,9 +45,11 @@ class SchemaMigrationTest {
     @Test
     void upgradesAnExistingDatabaseToTheSameSchemaAsANewOneWithoutLosingRows() throws Exception {
         execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
-        var before = rows("existing");
-        assertEquals(9, before.size());
         var tables = tables("existing");
+        // The fixed category became the id of a row: keepsTheCategoryOfEveryProduct checks it.
+        tables.get("products").remove("category");
+        var before = rows("existing", tables);
+        assertEquals(9, before.size());
 
         startService("fresh");
         startService("existing");
@@ -127,6 +130,33 @@ class SchemaMigrationTest {
             "SELECT concat_ws(' ', sku, inventory_value, average_cost) FROM products WHERE track_inventory ORDER BY 1",
             String.class));
         StockChecks.assertHistoryAddsUp(jdbc);
+    }
+
+    /** Every company that had products gets the eight categories, and each product keeps the one it had. */
+    @Test
+    void keepsTheCategoryOfEveryProduct() throws Exception {
+        execute("existing", new ClassPathResource("db/before-flyway.sql").getContentAsString(StandardCharsets.UTF_8));
+        execute("existing", """
+            INSERT INTO public.products (id, company_id, type, name, sku, category, unit, cost, price, tax_rate, tax_exempt,
+                                         track_inventory, available_for_sale, available_for_purchase, status, created_by,
+                                         created_at, updated_at, version)
+            SELECT gen_random_uuid(), company, 'PRODUCT', 'Articulo', 'ART-' || coalesce(category, 'NONE'), category, 'UNIT', 1, 2, 18,
+                   FALSE, FALSE, TRUE, TRUE, 'ACTIVE', gen_random_uuid(), now(), now(), 0
+            FROM unnest(ARRAY[20, 30]) company, unnest(ARRAY['OFFICE_SUPPLIES', 'TECHNOLOGY', 'MERCHANDISE', 'FOOD_AND_BEVERAGES',
+                'CONSULTING', 'MAINTENANCE', 'PROFESSIONAL_SERVICES', 'OTHER', NULL]) category;""");
+
+        startService("existing");
+
+        var jdbc = jdbc("existing");
+        assertEquals(List.of("10 8", "20 8", "30 8"), jdbc.queryForList("SELECT company_id || ' ' || count(*) FROM product_categories"
+            + " WHERE active AND name IS NULL GROUP BY company_id ORDER BY 1", String.class));
+        assertEquals(18, jdbc.queryForObject("SELECT count(*) FROM products p LEFT JOIN product_categories c ON c.id = p.category_id"
+            + " AND c.company_id = p.company_id WHERE p.sku = 'ART-' || coalesce(c.system_code, 'NONE')", Integer.class));
+        // The kinds of the migration are those of the code.
+        for (var category : SystemCategory.values()) {
+            assertEquals(List.of(category.kind().name()), jdbc.queryForList("SELECT DISTINCT kind FROM product_categories"
+                + " WHERE system_code = ?", String.class, category.name()));
+        }
     }
 
     @Test

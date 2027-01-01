@@ -6,6 +6,7 @@ import com.sanigest.paging.PageResult;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.page.PurchasePage;
 import com.sanigest.purchasing.dtos.query.PurchaseQuery;
 import com.sanigest.purchasing.entity.Purchase;
@@ -79,10 +80,10 @@ public class PurchaseService {
      * {@code uk_purchases_company_idempotency_key} covers two simultaneous submissions
      * ({@link DuplicateIdempotencyKeyException}).
      *
-     * @param productNames name of each product of the lines, already checked in the catalog
+     * @param products each product of the lines, already checked in the catalog
      */
     @Transactional
-    public Purchase create(CreatePurchaseCommand command, Map<UUID, String> productNames, UUID actorId) {
+    public Purchase create(CreatePurchaseCommand command, Map<UUID, CatalogProduct> products, UUID actorId) {
         var existing = repository.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
             return withLinesLoaded(existing.get());
@@ -90,7 +91,7 @@ public class PurchaseService {
         var values = command.values();
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
         requireNewNcf(values, command.idempotencyKey());
-        var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
+        var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, products,
             command.idempotencyKey(), actorId);
         applyWithholding(values, purchase);
         Purchase saved;
@@ -122,7 +123,7 @@ public class PurchaseService {
      * registered document is immutable. The immediate flush leaves the new version and date in the returned entity.
      */
     @Transactional
-    public Purchase update(UpdatePurchaseCommand command, Map<UUID, String> productNames, UUID actorId) {
+    public Purchase update(UpdatePurchaseCommand command, Map<UUID, CatalogProduct> products, UUID actorId) {
         var purchase = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
             .orElseThrow(PurchaseErrors::notFound);
         if (purchase.getVersion() != command.expectedVersion()) {
@@ -134,7 +135,7 @@ public class PurchaseService {
         var values = command.values();
         requireNewNcf(values, null);
         var before = AuditSnapshotMapper.of(purchase);
-        purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
+        purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), products);
         applyWithholding(values, purchase);
         var saved = repository.saveAndFlush(purchase);
         publishRegistered(saved);

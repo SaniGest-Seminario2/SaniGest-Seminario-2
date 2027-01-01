@@ -16,9 +16,11 @@ import {
   DESCRIPTION_MAX, INVENTORY_DEFAULTS, PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput, type ProductFormOutput,
 } from '@/schemas/products'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES,
+  PRODUCT_STATUS_LABELS, PRODUCT_STATUSES, PRODUCT_TYPE_LABELS, PRODUCT_TYPES,
   PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, TAX_OPTIONS, taxRateOf, TRACKING_LABELS, TRACKINGS, unitsOf, type ProductDetail, type ProductType,
 } from '@/types/products'
+import { useProductCatalog } from '@/hooks/products/useProductCatalog'
+import { acceptsType, brandOptions, categoryOptions } from '@/services/products/categories'
 import { useQuantityDecimals } from '@/hooks/company-settings/useQuantityDecimals'
 import { SupplierPicker } from '@/components/suppliers/SupplierPicker'
 import styles from './ProductForm.module.css'
@@ -55,7 +57,8 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
   })
   const [submit, saving] = useSingleSubmit((values: ProductFormOutput) => onSubmit(values, setError))
 
-  const [type, category, unit, trackInventory, tracking] = useWatch({ control, name: ['type', 'category', 'unit', 'trackInventory', 'tracking'] })
+  const { categories, brands, error: catalogError } = useProductCatalog(companyId)
+  const [type, unit, trackInventory, tracking] = useWatch({ control, name: ['type', 'unit', 'trackInventory', 'tracking'] })
   const [cost, price, taxRate] = useWatch({ control, name: ['cost', 'price', 'taxRate'] })
   const pricing = calculatePricing({ cost, price, taxRate: taxRateOf(taxRate) })
   const isProduct = type === 'PRODUCT'
@@ -64,14 +67,14 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
 
   /** Only on creation: each type has its categories and units, and a service has no barcode or inventory. */
   function changeType(next: ProductType) {
-    const current = getValues('category')
+    const current = categories.find(({ id }) => id === getValues('categoryId'))
     const changes: Partial<ProductFormInput> = {
       ...INVENTORY_DEFAULTS,
       trackInventory: next === 'PRODUCT',
       barcode: '',
       unit: unitsOf(next)[0],
       // "Otros" works for both types.
-      category: current !== '' && categoriesOf(next).includes(current) ? current : '',
+      categoryId: current && acceptsType(current.kind, next) ? current.id : '',
     }
     for (const [field, value] of Object.entries(changes)) {
       setValue(field as keyof ProductFormInput, value, { shouldDirty: true })
@@ -94,9 +97,15 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
           <TextField label={t('name')} placeholder={t('nameExample')} required autoComplete="off" {...register('name')} error={errors.name?.message} />
           <TextField label="SKU" placeholder={t('skuExample')} autoComplete="off" hint={t('skuHint')} {...register('sku')}
             error={errors.sku?.message} />
-          {/* With `value`: the options change with the type and the browser would choose another one on its own. */}
-          <SelectField label={common('category')} required {...register('category')} value={category} error={errors.category?.message}
-            options={[{ value: '', label: common('selectCategory') }, ...options(categoriesOf(type), PRODUCT_CATEGORY_LABELS)]} />
+          {/* Controlled: the options arrive later and change with the type, and the browser would choose another one on its own. */}
+          <Controller control={control} name="categoryId" render={({ field }) => (
+            <SelectField label={common('category')} required {...field} error={errors.categoryId?.message ?? (catalogError ? t('classificationUnavailable') : undefined)}
+              options={[{ value: '', label: common('selectCategory') }, ...categoryOptions(categories, type, product?.categoryId ?? '')]} />
+          )} />
+          <Controller control={control} name="brandId" render={({ field }) => (
+            <SelectField label={t('brand')} {...field} error={errors.brandId?.message}
+              options={[{ value: '', label: t('noBrand') }, ...brandOptions(brands, product?.brandId ?? '')]} />
+          )} />
           {isProduct && (
             <TextField label={t('barcode')} placeholder={t('barcodeExample')} autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
           )}

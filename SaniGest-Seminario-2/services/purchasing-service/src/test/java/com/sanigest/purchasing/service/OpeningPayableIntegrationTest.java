@@ -10,6 +10,7 @@ import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.OpeningPayable;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.query.PayableQuery;
 import com.sanigest.purchasing.dtos.query.PurchaseQuery;
 import com.sanigest.purchasing.dtos.report.Report606;
@@ -174,7 +175,7 @@ class OpeningPayableIntegrationTest {
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> purchases.get(10, opening.getId())).getCode());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> notes.list(10, opening.getId())).getCode());
         var own = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel", true, true)), ACTOR);
         load(false, row(PERSON, null, own.getNumber()));
         assertEquals(3, repository.count());
     }
@@ -200,7 +201,7 @@ class OpeningPayableIntegrationTest {
         var paid = opening("F-2");
         pay(paid, "1.00", WithholdingCommand.NONE);
         var normal = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel", true, true)), ACTOR);
 
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(11, opening.getId(), ALL, ACTOR)).getCode());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(10, normal.getId(), ALL, ACTOR)).getCode());

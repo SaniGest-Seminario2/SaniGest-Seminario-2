@@ -19,6 +19,10 @@ public class PurchaseLine {
     @Column(name = "product_name", length = 200)
     private String productName;
 
+    /** The catalog's category when saved; {@code null} without one and in lines from before it was stored. */
+    @Column(name = "category_id")
+    private UUID categoryId;
+
     @Column(length = 200)
     private String description;
 
@@ -48,11 +52,12 @@ public class PurchaseLine {
 
     protected PurchaseLine() {}
 
-    public PurchaseLine(UUID productId, String productName, String description, BigDecimal quantity, BigDecimal unitCost,
-            BigDecimal discountPercent, BigDecimal itbisRate, BigDecimal subtotal, BigDecimal discount,
+    public PurchaseLine(UUID productId, String productName, UUID categoryId, String description, BigDecimal quantity,
+            BigDecimal unitCost, BigDecimal discountPercent, BigDecimal itbisRate, BigDecimal subtotal, BigDecimal discount,
             BigDecimal itbis, BigDecimal total) {
         this.productId = productId;
         this.productName = productName;
+        this.categoryId = categoryId;
         this.description = description;
         this.quantity = quantity;
         this.unitCost = unitCost;
@@ -66,6 +71,7 @@ public class PurchaseLine {
 
     public UUID getProductId() { return productId; }
     public String getProductName() { return productName; }
+    public UUID getCategoryId() { return categoryId; }
     public String getDescription() { return description; }
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitCost() { return unitCost; }

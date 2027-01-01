@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.dtos.view.ProductDetail;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ProductCategory;
@@ -38,7 +39,10 @@ class ProductGrpcMapperTest {
             .setMainSupplierId(SUPPLIER.toString()).setWarehouseId(ACTOR.toString()).build());
         assertEquals("Tinta", command.name());
         assertNull(command.sku());
-        assertNull(command.category());
+        assertNull(command.categoryId());
+        assertNull(command.brandId());
+        assertEquals(ACTOR, mapper.toCommand(valid().setCategoryId(ACTOR.toString()).build()).categoryId());
+        assertInvalid("categoryId: categoryNotFound", () -> mapper.toCommand(valid().setCategoryId("TECHNOLOGY").build()));
         assertEquals(dec("850.00"), command.cost());
         assertEquals(dec("1250.50"), command.price());
         assertEquals(0, command.initialStock().compareTo(dec("2.5")));
@@ -97,7 +101,8 @@ class ProductGrpcMapperTest {
         assertEquals("", response.getMaxStock());
         assertEquals("2550.00", response.getStockValue());
         assertEquals(StockStatus.STOCK_STATUS_LOW, response.getStockStatus());
-        assertEquals(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY, response.getCategory());
+        assertEquals(SystemCategory.TECHNOLOGY.idFor(10).toString(), response.getCategoryId());
+        assertEquals("", response.getBrandId());
         assertEquals("Sol", response.getMainSupplierName());
         assertEquals("5.5", mapper.toListItem(product, true).getMinStock());
         assertEquals("850.00", mapper.toListItem(product, true).getCost());
@@ -145,11 +150,9 @@ class ProductGrpcMapperTest {
     @Test
     void everyContractEnumHasItsDomainValue() {
         assertEquals(ProductType.values().length - 2, com.sanigest.catalog.enums.type.ProductType.values().length);
-        assertEquals(ProductCategory.values().length - 2, com.sanigest.catalog.enums.category.ProductCategory.values().length);
         assertEquals(ProductUnit.values().length - 2, com.sanigest.catalog.enums.type.ProductUnit.values().length);
         assertEquals(StockStatus.values().length - 2, com.sanigest.catalog.enums.status.StockStatus.values().length);
         for (var unit : com.sanigest.catalog.enums.type.ProductUnit.values()) ProductUnit.valueOf("PRODUCT_UNIT_" + unit);
-        for (var productCategory : com.sanigest.catalog.enums.category.ProductCategory.values()) ProductCategory.valueOf("PRODUCT_CATEGORY_" + productCategory);
         for (var stockStatus : com.sanigest.catalog.enums.status.StockStatus.values()) StockStatus.valueOf("STOCK_STATUS_"
             + stockStatus);
     }

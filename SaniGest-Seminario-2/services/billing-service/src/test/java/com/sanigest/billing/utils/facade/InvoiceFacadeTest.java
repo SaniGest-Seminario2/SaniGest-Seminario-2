@@ -488,7 +488,7 @@ class InvoiceFacadeTest {
 
     private static CatalogItem serialized(String stock) {
         return new CatalogItem("Laptop", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
-            new java.math.BigDecimal("1000.00"), "UNIT", false, true);
+            new java.math.BigDecimal("1000.00"), "UNIT", false, true, null);
     }
 
     private static CatalogItem byLot(String stock) {

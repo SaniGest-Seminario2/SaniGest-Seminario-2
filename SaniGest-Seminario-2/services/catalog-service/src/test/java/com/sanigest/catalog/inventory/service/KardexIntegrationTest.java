@@ -4,6 +4,7 @@ import static com.sanigest.catalog.support.ProductCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
+import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
 import com.sanigest.catalog.inventory.dtos.command.RevalueStockCommand;
 import com.sanigest.catalog.inventory.dtos.query.KardexQuery;
@@ -160,6 +161,8 @@ class KardexIntegrationTest {
         assertEquals(purchase.source().documentId(), event.data().documentId());
         assertEquals(MARCH, event.data().documentDate());
         assertEquals(10, event.data().companyId());
+        assertEquals(List.of(SystemCategory.TECHNOLOGY.idFor(10)),
+            event.data().lines().stream().map(StockValuedEvent.Line::categoryId).distinct().toList());
         assertEquals(jdbc.queryForList("SELECT id FROM stock_movements WHERE document_id = ? ORDER BY id", Long.class,
             purchase.source().documentId()), event.data().lines().stream().map(StockValuedEvent.Line::movementId).toList());
         assertEquals("10", jdbc.queryForObject("SELECT DISTINCT partition_key FROM outbox_events WHERE event_type = ?", String.class,

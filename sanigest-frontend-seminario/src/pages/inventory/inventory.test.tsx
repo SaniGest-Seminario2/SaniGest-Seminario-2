@@ -12,6 +12,7 @@ import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
+import { mockCategoryId } from '@/mocks/productCategories'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
@@ -277,7 +278,7 @@ describe('products', () => {
     const { sent, branchId } = await setup('/products/new', { branch: {}, permissions: [...ALL, 'PRODUCTS_CREATE'] })
     await userEvent.selectOptions(await mainRegion().findByLabelText('Almacén de la existencia inicial'), BRANCH)
     await userEvent.type(mainRegion().getByLabelText(/^Nombre/), 'Grapadora')
-    await userEvent.selectOptions(mainRegion().getByLabelText(/^Categoría/), 'OTHER')
+    await userEvent.selectOptions(mainRegion().getByLabelText(/^Categoría/), mockCategoryId(1, 'OTHER'))
     await userEvent.type(mainRegion().getByLabelText(/^Precio de venta/), '100')
     await retypeText(mainRegion().getByLabelText('Existencia inicial'), '7')
     await userEvent.click(mainRegion().getByRole('button', { name: 'Guardar artículo' }))

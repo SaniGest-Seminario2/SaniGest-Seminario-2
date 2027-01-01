@@ -50,9 +50,11 @@ public record StockValuedEvent(UUID eventId, String eventType, int eventVersion,
      * @param value          signed: what the stock gained
      * @param costDifference what the units owed ended up costing over what was charged when they were sold; it can be
      *                       negative. It belongs to the cost of sales: {@code value} does not include it
+     * @param categoryId     category of the product when the units moved; {@code null} if it had none or if unknown, in the
+     *                       events from before it was added
      */
     public record Line(long movementId, UUID productId, UUID warehouseId, BigDecimal quantity, BigDecimal unitCost,
-            BigDecimal value, BigDecimal costDifference) {
+            BigDecimal value, BigDecimal costDifference, UUID categoryId) {
         public Line {
             Objects.requireNonNull(productId, "productId");
             Objects.requireNonNull(warehouseId, "warehouseId");

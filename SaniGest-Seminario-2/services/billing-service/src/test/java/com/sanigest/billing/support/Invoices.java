@@ -32,8 +32,10 @@ public final class Invoices {
     public static final InvoiceCustomer WITH_TAX_ID = new InvoiceCustomer(CUSTOMER, "Comercial Duarte SRL",
         "131000001", true);
     public static final InvoiceCustomer WITHOUT_TAX_ID = new InvoiceCustomer(CUSTOMER, "Ángel Pérez", null, true);
+    /** The product has a category and the service does not. */
+    public static final UUID CATEGORY = UUID.fromString("1b4e28ba-2fa1-41d2-883f-0016d3cca427");
     public static final Map<UUID, CatalogItem> ITEMS = Map.of(
-        PRODUCT, new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new BigDecimal("1000.00")),
+        PRODUCT, new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new BigDecimal("1000.00"), null, false, false, CATEGORY),
         SERVICE, new CatalogItem("Instalación", ProductType.SERVICE, true, null, new BigDecimal("500")));
 
     private Invoices() {}

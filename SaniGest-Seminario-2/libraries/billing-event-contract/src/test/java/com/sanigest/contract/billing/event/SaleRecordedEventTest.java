@@ -15,7 +15,7 @@ class SaleRecordedEventTest {
 
     private static SaleRecordedEvent.Line line() {
         return new SaleRecordedEvent.Line(UUID.randomUUID(), "Papel bond carta", SaleRecordedEvent.ItemType.PRODUCT,
-            "2", "50.00", "100.00", "0.00", "18.00", "118.00", "18.00", false);
+            "2", "50.00", "100.00", "0.00", "18.00", "118.00", "18.00", false, null);
     }
 
     private static SaleRecordedEvent.Data data(UUID saleId, List<SaleRecordedEvent.Line> lines) {

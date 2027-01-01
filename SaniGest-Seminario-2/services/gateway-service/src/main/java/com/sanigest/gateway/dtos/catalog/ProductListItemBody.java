@@ -1,6 +1,5 @@
 package com.sanigest.gateway.dtos.catalog;
 
-import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.StockStatus;
@@ -14,7 +13,8 @@ public record ProductListItemBody(
     String sku,
     String name,
     @AllowedValues(of = ProductType.class) String type,
-    @AllowedValues(of = ProductCategory.class) @Nullable String category,
+    @Nullable String categoryId,
+    @Nullable String brandId,
     @Nullable String cost,
     String price,
     @Nullable String minStock,

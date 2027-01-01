@@ -22,6 +22,8 @@ export type ImportColumn<F extends string = string> = {
   text?: boolean
   /** Accepted values: the system's, its name on screen and other ways of writing it. */
   options?: readonly ImportOption[]
+  /** Values the template proposes; any other one is accepted. */
+  suggestions?: readonly string[]
   /** How it is shown when reviewing it, if it is not as it comes in the file (Excel stores dates as numbers). */
   show?: (value: string) => string
 }
@@ -47,6 +49,8 @@ export const TOO_MANY_ROWS = t('tooManyRows', { max: MAX_ROWS })
 export const quoteText = (name: string) => t('quoted', { text: name })
 export const missingColumns = (names: readonly string[]) =>
   t('missing', { count: names.length, columns: names.map(quoteText).join(', ') })
+/** Excel's limit for the list of a dropdown. */
+const DROPDOWN_MAX = 255
 /** There may be a title above the headers. */
 const HEADER_SEARCH_ROWS = 10
 
@@ -97,21 +101,26 @@ function readRow<F extends string>(row: SheetRow, columns: readonly ImportColumn
   return { number: row.number, values, errors }
 }
 
+/** Names the company writes may not fit in an Excel dropdown: then the column goes without one. */
+const dropdownOf = (names: readonly string[]) =>
+  (names.length > 0 && names.join(',').length <= DROPDOWN_MAX && !names.some((name) => name.includes(',')) ? names : undefined)
+
 /** Sheets of the template: the one to fill in (without examples, which would end up imported) and the instructions. */
 export function templateSheets(name: string, columns: readonly ImportColumn[]): TemplateSheet[] {
   return [
     {
       name,
-      columns: columns.map(({ header, required, width, text, options }) => ({
-        header: required ? `${header} *` : header, width, text: text || options !== undefined, options: options?.map((option) => option.label),
+      columns: columns.map(({ header, required, width, text, options, suggestions }) => ({
+        header: required ? `${header} *` : header, width, text: text || options !== undefined || suggestions !== undefined,
+        ...(suggestions ? { options: dropdownOf(suggestions), open: true } : { options: options?.map((option) => option.label) }),
       })),
     },
     {
       name: t('instructions'),
       columns: [{ header: t('column'), width: 28 }, { header: t('mandatory'), width: 12 }, { header: t('whatToEnter'), width: 80 }, { header: t('example'), width: 34 }],
-      rows: columns.map(({ header, required, help, example, options }) => [
+      rows: columns.map(({ header, required, help, example, options, suggestions = options?.map((option) => option.label) }) => [
         header, common(required ? 'yes' : 'no'),
-        options ? t('withValues', { help, options: options.map((option) => option.label).join(', ') }) : help, example,
+        suggestions?.length ? t('withValues', { help, options: suggestions.join(', ') }) : help, example,
       ]),
     },
   ]

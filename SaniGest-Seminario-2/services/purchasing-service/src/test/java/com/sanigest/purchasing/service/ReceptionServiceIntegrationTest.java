@@ -11,6 +11,7 @@ import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.status.ReceptionStatus;
@@ -49,7 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 class ReceptionServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
-    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final Map<UUID, CatalogProduct> PRODUCTS = Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true));
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired private PurchaseService purchases;
@@ -80,7 +81,7 @@ class ReceptionServiceIntegrationTest {
     }
 
     private Purchase create(PurchaseCommand values) {
-        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), PRODUCTS, ACTOR);
     }
 
     /** Registered purchase of 2 units of {@code PRODUCT}. */

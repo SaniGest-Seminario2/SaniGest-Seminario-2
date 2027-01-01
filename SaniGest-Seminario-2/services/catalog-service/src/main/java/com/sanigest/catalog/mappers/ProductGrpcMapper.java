@@ -18,13 +18,14 @@ import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.dtos.view.ProductDetail;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.category.ProductCategory;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
 import com.sanigest.catalog.enums.type.ProductType;
 import com.sanigest.catalog.enums.type.ProductUnit;
+import com.sanigest.catalog.exceptions.BrandErrors;
+import com.sanigest.catalog.exceptions.CategoryErrors;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.catalog.policy.ProductPolicy;
@@ -57,7 +58,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation, enums and
- * decimals). An {@code UNSPECIFIED} enum is "no value" (in the category, "no category"); an unknown one is a
+ * decimals). An {@code UNSPECIFIED} enum is "no value"; an unknown one is a
  * validation error.
  */
 @Component
@@ -114,7 +115,8 @@ public class ProductGrpcMapper {
             toDomain(ProductType.class, request.getType(), "PRODUCT_TYPE_", null, "type", errors),
             blankToNull(request.getName()),
             blankToNull(request.getSku()),
-            toDomain(ProductCategory.class, request.getCategory(), "PRODUCT_CATEGORY_", null, "category", errors),
+            optionalUuid(request.getCategoryId(), "categoryId", CategoryErrors.NOT_FOUND, errors),
+            optionalUuid(request.getBrandId(), "brandId", BrandErrors.NOT_FOUND, errors),
             blankToNull(request.getBarcode()),
             toDomain(ProductUnit.class, request.getUnit(), "PRODUCT_UNIT_", null, "unit", errors),
             blankToNull(request.getDescription()),
@@ -128,11 +130,11 @@ public class ProductGrpcMapper {
             parseQuantity(request.getMinStock(), "minStock", errors),
             parseQuantity(request.getMaxStock(), "maxStock", errors),
             blankToNull(request.getLocation()),
-            supplierId(request.getMainSupplierId(), errors),
+            optionalUuid(request.getMainSupplierId(), "mainSupplierId", SupplierErrors.NOT_FOUND, errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
             request.getAvailableForSale(),
             request.getAvailableForPurchase(),
-            warehouseId(request.getWarehouseId(), errors),
+            optionalUuid(request.getWarehouseId(), "warehouseId", "warehouseNotFound", errors),
             request.hasWarrantyMonths() ? request.getWarrantyMonths() : null);
         validate(command, errors);
         return command;
@@ -172,7 +174,8 @@ public class ProductGrpcMapper {
             .setSku(product.getSku())
             .setName(product.getName())
             .setType(toType(product))
-            .setCategory(toCategory(product))
+            .setCategoryId(toText(product.getCategoryId()))
+            .setBrandId(toText(product.getBrandId()))
             .setCost(costVisible ? product.getCost().toPlainString() : "")
             .setPrice(product.getPrice().toPlainString())
             .setMinStock(formatQuantity(product.getMinStock()))
@@ -208,7 +211,8 @@ public class ProductGrpcMapper {
             .setType(toType(product))
             .setName(product.getName())
             .setSku(product.getSku())
-            .setCategory(toCategory(product))
+            .setCategoryId(toText(product.getCategoryId()))
+            .setBrandId(toText(product.getBrandId()))
             .setBarcode(orEmpty(product.getBarcode()))
             .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
             .setDescription(orEmpty(product.getDescription()))
@@ -220,7 +224,7 @@ public class ProductGrpcMapper {
             .setMinStock(formatQuantity(product.getMinStock()))
             .setMaxStock(formatQuantity(product.getMaxStock()))
             .setLocation(orEmpty(product.getLocation()))
-            .setMainSupplierId(product.getMainSupplierId() == null ? "" : product.getMainSupplierId().toString())
+            .setMainSupplierId(toText(product.getMainSupplierId()))
             .setMainSupplierName(orEmpty(detail.mainSupplierName()))
             .setStatus(toStatus(product))
             .setAvailableForSale(product.isAvailableForSale())
@@ -265,18 +269,16 @@ public class ProductGrpcMapper {
         return new BigDecimal(value.strip());
     }
 
-    private static UUID supplierId(String value, ValidationErrors errors) {
+    /** One that is not a UUID does not identify anything: {@code notFound}, like any other nonexistent one. */
+    private static UUID optionalUuid(String value, String field, String notFound, ValidationErrors errors) {
         if (value.isBlank()) return null;
         UUID id = parseUuid(value.strip());
-        if (id == null) errors.reject("mainSupplierId", SupplierErrors.NOT_FOUND);
+        if (id == null) errors.reject(field, notFound);
         return id;
     }
 
-    private static UUID warehouseId(String value, ValidationErrors errors) {
-        if (value.isBlank()) return null;
-        UUID id = parseUuid(value.strip());
-        if (id == null) errors.reject("warehouseId", "warehouseNotFound");
-        return id;
+    private static String toText(UUID id) {
+        return id == null ? "" : id.toString();
     }
 
     private static com.sanigest.contract.catalog.v1.ProductType toType(Product product) {
@@ -285,11 +287,6 @@ public class ProductGrpcMapper {
 
     private static com.sanigest.contract.catalog.v1.ProductStatus toStatus(Product product) {
         return com.sanigest.contract.catalog.v1.ProductStatus.valueOf("PRODUCT_STATUS_" + product.getStatus().name());
-    }
-
-    private static com.sanigest.contract.catalog.v1.ProductCategory toCategory(Product product) {
-        return com.sanigest.contract.catalog.v1.ProductCategory.valueOf(
-            "PRODUCT_CATEGORY_" + nameOrUnspecified(product.getCategory()));
     }
 
     private static com.sanigest.contract.catalog.v1.StockStatus stockStatus(Product product) {

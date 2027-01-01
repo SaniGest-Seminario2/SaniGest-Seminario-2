@@ -66,7 +66,7 @@ describe('quantities', () => {
   })
 })
 
-const valid: ProductFormInput = { ...PRODUCT_FORM_DEFAULTS, name: 'Papel', category: 'OTHER', price: '350.00', minStock: '5' }
+const valid: ProductFormInput = { ...PRODUCT_FORM_DEFAULTS, name: 'Papel', categoryId: 'c-1', price: '350.00', minStock: '5' }
 
 function errorsOf(overrides: Partial<ProductFormInput>, decimals = 2): Record<string, string> {
   const result = productSchema(decimals).safeParse({ ...valid, ...overrides })
@@ -77,7 +77,7 @@ describe('productSchema', () => {
   it('name, category and price required; the price must be greater than 0', () => {
     expect(errorsOf({ name: ' ', price: '' })).toEqual({ name: 'Es obligatorio', price: 'Es obligatorio' })
     expect(errorsOf({ price: '0.00' })).toEqual({ price: PRICE_POSITIVE })
-    expect(Object.keys(errorsOf({ category: '' }))).toEqual(['category'])
+    expect(Object.keys(errorsOf({ categoryId: '' }))).toEqual(['categoryId'])
   })
 
   it('lengths', () => {
@@ -93,12 +93,12 @@ describe('productSchema', () => {
     expect(errorsOf({ sku: '', barcode: '' })).toEqual({})
   })
 
-  it('category and unit depending on the type', () => {
-    expect(errorsOf({ category: 'CONSULTING', unit: 'HOUR' })).toEqual({
-      category: 'No corresponde al tipo de artículo', unit: 'No corresponde al tipo de artículo',
+  it('unit depending on the type', () => {
+    expect(errorsOf({ unit: 'HOUR' })).toEqual({
+      unit: 'No corresponde al tipo de artículo',
     })
-    expect(errorsOf({ type: 'SERVICE', category: 'CONSULTING', unit: 'HOUR' })).toEqual({})
-    expect(errorsOf({ type: 'SERVICE', category: 'OTHER', unit: 'UNIT' })).toEqual({ unit: 'No corresponde al tipo de artículo' })
+    expect(errorsOf({ type: 'SERVICE', unit: 'HOUR' })).toEqual({})
+    expect(errorsOf({ type: 'SERVICE', categoryId: 'c-1', unit: 'UNIT' })).toEqual({ unit: 'No corresponde al tipo de artículo' })
   })
 
   it('maximum lower than the minimum (compared as a number, not as text)', () => {
@@ -127,7 +127,7 @@ const parseValues = (overrides: Partial<ProductFormInput>) => productSchema(2).p
 describe('mappers', () => {
   it('product creation: only what has a value, with the initial stock', () => {
     expect(toCreateProductRequest(parseValues({ name: ' Papel ', initialStock: '1,200.50', minStock: '05', location: ' A1 ' }))).toEqual({
-      type: 'PRODUCT', name: 'Papel', category: 'OTHER', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true, tracking: 'NONE',
+      type: 'PRODUCT', name: 'Papel', categoryId: 'c-1', unit: 'UNIT', cost: '0.00', price: '350.00', taxRate: '18.00', trackInventory: true, tracking: 'NONE',
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true, initialStock: '1200.5', minStock: '5', location: 'A1',
     })
   })
@@ -157,14 +157,14 @@ describe('mappers', () => {
 
   it('detail → form → PUT keeps the data', () => {
     const detail: ProductDetail = {
-      id: 'p', companyId: 1, version: 3, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', barcode: null,
+      id: 'p', companyId: 1, version: 3, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', categoryId: 'c-1', brandId: null, barcode: null,
       unit: 'BOX', description: null, cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true, trackInventory: true, tracking: 'NONE', warrantyMonths: null, minStock: '5.00',
       maxStock: null, location: null, mainSupplierId: 's-1', mainSupplierName: null, status: 'INACTIVE',
       availableForSale: false, availableForPurchase: true, finalPrice: '2.00', grossProfit: '1.00', grossMargin: '50.00',
       currentStock: '7', inTransit: '0', stockStatus: 'AVAILABLE', stockValue: '7.00', createdBy: 'u', createdAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
     }
     expect(toProductInput(productSchema(2).parse(toProductFormValues(detail)))).toEqual({
-      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: 'OTHER', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
+      type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', categoryId: 'c-1', unit: 'BOX', cost: '1.00', price: '2.00', taxRate: '0.00', taxExempt: true,
       trackInventory: true, tracking: 'NONE', minStock: '5', mainSupplierId: 's-1', status: 'INACTIVE', availableForSale: false, availableForPurchase: true,
     })
     const zeroRated = toProductInput(productSchema(2).parse(toProductFormValues({ ...detail, taxExempt: false })))

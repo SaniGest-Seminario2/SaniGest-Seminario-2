@@ -70,7 +70,7 @@ const createExcelFile = (headers: string[], ...rows: string[][]) =>
   new File([writeXlsx([{ name: 'Datos', columns: headers.map((header) => ({ header, width: 10 })), rows }])], 'datos.xlsx', { type: XLSX_TYPE })
 const chooseFile = async (file: File) => {
   await screen.findByRole('heading', { name: /^Importar/ })
-  await userEvent.upload(screen.getByLabelText(FILE_LABEL), file)
+  await userEvent.upload(await screen.findByLabelText(FILE_LABEL), file)
 }
 /** `[row, …, result]` of the review table. */
 const readReviewedRows = async () => (await within(await screen.findByRole('table', { name: 'Contenido del archivo' })).findAllByRole('row'))

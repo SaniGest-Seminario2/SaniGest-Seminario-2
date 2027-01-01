@@ -11,10 +11,11 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/components/ui'
 import { useCreateProductMutation } from '@/apis/products/productsApi'
 import { toCreateProductRequest } from '@/services/products/productMappers'
+import { useProductCatalog } from '@/hooks/products/useProductCatalog'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { DUPLICATE_SKU, PRODUCT_FORM_FIELDS, type ProductFormInput, type ProductFormOutput } from '@/schemas/products'
 import {
-  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, taxOptionOf, type ProductDetail,
+  PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, taxOptionOf, type ProductDetail,
 } from '@/types/products'
 import { ProductForm } from '@/components/products/ProductForm'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -34,7 +35,7 @@ export function NewProductRoute() {
   return <ProductsGuard need="create"><NewProductPage /></ProductsGuard>
 }
 
-/** `#editor-articulo` of the mockup (pages/productos.html), without the category administration. */
+/** `#editor-articulo` of the mockup (pages/productos.html). The categories have their own screen. */
 function NewProductPage() {
   const [created, setCreated] = useState<ProductDetail | null>(null)
   // The `key` remounts the empty form when another item is recorded.
@@ -52,6 +53,7 @@ function NewProductPage() {
 function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnother: () => void }) {
   const navigate = useNavigate()
   const { canRead } = useProductsAccess()
+  const { pathOf, brandNameOf } = useProductCatalog(product.companyId)
   return (
     <Panel as="article" className={styles.panel}>
       <Alert variant="success">{t('created')}</Alert>
@@ -59,7 +61,8 @@ function CreatedProduct({ product, onAnother }: { product: ProductDetail; onAnot
         { label: t('name'), value: product.name },
         { label: 'SKU', value: product.sku },
         { label: t('itemType'), value: PRODUCT_TYPE_LABELS[product.type] },
-        { label: common('category'), value: product.category ? PRODUCT_CATEGORY_LABELS[product.category] : null },
+        { label: common('category'), value: product.categoryId && pathOf(product.categoryId) },
+        ...(product.brandId === null ? [] : [{ label: t('brand'), value: brandNameOf(product.brandId) }]),
         { label: t('unitOfMeasure'), value: PRODUCT_UNIT_LABELS[product.unit] },
         ...(product.cost === null ? [] : [{ label: t('cost'), value: formatMoney(product.cost) }]),
         { label: t('priceBeforeTax'), value: formatMoney(product.price) },

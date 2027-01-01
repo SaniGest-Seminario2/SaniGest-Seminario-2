@@ -65,7 +65,8 @@ public class CatalogProductClient {
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, parseStock(product.getCurrentStock()),
                 parsePrice(product.getPrice()),
                 unitLabel(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
-                product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL));
+                product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL,
+                product.getCategoryId().isEmpty() ? null : UUID.fromString(product.getCategoryId())));
         } catch (StatusRuntimeException exception) {
             if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();

@@ -145,7 +145,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Module | ✅ Exists | Missing → task |
 |---|---|---|
 | **A. CRM** | Personal and business customers, RNC/cédula, phones, email, address, category, status, purchase history, open invoices, Excel import | Credit limit → `CRM-01`; contacts and addresses, follow-ups → `CRM-02`; opportunities → `OPT-02` |
-| **B. Products** | Products, services, SKU, barcode, cost, price, margin, unit, taxed/exempt/0 %, active/inactive, min/max stock, import | Own categories and subcategories → `PRD-01`; variants → `PRD-02`; price lists → `PRD-03`; unit conversions → `PRD-04` |
+| **B. Products** | Products, services, SKU, barcode, cost, price, margin, unit, taxed/exempt/0 %, active/inactive, min/max stock, import, own categories, subcategories and brands | Variants → `PRD-02`; price lists → `PRD-03`; unit conversions → `PRD-04` |
 | **C. Sales** | Quotes, invoices, credit notes, collection receipts, discounts, cash and credit, payment methods, recurring invoices, printing, email, POS | Sales orders → `SAL-01`; debit notes → `SAL-02`; email a quote and draft notices → `SAL-03` |
 | **D. Purchasing** | Suppliers, supplier invoices, partial receptions, credit and debit notes, received e-CF, history | Requests and orders → `PUR-01`, `PUR-02`; landed cost → `PUR-03`; reorder → `PUR-04` |
 | **E. Inventory** | Stock per product, reservations, counts, adjustments, low-stock alert, quantity history | Warehouses and transfers → `INV-01`, `INV-03`; valued Kardex → `INV-02`; lots, expiry, serials → `INV-04`, `INV-05` |
@@ -678,7 +678,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done, 3 of 4 (screens): "Tracking" in the product (only the quantity, by lot or by serial number) with the months of warranty, and one field for all of them that takes a scanner, a pasted list or a click on the ones in stock. Receptions, invoices, the POS (scanning the serial adds that unit), credit notes, supplier notes, transfers, adjustments and counts; the serials of each document and movement; and `/inventory/serials`, which leads to the purchase, the sale, the customer and the warranty.
   - Done, 4 of 4 (printing and demo data): the serials of each line on the receipt of the browser and in the three files of document-service (letter, ticket and Excel). The demo company buys five laptops and sells two.
   - Done when: a laptop's serial leads to its purchase, sale, customer and warranty; the same serial cannot be sold twice; and a credit note makes it available again.
-- [ ] **PRD-01 · Categories, subcategories and brands per company** · M · catalog-service, frontend · Needs: LNG-02, STK-03
+- [x] **PRD-01 · Categories, subcategories and brands per company** · M · catalog-service, frontend · Needs: LNG-02, STK-03
   - **Data:** `product_categories (id, company_id, system_code null, name null, parent_id, kind PRODUCT|SERVICE|BOTH, income_account_id, inventory_account_id, cost_account_id, active, version)`, two levels at most, unique name per parent without accents or case. `product_brands (id, company_id, name, active)`. `products.category_id` and `brand_id` replace the enum.
   - A category with `system_code` and without `name` is translated; when renamed, `name` wins. Seed the 8 of today (`OFFICE_SUPPLIES` … `OTHER`) for each company and map every product.
   - Default accounts are ids of accounting-service, without a foreign key, and are used by `ACC-03`.
@@ -687,6 +687,9 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **API:** `GET/POST …/product-categories`, `PUT …/{id}`, and the same for `product-brands`. `PRODUCTS_READ` and `PRODUCTS_UPDATE`. Keep the old enum in the proto as deprecated until the frontend and assistant move.
   - Excel import accepts the name in either language and offers to create the missing ones in the preview. Keep the assistant working.
   - Done when: every product keeps an equivalent category after migrating, the import creates "Laptops" under "Tecnología", and two companies can have different trees.
+  - Done: the three parts, with the screen Productos → Categorías y marcas (`/products/categories`). Companies created after the migration get the system's categories the first time they are used, with ids derived from the company.
+  - The API carries `categoryId` and `brandId` instead of `category`. The assistant never read the category, so the old enum of the proto has no readers left and can be removed.
+  - Left for later: the three account columns exist but the API does not show them until `ACC-02` and `ACC-03`, and changes to a category or a brand are not in the audit log; changes to an item's category and brand are.
 - [ ] **PRD-02 · Product variants** · L · Needs: PRD-01, INV-01
   - A parent product defines up to 3 attributes (size, color) with their values; each variant is a sellable product (`parent_id`, `attributes jsonb`) with its own SKU, barcode, price, cost and stock. The parent has no stock and cannot be sold or bought.
   - Generate combinations in bulk (maximum 100), choosing which ones; price and cost inherited and editable. Unique by parent and combination.

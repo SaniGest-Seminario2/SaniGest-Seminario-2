@@ -4,11 +4,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.protobuf.Timestamp;
 import com.sanigest.contract.catalog.v1.*;
+import com.sanigest.contract.catalog.v1.CategoryKind;
+import com.sanigest.contract.catalog.v1.CreateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.CreateProductCategoryRequest;
+import com.sanigest.contract.catalog.v1.ListProductBrandsRequest;
+import com.sanigest.contract.catalog.v1.ListProductBrandsResponse;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesRequest;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesResponse;
 import com.sanigest.contract.catalog.v1.ListStockSerialsRequest;
 import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
+import com.sanigest.contract.catalog.v1.ProductBrandResponse;
+import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.SerialStatus;
 import com.sanigest.contract.catalog.v1.StockSerial;
+import com.sanigest.contract.catalog.v1.UpdateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.UpdateProductCategoryRequest;
 import com.sanigest.gateway.controllers.inventory.KardexGatewayController;
 import com.sanigest.gateway.controllers.inventory.StockLevelGatewayController;
 import com.sanigest.gateway.controllers.inventory.StockLotGatewayController;
@@ -50,6 +61,8 @@ class ProductGatewayControllerTest {
     private static final Metadata.Key<String> AUTHORIZATION =
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
     private static final String PRODUCT_ID = "7d0c1c46-2a53-4f0e-8a39-6a2b7d1f9e10";
+    private static final String CATEGORY_ID = "7c0f3f0e-9e57-4a39-8d4e-3a7f6a1f2b10";
+    private static final String BRAND_ID = "2d5b7f4c-6a0e-4f0e-9a53-1f7e1b7c9d21";
     private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
     private static final String WAREHOUSE_ID = "0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49";
     private static final String COLLECTION = "/companies/10/products";
@@ -80,6 +93,8 @@ class ProductGatewayControllerTest {
         webClient = WebTestClient.bindToController(
                 new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5)),
                     new InventoryServiceClient(channel, Duration.ofSeconds(5))),
+                new ProductCategoryGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))),
+                new ProductBrandGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))),
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLotGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
@@ -110,8 +125,9 @@ class ProductGatewayControllerTest {
     @Test
     void createsForwardingEveryField() {
         var body = product();
-        body.putAll(Map.of("sku", "TIN-1", "category", "TECHNOLOGY", "barcode", "746", "description", "D",
+        body.putAll(Map.of("sku", "TIN-1", "categoryId", CATEGORY_ID, "barcode", "746", "description", "D",
             "initialStock", "3", "minStock", "5", "maxStock", "10", "location", "A1", "mainSupplierId", SUPPLIER_ID));
+        body.put("brandId", BRAND_ID);
         body.put("tracking", "SERIAL");
         body.put("warrantyMonths", 12);
         body.put("warehouseId", SUPPLIER_ID);
@@ -121,6 +137,8 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.id").isEqualTo(PRODUCT_ID)
             .jsonPath("$.data.companyId").isEqualTo(10)
             .jsonPath("$.data.type").isEqualTo("PRODUCT")
+            .jsonPath("$.data.categoryId").isEqualTo(CATEGORY_ID)
+            .jsonPath("$.data.brandId").isEqualTo(BRAND_ID)
             .jsonPath("$.data.unit").isEqualTo("BOX")
             .jsonPath("$.data.finalPrice").isEqualTo("1475.00")
             .jsonPath("$.data.stockStatus").isEqualTo("LOW")
@@ -131,7 +149,7 @@ class ProductGatewayControllerTest {
 
         assertEquals(List.of(TOKEN), receivedAuthorization);
         assertEquals(CreateProductRequest.newBuilder().setCompanyId(10).setType(ProductType.PRODUCT_TYPE_PRODUCT)
-            .setName("Tinta").setSku("TIN-1").setCategory(ProductCategory.PRODUCT_CATEGORY_TECHNOLOGY).setBarcode("746")
+            .setName("Tinta").setSku("TIN-1").setCategoryId(CATEGORY_ID).setBrandId(BRAND_ID).setBarcode("746")
             .setUnit(ProductUnit.PRODUCT_UNIT_BOX).setDescription("D").setCost("850.00").setPrice("1250.00")
             .setTaxRate("18.00").setTrackInventory(true).setTracking(ProductTracking.PRODUCT_TRACKING_SERIAL).setWarrantyMonths(12).setInitialStock("3").setMinStock("5").setMaxStock("10")
             .setLocation("A1").setMainSupplierId(SUPPLIER_ID).setWarehouseId(SUPPLIER_ID).setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE)
@@ -166,7 +184,7 @@ class ProductGatewayControllerTest {
     @Test
     void emptyOptionalsAreNull() {
         var response = send("POST", COLLECTION, product()).expectStatus().isCreated().expectBody();
-        for (String field : List.of("category", "barcode", "description", "maxStock", "location", "mainSupplierId",
+        for (String field : List.of("categoryId", "brandId", "barcode", "description", "maxStock", "location", "mainSupplierId",
                 "mainSupplierName", "grossMargin")) {
             response.jsonPath("$.data." + field).isEqualTo(null);
         }
@@ -320,6 +338,55 @@ class ProductGatewayControllerTest {
                 }
             });
         assertTrue(received.isEmpty());
+    }
+
+    // === Categories and brands ===
+
+    @Test
+    void listsCreatesAndUpdatesCategories() {
+        String uri = "/companies/10/product-categories";
+        webClient.get().uri(uri).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].systemCode").isEqualTo("TECHNOLOGY")
+            .jsonPath("$.data[0].name").isEqualTo(null)
+            .jsonPath("$.data[0].parentId").isEqualTo(null)
+            .jsonPath("$.data[0].kind").isEqualTo("PRODUCT")
+            .jsonPath("$.data[0].active").isEqualTo(true);
+
+        send("POST", uri, Map.of("name", " Laptops ", "parentId", CATEGORY_ID, "kind", "PRODUCT")).expectStatus().isCreated()
+            .expectBody().jsonPath("$.data.name").isEqualTo("Laptops").jsonPath("$.data.systemCode").isEqualTo(null);
+        assertEquals(CreateProductCategoryRequest.newBuilder().setCompanyId(10).setName("Laptops").setParentId(CATEGORY_ID)
+            .setKind(CategoryKind.CATEGORY_KIND_PRODUCT).build(), received.getLast());
+
+        send("PUT", uri + "/" + CATEGORY_ID, Map.of("kind", "BOTH", "active", false, "version", 2)).expectStatus().isOk();
+        assertEquals(UpdateProductCategoryRequest.newBuilder().setCompanyId(10).setCategoryId(CATEGORY_ID)
+            .setKind(CategoryKind.CATEGORY_KIND_BOTH).setVersion(2).build(), received.getLast());
+
+        int calls = received.size();
+        send("POST", uri, Map.of("name", "X", "kind", "GIFT")).expectStatus().isBadRequest();
+        send("POST", uri, Map.of("kind", "PRODUCT")).expectStatus().isBadRequest();
+        send("PUT", uri + "/" + CATEGORY_ID, Map.of("name", "X", "kind", "BOTH")).expectStatus().isBadRequest();
+        assertEquals(calls, received.size());
+    }
+
+    @Test
+    void listsCreatesAndUpdatesBrands() {
+        String uri = "/companies/10/product-brands";
+        webClient.get().uri(uri).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].id").isEqualTo(BRAND_ID).jsonPath("$.data[0].name").isEqualTo("Dell");
+
+        send("POST", uri, Map.of("name", " Dell ")).expectStatus().isCreated();
+        assertEquals(CreateProductBrandRequest.newBuilder().setCompanyId(10).setName("Dell").build(), received.getLast());
+
+        send("PUT", uri + "/" + BRAND_ID, Map.of("name", "Dell", "active", true, "version", 1)).expectStatus().isOk();
+        assertEquals(UpdateProductBrandRequest.newBuilder().setCompanyId(10).setBrandId(BRAND_ID).setName("Dell")
+            .setActive(true).setVersion(1).build(), received.getLast());
+
+        int calls = received.size();
+        send("POST", uri, Map.of("name", "Dell", "kind", "PRODUCT")).expectStatus().isBadRequest();
+        send("PUT", uri + "/" + BRAND_ID, Map.of("active", true, "version", 1)).expectStatus().isBadRequest();
+        assertEquals(calls, received.size());
     }
 
     // === Warehouses ===
@@ -527,10 +594,53 @@ class ProductGatewayControllerTest {
                 observer);
         }
 
+        @Override
+        public void listProductCategories(ListProductCategoriesRequest request,
+                StreamObserver<ListProductCategoriesResponse> observer) {
+            respond(request, ListProductCategoriesResponse.newBuilder().addCategories(ProductCategoryResponse.newBuilder()
+                .setId(CATEGORY_ID).setCompanyId(10).setSystemCode("TECHNOLOGY").setKind(CategoryKind.CATEGORY_KIND_PRODUCT)
+                .setActive(true)).build(), observer);
+        }
+
+        @Override
+        public void createProductCategory(CreateProductCategoryRequest request,
+                StreamObserver<ProductCategoryResponse> observer) {
+            respond(request, ProductCategoryResponse.newBuilder().setId(CATEGORY_ID).setCompanyId(10)
+                .setName(request.getName()).setParentId(request.getParentId()).setKind(request.getKind()).setActive(true)
+                .build(), observer);
+        }
+
+        @Override
+        public void updateProductCategory(UpdateProductCategoryRequest request,
+                StreamObserver<ProductCategoryResponse> observer) {
+            respond(request, ProductCategoryResponse.newBuilder().setId(request.getCategoryId()).setCompanyId(10)
+                .setSystemCode("TECHNOLOGY").setKind(request.getKind()).setVersion(request.getVersion() + 1).build(), observer);
+        }
+
+        @Override
+        public void listProductBrands(ListProductBrandsRequest request, StreamObserver<ListProductBrandsResponse> observer) {
+            respond(request, ListProductBrandsResponse.newBuilder().addBrands(brand("Dell", 0)).build(), observer);
+        }
+
+        @Override
+        public void createProductBrand(CreateProductBrandRequest request, StreamObserver<ProductBrandResponse> observer) {
+            respond(request, brand(request.getName(), 0), observer);
+        }
+
+        @Override
+        public void updateProductBrand(UpdateProductBrandRequest request, StreamObserver<ProductBrandResponse> observer) {
+            respond(request, brand(request.getName(), request.getVersion() + 1), observer);
+        }
+
+        private ProductBrandResponse brand(String name, long version) {
+            return ProductBrandResponse.newBuilder().setId(BRAND_ID).setCompanyId(10).setName(name).setActive(true)
+                .setVersion(version).build();
+        }
+
         private ProductResponse detail(CreateProductRequest request, long version) {
             return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(request.getCompanyId())
                 .setType(request.getType())
-                .setName(request.getName()).setSku("PRO-001").setCategory(request.getCategory())
+                .setName(request.getName()).setSku("PRO-001").setCategoryId(request.getCategoryId()).setBrandId(request.getBrandId())
                 .setUnit(request.getUnit())
                 .setCost(request.getCost()).setPrice(request.getPrice()).setTaxRate(request.getTaxRate())
                 .setTrackInventory(request.getTrackInventory())

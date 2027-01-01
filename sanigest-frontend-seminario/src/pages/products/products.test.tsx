@@ -9,6 +9,7 @@ import { routes } from '@/test/routes'
 import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
+import { mockCategoryId } from '@/mocks/productCategories'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
@@ -89,14 +90,17 @@ const retypeText = async (label: RegExp, text: string) => {
 }
 /** Value of a card or of a field in the record. */
 const valueOf = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const categoriesLoaded = () => waitFor(() => expect(getSelect(/^Categoría\*?$/).options.length).toBeGreaterThan(1))
 const openNew = async (options?: Parameters<typeof setup>[1]) => {
   const view = setup('/products/new', options)
   await screen.findByRole('heading', { name: 'Nuevo artículo' })
+  await categoriesLoaded()
   return view
 }
 const openEdit = async (path: string, options?: Parameters<typeof setup>[1]) => {
   const view = setup(`${path}/edit`, options)
   await screen.findByRole('heading', { name: 'Editar artículo' })
+  await categoriesLoaded()
   return view
 }
 
@@ -215,7 +219,7 @@ describe('creation', () => {
     await userEvent.selectOptions(getSelect(/^Unidad de medida/), 'Caja')
     await userEvent.selectOptions(getSelect(/^Tipo de artículo/), 'Servicio')
     expect(optionsOf(getSelect(/^Categoría\*?$/)))
-      .toEqual(['Seleccionar categoría', 'Consultoría', 'Mantenimiento', 'Servicios profesionales', 'Otros'])
+      .toEqual(['Seleccionar categoría', 'Consultoría', 'Mantenimiento', 'Otros', 'Servicios profesionales'])
     expect(optionsOf(getSelect(/^Unidad de medida/))).toEqual(['Servicio', 'Hora', 'Día', 'Mes', 'Proyecto'])
     expect([getSelect(/^Categoría\*?$/).value, getSelect(/^Unidad de medida/).value]).toEqual(['', 'SERVICE'])
     expect(screen.queryByLabelText('Código de barras')).toBeNull()
@@ -231,7 +235,7 @@ describe('creation', () => {
     await userEvent.click(getButton('Guardar artículo'))
     expect(await screen.findByText('Artículo registrado correctamente')).toBeTruthy()
     expect(writes).toEqual([{
-      type: 'SERVICE', name: 'Asesoría', category: 'OTHER', unit: 'SERVICE', cost: '0.00', price: '100.00', taxRate: '18.00',
+      type: 'SERVICE', name: 'Asesoría', categoryId: mockCategoryId(1, 'OTHER'), unit: 'SERVICE', cost: '0.00', price: '100.00', taxRate: '18.00',
       trackInventory: false, status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
     }])
     expect(within(screen.getByRole('main')).queryByText('Existencias')).toBeNull()
@@ -353,6 +357,7 @@ describe('creation', () => {
   it('"Cancelar" with changes asks for confirmation and goes back to the list with its filters', async () => {
     const { router } = setup({ pathname: '/products/new', state: { from: '/products?type=SERVICE' } })
     await screen.findByRole('heading', { name: 'Nuevo artículo' })
+  await categoriesLoaded()
     await userEvent.type(getField(/^Nombre/), 'X')
     await userEvent.click(getButton('Cancelar'))
     await userEvent.click(within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })).getByRole('button', { name: 'Descartar' }))
@@ -451,7 +456,7 @@ describe('editing', () => {
     expect(await screen.findByText('Cambios guardados')).toBeTruthy()
     expect(router.state.location.pathname).toBe(PAPER)
     expect(writes).toEqual([{
-      type: 'PRODUCT', name: 'Papel bond A4', sku: 'PRO-004', category: 'OFFICE_SUPPLIES', unit: 'PACKAGE', cost: '250.00',
+      type: 'PRODUCT', name: 'Papel bond A4', sku: 'PRO-004', categoryId: mockCategoryId(1, 'OFFICE_SUPPLIES'), unit: 'PACKAGE', cost: '250.00',
       price: '400.00', taxRate: '18.00', trackInventory: true, tracking: 'NONE', minStock: '20', status: 'ACTIVE', availableForSale: true,
       availableForPurchase: true, version: 0,
     }])
@@ -514,7 +519,7 @@ describe('detail page', () => {
     const detail = { finalPrice: '999.99', grossProfit: '-1234.50', grossMargin: '-7.77' }
     setup(PAPER)
     server.use(http.get(apiUrl(`/companies/1${PAPER}`), async () => ok({
-      id: 'p', companyId: 1, version: 0, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', category: null, barcode: null, unit: 'BOX',
+      id: 'p', companyId: 1, version: 0, type: 'PRODUCT', name: 'Papel', sku: 'PRO-1', categoryId: null, brandId: null, barcode: null, unit: 'BOX',
       description: null, cost: '1.00', price: '2.00', taxRate: '16.00', trackInventory: false, minStock: null, maxStock: null,
       location: null, mainSupplierId: null, mainSupplierName: null, status: 'INACTIVE', availableForSale: true,
       availableForPurchase: false, currentStock: null, stockStatus: null, stockValue: null, createdBy: 'u', createdAt: null,
@@ -524,7 +529,7 @@ describe('detail page', () => {
     expect(screen.getByText('PRO-1 · Sin categoría · Inactivo')).toBeTruthy()
     const fields = [...document.querySelectorAll('article small')].map((element) => [element.textContent, element.nextElementSibling?.textContent])
     expect(fields).toEqual([
-      ['Tipo', 'Producto'], ['Costo', 'RD$ 1.00'], ['Precio sin ITBIS', 'RD$ 2.00'], ['ITBIS', 'Gravado — 16%'],
+      ['Tipo', 'Producto'], ['Categoría', '—'], ['Marca', '—'], ['Costo', 'RD$ 1.00'], ['Precio sin ITBIS', 'RD$ 2.00'], ['ITBIS', 'Gravado — 16%'],
       ['Precio final', 'RD$ 999.99'], ['Beneficio bruto', 'RD$ -1,234.50'], ['Margen bruto', '-7.77%'], ['Unidad', 'Caja'],
       ['Código de barras', '—'], ['Descripción', '—'], ['Disponible para ventas', 'Sí'], ['Disponible para compras', 'No'],
     ])

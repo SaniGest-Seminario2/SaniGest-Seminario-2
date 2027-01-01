@@ -16,6 +16,7 @@ import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -24,6 +25,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Propagation;
@@ -148,6 +150,19 @@ public class StockLevelRepository {
                 """)
             .param("companyId", companyId).param("productId", productId).param("now", now)
             .param("value", total.value()).param("average", total.average()).update();
+    }
+
+    /** Category that each product has now. Those without one are not there. */
+    public Map<UUID, UUID> findCategories(long companyId, Collection<UUID> productIds) {
+        var categories = new HashMap<UUID, UUID>();
+        jdbc.sql("""
+                SELECT id, category_id FROM products
+                WHERE company_id = :companyId AND id IN (:productIds) AND category_id IS NOT NULL
+                """)
+            .param("companyId", companyId).param("productIds", productIds)
+            .query((RowCallbackHandler) resultSet -> categories.put(
+                resultSet.getObject("id", UUID.class), resultSet.getObject("category_id", UUID.class)));
+        return categories;
     }
 
     /** What all the units of the product are worth. If it never had a cost, its average is that of the record. */

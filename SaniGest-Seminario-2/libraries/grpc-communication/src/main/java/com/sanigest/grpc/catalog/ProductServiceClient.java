@@ -1,15 +1,25 @@
 package com.sanigest.grpc.catalog;
 
+import com.sanigest.contract.catalog.v1.CreateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.CreateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
+import com.sanigest.contract.catalog.v1.ListProductBrandsRequest;
+import com.sanigest.contract.catalog.v1.ListProductBrandsResponse;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesRequest;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ProductBrandResponse;
+import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.UpdateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.UpdateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
@@ -88,6 +98,42 @@ public class ProductServiceClient {
     public void updateProduct(UpdateProductRequest request, String authorization,
             StreamObserver<ProductResponse> observer) {
         authenticatedStub(authorization).updateProduct(request, observer);
+    }
+
+    /** Reads all the company's categories. */
+    public void listProductCategories(ListProductCategoriesRequest request, String authorization,
+            StreamObserver<ListProductCategoriesResponse> observer) {
+        authenticatedStub(authorization).listProductCategories(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void createProductCategory(CreateProductCategoryRequest request, String authorization,
+            StreamObserver<ProductCategoryResponse> observer) {
+        authenticatedStub(authorization).createProductCategory(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateProductCategory(UpdateProductCategoryRequest request, String authorization,
+            StreamObserver<ProductCategoryResponse> observer) {
+        authenticatedStub(authorization).updateProductCategory(request, observer);
+    }
+
+    /** Reads all the company's brands. */
+    public void listProductBrands(ListProductBrandsRequest request, String authorization,
+            StreamObserver<ListProductBrandsResponse> observer) {
+        authenticatedStub(authorization).listProductBrands(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void createProductBrand(CreateProductBrandRequest request, String authorization,
+            StreamObserver<ProductBrandResponse> observer) {
+        authenticatedStub(authorization).createProductBrand(request, observer);
+    }
+
+    /** Write: it is never retried automatically. */
+    public void updateProductBrand(UpdateProductBrandRequest request, String authorization,
+            StreamObserver<ProductBrandResponse> observer) {
+        authenticatedStub(authorization).updateProductBrand(request, observer);
     }
 
     private ProductServiceGrpc.ProductServiceBlockingStub blockingStub(String authorization) {

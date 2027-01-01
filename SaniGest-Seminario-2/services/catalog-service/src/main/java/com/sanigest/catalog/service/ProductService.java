@@ -18,8 +18,10 @@ import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.catalog.repository.sequence.ProductSkuCounter;
 import com.sanigest.catalog.utils.facade.ProductFacade;
 import com.sanigest.catalog.utils.specification.ProductSpecifications;
+import com.sanigest.contract.audit.event.DocumentSnapshot;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
@@ -29,6 +31,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -52,14 +55,18 @@ public class ProductService {
     private final Inventory inventory;
     private final ProductCostOutbox costs;
     private final DocumentAuditOutbox auditOutbox;
+    private final CategoryService categories;
+    private final BrandService brands;
 
     public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, Inventory inventory,
-            ProductCostOutbox costs, DocumentAuditOutbox auditOutbox) {
+            ProductCostOutbox costs, DocumentAuditOutbox auditOutbox, CategoryService categories, BrandService brands) {
         this.repository = repository;
         this.skuCounter = skuCounter;
         this.inventory = inventory;
         this.costs = costs;
         this.auditOutbox = auditOutbox;
+        this.categories = categories;
+        this.brands = brands;
     }
 
     /**
@@ -69,6 +76,8 @@ public class ProductService {
      */
     @Transactional
     public Product create(CreateProductCommand command, UUID actorId) {
+        var category = categories.resolve(command.companyId(), command.categoryId(), command.type(), null);
+        var brand = brands.resolve(command.companyId(), command.brandId(), null);
         String sku = command.sku();
         if (sku == null) {
             sku = generateSku(command);
@@ -80,7 +89,7 @@ public class ProductService {
             inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
         costs.appendCost(product);
-        auditOutbox.appendCreated(product, actorId);
+        auditOutbox.appendCreated(product, AuditSnapshotMapper.of(product, category, brand), actorId);
         return product;
     }
 
@@ -97,6 +106,10 @@ public class ProductService {
         if (!validateOnly) {
             repository.lock("import-products-" + companyId);
         }
+        ImportRows.map(rows, row -> {
+            categories.resolve(companyId, row.categoryId(), row.type(), null);
+            return brands.resolve(companyId, row.brandId(), null);
+        });
         var skus = new HashSet<>(repository.findExistingSkus(companyId,
             rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::duplicateKey)
             .toList()));
@@ -148,6 +161,8 @@ public class ProductService {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ProductErrors.VERSION_CONFLICT);
         }
         ProductPolicy.checkChange(product, values);
+        var category = categories.resolve(command.companyId(), values.categoryId(), values.type(), product.getCategoryId());
+        var brand = brands.resolve(command.companyId(), values.brandId(), product.getBrandId());
         String sku = values.sku();
         if (sku == null) {
             sku = generateSku(values);
@@ -157,7 +172,7 @@ public class ProductService {
         BigDecimal cost = product.getCost();
         boolean tracked = product.isTrackInventory();
         var tracking = product.getTracking();
-        var before = AuditSnapshotMapper.of(product);
+        var before = snapshot(product);
         product.update(values, sku);
         var saved = save(product);
         if (saved.isTrackInventory()) {
@@ -167,7 +182,7 @@ public class ProductService {
             inventory.trackingStopped(saved.getCompanyId(), saved.getId());
         }
         if (cost.compareTo(saved.getCost()) != 0) costs.appendCost(saved);
-        auditOutbox.appendUpdated(before, saved, actorId);
+        auditOutbox.appendUpdated(before, AuditSnapshotMapper.of(saved, category, brand), saved, actorId);
         return saved;
     }
 
@@ -180,9 +195,19 @@ public class ProductService {
         Sort sort = query.sort() == ProductSort.CREATED_AT_DESC
             ? Sort.by(Sort.Order.desc("createdAt"), Sort.Order.asc("id"))
             : Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
-        var page = repository.findAll(ProductSpecifications.matching(query),
+        boolean searches = !query.text().isBlank();
+        var categoryIds = searches ? categories.findMatching(query.companyId(), query.text()) : Set.<UUID>of();
+        var brandIds = searches ? brands.findMatching(query.companyId(), query.text()) : List.<UUID>of();
+        var page = repository.findAll(ProductSpecifications.matching(query, categoryIds, brandIds),
             PageRequest.of(query.page(), query.size(), sort));
         return PageResult.of(page, mapper);
+    }
+
+    /** What the audit log compares, with the category and the brand that the item has now. */
+    private DocumentSnapshot snapshot(Product product) {
+        long companyId = product.getCompanyId();
+        return AuditSnapshotMapper.of(product, categories.find(companyId, product.getCategoryId()),
+            brands.find(companyId, product.getBrandId()));
     }
 
     /** Next free number: it skips the SKUs the user already typed by hand with the same form. */

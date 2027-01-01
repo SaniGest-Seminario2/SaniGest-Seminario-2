@@ -129,7 +129,7 @@ class PurchaseFacadeTest {
             KEY), TOKEN);
 
         verify(permissions).requirePermission(10, "PURCHASES_CREATE", TOKEN);
-        verify(service).create(any(), eq(Map.of(PRODUCT, "Papel")), eq(ACTOR));
+        verify(service).create(any(), eq(Map.of(PRODUCT, new CatalogProduct("Papel", true, true))), eq(ACTOR));
     }
 
     @Test
@@ -241,7 +241,7 @@ class PurchaseFacadeTest {
             PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
         assertEquals("receptionStatus: receptionNeedsLots", exception.getMessage());
 
-        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Laptop", true, true, false, true)));
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Laptop", true, true, false, true, null)));
         exception = assertThrows(ServiceException.class,
             () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
             PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));

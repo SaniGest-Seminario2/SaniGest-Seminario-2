@@ -9,6 +9,7 @@ import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.status.PurchaseStatus;
@@ -65,7 +66,7 @@ class SupplierPaymentOutboxIntegrationTest {
         reset();
         UUID supplier = suppliers.save(Supplier.create(SupplierCommands.cash(10, null), ACTOR)).getId();
         purchase = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
     }
 
     @AfterEach
@@ -135,7 +136,7 @@ class SupplierPaymentOutboxIntegrationTest {
 
     private Purchase cash(PurchaseStatus status) {
         return purchases.create(new CreatePurchaseCommand(purchase(10, purchase.getSupplierId(), status,
-            PaymentCondition.CASH), UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+            PaymentCondition.CASH), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
     }
 
     @Test
@@ -144,7 +145,7 @@ class SupplierPaymentOutboxIntegrationTest {
         assertTrue(events().isEmpty());
         purchases.update(new com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
             purchase(10, purchase.getSupplierId(), PurchaseStatus.REGISTERED, PaymentCondition.CASH)),
-            Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+            Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
 
         assertEquals(1, events().size());
         var data = events().getFirst().data();

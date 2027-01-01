@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { customerImport, CUSTOMER_COLUMNS } from '@/services/customers/customerImport'
+import type { ProductCatalog } from '@/services/products/categories'
 import { ONLY_PRODUCT, productImport, PRODUCT_COLUMNS } from '@/services/products/productImport'
 import { PAYABLE_COLUMNS, payableImport } from '@/services/payables/payableImport'
 import { CUSTOMER_REQUIRED, RECEIVABLE_COLUMNS, receivableImport } from '@/services/receivables/receivableImport'
@@ -9,6 +10,12 @@ import { AMBIGUOUS_AMOUNT, dateOf, INVALID_DATE } from './cellValues'
 import { importRows, type CheckedRow } from './importFile'
 import { EMPTY_FILE, normalizeForMatching, missingColumns, readContent, templateSheets } from './importColumns'
 
+const SYSTEM = { companyId: 1, name: null, parentId: null, active: true, version: 0 }
+const CATALOG: ProductCatalog = {
+  categories: [{ ...SYSTEM, id: 'tech', systemCode: 'TECHNOLOGY', kind: 'PRODUCT' }, { ...SYSTEM, id: 'other', systemCode: 'OTHER', kind: 'BOTH' },
+    { ...SYSTEM, id: 'printing', systemCode: null, name: 'Impresión', parentId: 'tech', kind: 'PRODUCT' }],
+  brands: [{ id: 'hp', companyId: 1, name: 'HP', active: true, version: 0 }],
+}
 const createSheetRows = (...rows: string[][]) => rows.map((cells, index) => ({ number: index + 1, cells }))
 const createCustomer = (cells: Record<string, string>) => {
   const { rows: [{ values }] } = readContent(createSheetRows(Object.keys(cells), Object.values(cells)), CUSTOMER_COLUMNS)
@@ -16,7 +23,7 @@ const createCustomer = (cells: Record<string, string>) => {
 }
 const createProduct = (cells: Record<string, string>) => {
   const { rows: [{ values }] } = readContent(createSheetRows(Object.keys(cells), Object.values(cells)), PRODUCT_COLUMNS)
-  return productImport(2).parse(values)
+  return productImport(2, CATALOG).parse(values)
 }
 
 describe('columns', () => {
@@ -160,13 +167,13 @@ describe('opening balances', () => {
 describe('products', () => {
   it("the template's example is a valid item", () => {
     expect(createProduct(Object.fromEntries(PRODUCT_COLUMNS.map((importColumn) => [importColumn.header, importColumn.example])))).toMatchObject({
-      request: { sku: 'TIN-001', category: 'TECHNOLOGY', unit: 'BOX', price: '1250.00', initialStock: '24', minStock: '5', maxStock: '100' },
+      request: { sku: 'TIN-001', categoryId: 'printing', brandId: 'hp', unit: 'BOX', price: '1250.00', initialStock: '24', minStock: '5', maxStock: '100' },
     })
   })
 
   it('only tracks inventory if the file includes stock', () => {
     expect(createProduct({ Nombre: 'Tinta', Precio: '1250.5' })).toEqual({ request: {
-      type: 'PRODUCT', name: 'Tinta', unit: 'UNIT', category: 'OTHER', cost: '0.00', price: '1250.50', taxRate: '18.00', trackInventory: false,
+      type: 'PRODUCT', name: 'Tinta', unit: 'UNIT', categoryId: 'other', cost: '0.00', price: '1250.50', taxRate: '18.00', trackInventory: false,
       status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
     } })
     expect(createProduct({ Nombre: 'Tinta', Precio: '1', Stock: '0' })).toMatchObject({ request: { trackInventory: true, initialStock: '0', minStock: '0' } })
@@ -193,7 +200,7 @@ it('sends in batches of 100, items with a code first', async () => {
   const rows = [createRow(1), ...Array.from({ length: 120 }, (_, index) => createRow(index + 2, `S${index}`))]
   const send = vi.fn(async (batch: unknown[], validateOnly: boolean) => ({ newCount: validateOnly ? 0 : batch.length, existingRows: [] }))
   const progress = vi.fn()
-  await importRows(rows, productImport(2) as never, send, progress)
+  await importRows(rows, productImport(2, CATALOG) as never, send, progress)
   expect(send.mock.calls.map(([batch, validateOnly]) => [batch.length, validateOnly])).toEqual([[100, false], [21, false]])
   expect((send.mock.calls[1][0] as { name: string }[]).at(-1)?.name).toBe('A1')
   expect(progress.mock.calls).toEqual([[100], [121]])

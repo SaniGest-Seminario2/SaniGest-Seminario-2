@@ -1,0 +1,17 @@
+.section {
+  display: grid;
+  /* The wide table scrolls inside the section instead of widening it. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin-top: 24px;
+}
+.heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.heading h2 {
+  margin: 0;
+}

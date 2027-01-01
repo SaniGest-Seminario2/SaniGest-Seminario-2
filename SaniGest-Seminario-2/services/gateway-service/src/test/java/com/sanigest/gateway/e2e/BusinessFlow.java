@@ -111,7 +111,7 @@ final class BusinessFlow {
             laptop = goods("Laptop", "35000.00", "45000.00", "0");
             mouse = goods("Mouse", "500.00", "900.00", "50");
             advice = id(send("POST", company + "/products", fields(
-                "type", "SERVICE", "name", "Asesoría", "category", "CONSULTING", "unit", "SERVICE",
+                "type", "SERVICE", "name", "Asesoría", "categoryId", category("CONSULTING"), "unit", "SERVICE",
                 "cost", "0.00", "price", "100000.00", "taxRate", "0.00", "taxExempt", true, "trackInventory", false,
                 "status", "ACTIVE", "availableForSale", true, "availableForPurchase", false)));
         });
@@ -362,9 +362,17 @@ final class BusinessFlow {
         return body;
     }
 
+    /** One of the categories every company starts with. */
+    private String category(String systemCode) throws Exception {
+        for (JsonNode category : send("GET", company + "/product-categories", null)) {
+            if (systemCode.equals(category.path("systemCode").asText())) return id(category);
+        }
+        throw new AssertionError("No category " + systemCode);
+    }
+
     private String goods(String name, String cost, String price, String stock) throws Exception {
         return id(send("POST", company + "/products", fields(
-            "type", "PRODUCT", "name", name, "category", "TECHNOLOGY",
+            "type", "PRODUCT", "name", name, "categoryId", category("TECHNOLOGY"),
             "unit", "UNIT", "cost", cost, "price", price,
             "taxRate", "18.00", "taxExempt", false, "trackInventory", true,
             "status", "ACTIVE", "availableForSale", true,

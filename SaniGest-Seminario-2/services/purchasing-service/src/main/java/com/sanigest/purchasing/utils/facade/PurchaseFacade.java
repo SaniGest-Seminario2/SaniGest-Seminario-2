@@ -9,6 +9,7 @@ import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.page.PurchasePage;
 import com.sanigest.purchasing.dtos.query.PurchaseQuery;
 import com.sanigest.purchasing.entity.Purchase;
@@ -79,10 +80,10 @@ public class PurchaseFacade {
             return existing.get();
         }
         validateDate(values, closedMonths);
-        var names = productNames(values, authorization);
+        var lineProducts = lineProducts(values, authorization);
         var complete = new CreatePurchaseCommand(withWarehouse(values, authorization), command.idempotencyKey());
         try {
-            return service.create(complete, names, actor.userId());
+            return service.create(complete, lineProducts, actor.userId());
         } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, PurchaseErrors.DUPLICATE_SUBMISSION));
@@ -135,9 +136,9 @@ public class PurchaseFacade {
             throw PurchaseErrors.alreadyRegistered();
         }
         validateDate(values, grant.closedMonths());
-        var names = productNames(values, authorization);
+        var lineProducts = lineProducts(values, authorization);
         return service.update(new UpdatePurchaseCommand(command.purchaseId(), command.expectedVersion(),
-            withWarehouse(values, authorization)), names, actor.userId());
+            withWarehouse(values, authorization)), lineProducts, actor.userId());
     }
 
     /** A registered purchase stores its warehouse also when it is the default one, which can change. */
@@ -170,11 +171,11 @@ public class PurchaseFacade {
     }
 
     /**
-     * Name of each distinct product in a purchase's lines, checked in the catalog: it must exist in the company,
+     * Each distinct product in a purchase's lines, checked in the catalog: it must exist in the company,
      * be a product (not a service) and be active. The errors are reported on each line that uses it. One controlled by lot or
      * by serial number cannot be recorded as already received.
      */
-    private Map<UUID, String> productNames(PurchaseCommand values, String authorization) {
+    private Map<UUID, CatalogProduct> lineProducts(PurchaseCommand values, String authorization) {
         if (values.type() != PurchaseType.PURCHASE) {
             return Map.of();
         }
@@ -182,7 +183,7 @@ public class PurchaseFacade {
         for (int i = 0; i < values.lines().size(); i++) {
             lineIndexes.computeIfAbsent(values.lines().get(i).productId(), id -> new ArrayList<>()).add(i);
         }
-        var names = new LinkedHashMap<UUID, String>();
+        var found = new LinkedHashMap<UUID, CatalogProduct>();
         var needs = new TreeSet<String>();
         var errors = new ValidationErrors();
         lineIndexes.forEach((productId, indexes) -> {
@@ -192,7 +193,7 @@ public class PurchaseFacade {
                 : !product.get().active() ? PurchaseErrors.PRODUCT_INACTIVE
                 : null;
             if (problem == null) {
-                names.put(productId, product.get().name());
+                found.put(productId, product.get());
                 if (product.get().byLot()) needs.add(PurchaseErrors.RECEPTION_NEEDS_LOTS);
                 if (product.get().serialized()) needs.add(PurchaseErrors.RECEPTION_NEEDS_SERIALS);
             } else {
@@ -206,7 +207,7 @@ public class PurchaseFacade {
         if (errors.hasErrors()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
-        return names;
+        return found;
     }
 
     private static Set<String> permissionNames(PurchasingPermission... permissions) {

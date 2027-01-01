@@ -6235,6 +6235,352 @@
         }
       }
     },
+    "/companies/{companyId}/product-brands" : {
+      "get" : {
+        "operationId" : "ProductBrand.list",
+        "tags" : [ "ProductBrand" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/ProductBrandBody"
+                      }
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "ProductBrand.create",
+        "tags" : [ "ProductBrand" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ProductBrandBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/product-brands/{brandId}" : {
+      "put" : {
+        "operationId" : "ProductBrand.update",
+        "tags" : [ "ProductBrand" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "brandId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ProductBrandBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/product-categories" : {
+      "get" : {
+        "operationId" : "ProductCategory.list",
+        "tags" : [ "ProductCategory" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/ProductCategoryBody"
+                      }
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "ProductCategory.create",
+        "tags" : [ "ProductCategory" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ProductCategoryBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/product-categories/{categoryId}" : {
+      "put" : {
+        "operationId" : "ProductCategory.update",
+        "tags" : [ "ProductCategory" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "categoryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ProductCategoryBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/products" : {
       "get" : {
         "operationId" : "Product.list",
@@ -15803,6 +16149,63 @@
         },
         "required" : [ "used", "max" ]
       },
+      "ProductBrandBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id", "companyId", "name", "active", "version" ]
+      },
+      "ProductCategoryBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "systemCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "OFFICE_SUPPLIES", "TECHNOLOGY", "MERCHANDISE", "FOOD_AND_BEVERAGES", "CONSULTING", "MAINTENANCE", "PROFESSIONAL_SERVICES", "OTHER", null ]
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "parentId" : {
+            "type" : [ "string", "null" ]
+          },
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "PRODUCT", "SERVICE", "BOTH" ]
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id", "companyId", "systemCode", "name", "parentId", "kind", "active", "version" ]
+      },
       "ProductDetailBody" : {
         "type" : "object",
         "properties" : {
@@ -15823,9 +16226,11 @@
           "sku" : {
             "type" : "string"
           },
-          "category" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "OFFICE_SUPPLIES", "TECHNOLOGY", "MERCHANDISE", "FOOD_AND_BEVERAGES", "CONSULTING", "MAINTENANCE", "PROFESSIONAL_SERVICES", "OTHER", null ]
+          "categoryId" : {
+            "type" : [ "string", "null" ]
+          },
+          "brandId" : {
+            "type" : [ "string", "null" ]
           },
           "barcode" : {
             "type" : [ "string", "null" ]
@@ -15924,7 +16329,7 @@
             "format" : "int64"
           }
         },
-        "required" : [ "id", "companyId", "type", "name", "sku", "category", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
+        "required" : [ "id", "companyId", "type", "name", "sku", "categoryId", "brandId", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version" ]
       },
       "ProductListItemBody" : {
         "type" : "object",
@@ -15942,9 +16347,11 @@
             "type" : "string",
             "enum" : [ "PRODUCT", "SERVICE" ]
           },
-          "category" : {
-            "type" : [ "string", "null" ],
-            "enum" : [ "OFFICE_SUPPLIES", "TECHNOLOGY", "MERCHANDISE", "FOOD_AND_BEVERAGES", "CONSULTING", "MAINTENANCE", "PROFESSIONAL_SERVICES", "OTHER", null ]
+          "categoryId" : {
+            "type" : [ "string", "null" ]
+          },
+          "brandId" : {
+            "type" : [ "string", "null" ]
           },
           "cost" : {
             "type" : [ "string", "null" ]
@@ -15967,7 +16374,7 @@
             "enum" : [ "ACTIVE", "INACTIVE" ]
           }
         },
-        "required" : [ "id", "sku", "name", "type", "category", "cost", "price", "minStock", "currentStock", "stockStatus", "status" ]
+        "required" : [ "id", "sku", "name", "type", "categoryId", "brandId", "cost", "price", "minStock", "currentStock", "stockStatus", "status" ]
       },
       "ProductSummaryBody" : {
         "type" : "object",

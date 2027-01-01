@@ -122,6 +122,7 @@ export default {
   field_averageCost: 'Average cost',
   field_balance: 'Balance due',
   field_barcode: 'Barcode',
+  field_brand: 'Brand',
   field_category: 'Category',
   field_closedThrough: 'Closed through',
   field_code: 'Code',

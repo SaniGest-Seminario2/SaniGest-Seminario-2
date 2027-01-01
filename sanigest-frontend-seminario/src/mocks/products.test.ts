@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import type { ProductDetail, ProductListItem, ProductSummary } from '@/types/products'
 import type { Page } from '@/types/api'
 import { apiUrl, server } from '@/test/server'
+import { mockCategoryId } from './productCategories'
 import { createProductsHandlers, PRODUCTS_SEED_EXTRA, resetProductsMock, stockStatusOf } from './products'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -21,7 +22,7 @@ const readSummary = async (company = 1) => (await callEndpoint<ProductSummary>('
 
 const TOTAL = 6 + PRODUCTS_SEED_EXTRA
 const INPUT = {
-  type: 'PRODUCT', name: 'Nuevo', category: 'OTHER', unit: 'UNIT', cost: '10.00', price: '20.00', taxRate: '18.00', trackInventory: true,
+  type: 'PRODUCT', name: 'Nuevo', categoryId: mockCategoryId(1, 'OTHER'), unit: 'UNIT', cost: '10.00', price: '20.00', taxRate: '18.00', trackInventory: true,
   minStock: '5',
   status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
 }
@@ -59,7 +60,7 @@ describe('products mock: list and summary', () => {
     expect((await listRecords('&q=pro-006')).items.map((product) => product.name)).toEqual(['Computadora portátil'])
     const technology = await listRecords('&q=tecnologia')
     expect(technology.totalElements).toBeGreaterThan(1)
-    expect(technology.items.every((product) => product.category === 'TECHNOLOGY')).toBe(true)
+    expect(technology.items.every((product) => product.categoryId === mockCategoryId(1, 'TECHNOLOGY'))).toBe(true)
     expect((await listRecords('&q=tecnologia&stockStatus=OUT_OF_STOCK')).items.every((product) => product.currentStock === '0')).toBe(true)
     expect((await listRecords('&type=SERVICE&stockStatus=LOW')).totalElements).toBe(0)
     expect((await listRecords('&status=INACTIVE')).items.every((product) => product.status === 'INACTIVE')).toBe(true)
@@ -84,7 +85,7 @@ describe('products mock: creation and editing', () => {
     expect(created.status).toBe(201)
     expect(created.data).toMatchObject({
       sku: 'PRO-032', finalPrice: '23.60', grossProfit: '10.00', grossMargin: '50.00', currentStock: '3', stockStatus: 'LOW',
-      stockValue: '30.00', version: 0, category: 'OTHER', barcode: null, maxStock: null, mainSupplierId: null, mainSupplierName: null,
+      stockValue: '30.00', version: 0, categoryId: mockCategoryId(1, 'OTHER'), brandId: null, barcode: null, maxStock: null, mainSupplierId: null, mainSupplierName: null,
     })
     expect((await callEndpoint('GET', `1/products/${created.data.id}`)).data).toEqual(created.data)
     expect((await callEndpoint('GET', `2/products/${created.data.id}`)).status).toBe(404)
@@ -93,7 +94,7 @@ describe('products mock: creation and editing', () => {
   it('duplicate SKU: 409 case-insensitively, only within the same company', async () => {
     expect((await callEndpoint('POST', '1/products', { ...INPUT, sku: 'nuevo-1' })).status).toBe(201)
     expect((await callEndpoint('POST', '1/products', { ...INPUT, sku: 'NUEVO-1' })).status).toBe(409)
-    expect((await callEndpoint('POST', '2/products', { ...INPUT, sku: 'NUEVO-1' })).status).toBe(201)
+    expect((await callEndpoint('POST', '2/products', { ...INPUT, categoryId: mockCategoryId(2, 'OTHER'), sku: 'NUEVO-1' })).status).toBe(201)
   })
 
   it('400: what does not apply to the type, data types and maximum lower than the minimum', async () => {
@@ -103,8 +104,8 @@ describe('products mock: creation and editing', () => {
     expect(await readDetail({ trackInventory: false, initialStock: '1', minStock: undefined })).toBe('initialStock: Solo aplica si se controlan existencias')
     expect(await readDetail({ price: 20, extra: 1 })).toBe('extra: campo no permitido; price: Debe ser texto')
     expect(await readDetail({ maxStock: '4' })).toBe('maxStock: Debe ser mayor o igual que el stock mínimo')
-    expect(await readDetail({ category: undefined, minStock: undefined, price: '0.00' }))
-      .toBe('price: Debe ser mayor que 0; category: Es obligatorio; minStock: Es obligatorio')
+    expect(await readDetail({ categoryId: undefined, minStock: undefined, price: '0.00' }))
+      .toBe('categoryId: Es obligatorio; price: Debe ser mayor que 0; minStock: Es obligatorio')
   })
 
   it("PUT: increments `version`; 409 with the old one or with another product's SKU, with the same message", async () => {
