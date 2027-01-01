@@ -5,6 +5,7 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.embeddable.CreditNoteLine;
 import com.sanigest.billing.entity.embeddable.InvoiceLine;
 import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.contract.billing.event.SaleCreditedEvent;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.outbox.dtos.OutboxMessage;
@@ -19,8 +20,8 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
- * Records in the outbox, within the transaction that issues the invoice, the sale for analytics
- * ({@link SaleRecordedEvent}). Analytics Service consumes it asynchronously: issuing does not depend on it.
+ * Records in the outbox, within the transaction that issues the invoice, the sale for analytics and accounting
+ * ({@link SaleRecordedEvent}). They consume it asynchronously: issuing does not depend on them.
  */
 @Component
 public class SaleRecordedOutbox {
@@ -47,18 +48,29 @@ public class SaleRecordedOutbox {
             SaleRecordedEvent.PaymentCondition.valueOf(invoice.getPaymentCondition().name()),
             SaleRecordedEvent.ReceiptType.valueOf(invoice.getReceiptType().name()), invoice.getCustomerId(),
             invoice.getCreatedBy(), formatAmount(invoice.getSubtotal()), formatAmount(invoice.getDiscount()),
-            formatAmount(invoice.getItbis()), formatAmount(invoice.getTotal()), lines);
+            formatAmount(invoice.getItbis()), formatAmount(invoice.getTotal()), lines,
+            toMethod(invoice.getPaymentMethod()), invoice.getPaymentAccountId(),
+            formatAmount(invoice.getTaxes().legalTip()), formatAmount(invoice.getTaxes().selectiveTax()),
+            formatAmount(invoice.getTaxes().otherTaxes()));
         var event = SaleRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    /** What a credit note subtracts from the sale, through the same topic: it arrives after it. */
-    public void appendCredit(CreditNote note) {
+    /**
+     * What a credit note subtracts from the sale, through the same topic: it arrives after it.
+     *
+     * @param balanceReduced what the invoice's balance went down with it
+     */
+    public void appendCredit(CreditNote note, BigDecimal balanceReduced) {
         var lines = note.getLines().stream().map(SaleRecordedOutbox::toLine).toList();
         var event = SaleCreditedEvent.of(clock.instant(), new SaleCreditedEvent.Data(note.getId(), note.getInvoiceId(),
             note.getCompanyId(), note.getNumber(), formatDate(note.getIssueDate()), formatAmount(note.getSubtotal()),
-            formatAmount(note.getDiscount()), formatAmount(note.getItbis()), formatAmount(note.getTotal()), lines));
+            formatAmount(note.getDiscount()), formatAmount(note.getItbis()), formatAmount(note.getTotal()), lines,
+            formatAmount(balanceReduced), formatAmount(note.getRefunded()), toMethod(note.getRefundMethod()),
+            note.getRefundAccountId(), note.isRestocked(), note.isItbisExcluded(),
+            formatAmount(note.getTaxes().legalTip()), formatAmount(note.getTaxes().selectiveTax()),
+            formatAmount(note.getTaxes().otherTaxes())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
@@ -68,14 +80,19 @@ public class SaleRecordedOutbox {
         return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, toPlainText(credited.getQuantity()),
             formatAmount(credited.getSubtotal()), formatAmount(credited.getDiscount()),
             formatAmount(credited.getItbis()),
-            formatAmount(credited.getTotal()));
+            formatAmount(credited.getTotal()), SaleRecordedEvent.ItemType.valueOf(credited.getProductType().name()));
     }
 
     private static SaleRecordedEvent.Line toLine(InvoiceLine line) {
         return new SaleRecordedEvent.Line(line.getProductId(), line.getProductName(),
             SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), toPlainText(line.getQuantity()),
             toPlainText(line.getUnitPrice()), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
-            formatAmount(line.getItbis()), formatAmount(line.getTotal()));
+            formatAmount(line.getItbis()), formatAmount(line.getTotal()), formatAmount(line.getItbisRate()),
+            line.isItbisExempt());
+    }
+
+    private static SaleRecordedEvent.PaymentMethod toMethod(PaymentMethod method) {
+        return method == null ? null : SaleRecordedEvent.PaymentMethod.valueOf(method.name());
     }
 
     private static String formatDate(LocalDate date) {

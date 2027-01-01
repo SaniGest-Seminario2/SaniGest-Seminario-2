@@ -5,15 +5,21 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
 import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -83,6 +89,61 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals(SaleRecordedEvent.ItemType.PRODUCT, product.itemType());
         assertEquals("2", product.quantity());
         assertEquals("Resma papel carta", product.productName());
+        // What accounting needs: where the money came in and the rate of each line.
+        assertEquals(SaleRecordedEvent.PaymentMethod.CASH, data.paymentMethod());
+        assertEquals(Invoices.account(10), data.accountId());
+        assertEquals(List.of("0.00", "0.00", "0.00"), List.of(data.legalTip(), data.selectiveTax(), data.otherTaxes()));
+        assertEquals("18.00", product.itbisRate());
+        assertFalse(product.itbisExempt());
+        var service = data.lines().stream().filter(line -> line.productId().equals(SERVICE)).findFirst().orElseThrow();
+        assertEquals("0.00", service.itbisRate());
+        assertTrue(service.itbisExempt());
+    }
+
+    @Test
+    void aCreditSaleHasNoAccountAndItsTaxesCompleteTheTotal() {
+        var base = invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CREDIT);
+        service.create(new CreateInvoiceCommand(taxed(base, null, taxes("10.00", "20.00", "230.00")), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, ACTOR);
+
+        var data = JSON.readValue((String) sales().getFirst().get("payload"), SaleRecordedEvent.class).data();
+        assertNull(data.paymentMethod());
+        assertNull(data.accountId());
+        assertEquals(List.of("230.00", "10.00", "20.00"), List.of(data.legalTip(), data.selectiveTax(), data.otherTaxes()));
+        var parts = Stream.of(data.subtotal(), data.itbis(), data.legalTip(), data.selectiveTax(), data.otherTaxes())
+            .map(BigDecimal::new).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertEquals(data.total(), parts.subtract(new BigDecimal(data.discount())).toPlainString());
+    }
+
+    /** At 0 % and exempt the ITBIS is the same, zero, but they are not the same sale for the tax authority. */
+    @Test
+    void eachLineSaysWhetherItIsTaxedAtZeroOrExempt() {
+        var lines = sold(line(PRODUCT, "18", false), line(PRODUCT, "0", false), line(SERVICE, "0", true)).lines();
+
+        assertEquals(List.of("18.00 false 90.00", "0.00 false 0.00", "0.00 true 0.00"), lines.stream()
+            .map(line -> line.itbisRate() + " " + line.itbisExempt() + " " + line.itbis()).toList());
+    }
+
+    @Test
+    void anInvoiceWithOnlyServicesIsAlsoASale() {
+        var data = sold(line(SERVICE, "18", false));
+
+        assertEquals(List.of(SaleRecordedEvent.ItemType.SERVICE), data.lines().stream()
+            .map(SaleRecordedEvent.Line::itemType).toList());
+        assertEquals("590.00", data.total());
+    }
+
+    private SaleRecordedEvent.Data sold(InvoiceLineCommand... lines) {
+        var base = cash(10, InvoiceStatus.ISSUED);
+        service.create(new CreateInvoiceCommand(new InvoiceCommand(base.companyId(), base.customerId(), base.receiptType(),
+            base.paymentCondition(), base.issueDate(), base.dueDate(), base.notes(), base.status(), List.of(lines),
+            base.cashPayment(), null, null, null), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+        return JSON.readValue((String) sales().getFirst().get("payload"), SaleRecordedEvent.class).data();
+    }
+
+    private static InvoiceLineCommand line(UUID item, String itbisRate, boolean exempt) {
+        return new InvoiceLineCommand(item, BigDecimal.ONE, new BigDecimal("500.00"), BigDecimal.ZERO,
+            new BigDecimal(itbisRate), exempt);
     }
 
     @Test

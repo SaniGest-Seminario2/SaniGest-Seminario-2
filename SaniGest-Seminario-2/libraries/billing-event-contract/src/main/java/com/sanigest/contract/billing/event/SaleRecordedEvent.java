@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Recorded sale: an invoice that becomes issued (on creation or from a draft). Billing Service always publishes it, for
- * analytics (Analytics Service); an issued invoice is immutable, so a sale produces a single event.
+ * analytics (Analytics Service) and accounting; an issued invoice is immutable, so a sale produces a single event.
  *
  * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key: the consumer receives each
  * company's sales in order. The {@code eventId} is derived from the invoice ({@link #eventIdFor}) and the consumer
@@ -18,6 +18,8 @@ import java.util.UUID;
  *
  * <p>No personal data: the customer goes only by id (no name, RNC or email). Dates in ISO-8601 ({@code yyyy-MM-dd}) and
  * amounts as decimal text with two decimals; quantities and unit prices, as unrounded decimal text.
+ *
+ * <p>What is marked as "unknown" is {@code null} in the events from before it was added: it does not mean zero.
  */
 public record SaleRecordedEvent(
     UUID eventId,
@@ -42,9 +44,16 @@ public record SaleRecordedEvent(
 
     public enum ItemType { PRODUCT, SERVICE }
 
+    public enum PaymentMethod { CASH, TRANSFER, CARD, CHECK }
+
     /**
      * @param dueDate    {@code null} in cash sales
      * @param createdBy  user who recorded the invoice
+     * @param paymentMethod {@code null} in credit sales, in cash ones that did not record it and if unknown
+     * @param accountId     money account that received it; {@code null} like {@code paymentMethod}
+     * @param legalTip      part of the total, like the other two; {@code null} if unknown
+     * @param selectiveTax  {@code null} if unknown
+     * @param otherTaxes    {@code null} if unknown
      */
     public record Data(
         UUID saleId,
@@ -60,7 +69,12 @@ public record SaleRecordedEvent(
         String discount,
         String itbis,
         String total,
-        List<Line> lines
+        List<Line> lines,
+        PaymentMethod paymentMethod,
+        UUID accountId,
+        String legalTip,
+        String selectiveTax,
+        String otherTaxes
     ) {
         public Data {
             Objects.requireNonNull(saleId, "saleId");
@@ -89,7 +103,12 @@ public record SaleRecordedEvent(
         }
     }
 
-    /** Line as it ended up on the invoice: item name at the time of the sale and amounts already calculated. */
+    /**
+     * Line as it ended up on the invoice: item name at the time of the sale and amounts already calculated.
+     *
+     * @param itbisRate   percentage; {@code null} if unknown
+     * @param itbisExempt tells an exempt line from one taxed at rate 0; {@code null} if unknown
+     */
     public record Line(
         UUID productId,
         String productName,
@@ -99,7 +118,9 @@ public record SaleRecordedEvent(
         String subtotal,
         String discount,
         String itbis,
-        String total
+        String total,
+        String itbisRate,
+        Boolean itbisExempt
     ) {
         public Line {
             Objects.requireNonNull(productId, "productId");

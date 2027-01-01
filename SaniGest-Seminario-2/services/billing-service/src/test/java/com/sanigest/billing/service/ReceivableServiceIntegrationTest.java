@@ -23,9 +23,12 @@ import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.contract.billing.event.CustomerPaymentRegisteredEvent;
+import com.sanigest.contract.billing.event.SaleRecordedEvent;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -34,6 +37,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /** Collections and accounts receivable on a real PostgreSQL, with the schema of the Flyway migrations. */
 @SpringBootTest(properties = {
@@ -63,6 +68,7 @@ class ReceivableServiceIntegrationTest {
         jdbc.update("DELETE FROM ncf_sequences");
         NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM payment_sequences");
+        jdbc.update("TRUNCATE outbox_events");
     }
 
     private Invoice create(InvoiceCommand values) {
@@ -104,6 +110,41 @@ class ReceivableServiceIntegrationTest {
         var detail = service.get(10, invoice.getId(), true, TODAY);
         assertEquals(2, detail.payments().size());
         assertTrue(service.get(10, invoice.getId(), false, TODAY).payments().isEmpty());
+    }
+
+    private List<CustomerPaymentRegisteredEvent.Data> publishedPayments() {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY payload -> 'data' ->> 'number'",
+            String.class, CustomerPaymentRegisteredEvent.DEFAULT_TOPIC).stream()
+            .map(json -> JsonMapper.builder().build().readValue(json, CustomerPaymentRegisteredEvent.class).data()).toList();
+    }
+
+    /** With half in money and the rest withheld, and with everything withheld. */
+    @Test
+    void publishesEachCollectionOnceWithWhatWasWithheld() {
+        var invoice = credit(10);
+        var key = UUID.randomUUID();
+        var command = withholding(invoice, invoice.getVersion(), "2394.00", PaymentMethod.TRANSFER, "0", "324.00", key);
+        var first = service.register(command, ACTOR, "Ana Cajera", TODAY, "REC-");
+        service.register(command, ACTOR, "Ana Cajera", TODAY, "REC-");
+        var second = service.register(withholding(invoice, first.invoice().getVersion(), "230.00", null, "230.00", "0",
+            UUID.randomUUID()), ACTOR, "Ana Cajera", TODAY, "REC-");
+
+        assertEquals(List.of(
+            new CustomerPaymentRegisteredEvent.Data(first.payment().getId(), 10, "REC-000001", invoice.getId(),
+                invoice.getNumber(), invoice.getCustomerId(), "2027-01-10", "2394.00", "0.00", "324.00", "2070.00",
+                SaleRecordedEvent.PaymentMethod.TRANSFER, Invoices.account(10), ACTOR),
+            new CustomerPaymentRegisteredEvent.Data(second.payment().getId(), 10, "REC-000002", invoice.getId(),
+                invoice.getNumber(), invoice.getCustomerId(), "2027-01-10", "230.00", "230.00", "0.00", "0.00", null, null,
+                ACTOR)), publishedPayments());
+        assertEquals(List.of("10", "10"), jdbc.queryForList("SELECT partition_key FROM outbox_events WHERE topic = ?",
+            String.class, CustomerPaymentRegisteredEvent.DEFAULT_TOPIC));
+    }
+
+    private static RegisterPaymentCommand withholding(Invoice invoice, long version, String amount, PaymentMethod method,
+            String isr, String itbis, UUID key) {
+        return new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal(amount), LocalDate.parse("2027-01-10"), method,
+            method == null ? null : Invoices.account(10), method == null ? null : "TRF-1", null, version, key,
+            new BigDecimal(isr), new BigDecimal(itbis));
     }
 
     /** The customer's "Balance pendiente": only invoices issued on credit, minus their collections. */

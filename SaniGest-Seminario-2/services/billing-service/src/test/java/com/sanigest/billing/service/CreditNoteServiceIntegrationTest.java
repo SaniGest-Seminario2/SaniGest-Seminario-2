@@ -33,6 +33,7 @@ import com.sanigest.billing.repository.sequence.NcfSequence;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.billing.worker.ElectronicInvoiceSender;
 import com.sanigest.contract.billing.event.SaleCreditedEvent;
+import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -213,7 +214,14 @@ class CreditNoteServiceIntegrationTest {
         var sale = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
         assertEquals(invoice.getId(), sale.saleId());
         assertEquals("1062.00", sale.total());
-        assertEquals(new SaleCreditedEvent.Line(1, "1", "1000.00", "100.00", "162.00", "1062.00"), sale.lines().getFirst());
+        assertEquals(new SaleCreditedEvent.Line(1, "1", "1000.00", "100.00", "162.00", "1062.00",
+            SaleRecordedEvent.ItemType.PRODUCT), sale.lines().getFirst());
+        assertEquals("0.00", sale.balanceReduced());
+        assertEquals("1062.00", sale.refunded());
+        assertEquals(SaleRecordedEvent.PaymentMethod.CASH, sale.refundMethod());
+        assertEquals(account(10), sale.refundAccountId());
+        assertTrue(sale.restocked());
+        assertFalse(sale.itbisExcluded());
         assertNull(electronic.find(List.of(note.getId())).get(note.getId()));
     }
 
@@ -256,6 +264,25 @@ class CreditNoteServiceIntegrationTest {
         invoice = reload(invoice);
         assertMoney("0.00", invoice.getBalance());
         assertMoney("0.00", invoice.getCollected());
+
+        var notes = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).stream().map(SaleCreditedEvent::data).toList();
+        assertEquals(List.of("500.00", "124.00"), notes.stream().map(SaleCreditedEvent.Data::balanceReduced).toList());
+        assertEquals(List.of("0.00", "2000.00"), notes.stream().map(SaleCreditedEvent.Data::refunded).toList());
+        assertNull(notes.getFirst().refundMethod());
+        assertNull(notes.getFirst().refundAccountId());
+    }
+
+    /** What the customer withheld never came in: it is neither owed nor refunded, and the event lets accounting see it. */
+    @Test
+    void whatTheCustomerWithheldIsNotRefunded() {
+        var invoice = issue(PaymentCondition.CREDIT, TRADITIONAL);
+        receivables.register(new RegisterPaymentCommand(10, invoice.getId(), new BigDecimal("2624.00"), TODAY,
+            PaymentMethod.CASH, account(10), null, null, invoice.getVersion(), UUID.randomUUID(), new BigDecimal("230.00"),
+            new BigDecimal("324.00")), ACTOR, "Ana", TODAY, "REC-");
+        credit(reload(invoice), ALL, CASH);
+
+        var note = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
+        assertEquals(List.of("2624.00", "0.00", "2070.00"), List.of(note.total(), note.balanceReduced(), note.refunded()));
     }
 
     @Test
@@ -362,6 +389,10 @@ class CreditNoteServiceIntegrationTest {
         assertMoney("0.00", note.getItbis());
         assertMoney("999.00", note.getTotal());
         assertMoney("1878.00", reload(invoice).getBalance());
+
+        var event = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
+        assertTrue(event.itbisExcluded());
+        assertEquals(List.of("90.00", "9.00", "0.00"), List.of(event.legalTip(), event.selectiveTax(), event.otherTaxes()));
     }
 
     @Test
