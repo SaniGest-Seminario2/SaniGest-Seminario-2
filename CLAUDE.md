@@ -37,7 +37,9 @@ If nothing fits, propose the new category to the user. Never leave it in a folde
 - `scripts/`, by what they do: `lib/` (shared functions), `plan/` (what has to run), `setup/` (prepares the runner), `checks/`
   (can fail the build) and `report/` (only informs).
 - If a test reads a file from another area, `scripts/plan/changed-areas.sh` has to run that test when the file changes.
-- Do not rename the jobs `Syntax and compilation` and `Unit tests`: the protection of `main` requires those names.
+- The protection of `main` requires these jobs of `ci.yml` by name: `Syntax and compilation`, `Unit tests`, `Frontend`, `Analytics service`,
+  `Assistant service` and `Document service`. Do not rename them or repeat a name in another workflow. A new service with its own job is
+  added to the required ones, which the user has to approve.
 - Image versions are pinned (never `latest`) and the same everywhere. A new image goes in `images.json`.
 - `release-dev` deploys to dev. Deploying, turning on AWS or spending money needs the user's approval.
 

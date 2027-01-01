@@ -20,8 +20,9 @@ env:
   PY_COLORS: "1"
   MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
-# The protection of the main branch requires exact job names ("Syntax and compilation", "Unit tests"...): do
-# not rename them or move them to a reusable workflow (GitHub would prepend the name of the calling job).
+# The protection of the main branch requires these exact job names: "Syntax and compilation", "Unit tests", "Frontend",
+# "Analytics service", "Assistant service" and "Document service". No other workflow may use them. Do not rename them or
+# move them to a reusable workflow (GitHub would prepend the name of the calling job).
 #
 # A skipped job counts as passed for branch protection. That is why the conditions are "!= 'false'": if
 # "Changes" fails, its output is empty and everything runs.
