@@ -9,7 +9,7 @@ type InvoiceKey = { companyId: number; id: string }
 const invoicePath = ({ companyId, id }: InvoiceKey) => companyPath(companyId, `/invoices/${encodeURIComponent(id)}`)
 
 /**
- * billing-service's invoices (notes in ./contract.md). The writes are
+ * billing-service's invoices. The writes are
  * not retried on their own: after a 504 they may have been saved. The creation carries an `Idempotency-Key` so that
  * repeating it does not duplicate.
  */

@@ -2,7 +2,7 @@ import { baseApi, companyPath } from '@/apis/client'
 import type { Sale, SalesListParams, SalesPage } from '@/types/sales'
 
 /**
- * billing-service's sales: `GET /companies/{id}/sales` and `/sales/{invoiceId}` (notes in ./contract.md). They are issued
+ * billing-service's sales: `GET /companies/{id}/sales` and `/sales/{invoiceId}`. They are issued
  * invoices: they share the `Invoice` tag, so issuing an invoice or recording a collection refreshes the list.
  */
 export const salesApi = baseApi.injectEndpoints({

@@ -22,5 +22,5 @@ export const salesCsv = (rows: readonly Sale[]): string => csvContent(CSV_HEADER
   csvAmount(sale.balance), escapeCsv(isAnnulled(sale) ? ANNULLED_LABEL : PAYMENT_STATUS_LABELS[sale.paymentStatus]),
 ]))
 
-/** All the pages of the filter. Exporting on the server is left as a ticket (see src/apis/sales/contract.md). */
+/** All the pages of the filter. */
 export const collectSales = (fetchPage: (page: number) => Promise<SalesPage>): Promise<CollectResult<Sale>> => collectPages(fetchPage)

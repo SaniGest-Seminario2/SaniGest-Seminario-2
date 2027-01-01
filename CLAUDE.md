@@ -24,6 +24,8 @@ If nothing fits, propose the new category to the user. Never leave it in a folde
   exception, lower its severity or skip it unless the user agrees.
 - **Code, comments, tests, logs, CI and `.md` files are in English.** What a person sees, errors included, is in the user's
   language and lives in the language files, never in the code.
+- **No `.md` files inside `src/`, `services/`, `libraries/` or `infrastructure/`.** How something works goes in a comment next to the code;
+  how to use it, in the README of the backend or the frontend.
 - **No code, test, script or build reads documentation.** The source of truth is code, a contract or a data table.
 - **Never edit a Flyway migration that already exists.** Add a new one.
 - **No secrets** in the code, the history, the logs or the tests.

@@ -71,7 +71,7 @@ type PurchaseFormProps = {
   allowedTypes: readonly PurchaseType[]
 }
 
-/** `#editor-compra` of the mockup, without the attachment (see src/apis/purchases/contract.md): creation and edit of drafts. */
+/** `#editor-compra` of the mockup, without the attachment: creation and edit of drafts. */
 export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit, onCancel, notice, allowedTypes }: PurchaseFormProps) {
   const defaults = useDocumentDefaults(companyId)
   const { itbisRate, creditTermDays, quantityDecimals } = defaults

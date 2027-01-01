@@ -21,8 +21,7 @@ export function applySupplierPayment(draft: PayableDetail, { payment, balance, .
 type PayableKey = { companyId: number; purchaseId: string }
 
 /**
- * purchasing-service's accounts payable and supplier payments. **Proposed** contract (./contract.md): there is no
- * backend yet. The payment carries an `Idempotency-Key`: repeating it after a 504 does not duplicate it. It is not
+ * purchasing-service's accounts payable and supplier payments. The payment carries an `Idempotency-Key`: repeating it after a 504 does not duplicate it. It is not
  * retried on its own.
  */
 export const payablesApi = baseApi.injectEndpoints({

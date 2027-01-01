@@ -35,8 +35,7 @@ import {
 } from './mockSupport'
 
 /**
- * Simulated purchases and expenses backend, faithful to the proposed contract
- * (src/apis/purchases/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PURCHASES, in the
+ * Simulated purchases and expenses backend: for the tests (MSW in Node) and, with VITE_MOCK_PURCHASES, in the
  * browser. It stores the write body of each registered document and derives from it the amounts (with the same rule
  * as the preview), the list and the indicators.
  *

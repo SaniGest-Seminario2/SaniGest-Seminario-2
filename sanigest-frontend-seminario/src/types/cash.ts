@@ -5,8 +5,8 @@ import { translator } from '@/shared/i18n'
 const t = translator('cash')
 
 /**
- * billing-service's cash register (notes in src/apis/cash/contract.md). If something
- * changes, this file, the mock (src/mocks/cash.ts) and those notes are updated in the same PR. Money: string with 2
+ * billing-service's cash register (contract: cash.proto). If something
+ * changes, this file and the mock (src/mocks/cash.ts) are updated in the same PR. Money: string with 2
  * decimals.
  */
 

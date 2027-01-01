@@ -8,8 +8,8 @@ const t = translator('invoices')
 const doc = translator('documents')
 
 /**
- * Invoicing contract (billing-service). See src/apis/invoices/contract.md: if something changes, this file and
- * that document are updated in the same PR.
+ * Invoicing contract (billing-service's invoice.proto): if something changes, this file and
+ * the mock (src/mocks/invoices.ts) are updated in the same PR.
  */
 
 export type InvoiceStatus = InvoiceDetail['status']

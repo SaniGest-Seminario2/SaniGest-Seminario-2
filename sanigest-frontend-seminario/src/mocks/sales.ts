@@ -9,7 +9,7 @@ import { findMockCustomer } from './customers'
 import { companyOf, dateParam, enumParam, normalizeText, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated sales backend (contract proposed in src/apis/sales/contract.md): for the tests (MSW in Node) and,
+ * Simulated sales backend: for the tests (MSW in Node) and,
  * with VITE_MOCK_SALES, in the browser. Read-only and **standalone**: 30 issued invoices of its own (`FAC-95xxxx`,
  * which do not exist in `/invoices`) in the last 3 months, with the customers of the customer mock. No drafts.
  *
