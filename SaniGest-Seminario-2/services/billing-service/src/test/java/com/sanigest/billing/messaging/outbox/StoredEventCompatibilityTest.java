@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.billing.event.SaleCreditedEvent;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
+import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 
 import org.junit.jupiter.api.Test;
 
@@ -55,5 +56,24 @@ class StoredEventCompatibilityTest {
         assertNull(event.data().restocked());
         assertNull(event.data().itbisExcluded());
         assertNull(event.data().lines().getFirst().itemType());
+    }
+
+    @Test
+    void aSupplierPaymentFromBeforeTheWithholdings() {
+        var event = JSON.readValue("""
+            {"eventId": "0d9c1f5e-3b1d-3c55-9a57-0f6e1c2b3a49", "eventType": "purchasing.supplier-payment.registered",
+             "eventVersion": 1, "occurredAt": "2026-12-23T10:00:00Z", "aggregateType": "SUPPLIER_PAYMENT",
+             "aggregateId": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+             "data": {"paymentId": "7c9e6679-7425-40de-944b-e07fc1f90ae7", "companyId": 10, "number": "PAG-000001",
+              "purchaseId": "9b2d5c1a-6e3f-4a8b-9c0d-1e2f3a4b5c6d", "purchaseNumber": "CMP-000001",
+              "purchaseType": "EXPENSE", "concept": "Luz", "expenseCategory": "ELECTRICITY", "assetCategory": null,
+              "supplierName": "Edesur", "paymentDate": "2026-12-23", "method": "CASH", "amount": "850.00",
+              "reference": null, "notes": null, "createdByName": "Ana", "createdAt": "2026-12-23T10:00:00Z",
+              "accountId": null, "noteKind": null}}""", SupplierPaymentRegisteredEvent.class);
+
+        assertEquals("850.00", event.data().amount());
+        assertNull(event.data().isrWithheld());
+        assertNull(event.data().itbisWithheld());
+        assertNull(event.data().gross());
     }
 }

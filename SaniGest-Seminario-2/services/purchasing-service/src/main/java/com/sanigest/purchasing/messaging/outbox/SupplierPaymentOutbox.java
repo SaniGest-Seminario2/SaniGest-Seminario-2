@@ -47,7 +47,8 @@ public class SupplierPaymentOutbox {
             nameOf(purchase.getExpenseCategory()), nameOf(purchase.getAssetCategory()), purchase.getSupplierName(),
             payment.getPaymentDate().toString(), toMethod(payment.getMethod()), formatMoney(payment.getPaidOut()),
             payment.getReference(), payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt(),
-            payment.getAccountId(), null));
+            payment.getAccountId(), null, formatMoney(payment.getWithholding().getIsrAmount()),
+            formatMoney(payment.getWithholding().getItbisAmount()), formatMoney(payment.getAmount())));
     }
 
     /** The same, for a cash document ({@link Purchase#isPaidInCash()}): its date is the document's. */
@@ -55,17 +56,20 @@ public class SupplierPaymentOutbox {
         if (!purchase.isPaidInCash()) {
             throw new IllegalArgumentException("The record is not a cash one");
         }
+        var withholding = purchase.getCashWithholding();
         // A purchase's notes accept more text than a payment's: they are read in the purchase.
         append(new SupplierPaymentRegisteredEvent.Data(purchase.getId(), purchase.getCompanyId(),
             purchase.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
             nameOf(purchase.getExpenseCategory()), nameOf(purchase.getAssetCategory()), purchase.getSupplierName(),
             purchase.getDocumentDate().toString(), toMethod(purchase.getPaymentMethod()),
-            formatMoney(purchase.getTotal().subtract(purchase.getCashWithholding().getTotal())),
-            purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null));
+            formatMoney(purchase.getTotal().subtract(withholding.getTotal())),
+            purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null,
+            formatMoney(withholding.getIsrAmount()), formatMoney(withholding.getItbisAmount()),
+            formatMoney(purchase.getTotal())));
     }
 
-    /** Money a supplier note moved. Call within the transaction that records it. */
+    /** Money a supplier note moved: nothing is withheld in it. Call within the transaction that records it. */
     public void appendSettlement(SupplierNote note, Purchase purchase) {
         append(new SupplierPaymentRegisteredEvent.Data(note.getId(), note.getCompanyId(), note.getNumber(),
             purchase.getId(), purchase.getNumber(), PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()),
@@ -73,7 +77,8 @@ public class SupplierPaymentOutbox {
             purchase.getSupplierName(), note.getNoteDate().toString(), toMethod(note.getPaymentMethod()),
             formatMoney(note.getSettled()), note.getPaymentReference(), note.getReason(), note.getCreatedByName(),
             note.getCreatedAt(), note.getPaymentAccountId(),
-            SupplierPaymentRegisteredEvent.NoteKind.valueOf(note.getKind().name())));
+            SupplierPaymentRegisteredEvent.NoteKind.valueOf(note.getKind().name()), formatMoney(BigDecimal.ZERO),
+            formatMoney(BigDecimal.ZERO), formatMoney(note.getSettled())));
     }
 
     private void append(SupplierPaymentRegisteredEvent.Data data) {

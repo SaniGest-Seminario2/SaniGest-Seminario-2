@@ -36,6 +36,11 @@ public record SupplierNoteRecordedEvent(
      * @param expenseCategory expense category; {@code null} outside {@code EXPENSE}
      * @param extraCost the note's selective tax, other taxes and tip, and the part of its ITBIS that the invoice had
      *                        taken to cost; {@code null} in earlier events, which means zero
+     * @param itbisDeductible the note's ITBIS without the part the invoice had taken to cost; {@code null} in earlier events,
+     *                        which means unknown
+     * @param goodsReturned   whether goods went back to the supplier; {@code false} if only the price changes and {@code null}
+     *                        in earlier events, which means unknown
+     * @param assetCategory   asset category; {@code null} outside {@code ASSET} and in earlier events
      */
     public record Data(
         UUID noteId,
@@ -49,7 +54,10 @@ public record SupplierNoteRecordedEvent(
         String net,
         String itbis,
         String total,
-        String extraCost
+        String extraCost,
+        String itbisDeductible,
+        Boolean goodsReturned,
+        String assetCategory
     ) {
         public Data {
             Objects.requireNonNull(noteId, "noteId");
