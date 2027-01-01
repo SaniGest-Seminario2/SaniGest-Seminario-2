@@ -34,8 +34,13 @@ from plan import (
     LOTS,
     OWNER,
     REVALUATION,
+    SERIAL_ITEMS,
+    SERIALS,
+    SERIALS_CUSTOMER,
+    SERIALS_SOLD,
     SUPPLIERS,
     TRANSFERS,
+    WARRANTY_MONTHS,
     Business,
     Item,
     Line,
@@ -768,6 +773,41 @@ def ensure_lots(recorder: Recorder, suppliers: dict[str, dict], today: date) -> 
         log(f"{product['name']}: {len(lines)} lots")
 
 
+def ensure_serials(recorder: Recorder, suppliers: dict[str, dict], today: date) -> None:
+    """Products with serial numbers: the purchase that brought them and the sale of some. Each step is only done if it is missing."""
+    base, key, iso = recorder.base, recorder.business.make_key, today.isoformat()
+    due = (today + timedelta(days=30)).isoformat()
+    bodies = product_bodies(SERIAL_ITEMS, suppliers, first=len(ITEMS) + len(LOT_ITEMS) + 1)
+    for name, body in bodies.items():
+        body |= {"tracking": "SERIAL", "warrantyMonths": WARRANTY_MONTHS, "maxStock": str(2 * len(SERIALS[name]))}
+    products = ensure_records(recorder.buyer, f"{base}/products", "name", bodies)
+    for name, product in products.items():
+        item, serials, sold = SERIAL_ITEMS[name], SERIALS[name], SERIALS_SOLD[name]
+        path = f"{base}/inventory/serials?productId={product['id']}"
+        tax = {"itbisRate": f"{item.rate}.00"}
+        if not recorder.buyer.fetch_all(path):
+            line = {"productId": product["id"], "quantity": str(len(serials))}
+            body = {"type": "PURCHASE", "supplierId": recorder.suppliers[item.supplier], "documentDate": iso, "receiptType": "CREDITO_FISCAL",
+                    "ncf": recorder.business.make_ncf(item.supplier, today, 9), "paymentCondition": "CREDIT", "dueDate": due,
+                    "status": "REGISTERED", "receptionStatus": "PENDING", "lines": [{**line, "unitCost": str(item.cost), **tax}]}  # fmt: skip
+            purchase = recorder.buyer.call_api("POST", f"{base}/purchases", body, key("serials-purchase", name, today))
+            if purchase["receptionStatus"] == "PENDING":
+                reception = {"receptionDate": iso, "notes": None, "purchaseVersion": purchase["version"], "lines": [{**line, "serials": serials}]}
+                recorder.buyer.call_api("POST", f"{base}/purchases/{purchase['id']}/receptions", reception, key("serials-reception", name, today))
+        for _ in range(20):  # They enter the stock when the catalog receives the event of the reception.
+            units = recorder.buyer.fetch_all(path)
+            if units:
+                break
+            time.sleep(3)
+        if {unit["serial"] for unit in units if unit["status"] == "IN_STOCK"} >= set(sold):
+            line = {"productId": product["id"], "quantity": str(len(sold)), "unitPrice": str(item.price), "discountPercent": "0.00", **tax,
+                    "itbisExempt": item.rate == 0, "serials": sold}  # fmt: skip
+            body = {"customerId": recorder.customers[SERIALS_CUSTOMER], "receiptType": "CREDITO_FISCAL", "issueDate": iso,
+                    "paymentCondition": "CREDIT", "dueDate": due, "status": "ISSUED", "lines": [line]}  # fmt: skip
+            recorder.biller.call_api("POST", f"{base}/invoices", body, key("serials-sale", name, today))
+            log(f"{product['name']}: {len(serials)} serial numbers, {len(sold)} sold")
+
+
 def ensure_revaluation(recorder: Recorder) -> None:
     """One change of the unit cost. The key makes a second run return the one already recorded."""
     name, cost, reason = REVALUATION
@@ -953,6 +993,7 @@ def main() -> None:
     ensure_branch(recorder)
     ensure_transfers(recorder)
     ensure_lots(recorder, suppliers, today)
+    ensure_serials(recorder, suppliers, today)
     ensure_revaluation(recorder)
     seed_extras(recorder, [day_plan for day_plan in plans if day_plan.date <= today], today)
     log(

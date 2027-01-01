@@ -17,6 +17,7 @@ import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { countSerials, scannedBefore } from '@/services/inventory/stockAdjustments'
+import { RECEIPT_TITLE } from '@/constants/invoices'
 import type { InvoiceDetail } from '@/types/invoices'
 import type { PurchaseDetail } from '@/types/purchases'
 import type { ProductDetail } from '@/types/products'
@@ -298,6 +299,16 @@ describe('invoice', () => {
     await clickButton(dialogRegion(), 'Emitir nota de crédito')
     await waitFor(() => expect(sent[0]?.body.lines).toEqual([{ line: 0, quantity: '1', serials: ['SN-2'] }]))
     await waitFor(async () => expect((await serialsOf('status=IN_STOCK')).map((serial) => [serial.serial, serial.saleId])).toEqual([['SN-2', null]]))
+  })
+})
+
+describe('printed receipt', () => {
+  it('shows the serial numbers of the line', async () => {
+    const { laptop } = await createBackend(['SN-1', 'SN-2'])
+    const invoice = await sellSerials(laptop.id, ['SN-1', 'SN-2'])
+    openScreen(`/invoices/${invoice.id}`)
+    await clickButton(mainRegion(), RECEIPT_TITLE)
+    expect(within(await screen.findByRole('article', { name: 'Recibo' })).getByText('Números de serie: SN-1, SN-2')).toBeTruthy()
   })
 })
 

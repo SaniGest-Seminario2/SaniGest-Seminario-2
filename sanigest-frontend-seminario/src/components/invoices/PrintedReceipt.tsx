@@ -50,6 +50,7 @@ export function PrintedReceipt({ invoice: receivedInvoice, cash, width, ref }: {
           <li key={index}>
             <span>{line.productName}</span>
             <div><span>{formatQuantity(line.quantity)} × {formatMoneyAmount(line.unitPrice)} · ITBIS {itbisLabel(line, doc)}</span><span>{formatMoneyAmount(line.subtotal)}</span></div>
+            {line.serials.length > 0 && <span>{doc('serialNumbers', { serials: line.serials.join(', ') })}</span>}
           </li>
         ))}
       </ul>

@@ -42,9 +42,9 @@ public final class InvoiceDocumentMapper {
 
     public record Customer(String name, @Nullable String taxId) {}
 
-    public record Line(String description, String quantity, @Nullable String unit, String unitPrice,
-        String discountPercent, String itbisRate, boolean itbisExempt, String subtotal, String discount, String itbis,
-        String total) {}
+    public record Line(String description, List<String> serials, String quantity, @Nullable String unit,
+        String unitPrice, String discountPercent, String itbisRate, boolean itbisExempt, String subtotal,
+        String discount, String itbis, String total) {}
 
     public record Totals(String subtotal, String discount, String itbis, String selectiveTax, String otherTaxes,
         String legalTip, String total) {}
@@ -95,8 +95,8 @@ public final class InvoiceDocumentMapper {
     }
 
     private static Line toLine(InvoiceLineBody invoiceLineBody) {
-        return new Line(invoiceLineBody.productName(), invoiceLineBody.quantity(), invoiceLineBody.unit(),
-            invoiceLineBody.unitPrice(), invoiceLineBody.discountPercent(), invoiceLineBody.itbisRate(),
+        return new Line(invoiceLineBody.productName(), invoiceLineBody.serials(), invoiceLineBody.quantity(),
+            invoiceLineBody.unit(), invoiceLineBody.unitPrice(), invoiceLineBody.discountPercent(), invoiceLineBody.itbisRate(),
             invoiceLineBody.itbisExempt(), invoiceLineBody.subtotal(), invoiceLineBody.discount(),
             invoiceLineBody.itbis(), invoiceLineBody.total());
     }

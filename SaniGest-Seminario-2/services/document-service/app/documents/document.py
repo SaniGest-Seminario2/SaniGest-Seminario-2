@@ -38,6 +38,7 @@ class Item:
     name: str
     detail: str
     amount: Value
+    serials: str | None = None
 
 
 @dataclass(frozen=True)

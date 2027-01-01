@@ -165,7 +165,7 @@ def _sales(
         ],
         [
             [
-                text_value(line.description),
+                text_value("\n".join(filter(None, (line.description, _serials(texts, line))))),
                 quantity_value(line.quantity),
                 text_value(texts[f"unit_{line.unit}"] if line.unit else None),
                 money_value(line.unit_price),
@@ -182,6 +182,7 @@ def _sales(
             line.description,
             f"{quantity_value(line.quantity)} × {money_value(line.unit_price)} · ITBIS {_rate(texts, line)}",
             money_value(line.subtotal),
+            _serials(texts, line),
         )
         for line in sales_data.lines
     ]
@@ -215,6 +216,10 @@ def _sales(
 
 def _rate(texts: dict[str, str], line: data.Line) -> Value:
     return text_value(texts["exempt"]) if line.itbis_exempt else percent_value(line.itbis_rate)
+
+
+def _serials(texts: dict[str, str], line: data.Line) -> str | None:
+    return f"{texts['serials']}: {', '.join(line.serials)}" if line.serials else None
 
 
 def _breakdown(texts: dict[str, str], lines: list[data.Line]) -> list[Field]:

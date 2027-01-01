@@ -86,6 +86,25 @@ def test_the_ticket_is_80_mm_wide_and_as_long_as_what_it_prints():
     assert "aB3dE6" in words(long)  # The last thing on it
 
 
+@pytest.mark.parametrize("language, label", [("es", "Números de serie"), ("en", "Serial numbers")])
+def test_the_serial_numbers_go_below_their_line_in_every_format(language, label):
+    laptop, mouse = INVOICE["lines"]
+    data = changed(INVOICE, lines=[{**laptop, "serials": ["LT14-0001", "LT14-0002"]}, mouse])
+    expected = f"{label}: LT14-0001, LT14-0002"
+    for output in ("PDF", "TICKET"):
+        text = words(pdf("INVOICE", data, output, language))
+        assert expected in text and text.count(label) == 1
+    assert f"{laptop['description']}\n{expected}" in cells(sheet("INVOICE", data, language))
+
+
+def test_an_invoice_with_the_most_serial_numbers_prints_all_of_them():
+    serials = [f"LT14-{number:04d}" for number in range(500)]
+    data = changed(INVOICE, lines=[{**INVOICE["lines"][0], "quantity": "500", "serials": serials}])
+    for output in ("PDF", "TICKET"):
+        text = words(pdf("INVOICE", data, output))
+        assert all(serial in text for serial in serials)
+
+
 def test_only_invoices_are_printed_as_a_ticket():
     with pytest.raises(InvalidData):
         file("QUOTE", SAMPLES["QUOTE"], "TICKET")
