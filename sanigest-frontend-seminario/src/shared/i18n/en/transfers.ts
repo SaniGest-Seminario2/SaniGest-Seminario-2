@@ -24,7 +24,6 @@ export default {
   formDescription: 'Enter how much you will send of each product. The stock doesn’t change until you send it.',
   chooseWarehouse: 'Select a warehouse',
   chooseTo: 'Select the receiving warehouse',
-  sameWarehouse: 'Choose a warehouse other than the source',
   inSource: 'Products in the source warehouse',
   nothingInSource: 'This warehouse has no products.',
   available: 'Available',

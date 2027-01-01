@@ -21,7 +21,6 @@ export default {
   formDescription: 'Escribe cuánto vas a enviar de cada producto. Las existencias no cambian hasta que la envíes.',
   chooseWarehouse: 'Selecciona un almacén',
   chooseTo: 'Selecciona el almacén que recibe',
-  sameWarehouse: 'Elige un almacén distinto del de origen',
   inSource: 'Productos en el almacén de origen',
   nothingInSource: 'Este almacén no tiene productos.',
   available: 'Disponible',
