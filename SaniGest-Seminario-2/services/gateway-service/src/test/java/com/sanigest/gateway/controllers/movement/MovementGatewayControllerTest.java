@@ -3,6 +3,7 @@ package com.sanigest.gateway.controllers.movement;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.billing.v1.*;
+import com.sanigest.contract.billing.v1.MovementTaxType;
 import com.sanigest.gateway.filter.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
 import com.sanigest.grpc.GrpcClient;
@@ -176,10 +177,23 @@ class MovementGatewayControllerTest {
         var account = transfer();
         account.put("account", "OTRO_BANCO");
         post(account, KEY).expectStatus().isBadRequest();
+        var tax = transfer();
+        tax.put("taxType", "IR18");
+        post(tax, KEY).expectStatus().isBadRequest();
         var amount = transfer();
         amount.put("amount", 5000);
         post(amount, KEY).expectStatus().isBadRequest();
         assertTrue(registered.isEmpty());
+    }
+
+    @Test
+    void aTaxPaymentSaysWhichTax() {
+        var body = transfer();
+        body.remove("destinationAccount");
+        body.putAll(Map.of("type", "EXPENSE", "category", "TAX_PAYMENT", "method", "CASH", "taxType", "IR17"));
+        post(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.taxType").isEqualTo("IR17");
+        assertEquals(MovementTaxType.MOVEMENT_TAX_TYPE_IR17, registered.getFirst().getTaxType());
+        get("/" + MOVEMENT).expectStatus().isOk().expectBody().jsonPath("$.data.taxType").isEmpty();
     }
 
     @Test
@@ -367,7 +381,7 @@ class MovementGatewayControllerTest {
         @Override
         public void registerMovement(RegisterMovementRequest request, StreamObserver<MovementDetailResponse> observer) {
             registered.add(request);
-            reply(observer, detail());
+            reply(observer, detail().toBuilder().setTaxType(request.getTaxType()).build());
         }
 
         @Override

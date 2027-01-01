@@ -136,6 +136,17 @@ message AccountBalance {
   string closing_balance = 5;                 // At its end; may be negative, like the initial one
 }
 
+// Tax that a MOVEMENT_CATEGORY_TAX_PAYMENT pays.
+enum MovementTaxType {
+  MOVEMENT_TAX_TYPE_UNSPECIFIED = 0;
+  MOVEMENT_TAX_TYPE_ITBIS = 1;                // IT-1
+  MOVEMENT_TAX_TYPE_IR17 = 2;                 // What was withheld from suppliers
+  MOVEMENT_TAX_TYPE_IR3 = 3;                  // What was withheld from employees
+  MOVEMENT_TAX_TYPE_TSS = 4;                  // Social security
+  MOVEMENT_TAX_TYPE_ISR = 5;                  // The company's income tax and its advances
+  MOVEMENT_TAX_TYPE_OTHER = 6;
+}
+
 // Codes: each client shows their name in the reader's language.
 enum MovementCategory {
   MOVEMENT_CATEGORY_UNSPECIFIED = 0;          // Internal transfer
@@ -251,6 +262,7 @@ message RegisterMovementRequest {
   string account_id = 14;                     // Receives in income, pays in an expense, source in a transfer
   string destination_account_id = 15;         // Only in an internal transfer; different from account_id
   MovementCategory category = 16;             // From its type's list; no value in an internal transfer
+  MovementTaxType tax_type = 17;              // Required with TAX_PAYMENT; no value in the rest
 }
 
 message Movement {
@@ -293,6 +305,7 @@ message MovementDetailResponse {
   string voided_by = 13;
   google.protobuf.Timestamp voided_at = 14;
   MovementSupport support = 15;               // Absent without a supporting document
+  MovementTaxType tax_type = 16;              // Only in a tax payment; no value in those from before it was requested
 }
 
 message MovementDayFlow {

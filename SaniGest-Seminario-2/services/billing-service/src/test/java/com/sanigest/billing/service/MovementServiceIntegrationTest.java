@@ -28,6 +28,7 @@ import com.sanigest.billing.enums.category.MovementOrigin;
 import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.enums.type.InvoiceReceiptType;
 import com.sanigest.billing.enums.type.MoneyAccountType;
+import com.sanigest.billing.enums.type.MovementTaxType;
 import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.billing.enums.type.PaymentCondition;
 import com.sanigest.billing.enums.type.PaymentMethod;
@@ -36,6 +37,8 @@ import com.sanigest.billing.messaging.consumer.SupplierPaymentConsumer;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.event.MoneyMovementEvent;
+import com.sanigest.contract.billing.event.SaleRecordedEvent;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
@@ -93,7 +96,7 @@ class MovementServiceIntegrationTest {
         paymentRepository.deleteAll();
         invoiceRepository.deleteAll();
         for (String table : List.of("manual_movements", "supplier_payment_movements", "money_accounts", "rejected_movement_messages",
-                "movement_sequences", "invoice_sequences", "ncf_sequences", "payment_sequences")) {
+                "movement_sequences", "invoice_sequences", "ncf_sequences", "payment_sequences", "outbox_events")) {
             jdbc.update("DELETE FROM " + table);
         }
         NcfRanges.load(jdbc);
@@ -127,13 +130,52 @@ class MovementServiceIntegrationTest {
     private RegisterMovementCommand manual(MovementType type, MovementCategory category, String concept, String amount,
             String date, UUID key) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
-        return new RegisterMovementCommand(10, type, LocalDate.parse(date), category, concept,
+        return new RegisterMovementCommand(10, type, LocalDate.parse(date), category,
+            category == MovementCategory.TAX_PAYMENT ? MovementTaxType.ITBIS : null, concept,
             transfer ? null : PaymentMethod.CASH, accountId("GENERAL_CASH"),
             transfer ? accountId("PETTY_CASH") : null, null, null, new BigDecimal(amount), null, key);
     }
 
     private Movement register(MovementType type, MovementCategory category, String concept, String amount, String date) {
         return service.register(manual(type, category, concept, amount, date, UUID.randomUUID()), ACTOR, "Carla", TODAY);
+    }
+
+    private List<MoneyMovementEvent> published() {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY created_at", String.class,
+            MoneyMovementEvent.DEFAULT_TOPIC).stream().map(json -> JSON.readValue(json, MoneyMovementEvent.class)).toList();
+    }
+
+    @Test
+    void publishesAManualMovementOnceAndThenItsVoiding() {
+        var command = manual(MovementType.EXPENSE, MovementCategory.TAX_PAYMENT, "IT-1 de Ana Pérez", "500.00", "2027-01-20",
+            UUID.randomUUID());
+        var movement = service.register(command, ACTOR, "Carla", TODAY);
+        service.register(command, ACTOR, "Carla", TODAY);
+        assertEquals(MovementTaxType.ITBIS, movement.getTaxType());
+        service.voidMovement(new VoidMovementCommand(10, movement.getId(), "Duplicado"), ACTOR, "Carla");
+
+        var events = published();
+        assertEquals(List.of(MoneyMovementEvent.RECORDED_EVENT_TYPE, MoneyMovementEvent.VOIDED_EVENT_TYPE),
+            events.stream().map(MoneyMovementEvent::eventType).toList());
+        var expected = new MoneyMovementEvent.Data(movement.getId(), 10, movement.getNumber(), MoneyMovementEvent.Type.EXPENSE,
+            "TAX_PAYMENT", "2027-01-20", "500.00", accountId("GENERAL_CASH"), null, SaleRecordedEvent.PaymentMethod.CASH, ACTOR,
+            MoneyMovementEvent.TaxType.ITBIS);
+        assertEquals(List.of(expected, expected), events.stream().map(MoneyMovementEvent::data).toList());
+        // Nothing a person wrote.
+        assertFalse(jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ?", String.class,
+            MoneyMovementEvent.DEFAULT_TOPIC).stream().anyMatch(json -> json.contains("Ana") || json.contains("Duplicado")));
+    }
+
+    @Test
+    void anInternalTransferIsPublishedWithItsTwoAccounts() {
+        register(MovementType.INTERNAL_TRANSFER, null, "Fondo", "100.00", "2027-01-20");
+
+        var data = published().getFirst().data();
+        assertEquals(accountId("GENERAL_CASH"), data.accountId());
+        assertEquals(accountId("PETTY_CASH"), data.destinationAccountId());
+        assertNull(data.category());
+        assertNull(data.method());
+        assertNull(data.taxType());
     }
 
     private Invoice collect(String amount, String date, String reference) {

@@ -3385,6 +3385,8 @@ export interface components {
             /** Format: date-time */
             voidedAt: string | null;
             support: components["schemas"]["MovementDetailBody.Support"] | null;
+            /** @enum {string|null} */
+            taxType: "ITBIS" | "IR17" | "IR3" | "TSS" | "ISR" | "OTHER" | null;
         };
         "MovementDetailBody.Support": {
             fileName: string;

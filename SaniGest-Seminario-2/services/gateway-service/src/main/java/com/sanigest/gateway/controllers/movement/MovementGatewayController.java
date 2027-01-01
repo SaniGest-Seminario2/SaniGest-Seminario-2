@@ -11,6 +11,7 @@ import com.sanigest.contract.billing.v1.ListMovementsRequest;
 import com.sanigest.contract.billing.v1.MovementCategory;
 import com.sanigest.contract.billing.v1.MovementExport;
 import com.sanigest.contract.billing.v1.MovementOrigin;
+import com.sanigest.contract.billing.v1.MovementTaxType;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.RegisterMovementRequest;
@@ -77,7 +78,7 @@ public class MovementGatewayController {
     static final String IDEMPOTENCY_KEY = "Idempotency-Key";
     static final int MAX_TEXT = 100;
     static final Set<String> MOVEMENT_PROPERTIES = Set.of("type", "date", "category", "concept", "method", "account",
-        "destinationAccount", "party", "reference", "amount", "notes");
+        "destinationAccount", "party", "reference", "amount", "notes", "taxType");
 
     private final MovementServiceClient client;
 
@@ -201,6 +202,9 @@ public class MovementGatewayController {
                 .setCategory(validator.enumParam("category", validator.optionalText(json, "category"),
                     MovementRestMapper::parseCategory, MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED,
                     MovementRestMapper.CATEGORIES))
+                .setTaxType(validator.enumParam("taxType", validator.optionalText(json, "taxType"),
+                    MovementRestMapper::parseTaxType, MovementTaxType.MOVEMENT_TAX_TYPE_UNSPECIFIED,
+                    MovementRestMapper.TAX_TYPES))
                 .setConcept(requireText(validator, json, "concept"))
                 .setMethod(validator.enumParam("method", validator.optionalText(json, "method"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,

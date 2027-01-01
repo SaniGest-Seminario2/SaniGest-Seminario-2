@@ -186,3 +186,5 @@ billing.events:
   sales-topic: ${BILLING_SALES_TOPIC:billing.sales.v1}
   # Collections of receivables, for accounting. Key = companyId.
   customer-payments-topic: ${BILLING_CUSTOMER_PAYMENTS_TOPIC:billing.customer-payments.v1}
+  # Manual money movements and their voidings, for accounting. Key = companyId.
+  money-movements-topic: ${BILLING_MONEY_MOVEMENTS_TOPIC:billing.money-movements.v1}

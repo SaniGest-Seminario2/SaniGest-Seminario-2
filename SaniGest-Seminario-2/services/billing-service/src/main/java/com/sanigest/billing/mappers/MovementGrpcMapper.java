@@ -29,6 +29,7 @@ import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementOrigin;
 import com.sanigest.billing.enums.type.MoneyAccountType;
+import com.sanigest.billing.enums.type.MovementTaxType;
 import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.MoneyAccountErrors;
@@ -84,6 +85,7 @@ public class MovementGrpcMapper {
     private static final String TYPE = "MOVEMENT_TYPE_";
     private static final String ORIGIN = "MOVEMENT_ORIGIN_";
     static final String CATEGORY = "MOVEMENT_CATEGORY_";
+    private static final String TAX = "MOVEMENT_TAX_TYPE_";
     static final String CONCEPT = "MOVEMENT_CONCEPT_";
     private static final String ACCOUNT = "MONEY_ACCOUNT_TYPE_";
     private static final String ACCOUNT_NAME = "MONEY_ACCOUNT_NAME_";
@@ -121,6 +123,7 @@ public class MovementGrpcMapper {
         var command = new RegisterMovementCommand(request.getCompanyId(),
             toDomain(MovementType.class, request.getType(), TYPE, null, "type", errors),
             parseDate(request.getDate(), "date", errors), toCategory(request.getCategory(), errors),
+            toDomain(MovementTaxType.class, request.getTaxType(), TAX, null, "taxType", errors),
             blankToNull(request.getConcept()),
             toDomain(PaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
             parseUuid(request.getAccountId(), "account", errors),
@@ -219,6 +222,9 @@ public class MovementGrpcMapper {
             .setSourceId(movement.getSourceId() == null ? "" : movement.getSourceId().toString())
             .setCreatedBy(orEmpty(movement.getCreatedByName()))
             .setCreatedAt(toTimestamp(movement.getCreatedAt()));
+        if (movement.getTaxType() != null) {
+            builder.setTaxType(toProto(com.sanigest.contract.billing.v1.MovementTaxType.class, TAX, movement.getTaxType()));
+        }
         if (movement.isVoided()) {
             builder.setVoidReason(movement.getVoidReason()).setVoidedBy(movement.getVoidedByName())
                 .setVoidedAt(toTimestamp(movement.getVoidedAt()));

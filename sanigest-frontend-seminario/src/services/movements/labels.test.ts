@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import { resources } from '@/shared/i18n'
-import { MANUAL_CATEGORIES, MOVEMENT_CATEGORIES } from '@/types/movements'
+import { MANUAL_CATEGORIES, MOVEMENT_CATEGORIES, MOVEMENT_TAX_TYPES } from '@/types/movements'
 
 const SERVICES = '../../../../SaniGest-Seminario-2/services'
 const readJavaSource = (service: string, path: string) => readFileSync(new URL(`${SERVICES}/${service}/src/main/${path}`, import.meta.url), 'utf8')
@@ -22,6 +22,11 @@ it.each([
       expect(`${key}=${value.join('=')}`).toBe(`${key}=${shown[key]?.replaceAll('{{', '{').replaceAll('}}', '}')}`)
     }
   }
+})
+
+it("the taxes are billing-service's", () => {
+  const source = readJavaSource('billing-service', 'java/com/sanigest/billing/enums/type/MovementTaxType.java').split('enum MovementTaxType {')[1]
+  expect([...MOVEMENT_TAX_TYPES]).toEqual(source.match(/[A-Z]\w+/g))
 })
 
 it("the categories are billing-service's, and none is repeated", () => {

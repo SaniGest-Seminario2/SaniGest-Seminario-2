@@ -68,6 +68,15 @@ describe('validation', () => {
     expect(errorsOf({ notes: 'x'.repeat(501) })).toHaveProperty('notes')
   })
 
+  it('a tax payment asks for the tax, and only its body carries it', () => {
+    const payment = { type: 'EXPENSE', category: 'TAX_PAYMENT' } as const
+    expect(Object.keys(errorsOf(payment))).toEqual(['taxType'])
+    expect(errorsOf({ ...payment, taxType: 'IR17' })).toEqual({})
+    const values = { ...movementFormDefaults(TODAY), concept: 'IR-17', account: 'GENERAL_CASH', amount: '10.00', taxType: 'IR17' } as const
+    expect(toMovementRequest({ ...values, ...payment })).toMatchObject({ category: 'TAX_PAYMENT', taxType: 'IR17' })
+    expect(toMovementRequest({ ...values, type: 'EXPENSE', category: 'BANK_FEES' })).not.toHaveProperty('taxType')
+  })
+
   it('internal transfer: destination required and different; requires neither reference nor category', () => {
     const transfer = { type: 'INTERNAL_TRANSFER', category: '', method: 'TRANSFER' } as const
     expect(Object.keys(errorsOf(transfer))).toEqual(['destinationAccount'])

@@ -99,7 +99,7 @@ class ReconciliationServiceIntegrationTest {
     private Movement register(MovementType type, String amount, String date) {
         boolean transfer = type == MovementType.INTERNAL_TRANSFER;
         MovementCategory category = transfer ? null : type == MovementType.INCOME ? MovementCategory.OTHER_INCOME : MovementCategory.BANK_FEES;
-        return movements.register(new RegisterMovementCommand(10, type, LocalDate.parse(date), category, "Movimiento",
+        return movements.register(new RegisterMovementCommand(10, type, LocalDate.parse(date), category, null, "Movimiento",
             transfer ? null : PaymentMethod.CARD, bank, transfer ? otherBank : null, null, null, new BigDecimal(amount), null,
             UUID.randomUUID()), ACTOR, "Carla", TODAY);
     }

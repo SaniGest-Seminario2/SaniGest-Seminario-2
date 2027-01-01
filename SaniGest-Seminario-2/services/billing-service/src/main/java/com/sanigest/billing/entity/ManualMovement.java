@@ -2,6 +2,7 @@ package com.sanigest.billing.entity;
 
 import com.sanigest.billing.dtos.command.RegisterMovementCommand;
 import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementTaxType;
 import com.sanigest.billing.enums.type.MovementType;
 import com.sanigest.billing.enums.type.PaymentMethod;
 
@@ -49,6 +50,11 @@ public class ManualMovement {
     @Enumerated(EnumType.STRING)
     @Column(updatable = false, length = 100)
     private MovementCategory category;
+
+    /** Only in a tax payment; {@code null} also in those recorded before it was requested. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tax_type", updatable = false, length = 10)
+    private MovementTaxType taxType;
 
     @Column(nullable = false, updatable = false, length = 200)
     private String concept;
@@ -115,6 +121,7 @@ public class ManualMovement {
         movement.type = Objects.requireNonNull(command.type(), "type");
         movement.date = Objects.requireNonNull(command.date(), "date");
         movement.category = command.category();
+        movement.taxType = command.taxType();
         movement.concept = Objects.requireNonNull(command.concept(), "concept");
         movement.method = command.method();
         movement.accountId = Objects.requireNonNull(command.accountId(), "accountId");
@@ -147,6 +154,15 @@ public class ManualMovement {
     public UUID getId() { return id; }
     public long getCompanyId() { return companyId; }
     public String getNumber() { return number; }
+    public MovementType getType() { return type; }
+    public LocalDate getDate() { return date; }
+    public MovementCategory getCategory() { return category; }
+    public MovementTaxType getTaxType() { return taxType; }
+    public PaymentMethod getMethod() { return method; }
+    public UUID getAccountId() { return accountId; }
+    public UUID getDestinationAccountId() { return destinationAccountId; }
+    public BigDecimal getAmount() { return amount; }
+    public UUID getCreatedBy() { return createdBy; }
 
     /** No amount, concept, third parties or notes. */
     @Override

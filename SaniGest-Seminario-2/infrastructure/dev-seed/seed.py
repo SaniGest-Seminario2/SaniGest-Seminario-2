@@ -637,7 +637,7 @@ class Recorder:
         if movement.type == "INTERNAL_TRANSFER":
             body["destinationAccount"] = self.accounts[movement.destination]
         else:
-            body |= {"category": movement.category, "method": "TRANSFER", "party": movement.party}
+            body |= {"category": movement.category, "method": "TRANSFER", "party": movement.party, "taxType": movement.tax_type or None}
         self.accountant.call_api("POST", f"{self.base}/movements", body, movement.key)
         self.count_record("movements")
 
@@ -656,7 +656,7 @@ class Recorder:
         total = max(due, Decimal(0)) + withheld
         concept = f"IT-1 de {month:%m/%Y}: ITBIS"
         if total:
-            self.record_movement(Movement(self.business.make_key("it1", month), "EXPENSE", concept, total, "BANK", "TAX_PAYMENT", party="DGII"), day)
+            self.record_movement(Movement(self.business.make_key("it1", month), "EXPENSE", concept, total, "BANK", "TAX_PAYMENT", party="DGII", tax_type="ITBIS"), day)
 
 
 def reference_of(key: uuid.UUID) -> str:

@@ -110,7 +110,7 @@ function seedStore(companyId: number, today: string, extra: number): CompanyStor
       amount: fromCents(toCents(row.amount) + BigInt(cycle % 10) * 12_575n),
       account: accountRef(row.account), destinationAccount: accountRef(row.destinationAccount), party: row.party ?? null,
       reference: row.reference ?? null, notes: row.notes ?? null, sourceId: manual ? null : sourceIdOf(companyId, index),
-      createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`, ...FRESH,
+      createdBy: MOCK_USER, createdAt: `${date}T${index % 2 === 0 ? '15' : '14'}:00:00.000Z`, taxType: null, ...FRESH,
     })
     if (manual) current.nextManual += 1
   }
@@ -190,8 +190,8 @@ function totalBalance(balances: readonly AccountBalance[], key: 'openingBalance'
 
 // === Validation of the creation ===
 
-const FORM_FIELDS = ['type', 'date', 'category', 'concept', 'method', 'account', 'destinationAccount', 'party', 'reference', 'amount', 'notes']
-const NOT_IN_TRANSFER = ['category', 'method', 'party']
+const FORM_FIELDS = ['type', 'date', 'category', 'concept', 'method', 'account', 'destinationAccount', 'party', 'reference', 'amount', 'notes', 'taxType']
+const NOT_IN_TRANSFER = ['category', 'method', 'party', 'taxType']
 const invalidResponse = (errors: readonly string[]) => respondWith(400, false, 'Error de validación', errors.join('; '))
 
 function validateBody(raw: unknown, today: string, accounts: readonly MoneyAccount[]): { errors: string[] } | { request: CreateMovementRequest } {
@@ -408,7 +408,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       if ('errors' in result) return invalidResponse(result.errors)
       const refOf = (id: string) => current.accounts.filter((account) => account.id === id).map(({ name, nameCode }) => ({ id, name, nameCode })).at(0)
       const created: MovementDetail = {
-        category: null, conceptCode: null, sourceNumber: null, method: null, party: null, ...result.request,
+        category: null, conceptCode: null, sourceNumber: null, method: null, party: null, taxType: null, ...result.request,
         account: refOf(result.request.account) ?? null,
         destinationAccount: result.request.type === 'INTERNAL_TRANSFER' ? refOf(result.request.destinationAccount) ?? null : null,
         id: crypto.randomUUID(), number: manualNumber(current.nextManual), origin: 'MANUAL', sourceId: null,
