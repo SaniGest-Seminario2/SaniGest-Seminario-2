@@ -161,7 +161,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | **P. Reports** | Income statement, cash flow, aging, sales, 606/607/608/IT-1 | Balance sheet, trial balance, journal, ledger, valued stock, expenses by category → `ACC-07`, `REP-01` |
 | **Extra modules** | POS, multi-company | The rest → phase 11 |
 | **Security** | Keycloak login, password recovery, RBAC with 8 roles, tenant isolation, MFA for platform admins | MFA for companies → `SEC-01`; custom roles → `SEC-02` |
-| **Audit** | Company, member, settings, closing and tax-filing actions | Business documents with before/after → `FND-04` |
+| **Audit** | Company, member, settings, closing and tax-filing actions; business documents with each value before and after; screen with filters and history of each record | Salaries hidden in the log → `PAY-01` |
 | **Documents, API, backups** | Attachment on manual movements | `DOC-*`, `API-*`, section 8 |
 
 ---
@@ -502,7 +502,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done: the assistant had no permission of its own, so `ASSISTANT_USE` was added (every role, also in read-only). `POS` and `WAREHOUSES` share theirs with sales and products: turning them off hides their screens (`RequireModule`), not their routes in the API.
   - Checked with `ASSISTANT`, the only switchable module that exists with a service: off, its routes answer 403 to the owner. `ACC-01` repeats it with `ACCOUNTING`.
   - Done when: with `ACCOUNTING` off, its menu disappears, its routes answer 403 with any role, and turning it on again shows the same data plus what happened meanwhile.
-- [ ] **FND-04 · Audit log of business documents** · L · all services · Needs: none
+- [x] **FND-04 · Audit log of business documents** · L · all services · Needs: none
   - **Today:** `audit_events` in company-service is insert-only, with triggers, but only covers company, members, settings, closings and filings.
   - **Library** `libraries/audit-event-contract` with `DocumentAuditedEvent` and a helper that compares two snapshots and returns only what changed. Every service writes it with `libraries/outbox`, in the same transaction.
   - **Event** `audit.document.recorded` on `audit.events.v1` (key `companyId`, 7 days): `companyId`, `actorUserId` (null = system), `action`, `documentType`, `documentId`, `documentNumber`, `occurredAt`, `reason`, `changes: [{field, before, after}]`. `field` is a stable code, never a label. At most 50 changes and 500 characters per value.
@@ -519,7 +519,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - For the screens: a reception is an `UPDATED` of its purchase, and a revaluation or a change of limits in a warehouse, one of its product. Besides `lines`, there are `received.<productId>` and `returned.<productId>`; a purchased line without a product is `lines.<description>`. In an adjustment, before is what the system said and after what was counted, without the lines that match. Customers and suppliers go by their name, cut at 60 characters.
   - Not recorded: the answer to a received e-CF, which has no document type of its own, and the credit limit, which does not exist until `CRM-01`.
   - For the screens: an operation that touches two documents leaves a record in each (a payment, in the receipt and in the invoice, as `PAID` with its balance before and after). A line of a document is one field, `lines.<productId>`, with its text `product | quantity x price | -discount% | +ITBIS% | lot, serials`; accounts and warehouses travel as their id (`paymentAccountId`, `warehouseId`) and the screen puts their name.
-  - Left: 4, the screens.
+  - Done, 4 of 4 (the screens): the `audit` module of the frontend. `changeTexts.ts` puts the name of each field and value; a test reads the services' snapshots and fails if a field has no name. In a product, the tab with the stock movements is now called "Movimientos", because "Historial" is the same tab in the six records. Printing an invoice, a quote or a supplier prints the record, whichever tab is open.
   - Salaries: `PAY-01` decides how the log hides them from whoever lacks `PAYROLL_READ`; until then no document has one.
   - Done when: changing a **draft** invoice from RD$50,000 to RD$45,000 shows who, when, before and after; an **issued** invoice cannot be edited and its change appears as a credit note; a CASHIER gets 403; and `UPDATE` or `DELETE` on the table fails in the database.
 - [x] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none

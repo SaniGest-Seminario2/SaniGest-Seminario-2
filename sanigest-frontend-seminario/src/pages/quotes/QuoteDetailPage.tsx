@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { RecordWithHistory } from '@/components/audit/RecordWithHistory'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { DocumentHeader, DocumentLines, DocumentTotals } from '@/components/invoices/DocumentParts'
 import styles from '@/components/invoices/InvoiceDetailPage.module.css'
@@ -93,17 +94,19 @@ function QuoteCard({ quote, listPath }: { quote: QuoteDetail; listPath: string }
         {quote.status === 'EXPIRED' && <span>{EXPIRED_NOTE}</span>}
         {quote.invoice && <span>{t('convertedInto')} <Link to={`/invoices/${quote.invoice.id}`}>{quote.invoice.number}</Link></span>}
       </div>
-      <div className={styles.content}>
-        <DetailList empty={doc('noData')} items={[
-          { label: doc('customer'), value: quote.customerTaxId ? doc('customerWithTaxId', { name: quote.customerName, taxId: formatTaxId(quote.customerTaxId) }) : quote.customerName },
-          { label: doc('date'), value: formatBusinessDate(quote.issueDate) },
-          { label: doc('validUntil'), value: formatBusinessDate(quote.validUntil) },
-          { label: doc('remarks'), value: quote.notes },
-        ]} />
-        <DocumentLines lines={quote.lines} />
-        <DocumentTotals lines={quote.lines} totals={quote.totals} totalLabel={doc('quoteTotal')} />
-        <p>{doc('notFiscal')}</p>
-      </div>
+      <RecordWithHistory companyId={quote.companyId} documentType="QUOTE" documentId={quote.id}>
+        <div className={styles.content}>
+          <DetailList empty={doc('noData')} items={[
+            { label: doc('customer'), value: quote.customerTaxId ? doc('customerWithTaxId', { name: quote.customerName, taxId: formatTaxId(quote.customerTaxId) }) : quote.customerName },
+            { label: doc('date'), value: formatBusinessDate(quote.issueDate) },
+            { label: doc('validUntil'), value: formatBusinessDate(quote.validUntil) },
+            { label: doc('remarks'), value: quote.notes },
+          ]} />
+          <DocumentLines lines={quote.lines} />
+          <DocumentTotals lines={quote.lines} totals={quote.totals} totalLabel={doc('quoteTotal')} />
+          <p>{doc('notFiscal')}</p>
+        </div>
+      </RecordWithHistory>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
         {canUpdate && quote.status === 'REJECTED' && (

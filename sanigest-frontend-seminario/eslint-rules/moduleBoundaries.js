@@ -36,7 +36,7 @@ export const MODULES = [
   // Documents and their payments.
   'invoices', 'quotes', 'recurring-invoices', 'sales', 'receivables', 'purchases', 'payables', 'cash', 'pos', 'fiscal-sequences',
   // What is read from them.
-  'movements', 'reconciliation', 'dashboard', 'reports', 'clients', 'assistant',
+  'movements', 'reconciliation', 'dashboard', 'reports', 'audit', 'clients', 'assistant',
   // Before entering a company, and outside of any.
   'invitations', 'onboarding', 'companies', 'profile', 'platform',
 ]

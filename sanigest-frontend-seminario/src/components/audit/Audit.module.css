@@ -1,0 +1,57 @@
+.muted {
+  color: var(--color-text-muted);
+}
+.note {
+  margin: 0 0 16px;
+  color: var(--color-text-muted);
+}
+.record {
+  display: grid;
+  gap: 2px;
+}
+.record small {
+  color: var(--color-text-muted);
+}
+/* A line of a document may be long: it wraps instead of widening the table. */
+.summary {
+  display: grid;
+  gap: 4px;
+  min-width: 220px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.detail,
+.history {
+  display: grid;
+  gap: 16px;
+  /* Without the explicit column, a table would widen it instead of scrolling. */
+  grid-template-columns: minmax(0, 1fr);
+}
+.history > p {
+  margin: 0;
+}
+/* Before and after have to be seen together, also on a phone. */
+@media (max-width: 600px) {
+  .detail table {
+    min-width: 0;
+  }
+  .detail :is(th, td) {
+    padding-inline: 8px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+.printOnly {
+  display: none;
+}
+@media print {
+  .tabs > [role='tablist'],
+  .screenOnly {
+    display: none;
+  }
+  .printOnly {
+    display: block;
+  }
+}

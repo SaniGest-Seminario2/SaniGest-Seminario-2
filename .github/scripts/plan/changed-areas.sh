@@ -33,6 +33,8 @@ else
       SaniGest-Seminario-2/libraries/http-response/src/main/resources/*) all ;;
       # Another one, that the screens and the services give the movement categories and the CSV columns the same names.
       SaniGest-Seminario-2/services/*/src/main/resources/texts/* | */enums/category/MovementCategory.java) all ;;
+      # And another, that every field of the audit log has a name on the screen.
+      SaniGest-Seminario-2/services/*/mappers/*AuditSnapshotMapper.java | SaniGest-Seminario-2/services/*/outbox/*AuditOutbox.java) all ;;
       # The frontend generates its types from it.
       SaniGest-Seminario-2/services/gateway-service/openapi.json) all ;;
       SaniGest-Seminario-2/jmeter/*) ;;

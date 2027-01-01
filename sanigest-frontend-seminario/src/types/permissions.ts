@@ -77,6 +77,8 @@ export const PERMISSIONS = [
   // Month close: closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
   'MONTHS_CLOSE',
   'MONTHS_REOPEN',
+  // Who did what and each value before and after: OWNER, ADMIN and ACCOUNTANT.
+  'AUDIT_READ',
   // Modules of the Dominican tax authority, besides the permission of each one: only Dominican companies have it.
   'DGII_MODULES',
 ] as const

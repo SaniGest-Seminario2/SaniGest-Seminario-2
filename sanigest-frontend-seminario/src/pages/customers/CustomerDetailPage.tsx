@@ -1,4 +1,5 @@
 import { useLocation, useParams } from 'react-router'
+import { RecordHistory } from '@/components/audit/RecordHistory'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { RecordStatus } from '@/components/common/RecordStatus'
 import { RecordField as Field, RecordTabs } from '@/components/common/RecordTabs'
@@ -17,6 +18,7 @@ import { CustomerInvoices } from '@/components/sales/CustomerInvoices'
 import { CustomerStatement } from '@/components/receivables/CustomerStatement'
 import { CustomersGuard } from '@/components/customers/CustomersGuard'
 import { useCustomersAccess } from '@/hooks/access/customersAccess'
+import { usePermission } from '@/hooks/company/usePermission'
 import {
   CATEGORY_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, FISCAL_RECEIPT_LABELS, PAYMENT_TERM_LABELS,
   type CustomerDetail,
@@ -25,6 +27,7 @@ import {
 const t = translator('customers')
 const common = translator('common')
 const doc = translator('documents')
+const audit = translator('audit')
 
 /** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
@@ -32,6 +35,7 @@ const TABS = [
   { id: 'invoices', label: t('invoices') },
   { id: 'payments', label: t('payments') },
   { id: 'statement', label: t('statement') },
+  { id: 'audit', label: audit('history') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -61,6 +65,7 @@ function CustomerDetailPage({ id }: { id: string }) {
 
 function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPath: string }) {
   const { canUpdate } = useCustomersAccess()
+  const canReadAudit = usePermission('AUDIT_READ')
   const from: FromList = { from: listPath }
 
   return (
@@ -78,7 +83,7 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
           {canUpdate && <LinkButton variant="primary" to={`/customers/${customer.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
-      <RecordTabs label={t('customerInfo')} tabs={TABS}>
+      <RecordTabs label={t('customerInfo')} tabs={TABS.filter(({ id }) => id !== 'audit' || canReadAudit)}>
         {(tab) => <TabContent tab={tab} customer={customer} />}
       </RecordTabs>
     </Panel>
@@ -94,6 +99,8 @@ function TabContent({ tab, customer }: { tab: TabId; customer: CustomerDetail })
       return <p>{PAYMENTS_TEXT}</p>
     case 'statement':
       return <CustomerStatement {...account} />
+    case 'audit':
+      return <div className={record.wide}><RecordHistory companyId={customer.companyId} documentType="CUSTOMER" documentId={customer.id} /></div>
     case 'info':
       return (
         <>

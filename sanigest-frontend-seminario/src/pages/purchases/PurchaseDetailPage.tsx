@@ -1,6 +1,8 @@
 import { useLocation, useParams, useSearchParams } from 'react-router'
+import { RecordHistory } from '@/components/audit/RecordHistory'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { usePermission } from '@/hooks/company/usePermission'
 import { withheldIndicators } from '@/services/shared-ledger/withholding'
 import { useCashPaymentItems } from '@/hooks/shared-ledger/useCashPaymentItems'
 import { Indicators } from '@/components/common/Indicators'
@@ -30,6 +32,7 @@ import styles from './PurchaseDetailPage.module.css'
 
 const common = translator('common')
 const t = translator('purchases')
+const audit = translator('audit')
 
 /** Values of `?tab=`; the first one is the one opened by default and does not appear in the URL. */
 const TABS = [
@@ -37,6 +40,7 @@ const TABS = [
   { id: 'receptions', label: t('receptions') },
   { id: 'payments', label: t('payments') },
   { id: 'notes', label: t('supplierNotes') },
+  { id: 'audit', label: audit('history') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -70,11 +74,15 @@ function PurchaseCard({ purchase, listPath }: { purchase: PurchaseDetail; listPa
   const doc = usePrintTranslator('documents')
   const printed = usePrintTranslator('purchases')
   const { updatableTypes } = usePurchasesAccess()
+  const canReadAudit = usePermission('AUDIT_READ')
   const { pathname, state } = useLocation()
   const [params] = useSearchParams()
   const from: FromList = { from: listPath }
   // Only product purchases are received: an expense or an asset does not move stock.
-  const tabs = TABS.filter(({ id }) => id !== 'receptions' || purchase.type === 'PURCHASE')
+  const visible: Readonly<Record<TabId, boolean>> = {
+    detail: true, receptions: purchase.type === 'PURCHASE', payments: true, notes: true, audit: canReadAudit,
+  }
+  const tabs = TABS.filter(({ id }) => visible[id])
   const tab = tabs.find(({ id }) => id === params.get('tab'))?.id ?? 'detail'
   const isDraft = purchase.status === 'DRAFT'
   return (
@@ -117,6 +125,7 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
     case 'receptions': return <ReceptionList purchase={purchase} />
     case 'payments': return <PurchasePayments purchase={purchase} />
     case 'notes': return <PurchaseNotes purchase={purchase} />
+    case 'audit': return <RecordHistory companyId={purchase.companyId} documentType="PURCHASE" documentId={purchase.id} />
   }
 }
 

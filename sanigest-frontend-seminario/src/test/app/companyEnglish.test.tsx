@@ -39,7 +39,7 @@ const SOON = '2026-12-28T15:00:00Z'
 const INVITATION_ID = '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f'
 const PERMISSIONS = [
   'ASSISTANT_USE', 'COMPANY_READ', 'COMPANY_SETTINGS_READ', 'DGII_MODULES', 'COMPANY_SETTINGS_UPDATE', 'COMPANY_OWNERSHIP_TRANSFER', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE',
-  'MEMBERS_READ', 'MEMBERS_INVITE', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE',
+  'AUDIT_READ', 'MEMBERS_READ', 'MEMBERS_INVITE', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE',
   'INVITATIONS_READ', 'INVITATIONS_REVOKE', 'INVITATIONS_RESEND',
 ]
 const createToken = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`
@@ -70,6 +70,19 @@ const PLATFORM_COMPANY = {
   complimentary: false, paid: false,
 }
 const PAYMENT = SUBSCRIPTION.payments[0]
+const AUDIT_ENTRIES = [
+  {
+    id: 'e1', occurredAt: SOON, actorUserId: 'u1', actorName: 'Ana Lora', action: 'UPDATED', documentType: 'SALES_INVOICE', documentId: INVITATION_ID,
+    documentNumber: 'FAC-000001', targetUserId: null, targetName: null, reason: null, omittedChanges: 2, changes: [
+      { field: 'status', before: 'DRAFT', after: 'ISSUED' }, { field: 'total', before: '50000.00', after: '45000.00' },
+      { field: 'lines.p1', before: 'Laptop | 2 x 100.00 | +18%', after: 'Laptop | 1 x 100.00 | -10% | +18%' }, { field: 'email', before: null, after: null },
+    ],
+  },
+  {
+    id: 'e2', occurredAt: SOON, actorUserId: null, actorName: null, action: 'COMPANY_MODULE_CHANGED', documentType: 'MODULE', documentId: 'POS',
+    documentNumber: null, targetUserId: null, targetName: null, reason: null, omittedChanges: 0, changes: [{ field: 'enabled', before: null, after: 'true' }],
+  },
+]
 const createPage = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -109,6 +122,7 @@ function openScreen(path: string, { accessToken = 't', subscription, readOnly = 
       ...['CUSTOMERS', 'PRODUCTS', 'SALES', 'PURCHASES', 'CASH_AND_BANKS', 'TAXES', 'REPORTS'].map((module) => ({ module, enabled: true, locked: true, plan: 'BASIC', requirements: [] })),
       ...['POS', 'WAREHOUSES', 'ASSISTANT'].map((module) => ({ module, enabled: true, locked: false, plan: 'PRO', requirements: [] })),
     ])),
+    http.get(apiUrl('/companies/1/audit'), () => ok(createPage(AUDIT_ENTRIES))),
     http.get(apiUrl('/companies/1/members'), () => ok(createPage([MEMBER]))),
     http.get(apiUrl('/companies/1/members/u2'), () => ok(MEMBER)),
     http.get(apiUrl('/companies/1/invitations'), () => ok(createPage([INVITATION]))),
@@ -167,6 +181,7 @@ it.each<[string, string | RegExp, Options?]>([
   ['/team/receipts', 'Electronic invoicing test environment'],
   ['/team/members', 'Company users'],
   ['/team/invitations', 'Invitations'],
+  ['/team/audit', 'Company and team'],
   ['/team/subscription', 'My subscription'],
   ['/team/subscription', 'My subscription', { subscription: { status: 'ACTIVE', autoRenew: true, plan: 'BASIC', nextPlan: 'BASIC', upgradePrice: '900.00', card: { brand: 'Visa', last4: '4242' } } }],
   ['/team/subscription', 'My subscription', { subscription: { status: 'SUSPENDED', suspensionReason: 'Misuse.' }, readOnly: true }],
@@ -275,6 +290,16 @@ it('the actions on a member and on an invitation are in English', async () => {
     await expectEnglish()
     await clickButton('Cancel')
   }
+})
+
+it('the detail of an action in the audit log is in English', async () => {
+  openScreen('/team/audit')
+  await clickButton('View details')
+  const dialog = await screen.findByRole('dialog', { name: 'Changed' })
+  expect(within(dialog).getByText('Line: Laptop')).toBeTruthy()
+  expect(within(dialog).getByText('1 × RD$ 100.00 · 10% discount · ITBIS 18%')).toBeTruthy()
+  expect(within(dialog).getByText('2 more changes were too long to save.')).toBeTruthy()
+  await expectEnglish()
 })
 
 it('pay for a plan with the test card and write to SaniGest', async () => {
