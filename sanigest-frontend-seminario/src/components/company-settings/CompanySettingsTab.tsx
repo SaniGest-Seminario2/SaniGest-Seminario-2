@@ -283,10 +283,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   })
 
   const renderCheckbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.allowNegativeStock' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
-    <label className={styles.checkLabel}>
-      {label}
-      <input type="checkbox" {...register(name)} />
-    </label>
+    <CheckboxField label={label} {...register(name)} />
   )
 
   return (
