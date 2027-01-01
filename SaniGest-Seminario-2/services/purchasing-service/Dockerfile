@@ -87,4 +87,5 @@ USER 10001:10001
 
 EXPOSE 8087 50054
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

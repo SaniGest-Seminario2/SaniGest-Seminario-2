@@ -2,7 +2,8 @@
 #   docker compose -f compose.yml -f compose.prod.yml up -d --no-build
 # Changes with respect to development:
 #   - images published to GHCR (IMAGE_REGISTRY/IMAGE_TAG) instead of compiling on the machine;
-#   - memory limits so that everything fits in 8 GB (the JVMs use MaxRAMPercentage=75 of the limit);
+#   - memory limits, from the peaks measured in the README ("Memory of each container"). They add up to about 11.6 GB:
+#     they need a 16 GB server (the JVMs use MaxRAMPercentage=50 of the limit);
 #   - Keycloak in "start" mode behind Caddy (HTTPS), without start-dev;
 #   - Caddy ("edge") as the only public port; the rest stays on the internal network or on 127.0.0.1.
 # The public URLs (KEYCLOAK_ISSUER_URI, GATEWAY_CORS_ALLOWED_ORIGINS...) come from .env, which
@@ -11,6 +12,9 @@
 x-java-service: &java-service
   pull_policy: always
   mem_limit: 512m
+
+x-service-db: &service-db
+  mem_limit: 256m
 
 services:
   gateway-service:
@@ -29,7 +33,7 @@ services:
   company-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-company-service:${IMAGE_TAG}
-    mem_limit: 640m
+    mem_limit: 896m
 
   user-service:
     <<: *java-service
@@ -38,18 +42,22 @@ services:
   customer-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-customer-service:${IMAGE_TAG}
+    mem_limit: 640m
 
   purchasing-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-purchasing-service:${IMAGE_TAG}
+    mem_limit: 640m
 
   catalog-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-catalog-service:${IMAGE_TAG}
+    mem_limit: 640m
 
   billing-service:
     <<: *java-service
     image: ${IMAGE_REGISTRY}/sanigest-billing-service:${IMAGE_TAG}
+    mem_limit: 768m
 
   notification-service:
     <<: *java-service
@@ -74,8 +82,36 @@ services:
     environment:
       DOCUMENT_MAX_PARALLEL: 1
 
+  company-db:
+    <<: *service-db
+
+  user-db:
+    <<: *service-db
+
+  customer-db:
+    <<: *service-db
+
+  purchasing-db:
+    <<: *service-db
+
+  catalog-db:
+    <<: *service-db
+
+  billing-db:
+    <<: *service-db
+
+  notification-db:
+    <<: *service-db
+
   analytics-db:
-    mem_limit: 256m
+    <<: *service-db
+
+  keycloak-db:
+    <<: *service-db
+
+  # Its cache is limited to 256 MB (--maxmemory in compose.yml).
+  redis:
+    mem_limit: 320m
 
   kafka:
     mem_limit: 768m
@@ -84,7 +120,7 @@ services:
 
   keycloak:
     command: ["start", "--import-realm"]
-    mem_limit: 1g
+    mem_limit: 1152m
     environment:
       # Caddy terminates TLS and forwards over HTTP on the internal network.
       KC_HTTP_ENABLED: "true"
