@@ -19,7 +19,7 @@ import {
   type ProductListItem, type ProductType, type StockStatus,
 } from '@/types/products'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
-import styles from './ProductsListPage.module.css'
+import styles from '@/components/products/productColumns.module.css'
 
 const t = translator('products')
 const common = translator('common')
