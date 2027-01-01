@@ -251,6 +251,28 @@ class ReceivableGatewayControllerTest {
     }
 
     @Test
+    void theCollectionsOfACustomerCarryTheirInvoiceAndDoNotCollideWithTheDetail() {
+        webClient.get().uri("/companies/10/receivables/payments?customerId=" + KEY + "&page=1&size=5")
+            .header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
+            .expectBody()
+            .jsonPath("$.message").isEqualTo("Collections retrieved")
+            .jsonPath("$.data.items[0].invoiceId").isEqualTo(INVOICE)
+            .jsonPath("$.data.items[0].invoiceNumber").isEqualTo("FAC-000001")
+            .jsonPath("$.data.items[0].payment.number").isEqualTo("REC-" + KEY.substring(0, 6))
+            .jsonPath("$.data.items[0].payment.method").isEqualTo("CASH")
+            .jsonPath("$.data.page").isEqualTo(1)
+            .jsonPath("$.data.size").isEqualTo(5)
+            .jsonPath("$.data.totalElements").isEqualTo(6);
+
+        for (String query : List.of("", "?customerId=", "?customerId=no-uuid", "?customerId=" + KEY + "&size=101")) {
+            webClient.get().uri("/companies/10/receivables/payments" + query).header("Authorization", TOKEN).exchange()
+                .expectStatus().isBadRequest();
+        }
+        webClient.get().uri("/companies/10/receivables/payments?customerId=" + KEY).exchange().expectStatus().isUnauthorized();
+    }
+
+    @Test
     void rejectsUnknownFilterValues() {
         webClient.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
             .header("Authorization", TOKEN).exchange()
@@ -428,6 +450,19 @@ class ReceivableGatewayControllerTest {
                 .setPage(InvoicePageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
                     .setTotalElements(6).setTotalPages(2))
                 .setSummary(amounts).setAsOf("2027-01-25").build());
+            observer.onCompleted();
+        }
+
+        @Override
+        public void listCustomerPayments(ListCustomerPaymentsRequest request,
+                StreamObserver<ListCustomerPaymentsResponse> observer) {
+            observer.onNext(ListCustomerPaymentsResponse.newBuilder()
+                .addPayments(CustomerPayment.newBuilder().setInvoiceId(INVOICE).setInvoiceNumber("FAC-000001")
+                    .setPayment(Payment.newBuilder().setId(KEY).setNumber("REC-" + request.getCustomerId().substring(0, 6))
+                        .setAmount("500.00").setPaymentDate("2027-01-10").setMethod(PaymentMethod.PAYMENT_METHOD_CASH)
+                        .setCreatedBy("Ana").setCreatedAt(AT).setIsrWithheld("0.00").setItbisWithheld("0.00").setReceived("500.00")))
+                .setPage(InvoicePageInfo.newBuilder().setPage(request.getPage()).setSize(request.getSize())
+                    .setTotalElements(6).setTotalPages(2)).build());
             observer.onCompleted();
         }
 

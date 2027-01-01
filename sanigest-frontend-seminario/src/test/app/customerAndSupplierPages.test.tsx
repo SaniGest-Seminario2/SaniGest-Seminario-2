@@ -8,7 +8,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { tokenReceived } from '@/store/slices/authSlice'
 import { selectActiveCompanyId, companySelected } from '@/store/slices/activeCompanySlice'
 import { customersApi } from '@/apis/customers/customersApi'
-import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS, PAYMENTS_TEXT } from '@/constants/customers'
+import { NO_RECEIVABLES_ACCESS, NO_SALES_ACCESS } from '@/constants/customers'
+import { NO_PAYMENTS_ACCESS } from '@/constants/receivables'
 import { suppliersApi } from '@/apis/suppliers/suppliersApi'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
@@ -404,7 +405,7 @@ describe('customers: detail page tabs', () => {
 
   it('the tab goes in the URL and does not lose the list filters', async () => {
     const { router } = setup({ pathname: path, search: '?tab=payments', state: { from: '/customers?q=sarai' } })
-    expect(await screen.findByText(PAYMENTS_TEXT)).toBeTruthy()
+    expect(await screen.findByText(NO_RECEIVABLES_ACCESS)).toBeTruthy()
     expect(getButton('Pagos').getAttribute('aria-pressed')).toBe('true')
     await userEvent.click(getButton('Facturas'))
     expect(router.state.location.search).toBe('?tab=invoices')
@@ -447,6 +448,25 @@ describe('customers: detail page tabs', () => {
     expect((await within(table).findAllByRole('link')).map((element) => element.textContent)).toEqual(['FAC-900001', 'FAC-900004', 'FAC-900014', 'FAC-900008'])
     expect(within(table).getAllByRole('link')[0].getAttribute('href')).toMatch(/^\/receivables\//)
     expect(within(table).getByText(/^Pagad[ao]$/)).toBeTruthy()
+  })
+
+  it("Pagos: the customer's collections, most recent first, with a link to the invoice each one lowered", async () => {
+    setup(`${path}?tab=payments`, { permissions: [...FINANCE, 'PAYMENTS_READ'] })
+    const table = await screen.findByRole('table', { name: 'Cobros del cliente' })
+    const links = await within(table).findAllByRole('link')
+    // Paid 20 and 80 days ago.
+    expect(links.map((element) => element.textContent)).toEqual(['FAC-900014', 'FAC-900008'])
+    expect(links[0].getAttribute('href')).toMatch(/^\/receivables\//)
+    const cells = within(links[0].closest('tr') as HTMLElement).getAllByRole('cell').map((cell) => cell.textContent)
+    expect(cells[0]).toMatch(/^REC-\d{6}$/)
+    expect(cells.slice(3, 4)).toEqual(['Transferencia'])
+    expect(cells[5]).toBe('RD$ 12,980.00')
+    cleanup()
+    setup(`/customers/${customerIdAt(2)}?tab=payments`, { permissions: [...FINANCE, 'PAYMENTS_READ'] })
+    expect(await screen.findByText('Este cliente aún no tiene cobros registrados.')).toBeTruthy()
+    cleanup()
+    setup(`${path}?tab=payments`, { permissions: FINANCE })
+    expect(await screen.findByText(NO_PAYMENTS_ACCESS)).toBeTruthy()
   })
 
   it("Facturas: the customer's sales, with a link to the invoice", async () => {

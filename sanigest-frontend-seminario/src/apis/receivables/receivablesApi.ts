@@ -5,7 +5,7 @@ import { isUncertainWrite } from '@/errors/apiError'
 import type { Schemas } from '@/types/api'
 import { fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import type {
-  CreatePaymentRequest, CreatePaymentResponse, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage, ReminderDay,
+  CreatePaymentRequest, CreatePaymentResponse, CustomerPaymentsPage, OpeningReceivable, ReceivableDetail, ReceivableListParams, ReceivablesPage, ReminderDay,
   ReminderSchedule, SentReminder,
 } from '@/types/receivables'
 
@@ -42,6 +42,11 @@ export const receivablesApi = baseApi.injectEndpoints({
       transformResponse: ({ items, ...rest }: Schemas['AgingPageBody.CustomerAgingBody']) => ({
         ...rest, items: items.map(({ customerId, customerName, ...amounts }) => ({ id: customerId, name: customerName, ...amounts })),
       }),
+      providesTags: ['Receivable'],
+    }),
+    /** A customer's collections, from most recent to oldest. */
+    getCustomerPayments: build.query<CustomerPaymentsPage, { companyId: number; customerId: string; page: number; size: number }>({
+      query: ({ companyId, ...params }) => ({ url: companyPath(companyId, '/receivables/payments'), params }),
       providesTags: ['Receivable'],
     }),
     getReceivable: build.query<ReceivableDetail, ReceivableKey>({
@@ -98,7 +103,7 @@ export const receivablesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetReceivableQuery,
+  useCreatePaymentMutation, useDeleteOpeningReceivableMutation, useGetCustomerPaymentsQuery, useGetReceivableQuery,
   useGetReceivablesByCustomerQuery, useGetReceivablesQuery, useImportOpeningReceivablesMutation, useSendCollectionReminderMutation,
   useGetReminderScheduleQuery, useUpdateReminderScheduleMutation,
 } = receivablesApi

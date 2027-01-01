@@ -91,11 +91,15 @@ function WithheldTaxes({ control, setValue, date, amount, proposed, available, u
   const { isr, itbis } = calculateWithholding(toWithholding({ withholds: true, withholding }), rates, date)
   const noIsr = toCents(available.isr) === 0n
   const noItbis = toCents(available.itbis) === 0n
+  // A list with nothing to choose is not drawn; if the concept was already chosen, it stays so that it can be removed.
+  const isrApplies = !noIsr || isrConcept !== ''
+  const itbisApplies = !noItbis || itbisConcept !== ''
   return (
     <>
       <div className={styles.withholdingGrid}>
-        <Controller control={control} name="withholding.isrConcept" render={({ field, fieldState }) => (
-          <SelectField label={t('isrWithholding')} disabled={noIsr} hint={noIsr ? NO_SERVICES : undefined} {...field} error={fieldState.error?.message}
+        <Controller control={control} name="withholding.isrConcept" render={({ field, fieldState }) => (!isrApplies
+          ? <NotApplicable label={t('isrWithholding')} reason={NO_SERVICES} error={fieldState.error?.message} />
+          : <SelectField label={t('isrWithholding')} hint={noIsr ? NO_SERVICES : undefined} {...field} error={fieldState.error?.message}
             options={[{ value: '', label: t('noWithholding') }, ...(usedIsrConcept ? [usedIsrConcept] : ISR_CONCEPTS).map(toConceptOption)]} />
         )} />
         {isrConcept !== '' && (
@@ -105,8 +109,9 @@ function WithheldTaxes({ control, setValue, date, amount, proposed, available, u
         )}
       </div>
       <div className={styles.withholdingGrid}>
-        <Controller control={control} name="withholding.itbisConcept" render={({ field, fieldState }) => (
-          <SelectField label={t('itbisWithholding')} disabled={noItbis} {...field} error={fieldState.error?.message}
+        <Controller control={control} name="withholding.itbisConcept" render={({ field, fieldState }) => (!itbisApplies
+          ? <NotApplicable label={t('itbisWithholding')} reason={NO_ITBIS} error={fieldState.error?.message} />
+          : <SelectField label={t('itbisWithholding')} {...field} error={fieldState.error?.message}
             hint={noItbis ? NO_ITBIS : isElectronicCompany(supplier) ? ELECTRONIC_HINT : supplierTaxId?.length === 11 ? PERSON_HINT : undefined}
             options={[{ value: '', label: t('noWithholding') }, ...itbisConcepts.map(toConceptOption)]} />
         )} />
@@ -122,5 +127,16 @@ function WithheldTaxes({ control, setValue, date, amount, proposed, available, u
       </p>
       <p className={styles.withholdingHint}>{RATES_HINT}</p>
     </>
+  )
+}
+
+/** A tax that cannot be withheld here, and why. */
+function NotApplicable({ label, reason, error }: { label: string; reason: string; error?: string }) {
+  return (
+    <div className={styles.notApplicable}>
+      <strong>{label}</strong>
+      <p className={styles.withholdingHint}>{reason}</p>
+      {error && <p className={styles.danger} role="alert">{error}</p>}
+    </div>
   )
 }

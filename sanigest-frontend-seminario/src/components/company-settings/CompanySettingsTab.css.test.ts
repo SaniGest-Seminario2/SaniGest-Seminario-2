@@ -7,14 +7,14 @@ const css = readFileSync(new URL('./CompanySettingsTab.module.css', import.meta.
 const readCssRule = (selector: string) => new RegExp(`\\n${selector.replace(/[\\.[\]]/g, '\\$&')} \\{([^}]*)\\}`).exec(css)?.[1] ?? ''
 
 describe('Settings: mockup styles', () => {
-  it('the form goes in a single column (`.form-grid` without columns)', () => {
-    expect(readCssRule('.grid')).toContain('display: grid')
-    expect(css).not.toContain('grid-template-columns')
+  it('the form fills the panel in two columns, and in one on a phone', () => {
+    expect(readCssRule('.grid')).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))')
+    expect(readCssRule('.form')).not.toContain('max-width')
+    expect(css).toMatch(/@media \(max-width: 700px\) \{[^@]*\.grid \{\s*grid-template-columns: minmax\(0, 1fr\)/)
   })
 
-  it('section title (`.sg-section-title`) and inputs with the label above', () => {
+  it('section title (`.sg-section-title`)', () => {
     expect(readCssRule('.sectionTitle')).toContain('margin: 24px 0 16px')
-    expect(readCssRule('.checkLabel')).toContain('display: grid')
   })
 
   it('the subtab dots measure 6px', () => {

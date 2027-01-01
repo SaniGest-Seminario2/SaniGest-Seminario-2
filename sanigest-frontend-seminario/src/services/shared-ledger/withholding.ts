@@ -57,7 +57,11 @@ export const overBase = (left: string) => t('overBase', { amount: formatMoney(le
 /** Problems of a supplier's withholding; the server checks the limits that depend on the rate. */
 export function withholdingIssues({ withholds, withholding }: WithholdingValues, available: WithholdingBases): { path: (typeof WITHHOLDING_FIELDS)[number]; message: string }[] {
   if (!withholds) return []
-  if (withholding.isrConcept === '' && withholding.itbisConcept === '') return [{ path: 'withholding.isrConcept', message: CHOOSE_TAX }]
+  if (withholding.isrConcept === '' && withholding.itbisConcept === '') {
+    // On the tax that can be chosen: on a purchase of goods there is no ISR to withhold.
+    const onlyItbis = toCents(available.isr) === 0n && toCents(available.itbis) > 0n
+    return [{ path: onlyItbis ? 'withholding.itbisConcept' : 'withholding.isrConcept', message: CHOOSE_TAX }]
+  }
   const validateBase = (base: string, left: string) =>
     (base === '' ? REQUIRED : toCents(base) === 0n ? AMOUNT_POSITIVE : toCents(base) > toCents(left) ? overBase(left) : null)
   const isr = withholding.isrConcept === '' ? null : validateBase(withholding.isrBase, available.isr)

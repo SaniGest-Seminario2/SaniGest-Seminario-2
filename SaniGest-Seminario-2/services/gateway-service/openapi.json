@@ -8296,6 +8296,76 @@
         }
       }
     },
+    "/companies/{companyId}/receivables/payments" : {
+      "get" : {
+        "operationId" : "Receivable.customerPayments",
+        "tags" : [ "Receivable" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "customerId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PageBody.CustomerPaymentBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/receivables/reminder-schedule" : {
       "get" : {
         "operationId" : "Receivable.reminderSchedule",
@@ -13345,6 +13415,21 @@
         },
         "required" : [ "id", "customerType", "fullName", "taxId", "primaryPhone", "paymentTerm", "status", "outstandingBalance" ]
       },
+      "CustomerPaymentBody" : {
+        "type" : "object",
+        "properties" : {
+          "invoiceId" : {
+            "type" : "string"
+          },
+          "invoiceNumber" : {
+            "type" : "string"
+          },
+          "payment" : {
+            "$ref" : "#/components/schemas/PaymentBody"
+          }
+        },
+        "required" : [ "invoiceId", "invoiceNumber", "payment" ]
+      },
       "DeclinedInvitationBody" : {
         "type" : "object",
         "properties" : {
@@ -14850,6 +14935,34 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CustomerListItemBody"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalElements" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalPages" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "totalElements", "totalPages" ]
+      },
+      "PageBody.CustomerPaymentBody" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CustomerPaymentBody"
             }
           },
           "page" : {

@@ -12,9 +12,9 @@ import { initials } from '@/shared/lib/initials'
 import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { BackLink, Alert, LinkButton, PageHeader, Panel } from '@/components/ui'
 import { useGetCustomerQuery } from '@/apis/customers/customersApi'
-import { PAYMENTS_TEXT } from '@/constants/customers'
 import { CustomerBalanceField } from '@/components/customers/CustomerBalanceField'
 import { CustomerInvoices } from '@/components/sales/CustomerInvoices'
+import { CustomerPayments } from '@/components/receivables/CustomerPayments'
 import { CustomerStatement } from '@/components/receivables/CustomerStatement'
 import { CustomersGuard } from '@/components/customers/CustomersGuard'
 import { useCustomersAccess } from '@/hooks/access/customersAccess'
@@ -96,7 +96,7 @@ function TabContent({ tab, customer }: { tab: TabId; customer: CustomerDetail })
     case 'invoices':
       return <CustomerInvoices {...account} />
     case 'payments':
-      return <p>{PAYMENTS_TEXT}</p>
+      return <CustomerPayments {...account} />
     case 'statement':
       return <CustomerStatement {...account} />
     case 'audit':
