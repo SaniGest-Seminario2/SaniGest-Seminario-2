@@ -58,13 +58,13 @@ Every task must meet all of these. The tasks below do not repeat them.
 - [ ] **Frontend:** a `VITE_FEATURE_*` flag for a new module, a guard and an entry in `layouts/modules.ts` if it has a menu; loading, empty and error states; works at phone width.
 - [ ] **Demo data:** `infrastructure/dev-seed/plan.py` produces realistic data for the new feature. Never fix demo data by hand in a database.
 - [ ] **Tests:** unit tests for policies, Testcontainers integration tests for services, Vitest for screens. Run Vitest from PowerShell, not Git Bash: `npx vitest run --maxWorkers=6`.
-- [ ] **Docs explain, they never decide.** No code, test, script or build may read a `.md` file or any documentation. The source of truth is code, a contract (`.proto`, event) or a data table. Describe the feature briefly in the README of the service that owns it.
+- [ ] **Docs explain, they never decide.** No code, test, script or build may read a `.md` file or any documentation. The source of truth is code, a contract (`.proto`, event) or a data table. Explain a rule in a comment next to the code, and how to use something in the README of the backend or the frontend: there are no `.md` files inside `src/`, `services/`, `libraries/` or `infrastructure/`.
 
 ### Checklist to add a new microservice
 
 Choose the stack in [Technology per service](#technology-per-service). Copy the closest existing service (`purchasing-service` for Java, `analytics-service` for Python) and touch all of these:
 
-- `services/<name>/` with its `Dockerfile` and README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/plan/changed-areas.sh` and `ci.yml` if it is not
+- `services/<name>/` with its `Dockerfile`, and its line in the ports table of the backend's README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/plan/changed-areas.sh` and `ci.yml` if it is not
 - `libraries/<name>-contract` (proto) and `libraries/<name>-event-contract` if it publishes events
 - `libraries/grpc-communication`: the reusable client
 - `config-data/<name>.yml` and the allowed callers in the YAML of the services it calls
@@ -441,9 +441,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - `sanigest-frontend-seminario/docs/` still exists: leave its references alone.
   - Done. Each citation was removed or now points to the code or contract that decides. Three migrations of analytics-service (`003`, `004` and `006`) keep theirs: an applied migration is not edited.
   - Done when: `git grep "docs/"` finds no path to a missing file.
-- [ ] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
-  - `README.md`, `SaniGest-Seminario-2/README.md`, `analytics-service/README.md`, `kafka-messaging/README.md`, `sanigest-frontend-seminario/README.md`, `docs/i18n.md`, `docs/api/*.md` and the remaining contracts.
-  - The architecture diagram in the root README lacks purchasing, catalog, billing, analytics and assistant.
+- [x] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
+  - Done. The READMEs, `docs/i18n.md` and `docs/api/*.md` are in English, and the diagram of the root README shows every service of `compose.yml`.
+  - The guides inside `src/`, `services/`, `libraries/` and `infrastructure/` were deleted instead: what was worth keeping is in the README of the backend, and what was pending, in [Small pending items](#small-pending-items).
+  - The JMeter plans, their script and its options still have Spanish names.
   - Done when: no `.md` file of the repository is in Spanish, the commands in each README work when copied, and the diagram shows every service of `compose.yml`.
 - [ ] **FIX-03 · Finish the English interface** · S
   - Turn on `VITE_FEATURE_ENGLISH` after a full walkthrough in English. Required before production.
@@ -573,7 +574,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Excel: amounts as numbers and dates as dates, not text; a value that starts with `=`, `+`, `-` or `@` is written as text (formula injection).
   - Escape all data in templates and do not let a template load external addresses or local files.
   - Done when: the "Invoice" golden case comes out as PDF and `.xlsx` in both languages with total 108,324.00, a customer named `<script>` prints as text, and an external image in the data is not requested.
-  - Done: `services/document-service` (its README explains how to call it) and `GET /companies/{companyId}/invoices/{invoiceId}/file?format=PDF|TICKET|XLSX` in the gateway. Tax invoices are always requested in Spanish.
+  - Done: `services/document-service` (the backend's README explains how to call it) and `GET /companies/{companyId}/invoices/{invoiceId}/file?format=PDF|TICKET|XLSX` in the gateway. Tax invoices are always requested in Spanish.
   - Still to come: the download buttons on the invoice screen, and the company's logo, which SaniGest does not store yet: the templates already accept it.
 - [x] **FND-05 · Automated end-to-end scenario** · M · Needs: none
   - Extend `SaniGestFullStackE2ETest` with the flow in section 5 and the golden figures that already apply: invoice, collection, 606, 607 and IT-1. It needs purchasing, catalog, billing and customer in `E2EStack` and in `e2e.yml`; today it only starts user, company, notification and gateway.
@@ -906,7 +907,7 @@ All its routes hang from `/companies/{companyId}/accounting`, and its screens fr
 
 ### Phase 8. Taxes
 
-Before each task, read the current DGII document and write its name and date in the README of the service. The due dates below are starting points to verify.
+Before each task, read the current DGII document and write its name and date in a comment next to the rule. The due dates below are starting points to verify.
 
 - [ ] **TAX-01 · Tax calendar** · S · company-service
   - Obligations by company: 606, 607, 608, 609, IT-1, IR-17, IR-3, TSS, IR-2 or IR-1, advance payments. They depend on the type of taxpayer and its activity.
@@ -1046,6 +1047,18 @@ Each one needs `FND-03` and stays off by default. Build one only when a prospect
 | [ ] **OPT-11** | Presupuestos avanzados | Scenarios, rolling forecast, projected statements | accounting-service | BUD-02, TRE-03 |
 | [ ] **OPT-12** | Rutas y entregas | Delivery routes, driver, status, proof of delivery | With SAL-01 | SAL-01 |
 | [ ] **OPT-13** | Consolidación multiempresa | Combined statements for an owner of several companies, with eliminations | accounting-service | ACC-07 |
+
+### Small pending items
+
+They have no phase yet. Take one when its module is being changed.
+
+- [ ] Void a customer payment and a supplier payment: today a mistake has no way back. Both need their reversal movement.
+- [ ] Statement of a supplier, like the customer's one (`AR-02`).
+- [ ] Export sales to CSV on the server (`GET /companies/{companyId}/sales/export`). Today the browser downloads page by page, up to 5,000 rows.
+- [ ] Customer search without accents: "vasquez" does not find "Vásquez". It needs a normalized column in customer-service.
+- [ ] Summary of the customers list (`GET /companies/{companyId}/customers/summary`): its indicators only exist in the frontend's mock.
+- [ ] Decide whether card payments distinguish credit from debit: today there is only `CARD`.
+- [ ] Load into analytics the invoices and purchases from before its events existed. Only needed if a company has any.
 
 ---
 

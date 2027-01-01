@@ -9,8 +9,8 @@ const t = translator('purchases')
 const doc = translator('documents')
 
 /**
- * **Proposed** contract of purchases and expenses (still without a backend). See src/apis/purchases/contract.md: if something
- * changes, this file and that document are updated in the same PR.
+ * Contract of purchases and expenses (purchasing-service's purchase.proto): if something
+ * changes, this file and the mock (src/mocks/purchases.ts) are updated in the same PR.
  */
 
 export type PurchaseStatus = PurchaseDetail['status']

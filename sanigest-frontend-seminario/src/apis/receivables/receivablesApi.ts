@@ -23,7 +23,7 @@ export function applyPayment(draft: ReceivableDetail, { payment, balance, ...res
 type ReceivableKey = { companyId: number; invoiceId: string }
 
 /**
- * billing-service's accounts receivable and collections (notes in ./contract.md). The
+ * billing-service's accounts receivable and collections. The
  * collection carries an `Idempotency-Key`: repeating it after a 504 does not duplicate it. It is not retried on its own.
  */
 export const receivablesApi = baseApi.injectEndpoints({

@@ -1,108 +1,87 @@
-# Clientes: contrato propuesto (listado, resumen, ficha y edición)
+# Customers: list, record and edit
 
-> **Estado: parcial.** customer-service implementa el alta (`POST`), el listado (`GET .../customers`), la ficha
-> (`GET .../customers/{id}`, sin `outstandingBalance`) y la edición (`PUT`). Para ellos mandan `docs/invoice-api.md` y
-> `docs/customer-api.md` del backend; este documento queda como contrato **propuesto** de lo que falta: el resumen
-> (`GET .../customers/summary`) y `creditTermDays`.
->
-> Flags: `VITE_FEATURE_CUSTOMERS` (encendido por defecto) muestra el listado, la ficha y la edición contra el backend real.
-> `VITE_MOCK_CUSTOMERS` simula todo el módulo y muestra además los indicadores. `src/mocks/customers.ts` simula todo en los tests.
->
-> **Filtros del listado en la URL**: `q`, `status` (`ACTIVE`, `INACTIVE`) y `page`, los mismos nombres que el API; no
-> se perdió ninguno. `sort` no se expone en la pantalla (el servidor usa `name,asc`). La búsqueda distingue acentos
-> ("vasquez" no encuentra "Vásquez"): limitación del backend, pendiente de una columna normalizada.
-> Si algo cambia, actualizar este documento y `src/types/customers.ts` en el mismo PR.
+Implemented in customer-service and the gateway: creating (`POST`), the list, the record (`GET` by id) and editing (`PUT`). Still
+**proposed**: the summary (`GET .../customers/summary`), which only exists in the mock.
 
-Sigue las convenciones del backend: rutas bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
-company-service por gRPC, documento normalizado (solo dígitos) y correo en minúsculas.
+If something changes, update this file and `src/types/customers.ts` in the same PR.
+
+- `VITE_FEATURE_CUSTOMERS` (on by default) shows the list, the record and editing against the real backend.
+- `VITE_MOCK_CUSTOMERS` simulates the module and also shows the summary's indicators. The tests use the same mock,
+  `src/mocks/customers.ts`.
+
+It follows the backend's conventions: routes under `/companies/{companyId}`, `ApiResponse` response, authorization in company-service,
+document stored as digits only and email in lowercase.
 
 ## Endpoints
 
-| Método | Ruta | Éxito (200) | Permiso propuesto |
+| Method | Route | Success (200) | Permission |
 |---|---|---|---|
 | `GET` | `/companies/{companyId}/customers` | `Page<CustomerListItem>` | `CUSTOMERS_READ` |
-| `GET` | `/companies/{companyId}/customers/summary` | `CustomersSummary` | `CUSTOMERS_READ` |
+| `GET` | `/companies/{companyId}/customers/summary` | `CustomersSummary` (proposed) | `CUSTOMERS_READ` |
 | `GET` | `/companies/{companyId}/customers/{id}` | `CustomerDetail` | `CUSTOMERS_READ` |
-| `PUT` | `/companies/{companyId}/customers/{id}` | `CustomerDetail` actualizado | `CUSTOMERS_UPDATE` |
+| `PUT` | `/companies/{companyId}/customers/{id}` | `CustomerDetail`, updated | `CUSTOMERS_UPDATE` |
 
-`CUSTOMERS_READ` y `CUSTOMERS_UPDATE` ya existen en `CompanyPermission` de company-service y están asignados a los
-roles. `summary` es un segmento fijo: no debe interpretarse como `{id}`.
+`summary` is a fixed segment: it is never read as an `{id}`.
 
-## Tipos
+## Types
+
+`CustomerListItem`, `CustomerDetail` and `UpdateCustomerRequest` are in `src/types/customers.ts`. The proposed one is:
 
 ```ts
-type CustomerListItem = {
-  id: string
-  customerType: 'INDIVIDUAL' | 'LEGAL_ENTITY'
-  fullName: string
-  taxId: string | null
-  primaryPhone: string | null
-  paymentTerm: 'CASH' | 'CREDIT' | 'BOTH'
-  status: 'ACTIVE' | 'INACTIVE'
-  outstandingBalance: string | null   // "84500.00"
-}
-
-type CustomersSummary = {             // toda la empresa, sin filtros
+type CustomersSummary = {             // the whole company, without filters
   totalCustomers: number
   activeCustomers: number
   customersWithBalance: number | null
   outstandingBalance: string | null
 }
-
-// `CustomerBody` es la respuesta del alta, que no cambia.
-type CustomerDetail = Omit<CustomerBody, 'country'> & {
-  country: string | null              // el PUT permite vaciarlo; el alta lo rellena
-  version: number                     // bloqueo optimista
-  outstandingBalance: string | null
-}
-
-type UpdateCustomerRequest = CreateCustomerRequest & { version: number }
 ```
 
-`outstandingBalance` es siempre `null` en estas respuestas: el saldo sale de
-`GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b` (1 a 100 ids, `RECEIVABLES_READ`). Sin ese
-permiso, la columna y el campo no se muestran.
+`outstandingBalance` is always `null` in the list, and the record does not have it. The balance comes from
+`GET /companies/{companyId}/receivables/customer-balances?customerIds=a,b` (1 to 100 ids, `RECEIVABLES_READ`). Without that permission, the
+column and the field are not shown.
 
-Con `paymentTerm` `CREDIT` o `BOTH` hace falta `primaryPhone` o `email`; si faltan los dos, 400 en `primaryPhone`:
-`Con crédito, indica un teléfono o un correo`.
+With `paymentTerm` `CREDIT` or `BOTH`, `primaryPhone` or `email` is needed. If both are missing, 400 in `primaryPhone`
+(`contactRequiredForCredit`).
 
-## Listado
+## List
 
-| Parámetro | Valores | Por defecto |
+| Parameter | Values | Default |
 |---|---|---|
-| `page` | 0–10000 (base 0) | 0 |
+| `page` | 0–10000, starting at 0 | 0 |
 | `size` | 1–100 | 20 |
-| `q` | ≤ 100 caracteres. Nombre, teléfono y correo, sin distinguir mayúsculas ni acentos; documento si son solo dígitos (se ignoran guiones y espacios). | — |
-| `status` | `ACTIVE`, `INACTIVE` | todos |
+| `q` | ≤ 100 characters. Name, phone number and email, ignoring uppercase; the document if it is only digits (hyphens and spaces are ignored) | none |
+| `status` | `ACTIVE`, `INACTIVE` | all |
 | `sort` | `name,asc` \| `createdAt,desc` | `name,asc` |
 
-## Edición (`PUT`)
+- The address of the screen keeps `q`, `status` and `page`, with the same names as the API. `sort` is not offered.
+- The search distinguishes accents: "vasquez" does not find "Vásquez".
 
-- Reemplaza **todos** los campos editables: un opcional que no se envía queda vacío (`null`). Los enumerados que no se
-  envían toman el valor por defecto del alta.
-- Valida con las mismas reglas que el alta. `version` es obligatoria y debe ser la del último detalle leído; cada
-  actualización la incrementa.
-- `id`, `companyId`, `createdBy`, `createdAt` y `outstandingBalance` no se pueden modificar.
-- El frontend no reintenta: tras un 504 pudo guardarse, y repetirla daría 409 por la versión.
+## Editing (`PUT`)
 
-## Errores
+- It replaces **every** editable field: an optional one that is not sent becomes empty (`null`). Lists of values that are not sent take the
+  default of a new customer.
+- It validates with the same rules as creating. `version` is required and must be that of the last record read; each update raises it.
+- `id`, `companyId`, `createdBy` and `createdAt` cannot be changed.
+- The frontend does not retry: after a 504 it may have been saved, and repeating it would give 409 because of the version.
 
-| Estado | Cuándo | `data` |
-|---|---|---|
-| 400 | Validación (`version` incluida: `Es obligatorio` · `Debe ser un número entero`) o parámetros del listado | `"campo: mensaje; ..."` |
-| 401 | Sin JWT o JWT inválido | `null` |
-| 403 | Sin permiso, o la empresa/membresía no existe | `null` |
-| 404 | El cliente no existe en esa empresa (también si el `id` tiene un formato inválido) | `null` |
-| 409 | `PUT`: documento de otro cliente de la empresa **o** `version` desactualizada | `null` |
-| 504 | Deadline del gateway | — |
+## Errors
 
-El gateway enmascara el motivo del 409. La pantalla vuelve a pedir el detalle y compara `version`: si cambió, otro
-usuario lo modificó; si no, el documento está duplicado. Conservar el propio documento no es un duplicado.
+| Status | When |
+|---|---|
+| 400 | Validation, including `version`, or parameters of the list |
+| 401 | Missing or invalid JWT |
+| 403 | No permission, or the company or membership does not exist |
+| 404 | The customer does not exist in that company, or the `id` has an invalid format |
+| 409 | `PUT`: the document belongs to another customer of the company, **or** `version` is out of date |
+| 504 | The gateway ran out of time |
+
+The gateway hides the reason for the 409. The screen asks for the record again and compares `version`: if it changed, another user edited it;
+if not, the document is duplicated. Keeping the customer's own document is not a duplicate.
 
 ## Mock (MSW)
 
-`src/mocks/customers.ts` guarda en memoria el detalle completo, por `companyId`; el listado y el resumen se derivan de
-él. Cada empresa arranca con las 3 filas de la maqueta y 25 más. Los saldos existen solo en el mock.
+`src/mocks/customers.ts` keeps the whole record in memory, by `companyId`. The list and the summary are derived from it. Each company
+starts with 3 fixed rows and 25 more. Balances only exist in the mock.
 
-El `POST` **no** se simula: sigue yendo al backend real. Con el mock encendido, un cliente recién creado no aparece en el
-listado y su ficha responde 404.
+`POST` is **not** simulated: it still goes to the real backend. With the mock on, a customer just created does not appear in the list and its
+record answers 404.

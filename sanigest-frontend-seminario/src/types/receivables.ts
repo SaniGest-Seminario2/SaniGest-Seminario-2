@@ -1,9 +1,8 @@
 import type { PaymentStatus } from './documents'
 
 /**
- * Proposed contract of accounts receivable and collections (src/apis/receivables/contract.md): there is no backend yet. If
- * something changes, this file, the mock (src/mocks/receivables.ts) and that document are updated in the same
- * PR.
+ * Contract of accounts receivable and collections (billing-service's receivable.proto). If
+ * something changes, this file and the mock (src/mocks/receivables.ts) are updated in the same PR.
  */
 
 import type { AgingBucket, LedgerPayment, LedgerPaymentFields, LedgerStatusFilter, LedgerSort } from './sharedLedger'

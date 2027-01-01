@@ -20,7 +20,7 @@ const cashSessionsPath = (companyId: number, path = '') => companyPath(companyId
 const mayHaveChanged = (error: unknown) => !error || isUncertainWrite(error)
 
 /**
- * billing-service's shifts and register collections (notes in ./contract.md). The
+ * billing-service's shifts and register collections. The
  * writes carry an `Idempotency-Key`: repeating them after a 504 does not duplicate them. They are not retried on
  * their own.
  */

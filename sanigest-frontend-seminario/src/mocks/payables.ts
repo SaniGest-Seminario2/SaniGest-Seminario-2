@@ -18,8 +18,7 @@ import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './wi
 import { companyOf, dateParam, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated accounts payable and supplier payments backend (contract proposed in
- * src/apis/payables/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
+ * Simulated accounts payable and supplier payments backend: for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
  *
  * It is **standalone**, as the accounts receivable one was: purchasing-service does not move `balance` or
  * `paymentStatus` yet, so it uses its own purchases (`CMP-9xxxxx`, which do not exist in `/purchases`) and the

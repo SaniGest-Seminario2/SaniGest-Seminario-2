@@ -16,8 +16,7 @@ import { openingBalanceHandlers, removeOpening } from './openingBalances'
 import { companyOf, dateParam, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated accounts receivable and collections backend (contract proposed in
- * src/apis/receivables/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
+ * Simulated accounts receivable and collections backend: for the tests (MSW in Node) and, with VITE_MOCK_RECEIVABLES, in the
  * browser.
  *
  * It is **standalone**: billing-service's real invoices cannot be modified from here, so it uses its own invoices

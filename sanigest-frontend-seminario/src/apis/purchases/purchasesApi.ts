@@ -14,7 +14,7 @@ const purchasePath = ({ companyId, id }: PurchaseKey) => companyPath(companyId, 
 const CHANGED_BY_PURCHASE = ['Purchase', 'Payable', 'Supplier', 'Product', 'Movement'] as const
 
 /**
- * Proposed contract: ./contract.md. When the backend exists only this folder should change. The writes are not
+ * purchasing-service's purchases and expenses. The writes are not
  * retried: after a 504 they may have been saved. The creation carries an `Idempotency-Key` so that repeating it does
  * not duplicate.
  */

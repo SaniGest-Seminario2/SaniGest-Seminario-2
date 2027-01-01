@@ -2,8 +2,8 @@ import type { PaymentCondition, PaymentStatus, ReceiptType } from './documents'
 import type { Schemas } from './api'
 
 /**
- * Sales contract (notes in src/apis/sales/contract.md). If something changes, this file, the
- * mock (src/mocks/sales.ts) and those notes are updated in the same PR.
+ * Sales contract (billing-service's sale.proto). If something changes, this file and the
+ * mock (src/mocks/sales.ts) are updated in the same PR.
  */
 
 export type { PaymentCondition, PaymentStatus, ReceiptType }

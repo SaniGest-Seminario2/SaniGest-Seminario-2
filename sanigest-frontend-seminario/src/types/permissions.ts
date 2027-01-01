@@ -34,14 +34,14 @@ export const PERMISSIONS = [
   'INVENTORY_READ',
   // Adjustments and physical count: OWNER, ADMIN and PURCHASING_MANAGER.
   'INVENTORY_MANAGE',
-  // Purchases and assets (PURCHASES_*) and expenses (EXPENSES_*): see src/apis/purchases/contract.md.
+  // Purchases and assets (PURCHASES_*) and expenses (EXPENSES_*).
   'PURCHASES_READ',
   'PURCHASES_CREATE',
   'PURCHASES_UPDATE',
   'EXPENSES_READ',
   'EXPENSES_CREATE',
   'EXPENSES_UPDATE',
-  // Sales (src/apis/sales/contract.md): query of issued invoices.
+  // Sales: query of issued invoices.
   'SALES_READ',
   // Dashboard: OWNER, ADMIN, ACCOUNTANT and VIEWER have it.
   'REPORTS_READ',
@@ -50,26 +50,26 @@ export const PERMISSIONS = [
   // Downloading data (sales CSV): OWNER, ADMIN and ACCOUNTANT.
   'REPORTS_EXPORT',
   // Invoicing: Company Service does not define INVOICES_UPDATE; editing a draft requires
-  // INVOICES_CREATE (src/apis/invoices/contract.md).
+  // INVOICES_CREATE.
   'INVOICES_READ',
   'INVOICES_CREATE',
   // Resending a rejected invoice to the DGII; it is kept with an expired subscription.
   'INVOICES_RESEND',
   // Issuing credit notes (that is how an issued invoice is voided): OWNER and ADMIN.
   'INVOICES_CANCEL',
-  // Accounts receivable and collections (src/apis/receivables/contract.md).
+  // Accounts receivable and collections.
   // RECEIVABLES_MANAGE: opening balances.
   'RECEIVABLES_READ',
   'RECEIVABLES_MANAGE',
   'PAYMENTS_READ',
   'PAYMENTS_CREATE',
-  // Accounts payable and supplier payments (src/apis/payables/contract.md). PAYABLES_MANAGE records
+  // Accounts payable and supplier payments. PAYABLES_MANAGE records
   // payments (proposal: there is no PAYMENTS_* on the supplier side).
   'PAYABLES_READ',
   'PAYABLES_MANAGE',
-  // Cash register (src/apis/cash/contract.md): shift history of all the cashiers.
+  // Cash register: shift history of all the cashiers.
   'CASH_SESSIONS_READ',
-  // Income and expenses (src/apis/movements/contract.md): FINANCE_MANAGE records manual movements.
+  // Income and expenses: FINANCE_MANAGE records manual movements.
   'FINANCE_READ',
   'FINANCE_MANAGE',
   // Month close: closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
