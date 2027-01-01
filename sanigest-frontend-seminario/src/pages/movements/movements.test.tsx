@@ -440,6 +440,24 @@ describe('money accounts', () => {
     expect(await within(getDialog()).findByText('Banco BHD')).toBeTruthy()
   })
 
+  it("an initial account without a name of its own sends none until it is renamed", async () => {
+    const bodies: unknown[] = []
+    const { user } = await openMovement()
+    server.use(http.put(apiUrl('/companies/1/money-accounts/:id'), async ({ request }) => {
+      bodies.push(await request.clone().json())
+      return undefined
+    }))
+    await user.click(within(getDialog()).getByRole('button', { name: 'Editar Caja chica' }))
+    expect(getField('Nombre*').value).toBe('Caja chica')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    await user.click(await within(getDialog()).findByRole('button', { name: 'Editar Caja chica' }))
+    await user.clear(getField('Nombre*'))
+    await user.type(getField('Nombre*'), 'Caja del taller')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(getDialog()).findByText('Caja del taller')).toBeTruthy()
+    expect(bodies).toStrictEqual([{ name: null, type: 'CASH', active: true }, { name: 'Caja del taller', type: 'CASH', active: true }])
+  })
+
   it('starting balance: goes from "Sin datos" to the balance of the account and of the indicators', async () => {
     const bodies: unknown[] = []
     const { user } = await openMovement()
@@ -464,7 +482,7 @@ describe('money accounts', () => {
     expect(await within(getDialog()).findByText('Saldo: RD$ 16,377.25')).toBeTruthy()
     expect(bodies).toStrictEqual([{ amount: '1000.00', date: '2026-01-01' }])
     await waitFor(() => expect([cardValue('Saldo inicial'), cardValue('Saldo final')]).toEqual(['RD$ 1,000.00', 'RD$ 16,377.25']))
-    expect(await screen.findByText(/^Los saldos no incluyen: Banco Popular, Banreservas, Caja general, Tarjetas por liquidar/)).toBeTruthy()
+    expect(await screen.findByText(/^Los saldos no incluyen: Caja general, Tarjetas por liquidar, Banco Popular, Banreservas/)).toBeTruthy()
     expect(screen.queryByText(ONLY_DATES)).toBeNull()
     // Correcting it starts from the stored value.
     await user.click(within(getDialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))

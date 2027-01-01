@@ -84,7 +84,7 @@ function InvoiceCard({ invoice: receivedInvoice, listPath, backLabel }: { invoic
   const [receipt, setReceipt] = useState(false)
   const navigate = useNavigate()
   const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
-  const paymentItems = useCashPaymentItems(receivedInvoice, doc)
+  const paymentItems = useCashPaymentItems(receivedInvoice, { taxDocument: true })
   const { several, nameOf } = useWarehouses(receivedInvoice.companyId)
   const from: FromList = { from: listPath }
   const isDraft = receivedInvoice.status === 'DRAFT'

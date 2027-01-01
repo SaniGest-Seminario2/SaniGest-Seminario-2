@@ -1,10 +1,12 @@
 package com.sanigest.billing.utils.text;
 
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementConcept;
 import com.sanigest.validation.utils.text.LanguageTexts;
 
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -13,6 +15,7 @@ public final class MovementTexts {
 
     private static final LanguageTexts TEXTS = LanguageTexts.load("movements");
     private static final String NUMBER = "{number}";
+    private static final String ACCOUNT_NAME = "accountName_";
 
     private MovementTexts() {}
 
@@ -24,6 +27,16 @@ public final class MovementTexts {
     public static String describeConcept(String language, Movement movement) {
         return movement.getConceptCode() == null ? movement.getConcept()
             : text(language, "concept_" + movement.getConceptCode()).replace(NUMBER, movement.getSourceNumber());
+    }
+
+    /** @param nameCode {@code null} if the company wrote the name */
+    public static String describeAccount(String language, String name, MoneyAccountName nameCode) {
+        return nameCode == null ? name : text(language, ACCOUNT_NAME + nameCode);
+    }
+
+    /** The name of an initial account in every language. */
+    public static Collection<String> accountNames(MoneyAccountName nameCode) {
+        return TEXTS.everyLanguage(ACCOUNT_NAME + nameCode);
     }
 
     public static Search search(String text) {

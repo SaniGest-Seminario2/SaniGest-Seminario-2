@@ -11745,7 +11745,11 @@
             "type" : "string"
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "nameCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "GENERAL_CASH", "PETTY_CASH", "CARDS_RECEIVABLE", null ]
           },
           "type" : {
             "type" : "string",
@@ -11767,7 +11771,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "id", "name", "type", "active", "startingBalance", "startingDate", "openingBalance", "closingBalance" ]
+        "required" : [ "id", "name", "nameCode", "type", "active", "startingBalance", "startingDate", "openingBalance", "closingBalance" ]
       },
       "AddedTaxesBody" : {
         "type" : "object",
@@ -14037,7 +14041,11 @@
             "type" : "string"
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "nameCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "GENERAL_CASH", "PETTY_CASH", "CARDS_RECEIVABLE", null ]
           },
           "type" : {
             "type" : "string",
@@ -14047,7 +14055,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "id", "name", "type", "active" ]
+        "required" : [ "id", "name", "nameCode", "type", "active" ]
       },
       "MoneyAccountBody.Ref" : {
         "type" : "object",
@@ -14056,10 +14064,14 @@
             "type" : "string"
           },
           "name" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
+          },
+          "nameCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "GENERAL_CASH", "PETTY_CASH", "CARDS_RECEIVABLE", null ]
           }
         },
-        "required" : [ "id", "name" ]
+        "required" : [ "id", "name", "nameCode" ]
       },
       "MonthClosingBody" : {
         "type" : "object",

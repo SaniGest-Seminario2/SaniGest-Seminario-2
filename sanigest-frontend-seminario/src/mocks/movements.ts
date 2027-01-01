@@ -1,5 +1,6 @@
 import { delay, http, HttpResponse } from 'msw'
 import { methodLabel } from '@/services/movements/format'
+import { accountLabel } from '@/services/shared-ledger/accountLabel'
 import { categoryLabel, conceptLabel } from '@/services/movements/labels'
 import {
   accountSchema, movementSchema, startingBalanceSchema, supportProblem, toMovementRequest, voidSchema,
@@ -57,10 +58,10 @@ export function resetMovementsMock(): void {
 // === Sample data ===
 
 const ACCOUNT_SEED = {
-  GENERAL_CASH: { name: 'Caja general', type: 'CASH' }, PETTY_CASH: { name: 'Caja chica', type: 'CASH' },
-  BANCO_POPULAR: { name: 'Banco Popular', type: 'BANK' }, BANRESERVAS: { name: 'Banreservas', type: 'BANK' },
-  CARDS_RECEIVABLE: { name: 'Tarjetas por liquidar', type: 'CARD' },
-} as const satisfies Record<string, Pick<MoneyAccount, 'name' | 'type'>>
+  GENERAL_CASH: { name: null, nameCode: 'GENERAL_CASH', type: 'CASH' }, PETTY_CASH: { name: null, nameCode: 'PETTY_CASH', type: 'CASH' },
+  BANCO_POPULAR: { name: 'Banco Popular', nameCode: null, type: 'BANK' }, BANRESERVAS: { name: 'Banreservas', nameCode: null, type: 'BANK' },
+  CARDS_RECEIVABLE: { name: null, nameCode: 'CARDS_RECEIVABLE', type: 'CARD' },
+} as const satisfies Record<string, Pick<MoneyAccount, 'name' | 'nameCode' | 'type'>>
 export type MockAccount = keyof typeof ACCOUNT_SEED
 /** Id of an initial account of the mock (for the tests). */
 export const accountIdOf = (companyId: number, account: MockAccount) =>
@@ -93,7 +94,7 @@ const FRESH = { voided: false, voidReason: null, voidedBy: null, voidedAt: null,
 const manualNumber = (count: number) => `MOV-${padNumber(count, 6)}`
 
 function seedStore(companyId: number, today: string, extra: number): CompanyStore {
-  const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name } : null)
+  const accountRef = (account?: MockAccount) => (account ? { id: accountIdOf(companyId, account), name: ACCOUNT_SEED[account].name, nameCode: ACCOUNT_SEED[account].nameCode } : null)
   const accounts = Object.entries(ACCOUNT_SEED).map(([key, value]) => ({ ...value, id: accountIdOf(companyId, key as MockAccount), active: true }))
   const current: CompanyStore = { accounts, starting: new Map(), rows: [], nextManual: 1, idempotency: new Map(), files: new Map() }
   // From oldest to most recent, so that the numbers are sequential. Two operations per day.
@@ -135,8 +136,8 @@ const movementsCsv = (rows: readonly MovementDetail[]) => csvContent(
   t('csvHeaders').split('|'),
   rows.map((row) => [
     escapeCsv(row.number), escapeCsv(row.date), escapeCsv(conceptLabel(row)), escapeCsv(row.category && categoryLabel(row.category)), escapeCsv(TYPE_LABELS[row.type]),
-    escapeCsv(ORIGIN_LABELS[row.origin]), escapeCsv(methodLabel(row)), csvAmount(row.amount), escapeCsv(row.account?.name),
-    escapeCsv(row.destinationAccount?.name), escapeCsv(t(row.voided ? 'voided' : 'csvActive')),
+    escapeCsv(ORIGIN_LABELS[row.origin]), escapeCsv(methodLabel(row)), csvAmount(row.amount), escapeCsv(row.account && accountLabel(row.account)),
+    escapeCsv(row.destinationAccount && accountLabel(row.destinationAccount)), escapeCsv(t(row.voided ? 'voided' : 'csvActive')),
   ]))
 
 const uniqueValues = <T extends string>(values: readonly (T | null)[]) => [...new Set(values.filter((value) => value !== null))]
@@ -163,7 +164,9 @@ export function summaryOf(all: readonly MovementRow[], scope: readonly MovementR
   }
 }
 
-const sortAccounts = (accounts: readonly MoneyAccount[]) => [...accounts].sort((left, right) => left.name.localeCompare(right.name, 'es'))
+/** First the initial ones without a name of their own, then by name. */
+const sortAccounts = (accounts: readonly MoneyAccount[]) => [...accounts].sort((left, right) =>
+  Number(left.nameCode === null) - Number(right.nameCode === null) || accountLabel(left).localeCompare(accountLabel(right), 'es'))
 
 /** Opening balance plus the movements from that day on, like `MoneyAccountService`. */
 function balanceOf({ starting, rows }: CompanyStore, account: MoneyAccount, from = '', to = '9999-12-31'): AccountBalance {
@@ -234,11 +237,15 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
   }
   /** Creation (without `id`) or edit; the name is not repeated in the company. */
   const saveAccount = (current: CompanyStore, body: unknown, id?: string) => {
-    const parsed = accountSchema.safeParse(id === undefined ? { ...(body as object), active: true } : body)
+    // Without a name, an initial account keeps the system's.
+    const nameCode = (body as { name?: unknown }).name === null ? current.accounts.find((account) => account.id === id)?.nameCode ?? null : null
+    const parsed = accountSchema.safeParse({
+      ...(body as object), ...(nameCode && { name: accountLabel({ name: null, nameCode }) }), ...(id === undefined && { active: true }),
+    })
     if (!parsed.success) return invalidResponse(parsed.error.issues.map((issue) => `${String(issue.path[0] ?? 'body')}: ${issue.message}`))
     if (id !== undefined && !current.accounts.some((account) => account.id === id)) return respondWith(404, false, NOT_FOUND, null)
-    if (current.accounts.some((account) => account.id !== id && account.name.toLowerCase() === parsed.data.name.toLowerCase())) return maskedConflict()
-    const saved: MoneyAccount = { ...parsed.data, id: id ?? crypto.randomUUID() }
+    if (current.accounts.some((account) => account.id !== id && accountLabel(account).toLowerCase() === parsed.data.name.toLowerCase())) return maskedConflict()
+    const saved: MoneyAccount = { ...parsed.data, name: nameCode ? null : parsed.data.name, nameCode, id: id ?? crypto.randomUUID() }
     current.accounts = [...current.accounts.filter((account) => account.id !== id), saved]
     return respondWith(id === undefined ? 201 : 200, true, 'Cuenta guardada', saved)
   }
@@ -399,7 +406,7 @@ export function createMovementsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       if (repeated) return respondWith(201, true, 'Movimiento registrado correctamente', repeated)
       const result = validateBody(body, today, current.accounts)
       if ('errors' in result) return invalidResponse(result.errors)
-      const refOf = (id: string) => current.accounts.filter((account) => account.id === id).map(({ name }) => ({ id, name })).at(0)
+      const refOf = (id: string) => current.accounts.filter((account) => account.id === id).map(({ name, nameCode }) => ({ id, name, nameCode })).at(0)
       const created: MovementDetail = {
         category: null, conceptCode: null, sourceNumber: null, method: null, party: null, ...result.request,
         account: refOf(result.request.account) ?? null,

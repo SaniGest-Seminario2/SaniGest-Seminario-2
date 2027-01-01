@@ -54,8 +54,9 @@ public final class MovementPolicy {
         maxLength("reason", command.reason(), MAX_VOID_REASON, errors);
     }
 
+    /** {@code MoneyAccountService}, which knows the account, checks that an edit without a name is of an initial one. */
     public static void validate(SaveMoneyAccountCommand command, ValidationErrors errors) {
-        if (command.name() == null) errors.reject("name", REQUIRED);
+        if (command.name() == null && command.accountId() == null) errors.reject("name", REQUIRED);
         maxLength("name", command.name(), MAX_ACCOUNT_NAME, errors);
         if (command.type() == null) errors.reject("type", REQUIRED);
     }

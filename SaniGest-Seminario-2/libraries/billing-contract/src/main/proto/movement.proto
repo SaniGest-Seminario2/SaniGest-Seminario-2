@@ -31,7 +31,7 @@ service MovementService {
   rpc GetSupport(GetMovementRequest) returns (SupportFile);
   // CSV of the whole filter. INVALID_ARGUMENT if it exceeds the maximum number of rows.
   rpc ExportMovements(ExportMovementsRequest) returns (MovementExport);
-  // The company's money accounts, active and inactive, by name. The first query creates the initial ones. It is also
+  // The company's money accounts, active and inactive: the initial ones without a name of their own, then by name. The first query creates the initial ones. It is also
   // allowed to whoever invoices, collects, purchases or pays: they have to choose the account.
   rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
   // ALREADY_EXISTS if another account of the company has that name.
@@ -72,11 +72,20 @@ enum MoneyAccountType {
   MONEY_ACCOUNT_TYPE_CARD = 3;                // Cards to be settled
 }
 
+// Initial account that the company has not named: each reader sees its name in their language.
+enum MoneyAccountName {
+  MONEY_ACCOUNT_NAME_UNSPECIFIED = 0;         // The company wrote it: it is in name
+  MONEY_ACCOUNT_NAME_GENERAL_CASH = 1;
+  MONEY_ACCOUNT_NAME_PETTY_CASH = 2;
+  MONEY_ACCOUNT_NAME_CARDS_RECEIVABLE = 3;
+}
+
 message MoneyAccount {
   string id = 1;
-  string name = 2;
+  string name = 2;                            // Empty if the company did not write it: name_code says it
   MoneyAccountType type = 3;
   bool active = 4;                            // An inactive one does not accept new movements
+  MoneyAccountName name_code = 5;
 }
 
 message ListMoneyAccountsRequest {
@@ -96,7 +105,7 @@ message CreateMoneyAccountRequest {
 message UpdateMoneyAccountRequest {
   int64 company_id = 1;
   string account_id = 2;
-  string name = 3;
+  string name = 3;                            // Empty only in an initial account: it goes back to the name of its code
   MoneyAccountType type = 4;
   bool active = 5;
 }
@@ -108,7 +117,7 @@ message ListAccountBalancesRequest {
 }
 
 message ListAccountBalancesResponse {
-  repeated AccountBalance balances = 1;       // All the accounts, by name
+  repeated AccountBalance balances = 1;       // All the accounts, as in ListMoneyAccounts
 }
 
 message SetStartingBalanceRequest {
@@ -172,7 +181,8 @@ enum MovementConcept {
 
 message MoneyAccountRef {
   string id = 1;
-  string name = 2;
+  string name = 2;                            // As in MoneyAccount
+  MoneyAccountName name_code = 3;
 }
 
 message ListMovementsRequest {

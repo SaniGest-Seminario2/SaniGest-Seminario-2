@@ -1,5 +1,6 @@
 package com.sanigest.billing.entity;
 
+import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.enums.category.MovementCategory;
 import com.sanigest.billing.enums.category.MovementConcept;
 import com.sanigest.billing.enums.category.MovementOrigin;
@@ -39,7 +40,8 @@ import org.hibernate.annotations.Synchronize;
 @Synchronize({"invoice_payments", "invoices", "credit_notes", "supplier_payment_movements", "manual_movements", "money_accounts",
     "movement_supports"})
 @Subselect("""
-    SELECT m.*, a.name AS account_name, d.name AS destination_account_name,
+    SELECT m.*, a.name AS account_name, CASE WHEN a.name IS NULL THEN a.code END AS account_name_code,
+           d.name AS destination_account_name, CASE WHEN d.name IS NULL THEN d.code END AS destination_account_name_code,
            f.file_name AS support_name, f.content_type AS support_type, f.size AS support_size,
            f.uploaded_by_name AS support_uploaded_by_name, f.uploaded_at AS support_uploaded_at,
            lower(translate(concat_ws(chr(10), m.number, m.concept, m.reference, m.source_number),
@@ -125,11 +127,20 @@ public class Movement {
     @Column(name = "account_name")
     private String accountName;
 
+    /** If the company has not named the account, whose name is then {@code null}. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "account_name_code")
+    private MoneyAccountName accountNameCode;
+
     @Column(name = "destination_account_id")
     private UUID destinationAccountId;
 
     @Column(name = "destination_account_name")
     private String destinationAccountName;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "destination_account_name_code")
+    private MoneyAccountName destinationAccountNameCode;
 
     private String party;
 
@@ -195,8 +206,10 @@ public class Movement {
     public UUID getAccountId() { return accountId; }
     /** The account's current name, not the one it had when recording. */
     public String getAccountName() { return accountName; }
+    public MoneyAccountName getAccountNameCode() { return accountNameCode; }
     public UUID getDestinationAccountId() { return destinationAccountId; }
     public String getDestinationAccountName() { return destinationAccountName; }
+    public MoneyAccountName getDestinationAccountNameCode() { return destinationAccountNameCode; }
     public String getParty() { return party; }
     public String getReference() { return reference; }
     public String getNotes() { return notes; }

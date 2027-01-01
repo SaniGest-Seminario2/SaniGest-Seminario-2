@@ -4,6 +4,7 @@ import enDocuments from '../src/shared/i18n/en/documents.ts'
 import enCommon from '../src/shared/i18n/en/common.ts'
 import enInvoices from '../src/shared/i18n/en/invoices.ts'
 import enLayout from '../src/shared/i18n/en/layout.ts'
+import enMovements from '../src/shared/i18n/en/movements.ts'
 import enOnboarding from '../src/shared/i18n/en/onboarding.ts'
 import enPayables from '../src/shared/i18n/en/payables.ts'
 import enPickers from '../src/shared/i18n/en/pickers.ts'
@@ -15,6 +16,7 @@ import esCommon from '../src/shared/i18n/es/common.ts'
 import esDocuments from '../src/shared/i18n/es/documents.ts'
 import esInvoices from '../src/shared/i18n/es/invoices.ts'
 import esLayout from '../src/shared/i18n/es/layout.ts'
+import esMovements from '../src/shared/i18n/es/movements.ts'
 import esOnboarding from '../src/shared/i18n/es/onboarding.ts'
 import esPayables from '../src/shared/i18n/es/payables.ts'
 import esPickers from '../src/shared/i18n/es/pickers.ts'
@@ -23,11 +25,11 @@ import esPurchases from '../src/shared/i18n/es/purchases.ts'
 import esReceivables from '../src/shared/i18n/es/receivables.ts'
 
 const es = {
-  cash: esCash, common: esCommon, documents: esDocuments, invoices: esInvoices, layout: esLayout, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, pos: esPos,
+  cash: esCash, common: esCommon, documents: esDocuments, invoices: esInvoices, layout: esLayout, movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, pos: esPos,
   purchases: esPurchases, receivables: esReceivables,
 }
 const en: { [Area in keyof typeof es]: Record<keyof (typeof es)[Area], string> } = {
-  cash: enCash, common: enCommon, documents: enDocuments, invoices: enInvoices, layout: enLayout, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, pos: enPos,
+  cash: enCash, common: enCommon, documents: enDocuments, invoices: enInvoices, layout: enLayout, movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, pos: enPos,
   purchases: enPurchases, receivables: enReceivables,
 }
 export const COMPANY = 'Suministros Faro Este'

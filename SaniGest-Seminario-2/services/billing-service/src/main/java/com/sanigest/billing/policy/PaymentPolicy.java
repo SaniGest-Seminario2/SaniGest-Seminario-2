@@ -15,7 +15,7 @@ public final class PaymentPolicy {
     public static final int MAX_REFERENCE = 50;
     public static final int MAX_NOTES = 500;
 
-    static final String REQUIRED = "required";
+    public static final String REQUIRED = "required";
     public static final String AMOUNT_POSITIVE = "greaterThan(min=0)";
     public static final String AMOUNT_DECIMALS = "maxDecimals(max=2)";
     public static final String AMOUNT_OVER_BALANCE = "overBalanceDue";

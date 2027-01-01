@@ -33,12 +33,10 @@ public final class MovementCsv {
             movement.getCategory() == null ? "" : label.apply("category_" + movement.getCategory()),
             label.apply("type_" + movement.getType()),
             label.apply("origin_" + movement.getOrigin()), method, InvoiceGrpcMapper.formatMoney(movement.getAmount()),
-            movement.getAccountName() != null ? movement.getAccountName() : label.apply("noAccount"),
-            nullToEmpty(movement.getDestinationAccountName()),
+            movement.getAccountId() == null ? label.apply("noAccount") : MovementTexts.describeAccount(language,
+                movement.getAccountName(), movement.getAccountNameCode()),
+            movement.getDestinationAccountId() == null ? "" : MovementTexts.describeAccount(language,
+                movement.getDestinationAccountName(), movement.getDestinationAccountNameCode()),
             label.apply(movement.isVoided() ? "voided" : "csvActive"));
-    }
-
-    private static String nullToEmpty(String value) {
-        return value == null ? "" : value;
     }
 }

@@ -57,7 +57,7 @@ public class MoneyAccountGatewayController {
         this.client = client;
     }
 
-    /** All of them, active and inactive, by name. */
+    /** All of them, active and inactive: first the initial ones without a name of their own, then by name. */
     @GetMapping
     @ResponseBodyType(value = MoneyAccountBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
@@ -88,7 +88,7 @@ public class MoneyAccountGatewayController {
         });
     }
 
-    /** Replaces name, type and status. It is not deleted: {@code active: false} withdraws it from new movements. */
+    /** Replaces name, type and status. An initial account without a name goes back to the system's, which is translated. It is not deleted: {@code active: false} withdraws it from new movements. */
     @PutMapping("/{accountId}")
     @ResponseBodyType(MoneyAccountBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
@@ -100,7 +100,7 @@ public class MoneyAccountGatewayController {
             var validator = new RequestValidator();
             validator.onlyAllowed(json, UPDATE_PROPERTIES);
             var request = UpdateMoneyAccountRequest.newBuilder().setCompanyId(validator.companyId(companyId))
-                .setAccountId(accountId).setName(requireText(validator, json, "name"))
+                .setAccountId(accountId).setName(validator.optionalText(json, "name"))
                 .setType(parseType(validator, json))
                 .setActive(validator.requiredBoolean(json, "active")).build();
             if (validator.hasProblems()) return Mono.just(validator.badRequest());

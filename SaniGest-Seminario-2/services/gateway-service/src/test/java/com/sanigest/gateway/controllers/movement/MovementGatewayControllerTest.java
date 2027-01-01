@@ -138,7 +138,10 @@ class MovementGatewayControllerTest {
         get("/" + MOVEMENT).expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.number").isEqualTo("MOV-000001")
-            .jsonPath("$.data.account.name").isEqualTo("Caja general")
+            .jsonPath("$.data.account.name").isEmpty()
+            .jsonPath("$.data.account.nameCode").isEqualTo("GENERAL_CASH")
+            .jsonPath("$.data.destinationAccount.name").isEqualTo("Caja chica")
+            .jsonPath("$.data.destinationAccount.nameCode").isEmpty()
             .jsonPath("$.data.destinationAccount.id").isEqualTo(PETTY)
             .jsonPath("$.data.party").isEmpty()
             .jsonPath("$.data.sourceId").isEmpty()
@@ -269,6 +272,8 @@ class MovementGatewayControllerTest {
         webClient.get().uri("/companies/10/money-accounts").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].name").isEmpty()
+            .jsonPath("$.data[0].nameCode").isEqualTo("GENERAL_CASH")
             .jsonPath("$.data[0].type").isEqualTo("CASH")
             .jsonPath("$.data[0].active").isEqualTo(true);
 
@@ -276,6 +281,10 @@ class MovementGatewayControllerTest {
             .expectBody().jsonPath("$.data.name").isEqualTo("Banco BHD");
         account("/" + CASH, Map.of("name", "Caja", "type", "CASH", "active", false)).expectStatus().isOk()
             .expectBody().jsonPath("$.data.active").isEqualTo(false);
+        // billing-service decides whether the account can be without a name of its own.
+        account("/" + CASH, Map.of("type", "CASH", "active", true)).expectStatus().isOk()
+            .expectBody().jsonPath("$.data.name").isEmpty();
+        account("", Map.of("type", "BANK")).expectStatus().isBadRequest();
 
         account("", Map.of("name", "X", "type", "OTRO")).expectStatus().isBadRequest();
         account("", Map.of("name", "X", "type", "BANK", "active", true)).expectStatus().isBadRequest();
@@ -290,6 +299,7 @@ class MovementGatewayControllerTest {
         webClient.get().uri("/companies/10/money-accounts/balances?from=2026-12-01&to=2026-12-31")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].id").isEqualTo(CASH)
+            .jsonPath("$.data[0].nameCode").isEqualTo("GENERAL_CASH")
             .jsonPath("$.data[0].openingBalance").isEqualTo("2026-12-01")
             .jsonPath("$.data[0].closingBalance").isEqualTo("2026-12-31")
             .jsonPath("$.data[0].startingBalance").isEmpty()
@@ -320,7 +330,7 @@ class MovementGatewayControllerTest {
 
     private static MovementDetailResponse detail() {
         return MovementDetailResponse.newBuilder().setMovement(row())
-            .setAccount(MoneyAccountRef.newBuilder().setId(CASH).setName("Caja general"))
+            .setAccount(MoneyAccountRef.newBuilder().setId(CASH).setNameCode(MoneyAccountName.MONEY_ACCOUNT_NAME_GENERAL_CASH))
             .setDestinationAccount(MoneyAccountRef.newBuilder().setId(PETTY).setName("Caja chica")).setCreatedBy("Carla Contable")
             .setCreatedAt(com.google.protobuf.Timestamp.newBuilder().setSeconds(1800000000)).build();
     }
@@ -393,7 +403,7 @@ class MovementGatewayControllerTest {
         public void listMoneyAccounts(ListMoneyAccountsRequest request,
                 StreamObserver<ListMoneyAccountsResponse> observer) {
             reply(observer, ListMoneyAccountsResponse.newBuilder().addAccounts(MoneyAccount.newBuilder().setId(CASH)
-                .setName("Caja general").setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
+                .setNameCode(MoneyAccountName.MONEY_ACCOUNT_NAME_GENERAL_CASH).setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true)).build());
         }
 
         /** Returns the requested period as balances, to check that it is forwarded. */
@@ -411,7 +421,7 @@ class MovementGatewayControllerTest {
         }
 
         private static MoneyAccount.Builder cash() {
-            return MoneyAccount.newBuilder().setId(CASH).setName("Caja general")
+            return MoneyAccount.newBuilder().setId(CASH).setNameCode(MoneyAccountName.MONEY_ACCOUNT_NAME_GENERAL_CASH)
                 .setType(MoneyAccountType.MONEY_ACCOUNT_TYPE_CASH).setActive(true);
         }
 

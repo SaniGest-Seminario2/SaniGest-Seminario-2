@@ -101,7 +101,8 @@ COMPANY = {
 }
 # Balance of each money account at the start.
 OPENING = {"BANK": "450000.00", "CASH": "15000.00", "PETTY": "8000.00", "CARD": "0.00"}
-ACCOUNTS = {"BANK": "Banco Popular", "CASH": "Caja general", "PETTY": "Caja chica", "CARD": "Tarjetas por liquidar"}
+# Name of the bank the seed adds and codes of the accounts the system creates, which have no name until the company writes one.
+ACCOUNTS = {"BANK": "Banco Popular", "CASH": "GENERAL_CASH", "PETTY": "PETTY_CASH", "CARD": "CARDS_RECEIVABLE"}
 SEQUENCES = {"B01": 500, "B02": 1000, "B04": 100, "E31": 2000, "E32": 5000, "E34": 500}
 # What was already owed at the start: document, days from its date to the start, balance and ITBIS, and the day it is settled.
 OPENING_RECEIVABLES = [
@@ -418,7 +419,7 @@ def product_bodies(items: dict[str, Item], suppliers: dict[str, dict], first: in
 def ensure_accounts(api: Session, base: str, start: date) -> dict[str, str]:
     """Id of each money account, with its opening balance. The first query creates the cash accounts; the seed adds the bank."""
     path = f"{base}/money-accounts"
-    ids = {account["name"]: account["id"] for account in api.call_api("GET", path)}
+    ids = {account["name"] or account["nameCode"]: account["id"] for account in api.call_api("GET", path)}
     if ACCOUNTS["BANK"] not in ids:
         ids[ACCOUNTS["BANK"]] = api.call_api("POST", path, {"name": ACCOUNTS["BANK"], "type": "BANK"})["id"]
         for key, amount in OPENING.items():
