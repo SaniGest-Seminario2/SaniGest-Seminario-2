@@ -8,7 +8,7 @@ const ASK_TIMEOUT_MS = 70_000
 /** The server writes the topics and the answers. Without a language, in Spanish. */
 const LANGUAGE = language === 'en' ? { language: LOCALES.en } : undefined
 
-/** Assistant (assistant-service through the gateway, the backend's docs/assistant-api.md). */
+/** Assistant (assistant-service through the gateway). */
 export const assistantApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getAssistantCapabilities: build.query<AssistantCapabilities, { companyId: number }>({

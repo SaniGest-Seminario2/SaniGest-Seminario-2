@@ -42,7 +42,7 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
 
     /** Subscription screen in the frontend. */
     static final String SUBSCRIPTION_PATH = "/team/subscription";
-    /** The company's record in the SaniGest owners' panel (docs/platform-panel.md). */
+    /** The company's record in the SaniGest owners' panel. */
     static final String PLATFORM_COMPANY_PATH = "/platform/companies/";
     private static final Logger log = LoggerFactory.getLogger(SubscriptionNoticeEmailRenderer.class);
 

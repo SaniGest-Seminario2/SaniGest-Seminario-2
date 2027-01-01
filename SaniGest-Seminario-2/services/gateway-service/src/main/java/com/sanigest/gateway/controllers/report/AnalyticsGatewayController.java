@@ -32,7 +32,7 @@ import reactor.core.publisher.Mono;
  * {@code Authorization} header to Analytics Service, which validates the JWT and requires {@code REPORTS_READ}. Only
  * the form is validated here (company, integers, enums); the service validates the dates ({@code from}/{@code to},
  * YYYY-MM-DD) and the range. They are all reads without
- * effects: safe to retry. See docs/analytics-api.md.
+ * effects: safe to retry.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/analytics")

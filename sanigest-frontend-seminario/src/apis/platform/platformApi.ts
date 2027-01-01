@@ -12,7 +12,6 @@ type PaymentsParams = PageParams & { result?: 'APPROVED' | 'DECLINED' }
 const withoutEmptyParams = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0))
 
-/** Contract: the backend's docs/platform-panel.md. */
 export const platformApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getPlatformSummary: build.query<PlatformSummary, void>({ query: () => '/platform/summary' }),

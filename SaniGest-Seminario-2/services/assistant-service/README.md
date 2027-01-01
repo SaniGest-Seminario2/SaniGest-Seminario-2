@@ -1,7 +1,7 @@
 # Assistant Service
 
 Servicio en Python que responde preguntas sobre los datos de una empresa con la API de Claude, según el rol de quien
-pregunta. Contrato, permisos y privacidad: [docs/assistant-api.md](../../docs/assistant-api.md). Sin base de datos.
+pregunta. Contrato: [assistant.proto](../../libraries/assistant-contract/src/main/proto/assistant.proto). Sin base de datos.
 
 - **gRPC (50058):** `sanigest.assistant.v1.AssistantService` (`GetCapabilities`, `Ask`), solo para el gateway.
 - **HTTP (8092):** `/health/liveness` y `/health/readiness`. Sin clave de IA sigue listo e informa `NOT_CONFIGURED`.

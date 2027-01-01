@@ -4,7 +4,7 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, maskedConflict, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
-/** Simulated filed returns backend (the backend's docs/tax-filings.md). */
+/** Simulated filed returns backend. */
 export function createTaxFilingHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const base = `${apiBaseUrl}/companies/:companyId/tax-filings`
   /** The most recent first, per company and month. */

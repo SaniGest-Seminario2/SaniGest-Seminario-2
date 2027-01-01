@@ -37,7 +37,7 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Electronic invoices received from suppliers (docs/received-invoice-api.md). It only validates the form: Purchasing
+ * Electronic invoices received from suppliers. It only validates the form: Purchasing
  * Service authenticates, authorizes and applies the rules.
  */
 @RestController

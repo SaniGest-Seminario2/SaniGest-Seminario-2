@@ -59,7 +59,7 @@ import reactor.core.publisher.Mono;
  * REST API of income and expenses ({@code /companies/{companyId}/movements}): invoice collections, supplier payments and manual movements. It
  * forwards the JWT to Billing Service, which authorizes with {@code FINANCE_READ} (list, detail and download of the supporting document),
  * {@code FINANCE_MANAGE} (recording, voiding and attaching) and {@code REPORTS_EXPORT} (exporting). Only the form is validated here: JSON types,
- * required fields, enum values and allowed properties; the rules per type belong to the service. See docs/movement-api.md.
+ * required fields, enum values and allowed properties; the rules per type belong to the service.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/movements")

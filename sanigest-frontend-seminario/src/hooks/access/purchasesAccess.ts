@@ -18,7 +18,7 @@ export type PurchasesAccess = {
 }
 
 /**
- * Only place that decides the access to purchases and expenses. Same as the backend (docs/purchase-api.md): purchases
+ * Only place that decides the access to purchases and expenses. Same as the backend: purchases
  * and assets use `PURCHASES_*`; expenses, `EXPENSES_*`. It only hides: purchasing-service authorizes each operation.
  */
 export function usePurchasesAccess(): PurchasesAccess {

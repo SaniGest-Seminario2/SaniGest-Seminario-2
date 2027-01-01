@@ -30,7 +30,7 @@ export type InvoicesAccess = {
 }
 
 /**
- * Only place that decides the access to invoicing (the backend's docs/invoice-api.md, "Permisos"): `INVOICES_READ` (OWNER, ADMIN,
+ * Only place that decides the access to invoicing: `INVOICES_READ` (OWNER, ADMIN,
  * BILLER, CASHIER, SELLER, ACCOUNTANT, VIEWER) and `INVOICES_CREATE` (OWNER, ADMIN, BILLER, SELLER), which also edits and issues
  * drafts. Writing also requires `CUSTOMERS_READ` and `PRODUCTS_READ` (billing-service reads the customer and each product). It only
  * hides: billing-service authorizes each operation.

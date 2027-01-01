@@ -10,7 +10,7 @@ const t = translator('reports')
 const common = translator('common')
 
 /**
- * Draft of the IT-1 (the backend's docs/tax-report-it1.md): the servers give the sums and the boxes are calculated here,
+ * Draft of the IT-1: the servers give the sums and the boxes are calculated here,
  * following the DGII's instructions. The box numbers are those of the 2020 form, and their names always go in Spanish: they have
  * to be found in the Oficina Virtual.
  */

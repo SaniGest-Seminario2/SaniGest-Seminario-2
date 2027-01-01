@@ -1,7 +1,7 @@
 # Sales: contract
 
-**Official contract**: the backend's `docs/sale-api.md` (SaniGest-Seminario-2). It takes precedence over this file.
-References: `SaleGatewayController.java`, `libraries/billing-contract/.../sale.proto` and `CompanyRolePermissions.java`.
+**Official contract**: the backend's code (SaniGest-Seminario-2), which takes precedence over this file:
+`SaleGatewayController.java`, `libraries/billing-contract/.../sale.proto` and `CompanyRolePermissions.java`.
 
 The screens go against billing-service (`VITE_FEATURE_SALES=true`, `VITE_MOCK_SALES=false`). `src/mocks/sales.ts`
 simulates the official contract for the tests (and, with `VITE_MOCK_SALES=true`, in the browser). If the backend changes,

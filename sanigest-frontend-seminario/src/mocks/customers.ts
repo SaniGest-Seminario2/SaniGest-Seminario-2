@@ -8,7 +8,7 @@ import {
 
 /**
  * Simulated customer backend for the tests (MSW in Node) and, with VITE_MOCK_CUSTOMERS or VITE_MOCK_INVOICES, in the
- * browser. List and record follow the official contract (the backend's docs/invoice-api.md: `q`, `status`, `sort`,
+ * browser. List and record follow the official contract (`q`, `status`, `sort`,
  * `outstandingBalance: null`); summary, edit and `version` follow the proposed one (docs/api/customers-list.md),
  * which the backend does not have yet. It stores the full detail of each customer; the list and the summary are
  * derived from it.

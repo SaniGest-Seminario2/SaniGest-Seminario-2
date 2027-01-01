@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('common')
 
-/** Types of the gateway's REST contract (see the backend's docs/api-reference.md). */
+/** Types of the gateway's REST contract. */
 
 export type Role = Schemas['MembershipBody']['role']
 

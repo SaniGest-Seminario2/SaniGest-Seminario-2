@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Which of each month's returns were already filed with the DGII (docs/tax-filings.md). It is a note made by the company
+ * Which of each month's returns were already filed with the DGII. It is a note made by the company
  * or its
  * accountant: SaniGest neither sends anything nor checks it with the DGII, and it does not block changes (the month close
  * does that).

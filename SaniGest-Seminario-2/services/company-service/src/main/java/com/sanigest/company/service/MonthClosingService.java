@@ -20,7 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Month close (docs/month-close.md). The books are closed through a date: closing a month also closes the
+ * Month close. The books are closed through a date: closing a month also closes the
  * earlier ones, and reopening it reopens the later ones. Billing and Purchasing Service get that date in
  * {@code CheckPermissions} and reject whatever falls on it or before.
  */

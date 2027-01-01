@@ -12,7 +12,7 @@ const mayHaveChanged = (_result: unknown, error: unknown) =>
 
 type LineArgs = { companyId: number; accountId: string; lineId: string }
 
-/** billing-service's bank reconciliation (the backend's docs/bank-reconciliation.md). */
+/** billing-service's bank reconciliation. */
 export const reconciliationApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     /** Recording or voiding a movement changes what is left to reconcile. */

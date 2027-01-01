@@ -204,7 +204,7 @@ ensure_public_client() {
   ensure_audience_mapper "clients/$id" sanigest-api-audience "$API_AUDIENCE" "client $client_id"
 }
 
-# Public deployment (docs/deploy-aws.md): PUBLIC_APP_URL (https://domain, no trailing slash) is added to
+# Public deployment: PUBLIC_APP_URL (https://domain, no trailing slash) is added to
 # sanigest-local's redirect URIs, web origins and post-logout, keeping the localhost ones for development.
 ensure_public_app_url() {
   local url=${PUBLIC_APP_URL:-} id current
@@ -225,7 +225,7 @@ ensure_public_app_url() {
   fi
 }
 
-# Platform panel (docs/platform-panel.md). The role is only assigned by hand (platform-admin.sh); this ensures that
+# Platform panel. The role is only assigned by hand (platform-admin.sh); this ensures that
 # it exists and that the access token says whether the session went through the verification code: amr claim with the
 # value "otp".
 ensure_platform_access() {
@@ -385,7 +385,7 @@ ensure_manage_users() {
   fi
 }
 
-# User Service: password change (docs/user-profile.md). No scopes from other services. kc-admin-api is Keycloak's
+# User Service: password change. No scopes from other services. kc-admin-api is Keycloak's
 # built-in scope without which the administration API answers 401.
 ensure_user_service_client() {
   DIRECT_GRANTS=true ensure_service_client "$USER_CLIENT_ID" USER_SERVICE_CLIENT_SECRET basic kc-admin-api

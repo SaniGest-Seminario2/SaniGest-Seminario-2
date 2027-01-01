@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Recorded supplier payment ({@code PAG-000001}). Purchasing Service publishes it so that Billing Service shows it as an
- * expense in "Ingresos y egresos" (docs/movement-api.md). A payment is immutable, so it produces a single event.
+ * expense in "Ingresos y egresos". A payment is immutable, so it produces a single event.
  *
  * <p>A purchase recorded as cash ({@code CMP-000001}) is also published here: it is an expense without a separate
  * payment. In that case {@code paymentId} is the purchase's id ({@link Data#ofCashPurchase()}).

@@ -95,7 +95,7 @@ public class UserGatewayController {
     }
 
     /**
-     * The user's own phone number and language (docs/user-profile.md). Body: {@code {phone, locale}}, at least one;
+     * The user's own phone number and language. Body: {@code {phone, locale}}, at least one;
      * an absent one does not change. A null or empty {@code phone} removes the phone number, and a
      * null or empty {@code locale} goes back to the company's language. Name and email belong to
      * Keycloak: here they are 400.

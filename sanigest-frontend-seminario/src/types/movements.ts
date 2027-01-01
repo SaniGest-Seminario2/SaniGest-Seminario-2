@@ -5,7 +5,7 @@ import { translator } from '@/shared/i18n'
 const t = translator('movements')
 
 /**
- * Income and expenses contract (the backend's docs/movement-api.md; notes in src/apis/movements/contract.md). If something
+ * Income and expenses contract (notes in src/apis/movements/contract.md). If something
  * changes, this file, the mock (src/mocks/movements.ts) and those notes are updated in the same PR.
  */
 

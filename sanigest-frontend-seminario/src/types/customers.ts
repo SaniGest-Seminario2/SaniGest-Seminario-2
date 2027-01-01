@@ -33,8 +33,7 @@ export type CreateCustomerRequest = {
 export type CustomerBody = Schemas['CustomerBody']
 
 /**
- * List and record: official contract in docs/invoice-api.md (customers section) and, for the edit, the backend's
- * docs/customer-api.md. The summary is still the proposed contract of docs/api/customers-list.md: it only exists in
+ * List, record and edit are in the backend's contract. The summary is still the proposed contract of docs/api/customers-list.md: it only exists in
  * the mock.
  */
 

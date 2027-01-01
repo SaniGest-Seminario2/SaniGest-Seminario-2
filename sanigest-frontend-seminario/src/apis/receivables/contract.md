@@ -1,7 +1,7 @@
 # Accounts receivable and payments: contract
 
-**Official contract**: the backend's `docs/receivable-api.md` (SaniGest-Seminario-2). It takes precedence over this file.
-References: `ReceivableGatewayController.java`, `libraries/billing-contract/.../receivable.proto` and
+**Official contract**: the backend's code (SaniGest-Seminario-2), which takes precedence over this file:
+`ReceivableGatewayController.java`, `libraries/billing-contract/.../receivable.proto` and
 `CompanyRolePermissions.java`.
 
 The screens go against billing-service (`VITE_FEATURE_RECEIVABLES=true`, `VITE_MOCK_RECEIVABLES=false`).
@@ -23,7 +23,7 @@ browser). If the backend changes, update `types/receivables.ts`, the mock and th
 - **Aging by customer** (`/receivables/by-customer`, `shared-ledger/AgingReportView.tsx`): each amount opens the list with that
   customer and that range. "Export CSV" requires `REPORTS_EXPORT`, goes through the pages and carries the `asOf` date in the name.
 - **POST body** (`schemas/receivables.ts#toPaymentRequest`): only `amount, paymentDate, method, account, reference, notes,
-  invoiceVersion` and, if the customer withheld, `isrWithheld` and `itbisWithheld` ([rules](../../../../../SaniGest-Seminario-2/docs/withholdings.md)); empty `reference` and
+  invoiceVersion` and, if the customer withheld, `isrWithheld` and `itbisWithheld`; empty `reference` and
   `notes` go as `null`. If the whole amount is a withholding, method and account are neither asked for nor sent.
 - **POST response** `{ payment, balance, paymentStatus, invoiceVersion }`: it updates the cached detail
   (`api/receivablesApi.ts#applyPayment`) and `Receivable` (list and `summary`), `Invoice` (record and list

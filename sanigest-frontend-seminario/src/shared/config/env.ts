@@ -42,7 +42,7 @@ export const featureFlags = {
   },
   /**
    * List, record and edit of customers (`/customers/...` routes and their menu). On by default:
-   * customer-service implements them (the backend's docs/invoice-api.md, customers section).
+   * customer-service implements them.
    */
   get customers(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_CUSTOMERS, true)
@@ -69,21 +69,20 @@ export const featureFlags = {
     return readFlag(import.meta.env.VITE_FEATURE_PURCHASES, true)
   },
   /**
-   * Invoicing (`/invoices/...` routes and menu). billing-service implements it (the backend's
-   * docs/invoice-api.md).
+   * Invoicing (`/invoices/...` routes and menu). billing-service implements it.
    */
   get invoices(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_INVOICES, true)
   },
   /**
    * Sales (`/sales` and `/sales/:invoiceId` routes, and their menu): read-only query of the issued invoices.
-   * billing-service implements it (the backend's docs/sale-api.md; notes in src/apis/sales/contract.md).
+   * billing-service implements it (notes in src/apis/sales/contract.md).
    */
   get sales(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_SALES, true)
   },
   /**
-   * MSW handlers for sales (the backend's docs/sale-api.md) in the browser; off by default, the mock stays for the
+   * MSW handlers for sales in the browser; off by default, the mock stays for the
    * tests. Standalone mock, with its own invoices (`FAC-95xxxx`): it also registers the customer mock and "Ver
    * detalle" opens the sale's record (those invoices do not exist in billing-service).
    */
@@ -91,8 +90,8 @@ export const featureFlags = {
     return readFlag(import.meta.env.VITE_MOCK_SALES)
   },
   /**
-   * Dashboard (`/dashboard` route and its menu): analytics-service's sales and purchases indicators (the backend's
-   * docs/analytics-api.md). The data is eventually consistent: it arrives through events.
+   * Dashboard (`/dashboard` route and its menu): analytics-service's sales and purchases indicators.
+   * The data is eventually consistent: it arrives through events.
    */
   get dashboard(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_DASHBOARD, true)
@@ -101,7 +100,7 @@ export const featureFlags = {
   get mockDashboard(): boolean {
     return readFlag(import.meta.env.VITE_MOCK_DASHBOARD)
   },
-  /** Financial reports (`/reports/...` routes and menu): analytics-service and billing-service (the backend's docs/report-api.md). */
+  /** Financial reports (`/reports/...` routes and menu): analytics-service and billing-service. */
   get reports(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_REPORTS, true)
   },
@@ -125,14 +124,13 @@ export const featureFlags = {
   },
   /**
    * Cash register and collections (`/cash` and `/cash/sessions` routes, and their menu). billing-service
-   * implements them: contract in the backend's docs/cash-api.md (notes in
-   * src/apis/cash/contract.md).
+   * implements them (notes in src/apis/cash/contract.md).
    */
   get cash(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_CASH, true)
   },
   /**
-   * MSW handlers for the cash register shifts (the backend's docs/cash-api.md) in the browser; off by default, the mock
+   * MSW handlers for the cash register shifts in the browser; off by default, the mock
    * stays for the tests. It does not touch `/receivables`:
    * each collection is recorded as invoice payments in accounts receivable (real or its mock).
    */
@@ -182,8 +180,7 @@ export const featureFlags = {
     return readFlag(import.meta.env.VITE_MOCK_PAYABLES)
   },
   /**
-   * Income and expenses (`/movements` route and its menu; billing-service, the backend's
-   * docs/movement-api.md).
+   * Income and expenses (`/movements` route and its menu; billing-service).
    */
   get movements(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_MOVEMENTS, true)
@@ -197,7 +194,7 @@ export const featureFlags = {
   },
   /**
    * Assistant (button in the top bar): questions about the company's data according to the role.
-   * assistant-service implements it (the backend's docs/assistant-api.md).
+   * assistant-service implements it.
    */
   get assistant(): boolean {
     return readFlag(import.meta.env.VITE_FEATURE_ASSISTANT, true)

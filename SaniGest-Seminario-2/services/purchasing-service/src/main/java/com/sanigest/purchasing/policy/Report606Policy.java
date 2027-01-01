@@ -39,7 +39,7 @@ import java.util.stream.Stream;
 
 /**
  * What a month's 606 carries and what would be rejected, according to the DGII's instructions (February 2026) and the
- * validations of its Excel tool. It includes the received e-CFs: the instructions ask for it. See docs/tax-report-606.md.
+ * validations of its Excel tool. It includes the received e-CFs: the instructions ask for it.
  */
 public final class Report606Policy {
 

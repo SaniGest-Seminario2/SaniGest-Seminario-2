@@ -2,7 +2,7 @@ import { baseApi, companyPath } from '@/apis/client'
 import type { It1Draft, It1Entries, PurchasesIt1, SalesIt1 } from '@/services/reports/it1'
 import type { TaxReportParams } from '@/services/reports/taxReport'
 
-/** Draft of the IT-1 (the backend's docs/tax-report-it1.md): sales and purchases belong to two services. */
+/** Draft of the IT-1: sales and purchases belong to two services. */
 export const it1Api = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getSalesIt1: build.query<SalesIt1, TaxReportParams>({

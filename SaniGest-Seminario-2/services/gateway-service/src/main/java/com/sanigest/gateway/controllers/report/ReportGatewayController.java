@@ -30,7 +30,7 @@ import reactor.core.publisher.Mono;
 /**
  * Financial reports. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
  * Analytics Service ({@code REPORTS_READ}) and to Billing Service ({@code FINANCE_READ}). {@code from} and
- * {@code to} are required; the services validate the dates and the range. Reads only. See docs/report-api.md.
+ * {@code to} are required; the services validate the dates and the range. Reads only.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports")

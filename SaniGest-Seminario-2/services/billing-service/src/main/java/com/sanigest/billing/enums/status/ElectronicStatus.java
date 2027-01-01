@@ -1,6 +1,6 @@
 package com.sanigest.billing.enums.status;
 
-/** Status of an electronic invoice with the DGII (docs/electronic-invoicing.md). */
+/** Status of an electronic invoice with the DGII. */
 public enum ElectronicStatus {
     /** Not sent yet, or the DGII did not answer: it is retried. */
     PENDING,

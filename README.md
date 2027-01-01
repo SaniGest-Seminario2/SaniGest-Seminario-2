@@ -68,12 +68,12 @@ npm run dev          # http://localhost:3000
 | Keycloak | http://localhost:8080 |
 | Mailpit (correos de desarrollo) | http://localhost:8025 |
 
-Antes del primer `docker compose up` hay que rellenar los secretos obligatorios de `.env`. Detalles, contenedores y comandos en la [guía de Docker](SaniGest-Seminario-2/docs/docker.md).
+Antes del primer `docker compose up` hay que rellenar los secretos obligatorios de `.env`. Las variables están comentadas en `.env.example`, y los puertos y comandos, en el [README del backend](SaniGest-Seminario-2/README.md).
 
 ## Documentación
 
-- [Índice de documentación del backend](SaniGest-Seminario-2/docs/README.md): autenticación, RBAC, invitaciones, outbox/inbox, notificaciones, API de clientes y ADR.
-- Colección Postman: [docs/SaniGest.postman_collection.json](SaniGest-Seminario-2/docs/SaniGest.postman_collection.json) ([guía](SaniGest-Seminario-2/docs/postman.md)).
+- [Backend](SaniGest-Seminario-2/README.md) y [frontend](sanigest-frontend-seminario/README.md): estructura, puertos y comandos. Casi todos los servicios tienen además su README en `SaniGest-Seminario-2/services/`.
+- API REST: [openapi.json](SaniGest-Seminario-2/services/gateway-service/openapi.json). Permisos por rol: [CompanyRolePermissions.java](SaniGest-Seminario-2/services/company-service/src/main/java/com/sanigest/company/policy/CompanyRolePermissions.java).
 
 ## Equipo de desarrollo
 

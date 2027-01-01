@@ -4,7 +4,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('recurring')
 
-/** Recurring invoices contract (the backend's docs/recurring-invoice-api.md). */
+/** Recurring invoices contract. */
 
 /** `FINISHED`: its end date passed. */
 export const RECURRING_STATUSES = ['ACTIVE', 'PAUSED', 'FINISHED'] as const

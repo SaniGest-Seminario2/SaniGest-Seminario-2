@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 // A company's sales invoices. Every operation is delegated: the actor comes from the forwarded JWT and authorization
 // is evaluated in Company Service (CheckPermissions) for company_id. Reading: INVOICES_READ; creating and editing
 // drafts:
-// INVOICES_CREATE. See docs/invoice-api.md.
+// INVOICES_CREATE.
 //
 // Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
 // service calculates the amounts (HALF_UP to 2 decimals per line). The service assigns the NCF when
@@ -28,13 +28,13 @@ service InvoiceService {
   // the limit (CreateInvoice, UpdateInvoice) answers RESOURCE_EXHAUSTED; drafts do not count.
   rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
 
-  // ---- Electronic invoicing (docs/electronic-invoicing.md). ----
+  // ---- Electronic invoicing. ----
 
   // Resends a rejected electronic invoice, with another e-NCF and the customer's current data. Requires
   // INVOICES_CREATE. ALREADY_EXISTS if it is not rejected.
   rpc ResendElectronicInvoice(ResendElectronicInvoiceRequest) returns (InvoiceResponse);
 
-  // ---- Credit notes (docs/credit-note-api.md). ----
+  // ---- Credit notes. ----
 
   // Issues a credit note on an issued invoice. Requires INVOICES_CANCEL. Idempotent by idempotency_key.
   // ALREADY_EXISTS if invoice_version is not the current one. Do not retry on its own: it spends an NCF.

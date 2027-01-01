@@ -44,7 +44,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * A company's quotes: like {@link InvoiceGatewayController}, it only validates the form and forwards to Billing Service,
- * which requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE} (writing). See docs/quote-api.md.
+ * which requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE} (writing).
  */
 @RestController
 @RequestMapping("/companies/{companyId}/quotes")

@@ -20,7 +20,7 @@ import javax.crypto.spec.SecretKeySpec;
 /**
  * Decryption keys taken from the configuration ({@link InvitationDecryptionProperties}): the key Company Service
  * uses now and, during a rotation, the earlier ones still authorized. Suitable for local development; in
- * production it must be replaced by a secrets manager (see docs/notification-invitation-decryption.md).
+ * production it must be replaced by a secrets manager.
  * <p>
  * States ({@link #state()}):
  * <ul>

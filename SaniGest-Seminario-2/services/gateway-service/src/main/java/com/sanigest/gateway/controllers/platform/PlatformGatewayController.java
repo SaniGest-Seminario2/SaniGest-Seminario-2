@@ -50,7 +50,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Platform panel, only for SaniGest's owners (docs/platform-panel.md). Company Service and Billing Service require the
+ * Platform panel, only for SaniGest's owners. Company Service and Billing Service require the
  * {@code PLATFORM_ADMIN} role and two-step verification, and Company Service records each access. Billing Service counts
  * the invoices issued in the month: if it does not respond, the rest is shown anyway.
  */

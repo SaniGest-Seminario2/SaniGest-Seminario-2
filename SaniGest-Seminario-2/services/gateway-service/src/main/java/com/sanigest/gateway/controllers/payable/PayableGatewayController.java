@@ -60,7 +60,7 @@ import reactor.core.publisher.Mono;
  * and record) or {@code PAYABLES_MANAGE} (recording a payment), plus the read permission of the type
  * ({@code PURCHASES_READ} or {@code EXPENSES_READ}). Only the form is validated here: JSON types, required fields,
  * enum values and allowed properties. The service validates amounts, dates, balance and version. Mirror of
- * {@link ReceivableGatewayController}; see docs/payable-api.md.
+ * {@link ReceivableGatewayController}.
  * <p>
  * The payment requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets
  * the already recorded payment, without duplicating it.

@@ -17,7 +17,7 @@ import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decima
 import { companyOf, maskedConflict, dateParam, enumParam, normalizeText, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated income and expenses backend (the backend's docs/movement-api.md): for the tests (MSW in Node) and, with VITE_MOCK_MOVEMENTS, in the
+ * Simulated income and expenses backend: for the tests (MSW in Node) and, with VITE_MOCK_MOVEMENTS, in the
  * browser.
  *
  * It is **standalone**: its collections (`REC-9xxxxx`) and payments (`PAG-9xxxxx`) do not exist in accounts receivable or payable. It stores the

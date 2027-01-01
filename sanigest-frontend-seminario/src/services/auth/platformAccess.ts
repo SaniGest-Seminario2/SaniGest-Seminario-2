@@ -2,7 +2,7 @@ import { selectAccessToken, type AuthState } from '@/store/slices/authSlice'
 
 /**
  * Access to the platform panel, only for SaniGest's owners. It is read from the token to decide what is shown; the
- * backend is the one that authorizes (docs/platform-panel.md), with the same two conditions.
+ * backend is the one that authorizes, with the same two conditions.
  * - `code-required`: has the role, but this session did not go through the verification code.
  */
 export type PlatformAccess = 'none' | 'code-required' | 'granted'

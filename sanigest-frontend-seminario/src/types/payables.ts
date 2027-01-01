@@ -4,7 +4,7 @@ import type { AgingBucket, LedgerPayment, LedgerPaymentFields, LedgerSort, Ledge
 import type { Schemas } from './api'
 
 /**
- * Contract of accounts payable and supplier payments (src/apis/payables/contract.md, official in docs/payable-api.md). If
+ * Contract of accounts payable and supplier payments (src/apis/payables/contract.md). If
  * something changes, this file, the mock (src/mocks/payables.ts) and that document are updated in the same PR.
  */
 

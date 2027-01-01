@@ -13,7 +13,6 @@ import "receivable.proto";
 // but does not count in the summary or the balances. Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated
 // in Company Service (CheckPermissions). Viewing: FINANCE_READ. Recording, voiding and attaching: FINANCE_MANAGE.
 // Exporting: FINANCE_READ and REPORTS_EXPORT.
-// See docs/movement-api.md.
 //
 // Money as a decimal string with 2 decimals, unsigned except net; dates YYYY-MM-DD in America/Santo_Domingo.
 service MovementService {

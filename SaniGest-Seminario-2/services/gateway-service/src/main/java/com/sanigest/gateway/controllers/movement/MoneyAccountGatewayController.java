@@ -41,7 +41,7 @@ import reactor.core.publisher.Mono;
 /**
  * REST API of the money accounts ({@code /companies/{companyId}/money-accounts}): cash, banks and cards to be settled.
  * Billing Service authorizes: {@code FINANCE_READ} to query and {@code FINANCE_MANAGE} to create and edit.
- * Only the form is validated here. See docs/movement-api.md.
+ * Only the form is validated here.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/money-accounts")

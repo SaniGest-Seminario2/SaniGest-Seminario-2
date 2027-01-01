@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('sequences')
 
-/** Contract: the backend's docs/electronic-invoicing.md. */
+/** Receipt ranges authorized by the DGII. */
 export type FiscalSeries = FiscalSequence['series']
 
 export type FiscalSequence = Schemas['FiscalSequencesBody.Sequence']

@@ -59,8 +59,7 @@ import reactor.core.publisher.Mono;
  * A company's sales invoices. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
  * Billing Service, which validates the JWT and requires {@code INVOICES_READ} (reading) or {@code INVOICES_CREATE}
  * (creating and editing drafts). Only the form is validated here: JSON types, required fields, enum values and allowed
- * properties. The service validates dates, decimals, ranges, customer, products and rules between fields. See
- * docs/invoice-api.md.
+ * properties. The service validates dates, decimals, ranges, customer, products and rules between fields.
  * <p>
  * {@code ncf} is not accepted in the body: the service assigns it when issuing ({@code campo no permitido}).
  * <p>

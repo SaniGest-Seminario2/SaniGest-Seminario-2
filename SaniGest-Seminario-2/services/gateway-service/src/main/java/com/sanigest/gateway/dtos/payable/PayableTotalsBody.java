@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos.payable;
 
 /**
  * Totals of all the payables in the filter (not only the page). The names {@code d1_30}... are those of the REST
- * contract (docs/payable-api.md), the same as in accounts receivable.
+ * contract, the same as in accounts receivable.
  */
 public record PayableTotalsBody(
     String outstanding,

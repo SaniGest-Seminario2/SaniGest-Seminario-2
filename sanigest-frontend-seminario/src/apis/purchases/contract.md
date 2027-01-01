@@ -1,6 +1,6 @@
 # Purchases and expenses: contract
 
-The official contract is [`SaniGest-Seminario-2/docs/purchase-api.md`](../../../../../SaniGest-Seminario-2/docs/purchase-api.md).
+The official contract is the backend's code: `PurchaseGatewayController.java` and `libraries/purchasing-contract/src/main/proto/purchase.proto`.
 This file only holds the frontend's own notes.
 
 ## Frontend notes
@@ -14,11 +14,10 @@ This file only holds the frontend's own notes.
 - **Receipts of goods** (`PurchaseReceptions.tsx`, `ReceptionModal.tsx`): everything pending is suggested and only the
   products with a quantity are sent. After a 409 the purchase is read again and the form is rebuilt with what is left; after a 504,
   "Try again" uses the same `Idempotency-Key`.
-- **Supplier notes** (`SupplierNotesTab.tsx`, `SupplierNoteModal.tsx`; [`supplier-note-api.md`](../../../../../SaniGest-Seminario-2/docs/supplier-note-api.md)):
-  `services/purchases/supplierNotes.ts#notePreview` calculates the balance and the money that moves like `Purchase.applyNote`, and only asks for a method and an
+- **Supplier notes** (`SupplierNotesTab.tsx`, `SupplierNoteModal.tsx`): `services/purchases/supplierNotes.ts#notePreview` calculates the balance and the money that moves like `Purchase.applyNote`, and only asks for a method and an
   account if there is money. After a 409 the purchase is read again and what was typed is kept. The tip, the selective tax and other taxes use the same fields as the
   purchase; if they are 0, `taxes` is not sent.
-- **Withholdings** ([rules](../../../../../SaniGest-Seminario-2/docs/withholdings.md)): only when recording in cash and with access to
+- **Withholdings**: only when recording in cash and with access to
   Accounts payable, which is who can read the rates. They are not saved in a draft.
 - **Other taxes** (`TaxesFields.tsx`, `services/purchases/purchaseTaxes.ts`): the form asks how the ITBIS is used, and
   `itbisToCost` and `itbisProportional` come from there. What is hidden is not sent and, if everything is 0, neither is `taxes`.

@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     questions_per_minute: int = Field(default=10, alias="ASSISTANT_QUESTIONS_PER_MINUTE")
     questions_per_day: int = Field(default=200, alias="ASSISTANT_QUESTIONS_PER_DAY")
 
-    # --- Security: the same rules as libraries/security (docs/service-to-service-auth.md). ---
+    # --- Security: the same rules as libraries/security. ---
     keycloak_issuer_uri: str = Field(default="http://localhost:8080/realms/sanigest", alias="KEYCLOAK_ISSUER_URI")
     keycloak_jwk_set_uri: str = Field(
         default="http://localhost:8080/realms/sanigest/protocol/openid-connect/certs", alias="KEYCLOAK_JWK_SET_URI")

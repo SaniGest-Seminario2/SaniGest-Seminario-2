@@ -43,7 +43,7 @@ export const PERMISSIONS = [
   'EXPENSES_UPDATE',
   // Sales (src/apis/sales/contract.md): query of issued invoices.
   'SALES_READ',
-  // Dashboard (the backend's docs/analytics-api.md): OWNER, ADMIN, ACCOUNTANT and VIEWER have it.
+  // Dashboard: OWNER, ADMIN, ACCOUNTANT and VIEWER have it.
   'REPORTS_READ',
   // Projection and alerts: the same roles as REPORTS_READ, but only if the company's plan is Pro.
   'INSIGHTS_READ',
@@ -72,7 +72,7 @@ export const PERMISSIONS = [
   // Income and expenses (src/apis/movements/contract.md): FINANCE_MANAGE records manual movements.
   'FINANCE_READ',
   'FINANCE_MANAGE',
-  // Month close (the backend's docs/month-close.md): closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
+  // Month close: closing, OWNER, ADMIN and ACCOUNTANT; reopening, OWNER and ADMIN.
   'MONTHS_CLOSE',
   'MONTHS_REOPEN',
   // Modules of the Dominican tax authority, besides the permission of each one: only Dominican companies have it.

@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('purchases')
 
-/** Contract: the backend's docs/received-invoice-api.md. */
+/** Electronic invoices received from suppliers. */
 
 export const RECEIVED_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const
 /** The company's response to the supplier. */

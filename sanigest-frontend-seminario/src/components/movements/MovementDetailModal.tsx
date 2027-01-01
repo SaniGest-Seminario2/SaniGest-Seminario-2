@@ -229,7 +229,7 @@ function detailItems(movementDetail: MovementDetail, { t, doc }: PrintedTexts) {
     ...(transfer ? [] : [{ label: t('category'), value: movementDetail.category && categoryLabel(movementDetail.category, t) }]),
     { label: doc('origin'), value: t(`origin_${movementDetail.origin}`) },
     { label: t('method'), value: methodLabel(movementDetail, t) },
-    // What was recorded before the account was requested does not have it (the backend's docs/movement-api.md).
+    // What was recorded before the account was requested does not have it.
     { label: t('account'), value: movementDetail.account?.name ?? t('noAccount') },
     ...(transfer ? [{ label: t('target'), value: movementDetail.destinationAccount?.name }] : []),
     { label: t('entity'), value: movementDetail.party },

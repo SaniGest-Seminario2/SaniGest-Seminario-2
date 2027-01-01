@@ -70,7 +70,7 @@ import reactor.core.publisher.Mono;
  * {@code Authorization} header to Purchasing Service, which validates the JWT and requires the permission of each
  * operation's type (purchases and assets {@code PURCHASES_*}, expenses {@code EXPENSES_*}). Only the form is validated
  * here: JSON types, required fields, enum values and allowed properties <b>according to the type</b>. The service
- * validates dates, decimals, ranges, NCF and rules between fields. See docs/purchase-api.md.
+ * validates dates, decimals, ranges, NCF and rules between fields.
  * <p>
  * Creation requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and gets
  * the already created record. The edit is not retried: repeating it with the same version gets 409.

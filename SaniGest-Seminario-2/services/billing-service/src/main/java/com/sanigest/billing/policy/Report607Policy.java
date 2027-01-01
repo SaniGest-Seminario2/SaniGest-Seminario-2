@@ -29,7 +29,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** What goes in a month's 607 and how (docs/tax-report-607-608.md). No data access. */
+/** What goes in a month's 607 and how. No data access. */
 public final class Report607Policy {
 
     /** From this total on, a consumer invoice goes in the file, with the customer's document (Norma General 10-18). */

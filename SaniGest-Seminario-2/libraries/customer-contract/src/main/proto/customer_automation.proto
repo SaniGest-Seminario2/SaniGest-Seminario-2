@@ -4,8 +4,7 @@ option java_package = "com.sanigest.contract.customer.v1";
 option java_multiple_files = true;
 
 // What another service needs from a customer in a scheduled task, without a user. It is not delegated: it only
-// requires the calling service's credential, so it is never exposed on the gateway. See
-// docs/service-to-service-auth.md.
+// requires the calling service's credential, so it is never exposed on the gateway.
 service CustomerAutomationService {
   // Email address a payment reminder is sent to. Only the email: no other data from the record.
   rpc GetReminderContact(GetReminderContactRequest) returns (ReminderContactResponse);

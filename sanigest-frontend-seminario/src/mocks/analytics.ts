@@ -7,7 +7,7 @@ import { averageOf } from './sales'
 import { companyOf, dateParam, enumParam, MOCK_LATENCY_MS, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated analytics backend (the backend's docs/analytics-api.md): same rules as analytics-service. Without `from`/`to`
+ * Simulated analytics backend: same rules as analytics-service. Without `from`/`to`
  * it is the last 30 days; the range cannot exceed 366 days. Deterministic data: one sale each day with an even day of the
  * month (cash) and each multiple of 3 (credit); one purchase on Mondays and one expense on the 15th.
  */

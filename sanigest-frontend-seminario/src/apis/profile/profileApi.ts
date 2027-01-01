@@ -3,7 +3,7 @@ import type { UserBody } from '@/types/membership'
 
 export const profileApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    /** Only what is sent changes (the backend's docs/user-profile.md); `phone: null` removes the phone number
+    /** Only what is sent changes; `phone: null` removes the phone number
      * and `locale: null` goes back to the company's language. */
     updateMe: build.mutation<UserBody, { phone?: string | null; locale?: string | null }>({
       query: (body) => ({ url: '/users/me', method: 'PATCH', body }),

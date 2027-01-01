@@ -17,7 +17,7 @@ import java.util.Set;
  * permission is not granted to any role until it is reviewed. Everything not assigned is denied.
  * <p>
  * The matrix only answers "can this role run this action?". The invariants about the target role (for example,
- * that ADMIN cannot assign OWNER) belong to each use case; see docs/company-rbac.md.
+ * that ADMIN cannot assign OWNER) belong to each use case.
  */
 public final class CompanyRolePermissions {
 

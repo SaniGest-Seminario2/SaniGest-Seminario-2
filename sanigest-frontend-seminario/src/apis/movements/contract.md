@@ -1,8 +1,8 @@
 # Income and expenses: contract
 
-The official contract is the backend's [`docs/movement-api.md`](../../../../../SaniGest-Seminario-2/docs/movement-api.md)
-(SaniGest-Seminario-2), implemented in billing-service. References: `MovementGatewayController.java` and
-`libraries/billing-contract/src/main/proto/movement.proto`. If anything here contradicts it, the doc takes precedence.
+The official contract is the backend's code (SaniGest-Seminario-2), implemented in billing-service:
+`MovementGatewayController.java` and `libraries/billing-contract/src/main/proto/movement.proto`. If anything here contradicts
+it, the code takes precedence.
 
 The screens are behind `VITE_FEATURE_MOVEMENTS=true` (on in `.env.example`). `VITE_MOCK_MOVEMENTS=false`: the
 mock (`src/mocks/movements.ts`) is kept for the tests. If the contract changes, update `types/movements.ts`, the mock and these
@@ -36,6 +36,6 @@ notes in the same PR.
 - **Supporting document** (manual ones only): type and size are checked before uploading (`supportProblem`). Uploading and downloading have a 60 s
   deadline. The file does not go through the store: the mutation downloads it and returns `null`.
 - **Bank reconciliation** (`pages/reconciliation`, route `/movements/reconciliation`): contract in
-  [`docs/bank-reconciliation.md`](../../../../../SaniGest-Seminario-2/docs/bank-reconciliation.md); same flag, permissions and mock as this screen.
+  `libraries/billing-contract/src/main/proto/reconciliation.proto`; same flag, permissions and mock as this screen.
 - **Self-contained mock**: its `REC-9xxxxx` and `PAG-9xxxxx` do not exist in other modules. It shows "Test data" and "View
   origin" disabled. Injectable date (`createMovementsHandlers({ now })`).

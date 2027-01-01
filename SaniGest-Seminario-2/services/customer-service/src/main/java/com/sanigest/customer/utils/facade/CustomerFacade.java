@@ -59,7 +59,7 @@ public class CustomerFacade {
         return service.importAll(companyId, normalized, actor.userId(), validateOnly);
     }
 
-    /** Edit: it requires {@code CUSTOMERS_UPDATE}, also with an expired subscription (docs/subscriptions.md). */
+    /** Edit: it requires {@code CUSTOMERS_UPDATE}, also with an expired subscription. */
     public Customer update(UpdateCustomerCommand command, String authorization) {
         var normalized = CustomerPolicy.apply(command.values());
         permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_UPDATE.name(),

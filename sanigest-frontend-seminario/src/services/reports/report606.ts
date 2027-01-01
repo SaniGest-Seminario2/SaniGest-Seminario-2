@@ -4,7 +4,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('reports')
 
-/** Form 606 of a month (the backend's docs/tax-report-606.md). The codes are the DGII's. */
+/** Form 606 of a month. The codes are the DGII's. */
 export type Row606 = Schemas['Report606Body.Row']
 export type Problem606 = Row606['problems'][number]
 export type Excluded606 = Schemas['Report606Body.Excluded']

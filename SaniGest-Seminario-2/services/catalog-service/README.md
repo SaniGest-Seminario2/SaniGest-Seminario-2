@@ -3,7 +3,7 @@
 Catalog: products and services per company, and their stock. HTTP 8088 (actuator only), gRPC 50055
 (`sanigest.catalog.v1.ProductService` and `InventoryService`). It is used through the gateway: `GET` and `POST
 /companies/{companyId}/products`, `GET /companies/{companyId}/products/summary`, `GET` and `PUT
-/companies/{companyId}/products/{productId}`. Details in [docs/product-api.md](../../docs/product-api.md).
+/companies/{companyId}/products/{productId}`. Contract: [product.proto](../../libraries/catalog-contract/src/main/proto/product.proto).
 
 ```bash
 mvn -pl services/catalog-service -am test   # Testcontainers: requires Docker

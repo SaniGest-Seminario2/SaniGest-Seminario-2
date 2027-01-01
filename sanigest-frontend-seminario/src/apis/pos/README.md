@@ -1,9 +1,8 @@
 # Point of sale (`/pos`)
 
-It has no API of its own: a sale is an `ISSUED` invoice, `CASH` or `CREDIT` (sold on credit), from billing-service (the backend's `docs/invoice-api.md`), so it
+It has no API of its own: a sale is an `ISSUED` invoice, `CASH` or `CREDIT` (sold on credit), from billing-service, so it
 inherits the NCF or e-NCF, stock, money account and cash register shift. It requires the same as creating invoices: it is used by OWNER, ADMIN,
-BILLER and SELLER (counter salesperson, who also takes payments in their shift). CASHIER has no access (segregation of duties,
-`docs/company-rbac.md`).
+BILLER and SELLER (counter salesperson, who also takes payments in their shift). CASHIER has no access (segregation of duties).
 
 - **Scanner**: it types like a keyboard and ends with Enter. The exact code is searched first (`GET /products?code=`); if there
   is none, by text (`q`). The barcode is not unique: with several matches, the salesperson chooses.

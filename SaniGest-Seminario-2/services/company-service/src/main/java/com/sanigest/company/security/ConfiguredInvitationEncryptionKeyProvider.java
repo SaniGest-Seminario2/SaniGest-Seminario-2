@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * nor is plain text used as a fallback.
  * <p>
  * Suitable for local development. In production it must be replaced by a secrets manager with access control,
- * auditing and rotation (see docs/company-outbox.md).
+ * auditing and rotation.
  */
 @Component
 public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncryptionKeyProvider {

@@ -15,7 +15,7 @@ import "receivable.proto";
 // delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company Service
 // (CheckPermissions).
 // Operating the register (current shift, open, close and collect): PAYMENTS_CREATE. Shift history and record:
-// PAYMENTS_CREATE (only their own) or CASH_SESSIONS_READ (everyone's). See docs/cash-api.md.
+// PAYMENTS_CREATE (only their own) or CASH_SESSIONS_READ (everyone's).
 //
 // Money as a decimal string with 2 decimals; business dates YYYY-MM-DD in America/Santo_Domingo.
 service CashSessionService {

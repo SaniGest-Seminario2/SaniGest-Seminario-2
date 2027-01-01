@@ -7,7 +7,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * A month's returns marked as filed (docs/tax-filings.md).
+ * A month's returns marked as filed.
  *
  * @param month   YYYY-MM
  * @param filings the current ones, at most one per form

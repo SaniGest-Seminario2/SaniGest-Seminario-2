@@ -8,7 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Confidential client with which User Service checks and changes passwords in Keycloak (docs/user-profile.md). The
+ * Confidential client with which User Service checks and changes passwords in Keycloak. The
  * secret arrives through an environment variable and has no default value.
  *
  * @param serverUrl Keycloak's root, without {@code /realms} or a trailing slash

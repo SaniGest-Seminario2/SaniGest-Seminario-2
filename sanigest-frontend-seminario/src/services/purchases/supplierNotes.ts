@@ -21,7 +21,7 @@ const t = translator('purchases')
 const doc = translator('documents')
 
 /**
- * A supplier's credit and debit notes (the backend's docs/supplier-note-api.md). The rules are those of
+ * A supplier's credit and debit notes. The rules are those of
  * `SupplierNotePolicy` and `SupplierNoteService`, shared by the form and the mock.
  */
 

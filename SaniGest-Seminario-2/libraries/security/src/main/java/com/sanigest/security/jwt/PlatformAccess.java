@@ -7,7 +7,7 @@ import java.util.Optional;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 /**
- * Access to the platform panel, only for SaniGest's owners (docs/platform-panel.md). It is decided with two claims of
+ * Access to the platform panel, only for SaniGest's owners. It is decided with two claims of
  * the already validated access token:
  * <ul>
  *   <li>{@code realm_access.roles} contains {@code PLATFORM_ADMIN}: assigned by hand in Keycloak; no company or

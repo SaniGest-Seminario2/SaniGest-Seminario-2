@@ -4,7 +4,7 @@ import { NO_ADDED_TAXES } from '@/services/shared-ledger/addedTaxes'
 import { taxReportHandler } from './report606'
 
 /**
- * Simulated 607 and 608 backend (the backend's docs/tax-report-607-608.md), with the same criteria as the 606 one. The links to
+ * Simulated 607 and 608 backend, with the same criteria as the 606 one. The links to
  * invoices do not exist in the other mocks.
  */
 

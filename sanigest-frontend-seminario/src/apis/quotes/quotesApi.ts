@@ -8,7 +8,7 @@ type VersionedKey = QuoteKey & { version: number }
 
 const quotePath = ({ companyId, id }: QuoteKey) => companyPath(companyId, `/quotes/${encodeURIComponent(id)}`)
 
-/** billing-service (the backend's docs/quote-api.md). The writes are not retried on their own. */
+/** billing-service. The writes are not retried on their own. */
 export const quotesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getQuotes: build.query<QuotesPage, QuoteListParams>({

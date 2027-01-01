@@ -8,7 +8,7 @@ import { mockLedger, MOCK_USER, reconciledIds } from './movements'
 import { companyOf, dateParam, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated reconciliation (the backend's docs/bank-reconciliation.md) over the movements of mocks/movements.ts. It proposes the
+ * Simulated reconciliation over the movements of mocks/movements.ts. It proposes the
  * only movement of the same amount between 30 days before and 5 after; the real server also tells them apart by reference and
  * closeness.
  */

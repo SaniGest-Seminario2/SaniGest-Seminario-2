@@ -29,7 +29,7 @@ import org.springframework.web.server.UnsupportedMediaTypeStatusException;
 import reactor.core.publisher.Mono;
 
 /**
- * Company settings (docs/company-settings.md). It neither authenticates nor authorizes: it forwards the
+ * Company settings. It neither authenticates nor authorizes: it forwards the
  * {@code Authorization} header to Company Service, which requires {@code COMPANY_READ} /
  * {@code COMPANY_SETTINGS_UPDATE}.
  * Only the body's form is validated here.

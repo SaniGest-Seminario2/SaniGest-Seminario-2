@@ -85,9 +85,9 @@ describe('cash count', () => {
   })
 })
 
-/** Examples from docs/cash-api.md and cases of the server's `CashPolicy.split`. */
+/** Cases of the server's `CashPolicy.split`. */
 describe('parity with the server', () => {
-  it('example from the docs: 2000 in cash + 1000 by card on 2624 → applied 2624.00, change 376.00', () => {
+  it('2000 in cash + 1000 by card on 2624 → applied 2624.00, change 376.00', () => {
     const tenders = [createTender('CASH', '2000.00'), createTender('CARD', '1000.00', '4412')]
     const result = validateCollection('2624.00', tenders, '')
     expect(result.valid).toBe(true)

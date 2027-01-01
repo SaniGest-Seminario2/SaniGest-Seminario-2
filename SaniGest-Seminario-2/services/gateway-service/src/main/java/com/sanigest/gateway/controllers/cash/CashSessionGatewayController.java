@@ -49,7 +49,7 @@ import reactor.core.publisher.Mono;
  * {@code Authorization} header to Billing Service, which validates the JWT and requires {@code PAYMENTS_CREATE}
  * (operating one's own shift) or {@code CASH_SESSIONS_READ} (seeing everyone's shifts). Only the form is validated
  * here: JSON types, required fields, enum values and allowed properties. The service validates amounts, balance,
- * versions and the excess. See docs/cash-api.md.
+ * versions and the excess.
  * <p>
  * Opening, closing and collecting require {@code Idempotency-Key} (UUID): after a 504 the client can repeat them with
  * the same key and gets the already recorded result, without duplicating it.

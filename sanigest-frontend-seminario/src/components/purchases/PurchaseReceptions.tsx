@@ -31,7 +31,7 @@ const RECEPTION_COLUMNS: readonly Column<Reception>[] = [
   { key: 'createdBy', header: doc('recordedBy'), render: (reception) => reception.createdBy },
 ]
 
-/** What was received and what is pending of a purchase. Each receipt of goods adds stock (the backend's docs/stock-movements.md). */
+/** What was received and what is pending of a purchase. Each receipt of goods adds stock. */
 export function ReceptionList({ purchase }: { purchase: PurchaseDetail }) {
   if (purchase.status === 'DRAFT') return <p>{DRAFT_RECEPTION}</p>
   return <RegisteredReceptions purchase={purchase} />

@@ -8,7 +8,7 @@ import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
 /**
- * Simulated 606 backend (the backend's docs/tax-report-606.md). All the months have the same records, except those before the
+ * Simulated 606 backend. All the months have the same records, except those before the
  * last one that can be filed, which are empty. Standalone: the links to purchases and suppliers do not exist in the other mocks.
  */
 

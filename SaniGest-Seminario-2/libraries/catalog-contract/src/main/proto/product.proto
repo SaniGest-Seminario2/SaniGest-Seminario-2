@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 
 // A company's products and services (catalog items). Every operation is delegated: the actor comes from the forwarded
-// JWT and authorization is evaluated in Company Service (CheckPermissions) for company_id. See docs/product-api.md.
+// JWT and authorization is evaluated in Company Service (CheckPermissions) for company_id.
 //
 // Money and quantities travel as decimal text (never double): money with 2 decimals and quantities with up to 4,
 // without trailing zeros in responses. An empty optional text means "no value".

@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/apis/client'
 import type { CheckoutBody, ConfirmationBody, InvoiceUsage, PlanCode, SubscriptionBody } from '@/types/subscription'
 
-/** Contract: the backend's docs/subscriptions.md. Paying changes the permissions: the company stops being read-only. */
+/** Paying changes the permissions: the company stops being read-only. */
 export const subscriptionApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getSubscription: build.query<SubscriptionBody, number>({

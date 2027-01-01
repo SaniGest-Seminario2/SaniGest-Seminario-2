@@ -16,7 +16,7 @@ import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { companyOf, dateParam, enumParam, maskedConflict, MOCK_LATENCY_MS, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated cash register and collections backend (the backend's docs/cash-api.md): for the tests (MSW in Node) and, with
+ * Simulated cash register and collections backend: for the tests (MSW in Node) and, with
  * VITE_MOCK_CASH, in the browser.
  *
  * It only simulates the shifts: it does **not** answer `/receivables`. The invoices are those of accounts receivable (the

@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos.sale;
 
-/** Totals of all the sales in the filter (not only the page). See docs/sale-api.md. */
+/** Totals of all the sales in the filter (not only the page). */
 public record SaleTotalsBody(
     String total,
     String cash,

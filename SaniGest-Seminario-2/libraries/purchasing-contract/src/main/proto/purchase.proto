@@ -8,7 +8,7 @@ import "supplier.proto";
 
 // A company's purchases, expenses and assets. Every operation is delegated: the actor comes from the forwarded JWT
 // and authorization is evaluated in Company Service (CheckPermissions) for company_id. Purchases (PURCHASE) and
-// assets (ASSET) use PURCHASES_*; expenses (EXPENSE), EXPENSES_*. See docs/purchase-api.md.
+// assets (ASSET) use PURCHASES_*; expenses (EXPENSE), EXPENSES_*.
 //
 // Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
 // service calculates the amounts (HALF_UP to 2 decimals per line).

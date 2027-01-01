@@ -1,7 +1,7 @@
 # Analytics Service
 
 Servicio en Python (FastAPI) que construye las tablas de lectura del dashboard a partir de los eventos de ventas y
-compras (`docs/analytics-events.md`). Tiene su propia base (`analytics-db`) y no lee las bases de otros servicios.
+compras. Tiene su propia base (`analytics-db`) y no lee las bases de otros servicios.
 
 ```
 billing.sales.v1 ────────┐
@@ -16,7 +16,7 @@ purchasing.purchases.v1 ─┘                            └─ vistas daily_sa
 - **Migraciones:** `app/db/migrations/NNN_*.sql`, aplicadas en orden al arrancar. No se edita una ya aplicada.
 
 - **API (gRPC, puerto 50057):** `sanigest.analytics.v1.AnalyticsService` para el gateway: resumen, ventas y compras por
-  día, productos más vendidos, proyección de ventas del mes y alertas ([docs/analytics-api.md](../../docs/analytics-api.md)). Cada llamada exige los dos JWT
+  día, productos más vendidos, proyección de ventas del mes y alertas. Cada llamada exige los dos JWT
   (servicio y usuario, como los servicios Java) y `REPORTS_READ` en Company Service (fail-closed).
 
 ## Estructura
@@ -99,5 +99,5 @@ local fuera de Docker; en compose se definen en `compose.yml`. La contraseña de
 
 ## Datos de prueba en local
 
-Los crea el servicio `dev-seed` de `compose.override.yml` al levantar en local (ver docs/docker.md): llegan aquí por
+Los crea el servicio `dev-seed` de `compose.override.yml` al levantar en local: llegan aquí por
 los eventos de billing y purchasing, como en producción.

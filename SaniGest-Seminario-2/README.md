@@ -26,7 +26,6 @@ services/
   notification-service Correos (inbox Kafka + envío SMTP)
 config-data/           YAML de cada servicio
 infrastructure/        Realm de Keycloak
-docs/                  Documentación de diseño
 ```
 
 ## Puertos
@@ -54,8 +53,6 @@ mvn -pl services/company-service -am test      # tests de un servicio (requiere 
 mvn -pl services/company-service test -Dtest=CompanyServiceTest
 ```
 
-Guía completa del entorno con Docker: [docs/docker.md](docs/docker.md).
-
 ## Documentación
 
-Ver el [índice de docs/](docs/README.md).
+Casi todos los servicios y librerías explican lo suyo en su propio README. La API REST está en [openapi.json](services/gateway-service/openapi.json).

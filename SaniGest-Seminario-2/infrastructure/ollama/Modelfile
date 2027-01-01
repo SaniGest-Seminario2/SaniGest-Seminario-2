@@ -1,4 +1,4 @@
-# Free local model for the assistant, DEVELOPMENT ONLY (docs/assistant-api.md):
+# Free local model for the assistant, DEVELOPMENT ONLY:
 #   ollama create sanigest-asistente -f infrastructure/ollama/Modelfile
 # qwen3:4b does not work: it writes its reasoning, in English, inside the answer.
 FROM qwen3:8b

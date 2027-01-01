@@ -16,7 +16,7 @@ export type CashAccess = {
 }
 
 /**
- * Only place that decides the access to the cash register (the backend's docs/cash-api.md). Every cashier's
+ * Only place that decides the access to the cash register. Every cashier's
  * history requires `CASH_SESSIONS_READ` (OWNER, ADMIN and ACCOUNTANT). It only hides: the server authorizes each
  * operation.
  */
