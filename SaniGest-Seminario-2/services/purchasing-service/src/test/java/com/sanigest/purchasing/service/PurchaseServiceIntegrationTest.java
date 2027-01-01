@@ -182,7 +182,7 @@ class PurchaseServiceIntegrationTest {
 
         var draft = create(with(values, supplier, PurchaseStatus.DRAFT));
         assertThrows(ServiceException.class, () -> service.update(new UpdatePurchaseCommand(draft.getId(),
-            draft.getVersion(), values), NAMES));
+            draft.getVersion(), values), NAMES, ACTOR));
         create(with(values, other, PurchaseStatus.REGISTERED));
         assertEquals(3, repository.count());
     }
@@ -216,7 +216,7 @@ class PurchaseServiceIntegrationTest {
         var draft = create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CASH));
 
         var registered = service.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
-            expense(10, supplier, PurchaseStatus.REGISTERED)), Map.of());
+            expense(10, supplier, PurchaseStatus.REGISTERED)), Map.of(), ACTOR);
         assertEquals(PurchaseType.EXPENSE, registered.getType());
         assertEquals(0, registered.getLines().size());
         assertEquals(draft.getNumber(), registered.getNumber());
@@ -224,7 +224,7 @@ class PurchaseServiceIntegrationTest {
 
         var exception = assertThrows(ServiceException.class,
             () -> service.update(new UpdatePurchaseCommand(draft.getId(),
-            registered.getVersion(), expense(10, supplier, PurchaseStatus.REGISTERED)), Map.of()));
+            registered.getVersion(), expense(10, supplier, PurchaseStatus.REGISTERED)), Map.of(), ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(PurchaseErrors.ALREADY_REGISTERED, exception.getMessage());
     }
@@ -234,7 +234,7 @@ class PurchaseServiceIntegrationTest {
         var draft = create(expense(10, supplier, PurchaseStatus.DRAFT));
         var exception = assertThrows(ServiceException.class,
             () -> service.update(new UpdatePurchaseCommand(draft.getId(),
-            draft.getVersion() + 1, expense(10, supplier, PurchaseStatus.DRAFT)), Map.of()));
+            draft.getVersion() + 1, expense(10, supplier, PurchaseStatus.DRAFT)), Map.of(), ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
     }
 

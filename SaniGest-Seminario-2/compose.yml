@@ -240,6 +240,7 @@ services:
       INVITATION_ENCRYPTION_KEY: ${INVITATION_ENCRYPTION_KEY:?Define INVITATION_ENCRYPTION_KEY in .env (32-byte Base64)}
       INVITATION_ENCRYPTION_KEY_ID: ${INVITATION_ENCRYPTION_KEY_ID:-invitation-key-v1}
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUDIT_EVENTS_TOPIC: ${AUDIT_EVENTS_TOPIC:-audit.events.v1}
       COMPANY_INVITATION_DELIVERY_TOPIC: ${COMPANY_INVITATION_DELIVERY_TOPIC:-company.invitation.delivery.v1}
       COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:-company.subscription-notifications.v1}
       OUTBOX_PUBLISHER_ENABLED: ${OUTBOX_PUBLISHER_ENABLED:-true}
@@ -374,6 +375,9 @@ services:
       CONFIG_SERVER_URL: http://config-service:8081
       CUSTOMER_DB_URL: jdbc:postgresql://customer-db:5432/sanigest_customer
       CUSTOMER_DB_USERNAME: customer
+      # Audit of the customers over Kafka. No depends_on: the broker is not needed to start.
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUDIT_EVENTS_TOPIC: ${AUDIT_EVENTS_TOPIC:-audit.events.v1}
       # Redis cache (libraries/cache): fail-open, it blocks neither startup nor readiness.
       CACHE_ENABLED: ${CACHE_ENABLED:-true}
       REDIS_URL: redis://redis:6379
@@ -451,6 +455,7 @@ services:
       ECF_PROVIDER: ${ECF_PROVIDER:-none}
       # Stock movements over Kafka. No depends_on: the broker is not needed to start.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUDIT_EVENTS_TOPIC: ${AUDIT_EVENTS_TOPIC:-audit.events.v1}
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       PURCHASING_PURCHASES_TOPIC: ${PURCHASING_PURCHASES_TOPIC:-purchasing.purchases.v1}
       # Supplier payments to Billing.
@@ -538,6 +543,7 @@ services:
       ECF_PROVIDER: ${ECF_PROVIDER:-none}
       # Stock movements over Kafka. No depends_on: the broker is not needed to start.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUDIT_EVENTS_TOPIC: ${AUDIT_EVENTS_TOPIC:-audit.events.v1}
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       BILLING_COLLECTION_REMINDERS_TOPIC: ${BILLING_COLLECTION_REMINDERS_TOPIC:-billing.collection-reminders.v1}
@@ -630,6 +636,7 @@ services:
       CATALOG_DB_USERNAME: catalog
       # Stock movements over Kafka. No depends_on: the broker is not needed to start.
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      AUDIT_EVENTS_TOPIC: ${AUDIT_EVENTS_TOPIC:-audit.events.v1}
       INVENTORY_STOCK_MOVEMENTS_TOPIC: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:-inventory.stock-movements.v1}
       # Product cost to Analytics.
       CATALOG_PRODUCT_COSTS_TOPIC: ${CATALOG_PRODUCT_COSTS_TOPIC:-catalog.product-costs.v1}

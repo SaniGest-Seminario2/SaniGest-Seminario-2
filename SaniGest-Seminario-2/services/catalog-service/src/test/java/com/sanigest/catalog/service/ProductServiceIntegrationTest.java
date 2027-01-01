@@ -75,10 +75,10 @@ class ProductServiceIntegrationTest {
         assertEquals(List.of("3 a 850"), costs());
 
         var renamed = service.update(new UpdateProductCommand(product.getId(), product.getVersion(),
-            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "850.00")));
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "850.00")), ACTOR);
         assertEquals(1, costs().size());
         service.update(new UpdateProductCommand(product.getId(), renamed.getVersion(),
-            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "900.50")));
+            withCost(tracked(10, "Tinta negra", "TIN-1", null, "5"), "900.50")), ACTOR);
         assertEquals(List.of("3 a 850", "3 a 900.5"), costs());
     }
 
@@ -232,16 +232,16 @@ class ProductServiceIntegrationTest {
         service.create(service(10, "Consulta", "CON-1"), ACTOR);
         assertEquals(List.of("ALM-01 3.0000 5.0000 Pasillo 1 v0"), levels(ink));
 
-        service.update(update(ink, 0, tracked(10, "Tinta negra", "TIN-1", null, "5")));
+        service.update(update(ink, 0, tracked(10, "Tinta negra", "TIN-1", null, "5")), ACTOR);
         assertEquals(List.of("ALM-01 3.0000 5.0000 Pasillo 1 v0"), levels(ink)); // the name is not stock data
-        service.update(update(ink, 1, tracked(10, "Tinta negra", "TIN-1", null, "2")));
+        service.update(update(ink, 1, tracked(10, "Tinta negra", "TIN-1", null, "2")), ACTOR);
         assertEquals(List.of("ALM-01 3.0000 2.0000 Pasillo 1 v1"), levels(ink));
 
         var plain = service.create(untracked(10, "Folleto", "FOL-1"), ACTOR);
         assertEquals(List.of(), levels(plain));
-        service.update(update(plain, 0, tracked(10, "Folleto", "FOL-1", null, "1")));
+        service.update(update(plain, 0, tracked(10, "Folleto", "FOL-1", null, "1")), ACTOR);
         assertEquals(List.of("ALM-01 0.0000 1.0000 Pasillo 1 v0"), levels(plain));
-        service.update(update(plain, 1, untracked(10, "Folleto", "FOL-1")));
+        service.update(update(plain, 1, untracked(10, "Folleto", "FOL-1")), ACTOR);
         assertEquals(List.of(), levels(plain));
     }
 
@@ -291,7 +291,7 @@ class ProductServiceIntegrationTest {
     @Test
     void updateReplacesEditableFieldsKeepsStockAndIncrementsTheVersion() {
         var created = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
-        var updated = service.update(update(created, 0, tracked(10, "Tinta negra", "tin-1", null, "2")));
+        var updated = service.update(update(created, 0, tracked(10, "Tinta negra", "tin-1", null, "2")), ACTOR);
 
         var stored = service.get(10, created.getId());
         assertEquals("Tinta negra", stored.getName());
@@ -309,7 +309,7 @@ class ProductServiceIntegrationTest {
     @Test
     void savingWithoutChangesKeepsTheVersion() {
         var created = service.create(tracked(10, "Tinta", "TIN-1", "3", "5"), ACTOR);
-        var same = service.update(update(created, 0, tracked(10, "Tinta", "TIN-1", null, "5")));
+        var same = service.update(update(created, 0, tracked(10, "Tinta", "TIN-1", null, "5")), ACTOR);
         assertEquals(0, same.getVersion());
         assertEquals(created.getUpdatedAt(), same.getUpdatedAt());
     }
@@ -317,16 +317,16 @@ class ProductServiceIntegrationTest {
     @Test
     void trackingStartsAtZeroAndStopsOnlyWithoutStock() {
         var plain = service.create(untracked(10, "A", "A"), ACTOR);
-        var started = service.update(update(plain, 0, tracked(10, "A", "A", null, "5")));
+        var started = service.update(update(plain, 0, tracked(10, "A", "A", null, "5")), ACTOR);
         assertEquals(0, started.getCurrentStock().signum());
         assertEquals(StockStatus.OUT_OF_STOCK, started.getStockStatus());
-        assertNull(service.update(update(plain, 1, untracked(10, "A", "A"))).getCurrentStock());
+        assertNull(service.update(update(plain, 1, untracked(10, "A", "A")), ACTOR).getCurrentStock());
 
         var stocked = service.create(tracked(10, "B", "B", "1", null), ACTOR);
         var exception = assertThrows(ServiceException.class,
-            () -> service.update(update(stocked, 0, untracked(10, "B", "B"))));
+            () -> service.update(update(stocked, 0, untracked(10, "B", "B")), ACTOR));
         assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
-        exception = assertThrows(ServiceException.class, () -> service.update(update(plain, 2, service(10, "A", "A"))));
+        exception = assertThrows(ServiceException.class, () -> service.update(update(plain, 2, service(10, "A", "A")), ACTOR));
         assertEquals("type: itemTypeLocked", exception.getMessage());
     }
 
@@ -334,13 +334,13 @@ class ProductServiceIntegrationTest {
     void staleVersionDuplicateSkuAndOtherCompanyAreRejected() {
         service.create(untracked(10, "A", "A"), ACTOR);
         var product = service.create(untracked(10, "B", "B"), ACTOR);
-        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.update(update(product, 0, untracked(10, "B", "a"))));
-        service.update(update(product, 0, untracked(10, "B2", "B")));
+        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.update(update(product, 0, untracked(10, "B", "a")), ACTOR));
+        service.update(update(product, 0, untracked(10, "B2", "B")), ACTOR);
         assertConflict(ProductErrors.VERSION_CONFLICT,
-            () -> service.update(update(product, 0, untracked(10, "B3", "B"))));
+            () -> service.update(update(product, 0, untracked(10, "B3", "B")), ACTOR));
 
         for (Executable action : List.<Executable>of(() -> service.get(20, product.getId()),
-                () -> service.update(update(product, 1, untracked(20, "B", "B"))),
+                () -> service.update(update(product, 1, untracked(20, "B", "B")), ACTOR),
                 () -> service.get(10, UUID.randomUUID()))) {
             assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, action).getCode());
         }
@@ -350,7 +350,7 @@ class ProductServiceIntegrationTest {
     @Test
     void updateWithoutSkuGeneratesOne() {
         var created = service.create(untracked(10, "A", "A"), ACTOR);
-        assertEquals("PRO-001", service.update(update(created, 0, untracked(10, "A", null))).getSku());
+        assertEquals("PRO-001", service.update(update(created, 0, untracked(10, "A", null)), ACTOR).getSku());
     }
 
     // === List and summary ===

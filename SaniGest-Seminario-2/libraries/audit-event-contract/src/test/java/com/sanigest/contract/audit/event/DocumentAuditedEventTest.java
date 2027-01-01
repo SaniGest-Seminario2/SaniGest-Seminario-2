@@ -39,6 +39,10 @@ class DocumentAuditedEventTest {
         var change = new Change("notes", "a".repeat(500), "b".repeat(501));
         assertEquals("a".repeat(500), change.before());
         assertEquals("b".repeat(499) + "…", change.after());
+
+        // A customer is called by its name, which can be longer than the number of a document.
+        assertEquals("c".repeat(59) + "…", new Data(7, null, Action.CREATED, DocumentType.CUSTOMER, "1", "c".repeat(200), null,
+            List.of()).documentNumber());
     }
 
     @Test

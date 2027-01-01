@@ -82,15 +82,13 @@ public class SupplierFacade {
             service.getOutstandingBalance(companyId, supplierId, visible));
     }
 
-    /**
-     * Edit with the same rules as the creation. It does not resolve the actor: {@code CheckPermissions} already
-     * evaluates their membership and the supplier only stores who recorded it.
-     */
+    /** Edit with the same rules as the creation. */
     public SupplierDetail update(UpdateSupplierCommand command, String authorization) {
         var normalized = new UpdateSupplierCommand(command.supplierId(), command.expectedVersion(),
             SupplierPolicy.apply(command.values()));
+        var actor = currentUser.resolve(authorization);
         var visible = authorize(normalized.companyId(), PurchasingPermission.SUPPLIERS_UPDATE, authorization);
-        return new SupplierDetail(service.update(normalized),
+        return new SupplierDetail(service.update(normalized, actor.userId()),
             service.getOutstandingBalance(normalized.companyId(), normalized.supplierId(), visible));
     }
 

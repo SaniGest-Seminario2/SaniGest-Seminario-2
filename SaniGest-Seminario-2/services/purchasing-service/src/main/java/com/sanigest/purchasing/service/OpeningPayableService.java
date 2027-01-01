@@ -11,6 +11,7 @@ import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 import com.sanigest.purchasing.exceptions.PayableErrors;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 
@@ -35,10 +36,13 @@ public class OpeningPayableService {
 
     private final PurchaseRepository purchases;
     private final SupplierRepository suppliers;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public OpeningPayableService(PurchaseRepository purchases, SupplierRepository suppliers) {
+    public OpeningPayableService(PurchaseRepository purchases, SupplierRepository suppliers,
+            DocumentAuditOutbox auditOutbox) {
         this.purchases = purchases;
         this.suppliers = suppliers;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -70,19 +74,23 @@ public class OpeningPayableService {
                 existing.add(i);
             }
         }
-        if (!validateOnly) purchases.saveAllAndFlush(added);
+        if (!validateOnly) {
+            purchases.saveAllAndFlush(added);
+            added.forEach(purchase -> auditOutbox.appendCreated(purchase, actorId));
+        }
         return new ImportResult(added.size(), existing);
     }
 
     /** With the row locked: a simultaneous payment prevents it or, if it arrives later, no longer finds it. */
     @Transactional
-    public void delete(long companyId, UUID purchaseId, Set<PurchaseType> visibleTypes) {
+    public void delete(long companyId, UUID purchaseId, Set<PurchaseType> visibleTypes, UUID actorId) {
         var purchase = purchases.findByCompanyIdAndIdForUpdate(companyId, purchaseId).filter(Purchase::isOpeningBalance)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, OpeningPayableErrors.NOT_FOUND));
         if (!visibleTypes.contains(purchase.getType())) throw PayableErrors.denied();
         if (purchase.getBalance().compareTo(purchase.getTotal()) != 0) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, OpeningPayableErrors.HAS_PAYMENTS);
         }
+        auditOutbox.appendDeleted(purchase, actorId);
         purchases.delete(purchase);
     }
 

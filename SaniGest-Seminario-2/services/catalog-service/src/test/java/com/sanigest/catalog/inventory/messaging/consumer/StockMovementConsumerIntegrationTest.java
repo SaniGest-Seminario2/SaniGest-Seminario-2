@@ -164,7 +164,7 @@ class StockMovementConsumerIntegrationTest {
         // The cost of the record is for the next prices: the stock keeps its value.
         var current = products.get(10, laptop);
         products.update(new UpdateProductCommand(laptop, current.getVersion(),
-            withCost(tracked(10, "Laptop", "LAP-1", null, "1"), "99000.00")));
+            withCost(tracked(10, "Laptop", "LAP-1", null, "1"), "99000.00")), ACTOR);
         assertEquals("47.0000 1663800.00 35400.000000", worth(laptop));
     }
 

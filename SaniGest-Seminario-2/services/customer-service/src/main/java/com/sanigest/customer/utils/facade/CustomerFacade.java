@@ -62,9 +62,11 @@ public class CustomerFacade {
     /** Edit: it requires {@code CUSTOMERS_UPDATE}, also with an expired subscription. */
     public Customer update(UpdateCustomerCommand command, String authorization) {
         var normalized = CustomerPolicy.apply(command.values());
+        var actor = currentUser.resolve(authorization);
         permissions.requirePermission(normalized.companyId(), CustomerPermission.CUSTOMERS_UPDATE.name(),
             authorization);
-        return service.update(new UpdateCustomerCommand(command.customerId(), command.expectedVersion(), normalized));
+        return service.update(new UpdateCustomerCommand(command.customerId(), command.expectedVersion(), normalized),
+            actor.userId());
     }
 
     /**

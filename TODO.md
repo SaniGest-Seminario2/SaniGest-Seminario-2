@@ -133,7 +133,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | `inventory.valued-movements.v1` (`inventory.stock.valued`) | catalog | accounting | Published since `INV-02`; no consumer yet |
 | `catalog.product-costs.v1` | catalog | analytics | Exists |
 | `payroll.runs.v1` (`payroll.posted`, `payroll.paid`) | payroll | accounting, billing | New, `PAY-06` |
-| `audit.events.v1` (`audit.document.recorded`) | all | company | Since `FND-04`: consumed by company, published by billing; the others in part 3 |
+| `audit.events.v1` (`audit.document.recorded`) | all | company | Since `FND-04`: published by billing, purchasing, catalog and customer; consumed by company |
 | `notifications.requests.v1` | all | notification | New, `NOT-01` |
 
 ---
@@ -515,8 +515,11 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Edge cases:** saving without changes records nothing; a duplicate event records nothing; two edits in the same second keep their order.
   - Done, 1 of 4 (the base): the contract with `DocumentSnapshot` (compares, hides and masks), the table, the consumer with its quarantine, `AUDIT_READ` and `GET …/audit`. Also `omittedChanges`, so that a change over the 50 is counted and not lost in silence. Without days the query reads the last year, or everything when it asks for one document.
   - Done, 2 of 4 (sales and collections): `DocumentAuditWriter` in `libraries/outbox` records the event in the transaction and ignores an edit without changes; each service only adds its snapshots and an outbox, as `AuditSnapshotMapper` and `DocumentAuditOutbox` do in billing-service. Invoices, opening balances, quotes, recurring invoices, credit notes, payments, manual movements and money accounts.
-  - For part 3 and the screens: an operation that touches two documents leaves a record in each (a payment, in the receipt and in the invoice, as `PAID` with its balance before and after). A line of a document is one field, `lines.<productId>`, with its text `product | quantity x price | -discount% | +ITBIS% | lot, serials`; accounts and warehouses travel as their id (`paymentAccountId`, `warehouseId`) and the screen puts their name.
-  - Left, in this order: 3, purchasing, catalog and customer; 4, the screens.
+  - Done, 3 of 4 (purchasing, catalog and customer): purchases, expenses, assets and opening balances, supplier notes and payments, suppliers; products, stock adjustments, transfers and warehouses; customers. customer-service has its own outbox now. The text of a line and the optional amounts are in the contract (`LineDescription`, `DocumentSnapshot.withLine`).
+  - For the screens: a reception is an `UPDATED` of its purchase, and a revaluation or a change of limits in a warehouse, one of its product. Besides `lines`, there are `received.<productId>` and `returned.<productId>`; a purchased line without a product is `lines.<description>`. In an adjustment, before is what the system said and after what was counted, without the lines that match. Customers and suppliers go by their name, cut at 60 characters.
+  - Not recorded: the answer to a received e-CF, which has no document type of its own, and the credit limit, which does not exist until `CRM-01`.
+  - For the screens: an operation that touches two documents leaves a record in each (a payment, in the receipt and in the invoice, as `PAID` with its balance before and after). A line of a document is one field, `lines.<productId>`, with its text `product | quantity x price | -discount% | +ITBIS% | lot, serials`; accounts and warehouses travel as their id (`paymentAccountId`, `warehouseId`) and the screen puts their name.
+  - Left: 4, the screens.
   - Salaries: `PAY-01` decides how the log hides them from whoever lacks `PAYROLL_READ`; until then no document has one.
   - Done when: changing a **draft** invoice from RD$50,000 to RD$45,000 shows who, when, before and after; an **issued** invoice cannot be edited and its change appears as a credit note; a CASHIER gets 403; and `UPDATE` or `DELETE` on the table fails in the database.
 - [x] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none

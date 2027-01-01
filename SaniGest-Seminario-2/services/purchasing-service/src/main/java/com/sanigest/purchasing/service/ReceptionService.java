@@ -13,6 +13,8 @@ import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
 import com.sanigest.purchasing.enums.status.ReceptionStatus;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.ReceptionErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
@@ -46,13 +48,15 @@ public class ReceptionService {
     private final PurchaseReceptionRepository receptions;
     private final ReceptionNumberSequence numbers;
     private final PurchaseStockOutbox stockOutbox;
+    private final DocumentAuditOutbox auditOutbox;
 
     public ReceptionService(PurchaseRepository purchases, PurchaseReceptionRepository receptions,
-            ReceptionNumberSequence numbers, PurchaseStockOutbox stockOutbox) {
+            ReceptionNumberSequence numbers, PurchaseStockOutbox stockOutbox, DocumentAuditOutbox auditOutbox) {
         this.purchases = purchases;
         this.receptions = receptions;
         this.numbers = numbers;
         this.stockOutbox = stockOutbox;
+        this.auditOutbox = auditOutbox;
     }
 
     @Transactional(readOnly = true)
@@ -99,6 +103,7 @@ public class ReceptionService {
             command.notes(), command.warehouseId(), lines, command.idempotencyKey(), actorId, actorName);
         var all = new ArrayList<>(previous);
         all.add(reception);
+        var previousStatus = AuditSnapshotMapper.ofReceptionStatus(purchase);
         purchase.applyReception(PurchaseReceptions.of(purchase, all).nothingPending());
         try {
             receptions.saveAndFlush(reception);
@@ -107,6 +112,7 @@ public class ReceptionService {
             throw new DuplicateIdempotencyKeyException(exception);
         }
         stockOutbox.appendReception(purchase, reception, before.products());
+        auditOutbox.appendReceived(previousStatus, purchase, reception, actorId);
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 

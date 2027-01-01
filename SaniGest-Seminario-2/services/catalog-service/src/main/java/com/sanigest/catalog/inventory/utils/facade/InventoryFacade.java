@@ -129,13 +129,15 @@ public class InventoryFacade {
     }
 
     public Warehouse createWarehouse(SaveWarehouseCommand values, String authorization) {
+        var actor = currentUser.resolve(authorization);
         require(values.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
-        return warehouses.create(values);
+        return warehouses.create(values, actor.userId());
     }
 
     public Warehouse updateWarehouse(UUID id, SaveWarehouseCommand values, long expectedVersion, String authorization) {
+        var actor = currentUser.resolve(authorization);
         require(values.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
-        return warehouses.update(id, values, expectedVersion);
+        return warehouses.update(id, values, expectedVersion, actor.userId());
     }
 
     public PageResult<StockLevel> listStockLevels(StockLevelQuery query, String authorization) {
@@ -160,8 +162,9 @@ public class InventoryFacade {
     }
 
     public StockLevel updateLevel(StockSettings settings, UUID warehouseId, long expectedVersion, String authorization) {
+        var actor = currentUser.resolve(authorization);
         require(settings.companyId(), CatalogPermission.INVENTORY_MANAGE, authorization);
-        return levels.update(settings, warehouseId, expectedVersion);
+        return levels.update(settings, warehouseId, expectedVersion, actor.userId());
     }
 
     /** Requires {@code required}, in a single call, and says whether they can also see the costs. */

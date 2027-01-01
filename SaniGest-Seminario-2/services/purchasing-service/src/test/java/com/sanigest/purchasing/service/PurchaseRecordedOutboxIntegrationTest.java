@@ -120,7 +120,7 @@ class PurchaseRecordedOutboxIntegrationTest {
         assertTrue(purchases().isEmpty());
 
         service.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(), purchase(10, supplier,
-            PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE)), NAMES);
+            PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE)), NAMES, ACTOR);
 
         var rows = purchases();
         assertEquals(1, rows.size());

@@ -45,8 +45,8 @@ public class StockTransferFacade {
     }
 
     public StockTransfer update(UUID id, SaveStockTransferCommand values, long expectedVersion, String authorization) {
-        requireManager(values.companyId(), authorization);
-        return transfers.update(id, values, expectedVersion);
+        UUID actorId = requireManager(values.companyId(), authorization);
+        return transfers.update(id, values, expectedVersion, actorId);
     }
 
     public StockTransfer send(StockTransferAction action, String authorization) {

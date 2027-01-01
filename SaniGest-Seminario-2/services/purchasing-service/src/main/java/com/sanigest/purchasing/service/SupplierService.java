@@ -12,6 +12,8 @@ import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.enums.sort.SupplierSort;
 import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.SupplierErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
@@ -44,10 +46,13 @@ public class SupplierService {
 
     private final SupplierRepository repository;
     private final PurchaseRepository purchases;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public SupplierService(SupplierRepository repository, PurchaseRepository purchases) {
+    public SupplierService(SupplierRepository repository, PurchaseRepository purchases,
+            DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.purchases = purchases;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -60,11 +65,9 @@ public class SupplierService {
         if (command.taxId() != null && repository.existsByCompanyIdAndTaxId(command.companyId(), command.taxId())) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
-        try {
-            return repository.saveAndFlush(Supplier.create(command, actorId));
-        } catch (DataIntegrityViolationException exception) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
-        }
+        var supplier = save(Supplier.create(command, actorId));
+        auditOutbox.appendCreated(supplier, actorId);
+        return supplier;
     }
 
     /**
@@ -106,7 +109,7 @@ public class SupplierService {
      * transaction and leaves the new version and date in the returned entity.
      */
     @Transactional
-    public Supplier update(UpdateSupplierCommand command) {
+    public Supplier update(UpdateSupplierCommand command, UUID actorId) {
         var values = command.values();
         var supplier = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.supplierId())
             .orElseThrow(SupplierErrors::notFound);
@@ -117,7 +120,14 @@ public class SupplierService {
                 command.supplierId())) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
+        var before = AuditSnapshotMapper.of(supplier);
         supplier.update(values);
+        var saved = save(supplier);
+        auditOutbox.appendUpdated(before, saved, actorId);
+        return saved;
+    }
+
+    private Supplier save(Supplier supplier) {
         try {
             return repository.saveAndFlush(supplier);
         } catch (DataIntegrityViolationException exception) {

@@ -5,6 +5,7 @@ import com.sanigest.catalog.inventory.dtos.view.StockEntry;
 import com.sanigest.catalog.inventory.dtos.view.StockRevaluation;
 import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.exceptions.StockRevaluationErrors;
+import com.sanigest.catalog.inventory.messaging.outbox.StockAuditOutbox;
 import com.sanigest.catalog.inventory.messaging.outbox.StockValueOutbox;
 import com.sanigest.catalog.inventory.repository.StockLevelRepository;
 import com.sanigest.catalog.inventory.repository.StockRevaluationRepository;
@@ -35,16 +36,19 @@ public class StockRevaluationService {
     private final StockLevelRepository levels;
     private final WarehouseRepository warehouses;
     private final StockValueOutbox valued;
+    private final StockAuditOutbox auditOutbox;
 
     public StockRevaluationService(StockRevaluationRepository revaluations, ProductRepository products,
         StockLedger ledger,
-            StockLevelRepository levels, WarehouseRepository warehouses, StockValueOutbox valued) {
+            StockLevelRepository levels, WarehouseRepository warehouses, StockValueOutbox valued,
+            StockAuditOutbox auditOutbox) {
         this.revaluations = revaluations;
         this.products = products;
         this.ledger = ledger;
         this.levels = levels;
         this.warehouses = warehouses;
         this.valued = valued;
+        this.auditOutbox = auditOutbox;
     }
 
     /** What was sold without having it (negative stock) is corrected by the purchase that covers it, not here. */
@@ -78,6 +82,8 @@ public class StockRevaluationService {
         var revaluation = new StockRevaluation(id, number, command.productId(), before.average(), after.average(), before.value(),
             after.value(), now);
         revaluations.insert(revaluation, command, actorId);
+        auditOutbox.appendRevalued(products.findByCompanyIdAndId(companyId, command.productId()).orElseThrow(), revaluation,
+            command.reason(), actorId);
         return revaluation;
     }
 }

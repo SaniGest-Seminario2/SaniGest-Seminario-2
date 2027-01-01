@@ -202,12 +202,12 @@ class OpeningPayableIntegrationTest {
         var normal = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
             PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel"), ACTOR);
 
-        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(11, opening.getId(), ALL)).getCode());
-        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(10, normal.getId(), ALL)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(11, opening.getId(), ALL, ACTOR)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(10, normal.getId(), ALL, ACTOR)).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
-            rejected(() -> service.delete(10, opening.getId(), Set.of(PurchaseType.PURCHASE))).getCode());
-        assertEquals(ErrorCode.ALREADY_EXISTS, rejected(() -> service.delete(10, paid.getId(), ALL)).getCode());
-        service.delete(10, opening.getId(), ALL);
+            rejected(() -> service.delete(10, opening.getId(), Set.of(PurchaseType.PURCHASE), ACTOR)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, rejected(() -> service.delete(10, paid.getId(), ALL, ACTOR)).getCode());
+        service.delete(10, opening.getId(), ALL, ACTOR);
         assertEquals(2, repository.count());
     }
 }

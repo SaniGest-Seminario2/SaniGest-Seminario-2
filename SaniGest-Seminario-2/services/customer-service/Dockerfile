@@ -46,6 +46,14 @@ RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
 COPY libraries/authorization ./libraries/authorization
 RUN mvn -B -ntp -f libraries/authorization/pom.xml install -DskipTests
 
+COPY libraries/kafka-messaging ./libraries/kafka-messaging
+RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
+
+COPY libraries/audit-event-contract ./libraries/audit-event-contract
+RUN mvn -B -ntp -f libraries/audit-event-contract/pom.xml install -DskipTests
+COPY libraries/outbox ./libraries/outbox
+RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
+
 COPY libraries/architecture-rules ./libraries/architecture-rules
 RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
 

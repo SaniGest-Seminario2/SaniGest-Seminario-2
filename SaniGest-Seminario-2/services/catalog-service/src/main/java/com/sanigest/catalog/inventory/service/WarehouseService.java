@@ -3,6 +3,7 @@ package com.sanigest.catalog.inventory.service;
 import com.sanigest.catalog.inventory.dtos.command.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.view.Warehouse;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
+import com.sanigest.catalog.inventory.messaging.outbox.StockAuditOutbox;
 import com.sanigest.catalog.inventory.policy.WarehousePolicy;
 import com.sanigest.catalog.inventory.repository.WarehouseRepository;
 import com.sanigest.errors.enums.ErrorCode;
@@ -21,9 +22,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class WarehouseService {
 
     private final WarehouseRepository warehouses;
+    private final StockAuditOutbox auditOutbox;
 
-    public WarehouseService(WarehouseRepository warehouses) {
+    public WarehouseService(WarehouseRepository warehouses, StockAuditOutbox auditOutbox) {
         this.warehouses = warehouses;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -59,19 +62,21 @@ public class WarehouseService {
     }
 
     @Transactional
-    public Warehouse create(SaveWarehouseCommand values) {
+    public Warehouse create(SaveWarehouseCommand values, UUID actorId) {
         // The first one of a company is always the default one.
         warehouses.defaultOf(values.companyId());
         UUID id = UUID.randomUUID();
         requireUniqueCode(() -> warehouses.insert(id, values));
-        return warehouses.findForShare(values.companyId(), id).orElseThrow();
+        var created = warehouses.findForShare(values.companyId(), id).orElseThrow();
+        auditOutbox.appendCreated(created, actorId);
+        return created;
     }
 
     /** @throws ServiceException NOT_FOUND, ALREADY_EXISTS if the version is not the current one, or INVALID_ARGUMENT */
     @Transactional
-    public Warehouse update(UUID id, SaveWarehouseCommand values, long expectedVersion) {
-        var current = warehouses.lockAll(values.companyId()).stream().filter(warehouse -> warehouse.id().equals(id))
-            .findFirst()
+    public Warehouse update(UUID id, SaveWarehouseCommand values, long expectedVersion, UUID actorId) {
+        var all = warehouses.lockAll(values.companyId());
+        var current = all.stream().filter(warehouse -> warehouse.id().equals(id)).findFirst()
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, WarehouseErrors.NOT_FOUND));
         if (current.version() != expectedVersion) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, WarehouseErrors.VERSION_CONFLICT);
@@ -81,6 +86,9 @@ public class WarehouseService {
             warehouses.clearDefault(values.companyId());
         }
         requireUniqueCode(() -> warehouses.update(id, values));
+        // Making one the default also changes the one that was.
+        all.forEach(before -> auditOutbox.appendUpdated(before,
+            warehouses.findForShare(values.companyId(), before.id()).orElseThrow(), actorId));
         return warehouses.findForShare(values.companyId(), id).orElseThrow();
     }
 

@@ -74,15 +74,15 @@ class CustomerServiceIntegrationTest {
     void updatesWithTheCurrentVersionAndKeepsTheAuthor() {
         var created = service.create(individual(10, null), ACTOR);
 
-        var updated = service.update(new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, CEDULA)));
+        var updated = service.update(new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, CEDULA)), ACTOR);
 
         assertEquals(CEDULA, updated.getTaxId());
         assertEquals(ACTOR, updated.getCreatedBy());
         assertEquals(created.getVersion() + 1, updated.getVersion());
         var stale = new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, null));
-        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale, ACTOR)).getCode());
         // Saving again with its own document is not a duplicate.
-        service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)));
+        service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)), ACTOR);
     }
 
     @Test
@@ -91,9 +91,9 @@ class CustomerServiceIntegrationTest {
         var other = service.create(individual(10, null), ACTOR);
 
         var duplicate = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(10, CEDULA));
-        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate, ACTOR)).getCode());
         var foreign = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(20, null));
-        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign, ACTOR)).getCode());
     }
 
     @Test

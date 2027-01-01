@@ -60,7 +60,8 @@ public class OpeningPayableFacade {
     }
 
     public void delete(long companyId, UUID purchaseId, String authorization) {
-        service.delete(companyId, purchaseId, readableTypes(companyId, authorization));
+        var actor = currentUser.resolve(authorization);
+        service.delete(companyId, purchaseId, readableTypes(companyId, authorization), actor.userId());
     }
 
     /** It requires {@code PAYABLES_MANAGE} in the same query. */

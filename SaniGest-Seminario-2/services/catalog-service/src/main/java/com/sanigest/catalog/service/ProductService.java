@@ -10,6 +10,8 @@ import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.Inventory;
 import com.sanigest.catalog.inventory.StockSettings;
+import com.sanigest.catalog.mappers.AuditSnapshotMapper;
+import com.sanigest.catalog.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.catalog.messaging.outbox.ProductCostOutbox;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.repository.ProductRepository;
@@ -49,13 +51,15 @@ public class ProductService {
     private final ProductSkuCounter skuCounter;
     private final Inventory inventory;
     private final ProductCostOutbox costs;
+    private final DocumentAuditOutbox auditOutbox;
 
     public ProductService(ProductRepository repository, ProductSkuCounter skuCounter, Inventory inventory,
-            ProductCostOutbox costs) {
+            ProductCostOutbox costs, DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.skuCounter = skuCounter;
         this.inventory = inventory;
         this.costs = costs;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -76,6 +80,7 @@ public class ProductService {
             inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
         costs.appendCost(product);
+        auditOutbox.appendCreated(product, actorId);
         return product;
     }
 
@@ -135,7 +140,7 @@ public class ProductService {
      * transaction and leaves the new version and date in the returned entity.
      */
     @Transactional
-    public Product update(UpdateProductCommand command) {
+    public Product update(UpdateProductCommand command, UUID actorId) {
         var values = command.values();
         var product = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.productId())
             .orElseThrow(ProductErrors::notFound);
@@ -152,6 +157,7 @@ public class ProductService {
         BigDecimal cost = product.getCost();
         boolean tracked = product.isTrackInventory();
         var tracking = product.getTracking();
+        var before = AuditSnapshotMapper.of(product);
         product.update(values, sku);
         var saved = save(product);
         if (saved.isTrackInventory()) {
@@ -161,6 +167,7 @@ public class ProductService {
             inventory.trackingStopped(saved.getCompanyId(), saved.getId());
         }
         if (cost.compareTo(saved.getCost()) != 0) costs.appendCost(saved);
+        auditOutbox.appendUpdated(before, saved, actorId);
         return saved;
     }
 

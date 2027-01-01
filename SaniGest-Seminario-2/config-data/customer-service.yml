@@ -49,6 +49,22 @@ customer:
   grpc:
     port: ${CUSTOMER_GRPC_PORT:50053}
 
+# Transactional Outbox (libraries/outbox): what is done to a customer, for the company's audit log. Kafka is not part of
+# readiness: without a broker the events wait in outbox_events and are published later (at-least-once).
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
 # gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
   grpc:
