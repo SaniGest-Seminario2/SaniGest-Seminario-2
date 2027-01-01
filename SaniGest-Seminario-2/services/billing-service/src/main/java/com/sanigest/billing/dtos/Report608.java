@@ -20,7 +20,7 @@ public record Report608(YearMonth month, String taxId, List<Range> ranges) {
 
     /** The ones the file admits. */
     public List<Range> valid() {
-        return ranges.stream().filter(r -> r.type() != null).toList();
+        return ranges.stream().filter(range -> range.type() != null).toList();
     }
 
     /** Lines of the file: one per number. */

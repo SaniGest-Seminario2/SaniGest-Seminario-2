@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Actions } from './Actions'
+import { FormActions } from './FormActions'
 import { Alert } from './Alert'
 import { Button } from './Button'
 import { Modal } from './Modal'
@@ -50,12 +50,12 @@ function ConfirmBody({ description, confirmLabel, cancelLabel = t('cancel'), dan
             spellCheck={false} onChange={(event) => setTyped(event.target.value)} disabled={loading} />
         </div>
       )}
-      <Actions>
+      <FormActions>
         <Button variant="secondary" onClick={onCancel} disabled={loading}>{cancelLabel}</Button>
         <Button type="submit" variant={danger ? 'danger' : 'primary'} loading={loading} disabled={!matches}>
           {confirmLabel}
         </Button>
-      </Actions>
+      </FormActions>
     </form>
   )
 }

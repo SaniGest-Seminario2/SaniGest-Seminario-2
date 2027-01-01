@@ -14,7 +14,8 @@ import org.junit.jupiter.api.Test;
 class AdditionalTaxTest {
 
     private static AddedTaxes classify(String... codes) {
-        return AdditionalTax.classify(List.of(codes).stream().map(c -> new AdditionalTax(c, BigDecimal.ONE)).toList());
+        return AdditionalTax.classify(List.of(codes).stream().map(code -> new AdditionalTax(code, BigDecimal.ONE))
+            .toList());
     }
 
     private static AddedTaxes taxes(int selective, int other, int tip) {

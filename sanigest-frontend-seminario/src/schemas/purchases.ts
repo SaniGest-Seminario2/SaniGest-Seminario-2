@@ -4,7 +4,7 @@ import {
   CASH_PAYMENT_FIELDS, cashPaymentIssues, cashPaymentShape, cashPaymentValues, type CashPaymentValues,
 } from '@/services/shared-ledger/cashPayment'
 import {
-  withholdingDefaults, WITHHOLDING_FIELDS, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
+  withholdingDefaults, WITHHOLDING_FIELDS, withholdingIssues, withholdingShape, type WithholdingBases, type WithholdingValues,
 } from '@/services/shared-ledger/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/lib/businessDate'
@@ -18,9 +18,9 @@ import {
   type CostType, type ExpenseCategory, type PaymentCondition, type ReceiptType, type RegistrableReception,
 } from '@/types/purchases'
 import type { PurchaseType } from '@/types/documents'
-import { defaultCostType, defaultNature, NATURES, type Nature } from '@/services/purchases/costType'
-import { itbisExceeded, OVER_ITBIS, taxesFormValues, taxesOf, taxesShape, type TaxesFormValues } from '@/services/purchases/taxes'
-import { calculateExpense, calculateLine, netAmount, sumAmounts, type LineValues } from '@/services/purchases/totals'
+import { defaultCostType, defaultNature, NATURES, type PurchaseNature } from '@/services/purchases/costType'
+import { itbisExceeded, OVER_ITBIS, taxesFormValues, taxesOf, taxesShape, type TaxesFormValues } from '@/services/purchases/purchaseTaxes'
+import { calculateExpense, calculateLine, netAmount, sumAmounts, type LineValues } from '@/services/purchases/purchaseTotals'
 
 const t = translator('purchases')
 
@@ -48,12 +48,12 @@ export const NCF_PATTERN = /^(?:B\d{2}\d{8}|E\d{2}\d{10})$/
 const money = moneyField()
 const percent = percentField()
 /** No invoice charges more than the general rate; less is possible, if the ITBIS is on a part of the amount. */
-const itbis = percent.refine((v) => !isPercent(v) || toCents(v) <= 1_800n, ITBIS_MESSAGE)
+const itbis = percent.refine((value) => !isPercent(value) || toCents(value) <= 1_800n, ITBIS_MESSAGE)
 const quantity = quantityField
 const lineAmounts = (decimals: number) => ({
   quantity: quantity(decimals), unitCost: money, discountPercent: percent, itbisRate: itbis,
 })
-const lines = <T extends z.ZodType>(line: T) => z.array(line, { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
+const linesSchema = <T extends z.ZodType>(line: T) => z.array(line, { error: LINES_MIN }).min(1, LINES_MIN).max(MAX_LINES, LINES_MAX)
 
 const common = {
   supplierId: z.string().min(1, REQUIRED),
@@ -81,7 +81,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
   z.object({
     ...common,
     type: z.literal('PURCHASE'),
-    lines: lines(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
+    lines: linesSchema(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
     receptionStatus: z.enum(REGISTRABLE_RECEPTIONS, { error: RECEPTION_INVALID }),
     warehouse: optionalText(WAREHOUSE_MAX),
     warehouseId: z.string(),
@@ -89,7 +89,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
   z.object({
     ...common,
     type: z.literal('ASSET'),
-    lines: lines(z.object({
+    lines: linesSchema(z.object({
       description: z.string().trim().min(1, REQUIRED).max(DESCRIPTION_MAX, maxLengthMessage(DESCRIPTION_MAX)),
       ...lineAmounts(quantityDecimals),
     })),
@@ -107,31 +107,31 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
     }),
     ...nature,
   }),
-], { error: t('typeInvalid') }).superRefine((v, ctx) => {
-  const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
-  if (v.paymentCondition === 'CREDIT') {
-    if (v.dueDate === '') fail('dueDate', DUE_DATE_REQUIRED)
-    else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
-    else if (isIsoDate(v.documentDate) && v.dueDate < v.documentDate) fail('dueDate', DUE_BEFORE_DOCUMENT)
+], { error: t('typeInvalid') }).superRefine((values, context) => {
+  const addProblem = (path: string, message: string) => context.addIssue({ code: 'custom', path: [path], message })
+  if (values.paymentCondition === 'CREDIT') {
+    if (values.dueDate === '') addProblem('dueDate', DUE_DATE_REQUIRED)
+    else if (!isIsoDate(values.dueDate)) addProblem('dueDate', DATE_MESSAGE)
+    else if (isIsoDate(values.documentDate) && values.dueDate < values.documentDate) addProblem('dueDate', DUE_BEFORE_DOCUMENT)
   }
-  if (v.type !== 'PURCHASE' && v.nature === 'BOTH' && toCents(v.servicesAmount) > toCents(netAmount(v))) fail('servicesAmount', SERVICES_OVER_NET)
-  const itbis = itbisOf(v)
-  if (itbisExceeded(taxesOf(v.taxes, itbis), itbis)) {
-    ctx.addIssue({ code: 'custom', path: ['taxes', toCents(v.taxes.itbisToCost) > 0n ? 'itbisToCost' : 'itbisProportional'], message: OVER_ITBIS })
+  if (values.type !== 'PURCHASE' && values.nature === 'BOTH' && toCents(values.servicesAmount) > toCents(netAmount(values))) addProblem('servicesAmount', SERVICES_OVER_NET)
+  const itbis = itbisOf(values)
+  if (itbisExceeded(taxesOf(values.taxes, itbis), itbis)) {
+    context.addIssue({ code: 'custom', path: ['taxes', toCents(values.taxes.itbisToCost) > 0n ? 'itbisToCost' : 'itbisProportional'], message: OVER_ITBIS })
   }
-  if (v.receiptType !== 'OTRO' && v.ncf !== '' && !NCF_PATTERN.test(v.ncf)) fail('ncf', NCF_MESSAGE)
+  if (values.receiptType !== 'OTRO' && values.ncf !== '' && !NCF_PATTERN.test(values.ncf)) addProblem('ncf', NCF_MESSAGE)
 })
 
 export type PurchaseFormOutput = z.output<ReturnType<typeof purchaseSchema>>
 
 type ItbisSource = { type: 'EXPENSE'; expense: { amount: string; itbisRate: string } } | { type: 'PURCHASE' | 'ASSET'; lines: LineValues[] }
 /** ITBIS invoiced. */
-export const itbisOf = (v: ItbisSource) => (v.type === 'EXPENSE' ? calculateExpense(v.expense) : sumAmounts(v.lines.map(calculateLine))).itbis
+export const itbisOf = (itbisSource: ItbisSource) => (itbisSource.type === 'EXPENSE' ? calculateExpense(itbisSource.expense) : sumAmounts(itbisSource.lines.map(calculateLine))).itbis
 
 type WithAmounts = Pick<PurchaseFormValues, 'type' | 'nature' | 'servicesAmount' | 'lines' | 'expense'>
 
 /** What can be withheld when paying in cash: ISR on the services (a purchase is of goods) and ITBIS on the invoiced one. */
-export function withholdableOf({ type, nature, servicesAmount, lines, expense }: WithAmounts): Bases {
+export function withholdableOf({ type, nature, servicesAmount, lines, expense }: WithAmounts): WithholdingBases {
   const { itbis } = type === 'EXPENSE' ? calculateExpense(expense) : sumAmounts(lines.map(calculateLine))
   if (type === 'PURCHASE' || nature === 'GOODS') return { isr: '0.00', itbis }
   return { isr: nature === 'BOTH' ? servicesAmount : netAmount(type === 'EXPENSE' ? { type, expense } : { type, lines }), itbis }
@@ -154,8 +154,8 @@ export function registrationIssues(values: PurchaseFormOutput, today: string): {
   if (values.type === 'EXPENSE') {
     if (toCents(values.expense.amount) === 0n) issues.push({ path: 'expense.amount', message: AMOUNT_POSITIVE })
   } else {
-    values.lines.forEach((line, i) => {
-      if (toCents(line.unitCost) === 0n) issues.push({ path: `lines.${i}.unitCost`, message: AMOUNT_POSITIVE })
+    values.lines.forEach((line, index) => {
+      if (toCents(line.unitCost) === 0n) issues.push({ path: `lines.${index}.unitCost`, message: AMOUNT_POSITIVE })
     })
   }
   return issues
@@ -194,7 +194,7 @@ export type PurchaseFormValues = CashPaymentValues & WithholdingValues & {
   assetCategory: AssetCategory
   expense: { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
   costType: CostType
-  nature: Nature
+  nature: PurchaseNature
   /** It only counts with `nature: BOTH`. */
   servicesAmount: string
   taxes: TaxesFormValues
@@ -246,5 +246,5 @@ export const PURCHASE_FORM_FIELDS = [
   'lines', 'receptionStatus', 'warehouse', 'warehouseId', 'assetCategory', 'costType', 'servicesAmount',
   'taxes.selectiveTax', 'taxes.otherTaxes', 'taxes.legalTip', 'taxes.itbisToCost', 'taxes.itbisProportional',
   'expense.category', 'expense.concept', 'expense.amount', 'expense.itbisRate',
-  ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+  ...Array.from({ length: MAX_LINES }, (_, index) => LINE_KEYS.map((key) => `lines.${index}.${key}`)).flat(),
 ] as Path<PurchaseFormValues>[]

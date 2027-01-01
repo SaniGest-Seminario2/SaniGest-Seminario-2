@@ -14,7 +14,7 @@ import { useCreateInvoiceMutation } from '@/apis/invoices/invoicesApi'
 import { InvoiceForm, type InvoiceSubmit } from '@/components/invoices/InvoiceForm'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
 import { UNCERTAIN, INVOICES_TITLE } from '@/constants/invoices'
-import { toInvoiceRequest } from '@/services/invoices/mappers'
+import { toInvoiceRequest } from '@/services/invoices/invoiceMappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from '@/schemas/invoices'
 
 const t = translator('invoices')

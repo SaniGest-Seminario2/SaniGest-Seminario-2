@@ -29,7 +29,7 @@ public final class PurchaseCosts {
             BigDecimal amount = line.getSubtotal().subtract(line.getDiscount());
             // All free, but with taxes: there is nothing to split them by.
             BigDecimal share = net.signum() == 0 ? (line == last ? extra : PurchaseCalculator.ZERO)
-                : between(extra, upTo, upTo.add(amount), net);
+                : costBetween(extra, upTo, upTo.add(amount), net);
             upTo = upTo.add(amount);
             costs.merge(line.getProductId(), amount.add(share), BigDecimal::add);
         }
@@ -44,11 +44,11 @@ public final class PurchaseCosts {
      * @param before   units received before
      * @param quantity units that arrive now
      */
-    public static BigDecimal received(BigDecimal cost, BigDecimal ordered, BigDecimal before, BigDecimal quantity) {
-        return between(cost, before, before.add(quantity), ordered);
+    public static BigDecimal receivedCost(BigDecimal cost, BigDecimal ordered, BigDecimal before, BigDecimal quantity) {
+        return costBetween(cost, before, before.add(quantity), ordered);
     }
 
-    private static BigDecimal between(BigDecimal total, BigDecimal from, BigDecimal to, BigDecimal whole) {
+    private static BigDecimal costBetween(BigDecimal total, BigDecimal from, BigDecimal to, BigDecimal whole) {
         return share(total, to, whole).subtract(share(total, from, whole));
     }
 

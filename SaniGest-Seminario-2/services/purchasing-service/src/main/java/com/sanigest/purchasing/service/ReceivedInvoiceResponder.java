@@ -34,18 +34,18 @@ public class ReceivedInvoiceResponder {
             reception.provider().respond(invoice.get());
             service.responseSent(id);
             log.info("Answer to the received invoice {} sent: {}", id, invoice.get().getStatus());
-        } catch (RuntimeException e) {
-            log.warn("Answer to the received invoice {} not sent: {}", id, e.getClass().getSimpleName());
-            postpone(id);
+        } catch (RuntimeException exception) {
+            log.warn("Answer to the received invoice {} not sent: {}", id, exception.getClass().getSimpleName());
+            postponeResponse(id);
         }
     }
 
-    private void postpone(UUID id) {
+    private void postponeResponse(UUID id) {
         try {
             service.postponeResponse(id);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("Could not reschedule the answer {}: {}", id, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the answer {}: {}", id, exception.getClass().getSimpleName());
         }
     }
 }

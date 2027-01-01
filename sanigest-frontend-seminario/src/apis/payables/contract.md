@@ -76,7 +76,7 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 - **Acceso** (`hooks/access/payablesAccess.ts`): flag + `PAYABLES_READ` para la pantalla y el menú; `PAYABLES_MANAGE` para
   "Registrar pago", y solo con saldo > 0. El filtro Tipo solo ofrece los tipos legibles; un `type` no legible en la URL
   se ignora. "Ver compra" (`/purchases/:id`) exige el flag de compras y el permiso de lectura del tipo.
-- **Saldos iniciales** (`openingBalance`): se importan en `/payables/import` con `PAYABLES_MANAGE` (`services/payables/importSpec.ts`, columnas y reglas
+- **Saldos iniciales** (`openingBalance`): se importan en `/payables/import` con `PAYABLES_MANAGE` (`services/payables/payableImport.ts`, columnas y reglas
   comunes en `services/shared-ledger/openingBalance.ts`). No enlazan a una compra y se eliminan desde la ficha mientras no tengan pagos.
 - **Listado**: búsqueda en la URL como `q` y al API como `search`; `status`, `aging`, `type`, `includePaid`,
   `supplierId`, `from` y `to` en la URL. `includePaid=true` solo se envía sin `status`. `sort` no se envía.

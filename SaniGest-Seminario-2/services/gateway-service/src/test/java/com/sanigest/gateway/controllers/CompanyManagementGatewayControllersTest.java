@@ -55,7 +55,7 @@ class CompanyManagementGatewayControllersTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -71,7 +71,7 @@ class CompanyManagementGatewayControllersTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new CompanyServiceClient(channel, Duration.ofSeconds(5));
-        web = WebTestClient.bindToController(new MyAccountGatewayController(client),
+        webClient = WebTestClient.bindToController(new MyAccountGatewayController(client),
                 new CompanyContextGatewayController(client), new CompanyMemberGatewayController(client),
                 new CompanyInvitationManagementGatewayController(client), new InvitationDeclineGatewayController(client))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
@@ -99,7 +99,8 @@ class CompanyManagementGatewayControllersTest {
         "POST, /invitations/" + INVITATION + "/decline"
     })
     void everyEndpointRequiresAuthorizationBeforeReadingTheBodyOrCallingTheService(String method, String uri) {
-        web.method(HttpMethod.valueOf(method)).uri(uri).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
+        webClient.method(HttpMethod.valueOf(method)).uri(uri).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("no-es-json")
             .exchange()
             .expectStatus().isUnauthorized()
             .expectHeader().exists(CorrelationId.HTTP_HEADER)
@@ -159,7 +160,7 @@ class CompanyManagementGatewayControllersTest {
 
     @Test
     void checkPermissionsValidatesTheBodyShape() {
-        web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("permissions", List.of("COMPANY_READ", "MEMBERS_REMOVE")))
             .exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.allowed").isEqualTo(false)
@@ -168,17 +169,17 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.data.decisions.MEMBERS_REMOVE").isEqualTo(false);
         assertEquals(List.of("COMPANY_READ", "MEMBERS_REMOVE"), ((CheckPermissionsRequest) received.get(0)).getPermissionsList());
 
-        var tooMany = IntStream.range(0, 51).mapToObj(i -> "P" + i).toList();
+        var tooMany = IntStream.range(0, 51).mapToObj(index -> "P" + index).toList();
         for (Object body : List.of(Map.of("permissions", List.of()), Map.of("permissions", tooMany),
                 Map.of("permissions", List.of(1)), Map.of("permissions", List.of("A"), "role", "OWNER"))) {
-            web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
+            webClient.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
                 .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.message").isEqualTo("Validation error");
         }
-        web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue("[1,2]")
             .exchange().expectStatus().isBadRequest();
-        web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
             .contentType(MediaType.TEXT_PLAIN).bodyValue("x")
             .exchange().expectStatus().isEqualTo(415);
         assertEquals(1, received.size());
@@ -187,14 +188,14 @@ class CompanyManagementGatewayControllersTest {
     @Test
     void permissionCheckWithoutActiveMembershipHasNoRole() {
         responseRole.set(CompanyRole.COMPANY_ROLE_UNSPECIFIED);
-        web.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/permissions/check").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("permissions", List.of("COMPANY_READ")))
             .exchange().expectStatus().isOk().expectBody().jsonPath("$.data.role").doesNotExist();
     }
 
     @Test
     void transferOwnership() {
-        web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", USER.toUpperCase()))
             .exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Ownership transferred")
@@ -202,11 +203,11 @@ class CompanyManagementGatewayControllersTest {
             .jsonPath("$.data.newOwner.userId").isEqualTo(USER);
         assertEquals(USER, ((TransferOwnershipRequest) received.get(0)).getNewOwnerUserId(), "Canonical UUID");
 
-        web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("newOwnerUserId", "x", "extra", 1))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("newOwnerUserId: Must be a valid UUID; extra: Field not allowed");
-        web.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/transfer-ownership").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("newOwnerUserId: Required");
@@ -263,7 +264,7 @@ class CompanyManagementGatewayControllersTest {
             .expectBody().jsonPath("$.message").isEqualTo("Member suspended");
         post("/companies/10/members/" + USER + "/reactivate").expectStatus().isOk()
             .expectBody().jsonPath("$.message").isEqualTo("Member reactivated");
-        web.delete().uri("/companies/10/members/" + USER).header("Authorization", TOKEN).exchange()
+        webClient.delete().uri("/companies/10/members/" + USER).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Member removed");
 
         assertEquals(List.of("GetMemberRequest", "suspend", "reactivate", "remove"), calls);
@@ -271,18 +272,18 @@ class CompanyManagementGatewayControllersTest {
 
     @Test
     void updateRoleValidatesTheBody() {
-        web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
+        webClient.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "BILLER"))
             .exchange().expectStatus().isOk().expectBody().jsonPath("$.message").isEqualTo("Role updated");
         var request = (UpdateMemberRoleRequest) received.get(0);
         assertEquals(CompanyRole.COMPANY_ROLE_BILLER, request.getRole());
         assertEquals(USER, request.getUserId());
 
-        web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
+        webClient.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", "biller", "status", "ACTIVE"))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
                 "role: Value not allowed. Values: OWNER, ADMIN, BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER; status: Field not allowed");
-        web.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
+        webClient.patch().uri("/companies/10/members/" + USER + "/role").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("role", 3))
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("role: Must be text");
         assertEquals(1, received.size());
@@ -360,7 +361,7 @@ class CompanyManagementGatewayControllersTest {
     void internalErrorsAndUnknownResponseValuesAreMasked() {
         failWith.set(Status.INTERNAL.withDescription("org.postgresql.util.PSQLException: detalle interno"));
         get("/companies/10/members/me").expectStatus().isEqualTo(500)
-            .expectBody().jsonPath("$.data").value(d -> assertFalse(String.valueOf(d).contains("PSQL")));
+            .expectBody().jsonPath("$.data").value(data -> assertFalse(String.valueOf(data).contains("PSQL")));
 
         failWith.set(null);
         responseRole.set(CompanyRole.UNRECOGNIZED);
@@ -371,11 +372,12 @@ class CompanyManagementGatewayControllersTest {
 
     @Test
     void correlationIdIsPropagatedOrRegeneratedWhenUnsafe() {
-        web.get().uri("/companies/10").header("Authorization", TOKEN).header(CorrelationId.HTTP_HEADER, "req-12345678")
+        webClient.get().uri("/companies/10").header("Authorization", TOKEN)
+            .header(CorrelationId.HTTP_HEADER, "req-12345678")
             .exchange().expectStatus().isOk().expectHeader().valueEquals(CorrelationId.HTTP_HEADER, "req-12345678");
         assertEquals("req-12345678", receivedCorrelation.get(0));
 
-        var unsafe = web.get().uri("/companies/10").header("Authorization", TOKEN)
+        var unsafe = webClient.get().uri("/companies/10").header("Authorization", TOKEN)
             .header(CorrelationId.HTTP_HEADER, "x\r\nset-cookie: a=b")
             .exchange().expectStatus().isOk().returnResult(String.class).getResponseHeaders()
             .getFirst(CorrelationId.HTTP_HEADER);
@@ -388,11 +390,11 @@ class CompanyManagementGatewayControllersTest {
     private final List<String> calls = Collections.synchronizedList(new ArrayList<>());
 
     private WebTestClient.ResponseSpec get(String uri) {
-        return web.get().uri(uri).header("Authorization", TOKEN).exchange();
+        return webClient.get().uri(uri).header("Authorization", TOKEN).exchange();
     }
 
     private WebTestClient.ResponseSpec post(String uri) {
-        return web.post().uri(uri).header("Authorization", TOKEN).exchange();
+        return webClient.post().uri(uri).header("Authorization", TOKEN).exchange();
     }
 
     private MembershipResponse membership() {
@@ -426,92 +428,110 @@ class CompanyManagementGatewayControllersTest {
             observer.onCompleted();
         }
 
-        @Override public void getCompany(GetCompanyRequest r, StreamObserver<CompanyResponse> o) {
-            reply(r, o, CompanyResponse.newBuilder().setId(r.getCompanyId()).setName("Comercial del Caribe").setOwnerId(USER)
+        @Override public void getCompany(GetCompanyRequest request, StreamObserver<CompanyResponse> other) {
+            reply(request, other, CompanyResponse.newBuilder().setId(request.getCompanyId())
+                .setName("Comercial del Caribe").setOwnerId(USER)
                 .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("COMERCIO").build());
         }
 
-        @Override public void listMyCompanies(ListMyCompaniesRequest r, StreamObserver<ListMyCompaniesResponse> o) {
-            reply(r, o, ListMyCompaniesResponse.newBuilder().addCompanies(MyCompany.newBuilder().setCompanyId(10)
+        @Override public void listMyCompanies(ListMyCompaniesRequest request,
+            StreamObserver<ListMyCompaniesResponse> other) {
+            reply(request, other, ListMyCompaniesResponse.newBuilder()
+                .addCompanies(MyCompany.newBuilder().setCompanyId(10)
                 .setCompanyName("Comercial del Caribe").setMembershipId(MEMBERSHIP).setRole(CompanyRole.COMPANY_ROLE_CASHIER)
                 .setMembershipStatus(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED).setJoinedAt(T0)
                 .setLanguage("en-US")).build());
         }
 
-        @Override public void getMyMembership(GetMyMembershipRequest r, StreamObserver<MembershipResponse> o) {
-            reply(r, o, membership());
+        @Override public void getMyMembership(GetMyMembershipRequest request,
+            StreamObserver<MembershipResponse> other) {
+            reply(request, other, membership());
         }
 
-        @Override public void getMyPermissions(GetMyPermissionsRequest r, StreamObserver<EffectivePermissionsResponse> o) {
-            reply(r, o, EffectivePermissionsResponse.newBuilder().setCompanyId(r.getCompanyId()).setMembershipId(MEMBERSHIP)
+        @Override public void getMyPermissions(GetMyPermissionsRequest request,
+            StreamObserver<EffectivePermissionsResponse> other) {
+            reply(request, other, EffectivePermissionsResponse.newBuilder().setCompanyId(request.getCompanyId())
+                .setMembershipId(MEMBERSHIP)
                 .setRole(CompanyRole.COMPANY_ROLE_CASHIER).addPermissions("COMPANY_READ").build());
         }
 
-        @Override public void checkPermissions(CheckPermissionsRequest r, StreamObserver<CheckPermissionsResponse> o) {
+        @Override public void checkPermissions(CheckPermissionsRequest request,
+            StreamObserver<CheckPermissionsResponse> other) {
             var response = CheckPermissionsResponse.newBuilder().setAllowed(false).setRole(responseRole.get());
-            r.getPermissionsList().forEach(p -> response.addDecisions(
-                PermissionDecision.newBuilder().setPermission(p).setAllowed(p.equals("COMPANY_READ"))));
-            reply(r, o, response.build());
+            request.getPermissionsList().forEach(permission -> response.addDecisions(
+                PermissionDecision.newBuilder().setPermission(permission)
+                .setAllowed(permission.equals("COMPANY_READ"))));
+            reply(request, other, response.build());
         }
 
-        @Override public void transferOwnership(TransferOwnershipRequest r, StreamObserver<TransferOwnershipResponse> o) {
-            reply(r, o, TransferOwnershipResponse.newBuilder().setCompanyId(r.getCompanyId())
+        @Override public void transferOwnership(TransferOwnershipRequest request,
+            StreamObserver<TransferOwnershipResponse> other) {
+            reply(request, other, TransferOwnershipResponse.newBuilder().setCompanyId(request.getCompanyId())
                 .setPreviousOwner(membership()).setNewOwner(membership()).build());
         }
 
-        @Override public void listMembers(ListMembersRequest r, StreamObserver<ListMembersResponse> o) {
-            reply(r, o, ListMembersResponse.newBuilder()
+        @Override public void listMembers(ListMembersRequest request, StreamObserver<ListMembersResponse> other) {
+            reply(request, other, ListMembersResponse.newBuilder()
                 .addMembers(membership().toBuilder().setFirstName("Ana").setLastName("Pérez").setEmail("ana@pyme.do"))
-                .setPage(page(r.getPage(), r.getSize())).build());
+                .setPage(page(request.getPage(), request.getSize())).build());
         }
 
-        @Override public void getMember(GetMemberRequest r, StreamObserver<MembershipResponse> o) {
+        @Override public void getMember(GetMemberRequest request, StreamObserver<MembershipResponse> other) {
             calls.add("GetMemberRequest");
-            reply(r, o, membership());
+            reply(request, other, membership());
         }
 
-        @Override public void updateMemberRole(UpdateMemberRoleRequest r, StreamObserver<MembershipResponse> o) {
-            reply(r, o, membership());
+        @Override public void updateMemberRole(UpdateMemberRoleRequest request,
+            StreamObserver<MembershipResponse> other) {
+            reply(request, other, membership());
         }
 
-        @Override public void suspendMember(MemberActionRequest r, StreamObserver<MembershipResponse> o) {
+        @Override public void suspendMember(MemberActionRequest request, StreamObserver<MembershipResponse> other) {
             calls.add("suspend");
-            reply(r, o, membership());
+            reply(request, other, membership());
         }
 
-        @Override public void reactivateMember(MemberActionRequest r, StreamObserver<MembershipResponse> o) {
+        @Override public void reactivateMember(MemberActionRequest request, StreamObserver<MembershipResponse> other) {
             calls.add("reactivate");
-            reply(r, o, membership());
+            reply(request, other, membership());
         }
 
-        @Override public void removeMember(MemberActionRequest r, StreamObserver<MembershipResponse> o) {
+        @Override public void removeMember(MemberActionRequest request, StreamObserver<MembershipResponse> other) {
             calls.add("remove");
-            reply(r, o, membership());
+            reply(request, other, membership());
         }
 
-        @Override public void listInvitations(ListInvitationsRequest r, StreamObserver<ListInvitationsResponse> o) {
-            reply(r, o, ListInvitationsResponse.newBuilder().addInvitations(invitation()).setPage(page(r.getPage(), r.getSize())).build());
+        @Override public void listInvitations(ListInvitationsRequest request,
+            StreamObserver<ListInvitationsResponse> other) {
+            reply(request, other, ListInvitationsResponse.newBuilder().addInvitations(invitation())
+                .setPage(page(request.getPage(), request.getSize())).build());
         }
 
-        @Override public void getInvitation(GetInvitationRequest r, StreamObserver<CompanyInvitationResponse> o) {
-            reply(r, o, invitation());
+        @Override public void getInvitation(GetInvitationRequest request,
+            StreamObserver<CompanyInvitationResponse> other) {
+            reply(request, other, invitation());
         }
 
-        @Override public void revokeInvitation(RevokeInvitationRequest r, StreamObserver<CompanyInvitationResponse> o) {
-            reply(r, o, invitation());
+        @Override public void revokeInvitation(RevokeInvitationRequest request,
+            StreamObserver<CompanyInvitationResponse> other) {
+            reply(request, other, invitation());
         }
 
-        @Override public void declineInvitation(DeclineInvitationRequest r, StreamObserver<DeclineInvitationResponse> o) {
-            reply(r, o, DeclineInvitationResponse.newBuilder().setInvitationId(r.getInvitationId()).setCompanyId(10)
+        @Override public void declineInvitation(DeclineInvitationRequest request,
+            StreamObserver<DeclineInvitationResponse> other) {
+            reply(request, other, DeclineInvitationResponse.newBuilder().setInvitationId(request.getInvitationId())
+                .setCompanyId(10)
                 .setInvitationStatus(InvitationStatus.INVITATION_STATUS_DECLINED).setDeclinedAt(T0).build());
         }
 
-        @Override public void resendInvitation(ResendInvitationRequest r, StreamObserver<CompanyInvitationResponse> o) {
-            reply(r, o, invitation());
+        @Override public void resendInvitation(ResendInvitationRequest request,
+            StreamObserver<CompanyInvitationResponse> other) {
+            reply(request, other, invitation());
         }
 
-        @Override public void listMyInvitations(ListMyInvitationsRequest r, StreamObserver<ListMyInvitationsResponse> o) {
-            reply(r, o, ListMyInvitationsResponse.newBuilder().addInvitations(MyInvitation.newBuilder()
+        @Override public void listMyInvitations(ListMyInvitationsRequest request,
+            StreamObserver<ListMyInvitationsResponse> other) {
+            reply(request, other, ListMyInvitationsResponse.newBuilder().addInvitations(MyInvitation.newBuilder()
                 .setInvitationId(INVITATION).setCompanyId(10).setCompanyName("Comercial del Caribe")
                 .setRole(CompanyRole.COMPANY_ROLE_CASHIER).setCreatedAt(T0).setExpiresAt(T0)).build());
         }

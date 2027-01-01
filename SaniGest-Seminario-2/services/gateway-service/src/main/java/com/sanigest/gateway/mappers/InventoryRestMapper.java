@@ -29,74 +29,92 @@ public final class InventoryRestMapper {
 
     private InventoryRestMapper() {}
 
-    public static List<WarehouseBody> warehouses(ListWarehousesResponse r) {
-        return r.getWarehousesList().stream().map(InventoryRestMapper::warehouse).toList();
+    public static List<WarehouseBody> toWarehouses(ListWarehousesResponse response) {
+        return response.getWarehousesList().stream().map(InventoryRestMapper::toWarehouse).toList();
     }
 
-    public static WarehouseBody warehouse(Warehouse w) {
-        return new WarehouseBody(w.getId(), w.getCompanyId(), w.getCode(), emptyToNull(w.getName()),
-            emptyToNull(w.getAddress()), w.getActive(), w.getIsDefault(), w.getVersion());
+    public static WarehouseBody toWarehouse(Warehouse warehouse) {
+        return new WarehouseBody(warehouse.getId(), warehouse.getCompanyId(), warehouse.getCode(),
+            emptyToNull(warehouse.getName()),
+            emptyToNull(warehouse.getAddress()), warehouse.getActive(), warehouse.getIsDefault(),
+            warehouse.getVersion());
     }
 
-    public static PageBody<StockLevelBody> levels(ListStockLevelsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getLevelsList().stream().map(InventoryRestMapper::level).toList(),
+    public static PageBody<StockLevelBody> toLevels(ListStockLevelsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getLevelsList().stream().map(InventoryRestMapper::toLevel).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    public static StockLevelBody level(StockLevel l) {
-        return new StockLevelBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            ProductRestMapper.tracking(l.getTracking()), l.getWarehouseId(), l.getOnHand(), l.getReserved(), l.getExpired(), l.getAvailable(), emptyToNull(l.getMinStock()),
-            emptyToNull(l.getMaxStock()), emptyToNull(l.getLocation()), ProductRestMapper.stockStatus(l.getStockStatus()),
-            l.getVersion());
+    public static StockLevelBody toLevel(StockLevel stockLevel) {
+        return new StockLevelBody(stockLevel.getProductId(), stockLevel.getProductName(), stockLevel.getSku(),
+            ProductRestMapper.toUnit(stockLevel.getUnit()),
+            ProductRestMapper.toTracking(stockLevel.getTracking()), stockLevel.getWarehouseId(), stockLevel.getOnHand(),
+            stockLevel.getReserved(), stockLevel.getExpired(), stockLevel.getAvailable(),
+            emptyToNull(stockLevel.getMinStock()),
+            emptyToNull(stockLevel.getMaxStock()), emptyToNull(stockLevel.getLocation()),
+            ProductRestMapper.stockStatus(stockLevel.getStockStatus()),
+            stockLevel.getVersion());
     }
 
-    public static PageBody<StockLotBody> lots(ListStockLotsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getLotsList().stream().map(InventoryRestMapper::lot).toList(),
+    public static PageBody<StockLotBody> toLots(ListStockLotsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getLotsList().stream().map(InventoryRestMapper::toLot).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static StockLotBody lot(StockLot l) {
-        return new StockLotBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            l.getWarehouseId(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()), l.getOnHand(), l.getReserved(), l.getAvailable(),
-            l.getExpired());
+    private static StockLotBody toLot(StockLot stockLot) {
+        return new StockLotBody(stockLot.getProductId(), stockLot.getProductName(), stockLot.getSku(),
+            ProductRestMapper.toUnit(stockLot.getUnit()),
+            stockLot.getWarehouseId(), emptyToNull(stockLot.getLot()), emptyToNull(stockLot.getExpiresOn()),
+            stockLot.getOnHand(), stockLot.getReserved(), stockLot.getAvailable(),
+            stockLot.getExpired());
     }
 
-    public static PageBody<StockSerialBody> serials(ListStockSerialsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getSerialsList().stream().map(InventoryRestMapper::serial).toList(),
+    public static PageBody<StockSerialBody> toSerials(ListStockSerialsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getSerialsList().stream().map(InventoryRestMapper::toSerial).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static StockSerialBody serial(StockSerial s) {
-        return new StockSerialBody(s.getProductId(), s.getProductName(), s.getSku(), s.getSerial(),
-            ProductRestMapper.serialStatus(s.getStatus()), emptyToNull(s.getWarehouseId()), emptyToNull(s.getPurchaseId()),
-            emptyToNull(s.getPurchaseNumber()), emptyToNull(s.getSaleId()), emptyToNull(s.getSaleNumber()),
-            emptyToNull(s.getCustomerId()), emptyToNull(s.getWarrantyUntil()));
+    private static StockSerialBody toSerial(StockSerial stockSerial) {
+        return new StockSerialBody(stockSerial.getProductId(), stockSerial.getProductName(), stockSerial.getSku(),
+            stockSerial.getSerial(),
+            ProductRestMapper.serialStatus(stockSerial.getStatus()), emptyToNull(stockSerial.getWarehouseId()),
+            emptyToNull(stockSerial.getPurchaseId()),
+            emptyToNull(stockSerial.getPurchaseNumber()), emptyToNull(stockSerial.getSaleId()),
+            emptyToNull(stockSerial.getSaleNumber()),
+            emptyToNull(stockSerial.getCustomerId()), emptyToNull(stockSerial.getWarrantyUntil()));
     }
 
-    public static KardexPageBody kardex(GetKardexResponse r) {
-        var page = r.getPage();
-        return new KardexPageBody(r.getEntriesList().stream().map(InventoryRestMapper::entry).toList(), page.getPage(),
-            page.getSize(), page.getTotalElements(), page.getTotalPages(), balance(r.getOpening()), balance(r.getClosing()));
+    public static KardexPageBody toKardex(GetKardexResponse response) {
+        var page = response.getPage();
+        return new KardexPageBody(response.getEntriesList().stream().map(InventoryRestMapper::toEntry).toList(),
+            page.getPage(),
+            page.getSize(), page.getTotalElements(), page.getTotalPages(), toBalance(response.getOpening()),
+            toBalance(response.getClosing()));
     }
 
-    private static KardexEntryBody entry(KardexEntry e) {
-        return new KardexEntryBody(e.getId(), e.getDate(), ProductRestMapper.movementKind(e.getKind()),
-            emptyToNull(e.getDocumentId()), emptyToNull(e.getDocumentNumber()), emptyToNull(e.getPartId()),
-            emptyToNull(e.getPartNumber()), e.getWarehouseId(), e.getQuantity(), emptyToNull(e.getMissing()),
-            emptyToNull(e.getUnitCost()), emptyToNull(e.getValue()), emptyToNull(e.getCostDifference()), balance(e.getBalance()),
-            emptyToNull(e.getNotes()));
+    private static KardexEntryBody toEntry(KardexEntry kardexEntry) {
+        return new KardexEntryBody(kardexEntry.getId(), kardexEntry.getDate(),
+            ProductRestMapper.movementKind(kardexEntry.getKind()),
+            emptyToNull(kardexEntry.getDocumentId()), emptyToNull(kardexEntry.getDocumentNumber()),
+            emptyToNull(kardexEntry.getPartId()),
+            emptyToNull(kardexEntry.getPartNumber()), kardexEntry.getWarehouseId(), kardexEntry.getQuantity(),
+            emptyToNull(kardexEntry.getMissing()),
+            emptyToNull(kardexEntry.getUnitCost()), emptyToNull(kardexEntry.getValue()),
+            emptyToNull(kardexEntry.getCostDifference()), toBalance(kardexEntry.getBalance()),
+            emptyToNull(kardexEntry.getNotes()));
     }
 
-    private static KardexBalanceBody balance(KardexBalance b) {
-        return new KardexBalanceBody(b.getQuantity(), emptyToNull(b.getValue()));
+    private static KardexBalanceBody toBalance(KardexBalance kardexBalance) {
+        return new KardexBalanceBody(kardexBalance.getQuantity(), emptyToNull(kardexBalance.getValue()));
     }
 
-    public static StockRevaluationBody revaluation(StockRevaluationResponse r) {
-        return new StockRevaluationBody(r.getId(), r.getNumber(), r.getProductId(), r.getPreviousUnitCost(), r.getUnitCost(),
-            r.getPreviousValue(), r.getValue(), ProductRestMapper.instant(r.getCreatedAt()));
+    public static StockRevaluationBody toRevaluation(StockRevaluationResponse response) {
+        return new StockRevaluationBody(response.getId(), response.getNumber(), response.getProductId(),
+            response.getPreviousUnitCost(), response.getUnitCost(),
+            response.getPreviousValue(), response.getValue(), ProductRestMapper.toInstant(response.getCreatedAt()));
     }
 
     private static String emptyToNull(String value) {

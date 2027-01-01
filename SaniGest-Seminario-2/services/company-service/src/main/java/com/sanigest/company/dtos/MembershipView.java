@@ -11,8 +11,9 @@ import java.util.UUID;
 public record MembershipView(UUID membershipId, Long companyId, UUID userId, CompanyRole role,
                              MembershipStatus status, Instant joinedAt, Instant updatedAt) {
 
-    public static MembershipView of(CompanyMembership m, Long companyId) {
-        return new MembershipView(m.getId(), companyId, m.getUserId(), m.getRole(), m.getStatus(), m.getCreatedAt(),
-            m.getUpdatedAt());
+    public static MembershipView of(CompanyMembership membership, Long companyId) {
+        return new MembershipView(membership.getId(), companyId, membership.getUserId(), membership.getRole(),
+            membership.getStatus(), membership.getCreatedAt(),
+            membership.getUpdatedAt());
     }
 }

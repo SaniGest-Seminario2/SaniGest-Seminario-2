@@ -47,23 +47,23 @@ def _event_type(payload: bytes) -> str | None:
     return body.get("eventType") if isinstance(body, dict) else None
 
 
-async def _handle_sale(conn: AsyncConnection, payload: bytes) -> bool:
+async def _handle_sale(connection: AsyncConnection, payload: bytes) -> bool:
     if _event_type(payload) == CREDITED:
-        return await apply_credit(conn, parse_credit(payload))
-    return await apply_sale(conn, parse_sale(payload))
+        return await apply_credit(connection, parse_credit(payload))
+    return await apply_sale(connection, parse_sale(payload))
 
 
-async def _handle_purchase(conn: AsyncConnection, payload: bytes) -> bool:
+async def _handle_purchase(connection: AsyncConnection, payload: bytes) -> bool:
     if _event_type(payload) == SUPPLIER_NOTE:
-        return await apply_supplier_note(conn, parse_supplier_note(payload))
-    return await apply_purchase(conn, parse_purchase(payload))
+        return await apply_supplier_note(connection, parse_supplier_note(payload))
+    return await apply_purchase(connection, parse_purchase(payload))
 
 
-async def _handle_product_cost(conn: AsyncConnection, payload: bytes) -> bool:
-    return await apply_product_cost(conn, parse_product_cost(payload))
+async def _handle_product_cost(connection: AsyncConnection, payload: bytes) -> bool:
+    return await apply_product_cost(connection, parse_product_cost(payload))
 
 
-def handlers(settings: Settings) -> dict[str, Handler]:
+def build_handlers(settings: Settings) -> dict[str, Handler]:
     return {
         settings.sales_topic: _handle_sale,
         settings.purchases_topic: _handle_purchase,
@@ -71,17 +71,17 @@ def handlers(settings: Settings) -> dict[str, Handler]:
     }
 
 
-async def process(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:
+async def process_message(pool: AsyncConnectionPool, handler: Handler, topic: str, payload: bytes | None) -> None:
     """Applies a message. It only propagates retryable errors (database)."""
     if payload is None:
         log.warning("Empty message on %s: ignored", topic)
         return
     try:
-        async with pool.connection() as conn:
-            applied = await handler(conn, payload)
-    except ValidationError as e:
+        async with pool.connection() as connection:
+            applied = await handler(connection, payload)
+    except ValidationError as error:
         # Without the payload in the log: it may be large. The validation error says which field failed.
-        log.error("Invalid event on %s: skipped (%d errors: %s)", topic, e.error_count(), e.errors()[:3])
+        log.error("Invalid event on %s: skipped (%d errors: %s)", topic, error.error_count(), error.errors()[:3])
         return
     if not applied:
         log.debug("Duplicate event on %s: already applied", topic)
@@ -91,7 +91,7 @@ class EventConsumer:
     def __init__(self, settings: Settings, pool: AsyncConnectionPool):
         self._settings = settings
         self._pool = pool
-        self._handlers = handlers(settings)
+        self._handlers = build_handlers(settings)
         self._task: asyncio.Task | None = None
         self.running = False
 
@@ -138,8 +138,8 @@ class EventConsumer:
             batch = await consumer.getmany(timeout_ms=self._settings.kafka_poll_timeout_ms,
                                            max_records=self._settings.kafka_max_records)
             for _tp, messages in batch.items():
-                for msg in messages:
-                    await self._process_with_retry(msg.topic, msg.value)
+                for message in messages:
+                    await self._process_with_retry(message.topic, message.value)
             if batch:
                 await consumer.commit()
 
@@ -147,7 +147,7 @@ class EventConsumer:
         delay = self._settings.retry_initial_backoff
         while True:
             try:
-                await process(self._pool, self._handlers[topic], topic, payload)
+                await process_message(self._pool, self._handlers[topic], topic, payload)
                 return
             except asyncio.CancelledError:
                 raise

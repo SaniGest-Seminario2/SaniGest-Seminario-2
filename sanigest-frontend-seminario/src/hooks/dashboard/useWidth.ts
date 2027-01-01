@@ -5,10 +5,10 @@ export function useWidth<T extends HTMLElement>(fallback: number) {
   const ref = useRef<T>(null)
   const [width, setWidth] = useState(fallback)
   useEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))))
-    observer.observe(el)
+    observer.observe(element)
     return () => observer.disconnect()
   }, [])
   return [ref, width] as const

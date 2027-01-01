@@ -132,7 +132,7 @@ ARTICLES: dict[str, tuple[str, str, str]] = {
         "Change role"."""),
 }
 # The guide's questions are also suggestions.
-TEXTS |= {a.question: ARTICLES[a.id][0] for a in help_guide.ARTICLES if a.id in ARTICLES}
+TEXTS |= {article.question: ARTICLES[article.id][0] for article in help_guide.ARTICLES if article.id in ARTICLES}
 
 
 def translate(text: str, english: bool) -> str:

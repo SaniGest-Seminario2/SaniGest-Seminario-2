@@ -21,16 +21,16 @@ const common = translator('common')
 
 const TONES = { TRIAL: 'info', ACTIVE: 'success', PAST_DUE: 'warning', READ_ONLY: 'danger', CANCELED: 'neutral', SUSPENDED: 'danger' } as const
 
-function summary(s: SubscriptionBody): string {
-  if (s.status === 'SUSPENDED') return suspendedText(s)
-  if (s.complimentary) return t('complimentary', { plan: PLAN_LABELS[s.plan] })
-  const date = formatDateTime(s.periodEnd)
-  switch (s.status) {
-    case 'TRIAL': return t('trialSummary', { plan: PLAN_LABELS[s.plan], date })
-    case 'ACTIVE': return s.autoRenew
-      ? t('renewsOn', { date, plan: PLAN_LABELS[s.nextPlan] })
+function describeSubscription(subscription: SubscriptionBody): string {
+  if (subscription.status === 'SUSPENDED') return suspendedText(subscription)
+  if (subscription.complimentary) return t('complimentary', { plan: PLAN_LABELS[subscription.plan] })
+  const date = formatDateTime(subscription.periodEnd)
+  switch (subscription.status) {
+    case 'TRIAL': return t('trialSummary', { plan: PLAN_LABELS[subscription.plan], date })
+    case 'ACTIVE': return subscription.autoRenew
+      ? t('renewsOn', { date, plan: PLAN_LABELS[subscription.nextPlan] })
       : t('renewalOff', { date })
-    case 'PAST_DUE': return t('pastDueSummary', { date, grace: formatDateTime(s.graceUntil) })
+    case 'PAST_DUE': return t('pastDueSummary', { date, grace: formatDateTime(subscription.graceUntil) })
     case 'READ_ONLY':
     case 'CANCELED': return t('readOnlySummary')
   }
@@ -58,7 +58,7 @@ export function SubscriptionTab() {
 
   const active = subscription.status === 'ACTIVE'
   const suspended = subscription.status === 'SUSPENDED'
-  const pay = async (plan: PlanCode) => {
+  const payPlan = async (plan: PlanCode) => {
     const { data } = await startCheckout({ companyId, plan })
     if (data) setCheckout(data)
   }
@@ -68,11 +68,11 @@ export function SubscriptionTab() {
     if (data) showToast(message)
   }
 
-  const action = (plan: PlanBody) => {
+  const renderPlanAction = (plan: PlanBody) => {
     if (!canManage || !subscription.paymentsAvailable) return null
     const label = PLAN_LABELS[plan.code]
     if (!active) {
-      return <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>{t('payPlan', { plan: label })}</Button>
+      return <Button onClick={() => void payPlan(plan.code)} loading={starting.isLoading}>{t('payPlan', { plan: label })}</Button>
     }
     const atRenewal = subscription.autoRenew && plan.code !== subscription.nextPlan && (
       <Button variant="secondary" loading={renewal.isLoading}
@@ -82,7 +82,7 @@ export function SubscriptionTab() {
     )
     const upgrade = plan.code === 'PRO' && subscription.upgradePrice !== null && (
       <>
-        <Button onClick={() => void pay(plan.code)} loading={starting.isLoading}>
+        <Button onClick={() => void payPlan(plan.code)} loading={starting.isLoading}>
           {t('upgradeNow', { plan: label, amount: formatMoney(subscription.upgradePrice) })}
         </Button>
         <small>{t('upgradeNote')}</small>
@@ -106,7 +106,7 @@ export function SubscriptionTab() {
           <Badge tone={TONES[subscription.status]}>{STATUS_LABELS[subscription.status]}</Badge>
         </div>
         {subscription.paymentsAvailable || suspended
-          ? <p>{summary(subscription)}</p>
+          ? <p>{describeSubscription(subscription)}</p>
           : <Alert>{t('paymentsOff')}</Alert>}
         {!canManage && !suspended && <Alert>{t('ownerOnly')}</Alert>}
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error, { 409: t('alreadyActive') })}</Alert>}
@@ -125,7 +125,7 @@ export function SubscriptionTab() {
       {!subscription.complimentary && !suspended && (
         <Panel className={styles.panel}>
           <h3>{t('plans')}</h3>
-          <PlanCards subscription={subscription} action={action} />
+          <PlanCards subscription={subscription} action={renderPlanAction} />
         </Panel>
       )}
 

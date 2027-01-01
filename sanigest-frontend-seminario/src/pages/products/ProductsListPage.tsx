@@ -49,31 +49,31 @@ function statusTone({ status, stockStatus }: ProductListItem) {
 }
 
 const COLUMNS: readonly Column<ProductListItem>[] = [
-  { key: 'sku', header: 'SKU', render: (p) => <span className={styles.sku}>{p.sku}</span> },
-  { key: 'name', header: t('item'), render: (p) => <RecordLink to={`/products/${p.id}`}>{p.name}</RecordLink> },
-  { key: 'type', header: common('type'), render: (p) => PRODUCT_TYPE_LABELS[p.type] },
-  { key: 'cost', header: t('cost'), align: 'end', render: (p) => (p.cost === null ? EMPTY : formatMoney(p.cost)) },
-  { key: 'price', header: t('priceBeforeTax'), align: 'end', render: (p) => formatMoney(p.price) },
-  { key: 'minStock', header: t('minStock'), align: 'end', render: (p) => (p.minStock === null ? EMPTY : formatQuantity(p.minStock)) },
+  { key: 'sku', header: 'SKU', render: (product) => <span className={styles.sku}>{product.sku}</span> },
+  { key: 'name', header: t('item'), render: (product) => <RecordLink to={`/products/${product.id}`}>{product.name}</RecordLink> },
+  { key: 'type', header: common('type'), render: (product) => PRODUCT_TYPE_LABELS[product.type] },
+  { key: 'cost', header: t('cost'), align: 'end', render: (product) => (product.cost === null ? EMPTY : formatMoney(product.cost)) },
+  { key: 'price', header: t('priceBeforeTax'), align: 'end', render: (product) => formatMoney(product.price) },
+  { key: 'minStock', header: t('minStock'), align: 'end', render: (product) => (product.minStock === null ? EMPTY : formatQuantity(product.minStock)) },
   {
     key: 'currentStock', header: t('currentStock'), align: 'end',
-    render: (p) => (
-      <span className={p.stockStatus ? STOCK_CLASSES[p.stockStatus] : styles.none}>
-        {p.currentStock === null ? EMPTY : formatQuantity(p.currentStock)}
+    render: (product) => (
+      <span className={product.stockStatus ? STOCK_CLASSES[product.stockStatus] : styles.none}>
+        {product.currentStock === null ? EMPTY : formatQuantity(product.currentStock)}
       </span>
     ),
   },
   {
     key: 'status', header: doc('status'),
-    render: (p) => (
-      <Badge tone={statusTone(p)}>
-        {[PRODUCT_STATUS_LABELS[p.status], p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]].filter(Boolean).join(' · ')}
+    render: (product) => (
+      <Badge tone={statusTone(product)}>
+        {[PRODUCT_STATUS_LABELS[product.status], product.stockStatus && STOCK_STATUS_LABELS[product.stockStatus]].filter(Boolean).join(' · ')}
       </Badge>
     ),
   },
 ]
 
-const COLUMNS_WITHOUT_COST = COLUMNS.filter((c) => c.key !== 'cost')
+const COLUMNS_WITHOUT_COST = COLUMNS.filter((column) => column.key !== 'cost')
 
 export function ProductsListRoute() {
   return <ProductsGuard need="read"><ProductsListPage /></ProductsGuard>
@@ -102,7 +102,7 @@ function ProductsListPage() {
             {canCreate && <LinkButton variant="primary" to="/products/new" state={from}>{t('addNew')}</LinkButton>}
           </>
         )} />
-      <Summary companyId={companyId} />
+      <ProductsSummary companyId={companyId} />
       <ListPanel
         caption={t('title')}
         search={{
@@ -124,11 +124,11 @@ function ProductsListPage() {
         ]}
         note={featureFlags.mockProducts && t('demoData')}
         columns={canSeeCosts ? COLUMNS : COLUMNS_WITHOUT_COST}
-        rowKey={(p) => p.id}
-        actions={(p) => (
+        rowKey={(product) => product.id}
+        actions={(product) => (
           <ListRowActions>
-            <LinkButton to={`/products/${p.id}`} state={from}>{common('viewRecord')}</LinkButton>
-            {canUpdate && <LinkButton to={`/products/${p.id}/edit`} state={from}>{common('edit')}</LinkButton>}
+            <LinkButton to={`/products/${product.id}`} state={from}>{common('viewRecord')}</LinkButton>
+            {canUpdate && <LinkButton to={`/products/${product.id}/edit`} state={from}>{common('edit')}</LinkButton>}
           </ListRowActions>
         )}
         data={data}
@@ -145,7 +145,7 @@ function ProductsListPage() {
 }
 
 /** Indicators for the whole company, without filters. A failure does not prevent using the list: they stay at "—". */
-function Summary({ companyId }: { companyId: number }) {
+function ProductsSummary({ companyId }: { companyId: number }) {
   const { data } = useGetProductsSummaryQuery(companyId)
   return (
     <Indicators items={[

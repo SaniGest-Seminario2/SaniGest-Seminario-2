@@ -4,7 +4,7 @@ import { IT1_FIELDS, type It1Draft, type PurchasesIt1, type SalesIt1 } from '@/s
 import { addMonths } from '@/services/reports/monthClosing'
 import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
-import { companyOf, MOCK_LATENCY_MS, respond } from './support'
+import { companyOf, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
 /** Simulated IT-1 backend (the backend's docs/tax-report-it1.md). All the months have the same figures; the drafts are stored in memory. */
 
@@ -29,22 +29,22 @@ export const mockPurchasesIt1 = (month: string): PurchasesIt1 => ({
 export function createIt1Handlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const drafts = new Map<string, It1Draft>()
   const url = `${apiBaseUrl}/companies/:companyId/reports/it1`
-  const answer = (build: (month: string, body: () => Promise<unknown>) => unknown) =>
+  const answerWith = (build: (month: string, body: () => Promise<unknown>) => unknown) =>
     async ({ params, request }: { params: Record<string, unknown>; request: Request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
       const month = new URL(request.url).searchParams.get('month') ?? ''
-      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return respond(400, false, 'Error de validación', 'month: Debe ser un mes AAAA-MM')
-      if (month > todayIso().slice(0, 7)) return respond(400, false, 'Error de validación', 'month: No puede ser un mes futuro')
-      return respond(200, true, 'OK', await build(month, () => request.json()))
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return respondWith(400, false, 'Error de validación', 'month: Debe ser un mes AAAA-MM')
+      if (month > todayIso().slice(0, 7)) return respondWith(400, false, 'Error de validación', 'month: No puede ser un mes futuro')
+      return respondWith(200, true, 'OK', await build(month, () => request.json()))
     }
   return [
-    http.get(`${url}/sales`, answer((month) => ({
+    http.get(`${url}/sales`, answerWith((month) => ({
       ...mockSalesIt1(month), draft: drafts.get(month) ?? null, carriedCredit: drafts.get(addMonths(month, -1))?.newCredit ?? null,
     }))),
-    http.get(`${url}/purchases`, answer(mockPurchasesIt1)),
-    http.put(`${url}/draft`, answer(async (month, body) => {
+    http.get(`${url}/purchases`, answerWith(mockPurchasesIt1)),
+    http.put(`${url}/draft`, answerWith(async (month, body) => {
       const sent = await body() as Record<string, unknown>
       const known = Object.fromEntries([...IT1_FIELDS, 'newCredit'].map((name) => [name, sent[name]]))
       const draft = { ...known, savedAt: new Date().toISOString() } as It1Draft

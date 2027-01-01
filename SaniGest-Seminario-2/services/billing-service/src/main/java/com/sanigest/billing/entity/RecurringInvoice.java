@@ -153,22 +153,23 @@ public class RecurringInvoice implements Persistable<UUID> {
         if (status == RecurringInvoiceStatus.FINISHED) status = RecurringInvoiceStatus.ACTIVE;
     }
 
-    private void assign(RecurringInvoiceCommand c, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+    private void assign(RecurringInvoiceCommand command, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = customer.name();
         customerTaxId = customer.taxId();
-        frequency = Objects.requireNonNull(c.frequency(), "frequency");
+        frequency = Objects.requireNonNull(command.frequency(), "frequency");
         // Saving without touching the date (February 28 for one on the 31st) does not change the agreed day.
-        if (!c.nextDate().equals(nextDate)) {
-            nextDate = c.nextDate();
+        if (!command.nextDate().equals(nextDate)) {
+            nextDate = command.nextDate();
             dayOfMonth = nextDate.getDayOfMonth();
         }
-        endDate = c.endDate();
-        creditDays = c.creditDays();
-        notes = c.notes();
-        incomeType = c.incomeType();
+        endDate = command.endDate();
+        creditDays = command.creditDays();
+        notes = command.notes();
+        incomeType = command.incomeType();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);

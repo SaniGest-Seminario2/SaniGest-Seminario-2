@@ -5,7 +5,7 @@ import { ImportPage } from '@/components/data-import/ImportPage'
 import { NoAccessPage } from '@/components/common/StatusPages'
 import { translator } from '@/shared/i18n'
 import { useImportOpeningReceivablesMutation } from '@/apis/receivables/receivablesApi'
-import { receivableImport } from '@/services/receivables/importSpec'
+import { receivableImport } from '@/services/receivables/receivableImport'
 import { useReceivablesAccess } from '@/hooks/access/receivablesAccess'
 import { ReceivablesGuard } from '@/components/receivables/ReceivablesGuard'
 

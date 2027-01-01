@@ -36,17 +36,21 @@ public final class PurchasesIt1Policy {
 
     /** @param report the 606 built with {@code source} */
     public static PurchasesIt1 build(Report606 report, Report606Policy.Source source) {
-        var sent = report.rows().stream().filter(r -> r.kind() != Kind.WITHHOLDING && r.problems().isEmpty()).toList();
-        BigDecimal leftOut = report.rows().stream().filter(r -> r.kind() != Kind.WITHHOLDING && !r.problems().isEmpty())
-            .map(r -> Report606Policy.signed(r, r.itbisAdvance())).reduce(PurchaseCalculator.ZERO, BigDecimal::add);
-        var proportional = sum(sent, r -> r.taxes().itbisProportional());
-        return new PurchasesIt1(report.month(), sum(sent, r -> r.taxes().itbisToCost()),
+        var sent = report.rows().stream().filter(row -> row.kind() != Kind.WITHHOLDING && row.problems().isEmpty())
+            .toList();
+        BigDecimal leftOut = report.rows().stream()
+            .filter(row -> row.kind() != Kind.WITHHOLDING && !row.problems().isEmpty())
+            .map(row -> Report606Policy.signedAmount(row, row.itbisAdvance()))
+            .reduce(PurchaseCalculator.ZERO, BigDecimal::add);
+        var proportional = sum(sent, row -> row.taxes().itbisProportional());
+        return new PurchasesIt1(report.month(), sum(sent, row -> row.taxes().itbisToCost()),
             sum(sent, Row::itbisAdvance).minus(proportional), proportional, leftOut, report.drafts(),
-            withheld(report.month(), source));
+            calculateWithheld(report.month(), source));
     }
 
     private static Split sum(List<Row> rows, Function<Row, BigDecimal> itbis) {
-        return rows.stream().map(r -> split(Report606Policy.signed(r, itbis.apply(r)), r.services(), r.invoiced()))
+        return rows.stream().map(row -> split(Report606Policy.signedAmount(row, itbis.apply(row)), row.services(),
+            row.invoiced()))
             .reduce(NONE, Split::plus);
     }
 
@@ -56,7 +60,7 @@ public final class PurchasesIt1Policy {
         return new Split(itbis.subtract(ofServices), ofServices);
     }
 
-    private static Withheld withheld(YearMonth month, Report606Policy.Source source) {
+    private static Withheld calculateWithheld(YearMonth month, Report606Policy.Source source) {
         var purchases = source.purchases().stream().collect(Collectors.toMap(Purchase::getId, Function.identity()));
         var boxes = new EnumMap<Box, BigDecimal>(Box.class);
         for (var payment : source.payments()) {
@@ -67,17 +71,22 @@ public final class PurchasesIt1Policy {
                 classify(purchase, purchase.getCashWithholding(), source.suppliers(), boxes);
             }
         }
-        Function<Box, BigDecimal> of = box -> boxes.getOrDefault(box, PurchaseCalculator.ZERO);
-        return new Withheld(of.apply(Box.INDIVIDUALS), of.apply(Box.COMPANIES_FULL), of.apply(Box.COMPANIES_PARTIAL),
-            of.apply(Box.SIMPLIFIED_18), of.apply(Box.SIMPLIFIED_16), of.apply(Box.INFORMAL_18), of.apply(Box.INFORMAL_16));
+        Function<Box, BigDecimal> amountOf = wantedBox -> boxes.getOrDefault(wantedBox, PurchaseCalculator.ZERO);
+        return new Withheld(amountOf.apply(Box.INDIVIDUALS), amountOf.apply(Box.COMPANIES_FULL),
+            amountOf.apply(Box.COMPANIES_PARTIAL),
+            amountOf.apply(Box.SIMPLIFIED_18), amountOf.apply(Box.SIMPLIFIED_16), amountOf.apply(Box.INFORMAL_18),
+            amountOf.apply(Box.INFORMAL_16));
     }
 
-    private static void classify(Purchase purchase, Withholding w, Map<?, Supplier> suppliers, Map<Box, BigDecimal> boxes) {
-        if (w == null || w.getItbisConcept() == null) return;
-        switch (w.getItbisConcept()) {
-            case ITBIS_SECURITY -> boxes.merge(Box.COMPANIES_FULL, w.getItbisAmount(), BigDecimal::add);
-            case ITBIS_PROFESSIONAL -> boxes.merge(Box.COMPANIES_PARTIAL, w.getItbisAmount(), BigDecimal::add);
-            default -> full(purchase, w.getItbisAmount(), suppliers.get(purchase.getSupplierId()), boxes);
+    private static void classify(Purchase purchase, Withholding withholding, Map<?, Supplier> suppliers,
+        Map<Box, BigDecimal> boxes) {
+        if (withholding == null || withholding.getItbisConcept() == null) return;
+        switch (withholding.getItbisConcept()) {
+            case ITBIS_SECURITY -> boxes.merge(Box.COMPANIES_FULL, withholding.getItbisAmount(), BigDecimal::add);
+            case ITBIS_PROFESSIONAL -> boxes.merge(Box.COMPANIES_PARTIAL, withholding.getItbisAmount(),
+                BigDecimal::add);
+            default -> addFullWithholding(purchase, withholding.getItbisAmount(),
+                suppliers.get(purchase.getSupplierId()), boxes);
         }
     }
 
@@ -86,7 +95,8 @@ public final class PurchasesIt1Policy {
      * RST. SaniGest does not know who is under the RST: it is a company, or whoever sells goods with a tax credit receipt,
      * because nothing is withheld from the others.
      */
-    private static void full(Purchase purchase, BigDecimal amount, Supplier supplier, Map<Box, BigDecimal> boxes) {
+    private static void addFullWithholding(Purchase purchase, BigDecimal amount, Supplier supplier,
+        Map<Box, BigDecimal> boxes) {
         boolean informal = purchase.getNcf() != null && INFORMAL.contains(purchase.getNcf().substring(0, 3));
         boolean company = supplier != null && supplier.getTaxId() != null && supplier.getTaxId().length() == COMPANY_TAX_ID;
         var parts = split(amount, purchase.getServicesAmount(), purchase.getServicesAmount().add(purchase.getGoodsAmount()));
@@ -99,9 +109,11 @@ public final class PurchasesIt1Policy {
     }
 
     /** The ITBIS invoiced at 16 %. */
-    private static BigDecimal reducedItbis(Purchase p) {
-        if (p.getExpenseItbisRate() != null) return isReduced(p.getExpenseItbisRate()) ? p.getItbis() : PurchaseCalculator.ZERO;
-        return p.getLines().stream().filter(l -> isReduced(l.getItbisRate())).map(PurchaseLine::getItbis)
+    private static BigDecimal reducedItbis(Purchase purchase) {
+        if (purchase.getExpenseItbisRate() != null) return isReduced(purchase.getExpenseItbisRate())
+            ? purchase.getItbis() : PurchaseCalculator.ZERO;
+        return purchase.getLines().stream().filter(purchaseLine -> isReduced(purchaseLine.getItbisRate()))
+            .map(PurchaseLine::getItbis)
             .reduce(PurchaseCalculator.ZERO, BigDecimal::add);
     }
 

@@ -11,11 +11,11 @@ import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.StockAdjustmentPolicy;
-import com.sanigest.catalog.inventory.repository.StockAdjustments;
-import com.sanigest.catalog.inventory.repository.StockLevels;
-import com.sanigest.catalog.inventory.repository.StockLots;
-import com.sanigest.catalog.inventory.repository.StockReservations;
-import com.sanigest.catalog.inventory.repository.StockSerials;
+import com.sanigest.catalog.inventory.repository.StockAdjustmentRepository;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.StockLotRepository;
+import com.sanigest.catalog.inventory.repository.StockReservationRepository;
+import com.sanigest.catalog.inventory.repository.StockSerialRepository;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -58,18 +58,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockAdjustmentService {
 
-    private final StockAdjustments adjustments;
-    private final StockReservations reservations;
+    private final StockAdjustmentRepository adjustments;
+    private final StockReservationRepository reservations;
     private final ProductRepository products;
     private final StockLedger ledger;
-    private final StockLevels levels;
-    private final StockLots lots;
-    private final StockSerials serials;
+    private final StockLevelRepository levels;
+    private final StockLotRepository lots;
+    private final StockSerialRepository serials;
     private final WarehouseService warehouses;
     private final StockValueOutbox valued;
 
-    public StockAdjustmentService(StockAdjustments adjustments, StockReservations reservations, ProductRepository products,
-            StockLedger ledger, StockLevels levels, StockLots lots, StockSerials serials, WarehouseService warehouses, StockValueOutbox valued) {
+    public StockAdjustmentService(StockAdjustmentRepository adjustments, StockReservationRepository reservations,
+        ProductRepository products,
+            StockLedger ledger, StockLevelRepository levels, StockLotRepository lots, StockSerialRepository serials,
+            WarehouseService warehouses, StockValueOutbox valued) {
         this.adjustments = adjustments;
         this.reservations = reservations;
         this.products = products;
@@ -105,7 +107,8 @@ public class StockAdjustmentService {
      * @return the id of the adjustment
      */
     @Transactional(propagation = Propagation.MANDATORY)
-    public UUID lose(long companyId, UUID warehouseId, List<PostedMovement> returned, String reason, UUID actorId, Instant now) {
+    public UUID writeOff(long companyId, UUID warehouseId, List<PostedMovement> returned, String reason, UUID actorId,
+        Instant now) {
         var lines = returned.stream().map(PostedMovement::entry).flatMap(entry -> {
             UUID productId = entry.productId();
             if (entry.lots().isEmpty()) {
@@ -126,20 +129,20 @@ public class StockAdjustmentService {
         long companyId = command.companyId();
         UUID id = UUID.randomUUID();
         String number = adjustments.nextNumber(companyId);
-        adjustments.insert(id, number, warehouseId, command, actorId, utc(now));
+        adjustments.insert(id, number, warehouseId, command, actorId, toUtc(now));
         var posted = new ArrayList<PostedMovement>();
         for (var line : command.lines()) {
             adjustments.addLine(id, line);
-            if (!line.lot().equals(LotQuantity.NONE)) lots.define(line.productId(), line.lot(), line.expiresOn());
+            if (!line.lot().equals(LotQuantity.NONE)) lots.saveLot(line.productId(), line.lot(), line.expiresOn());
             BigDecimal difference = line.counted().subtract(line.expected());
             if (difference.signum() == 0) continue;
             // Of the warehouse: by lot, the previous line may have changed it.
             BigDecimal onHand = levels.lock(companyId, line.productId(), warehouseId).orElseThrow();
             posted.add(ledger.post(new StockEntry(companyId, line.productId(), warehouseId, StockMovementKind.ADJUSTMENT, difference, null,
                 null, new StockEntry.Document(id, number, null, null), BusinessDay.of(now), now)
-                .withLots(List.of(new LotQuantity(line.lot(), difference.abs()))), onHand, utc(now)));
+                .withLots(List.of(new LotQuantity(line.lot(), difference.abs()))), onHand, toUtc(now)));
         }
-        valued.recorded(posted);
+        valued.appendValuation(posted);
         return new StockAdjustment(id, number, (int) command.lines().stream().map(AdjustStockCommand.Line::productId).distinct().count(),
             (int) posted.stream().map(movement -> movement.entry().productId()).distinct().count(), now);
     }
@@ -148,25 +151,27 @@ public class StockAdjustmentService {
     private void checkStock(AdjustStockCommand command, UUID warehouseId, Instant now) {
         var errors = new ValidationErrors();
         var lines = command.lines();
-        IntStream.range(0, lines.size()).boxed().sorted(Comparator.comparing(i -> lines.get(i).productId())).forEach(i -> {
-            var line = lines.get(i);
+        IntStream.range(0, lines.size()).boxed().sorted(Comparator.comparing(index -> lines.get(index).productId()))
+            .forEach(index -> {
+            var line = lines.get(index);
             var total = levels.lock(command.companyId(), line.productId(), warehouseId);
             if (total.isEmpty()) {
-                errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.NOT_TRACKED);
+                errors.reject(StockAdjustmentPolicy.lineField(index), StockAdjustmentErrors.NOT_TRACKED);
                 return;
             }
-            boolean byLot = lots.tracks(line.productId());
+            boolean byLot = lots.tracksLots(line.productId());
             String wrongLot = byLot ? lotError(command.reason(), line, BusinessDay.of(now))
                 : line.lot().equals(LotQuantity.NONE) ? null : StockAdjustmentErrors.LOT_NOT_TRACKED;
             BigDecimal stock = byLot ? lots.onHand(line.productId(), warehouseId, line.lot()) : total.get();
             if (wrongLot != null) {
-                errors.reject("lines[" + i + "].lot", wrongLot);
+                errors.reject("lines[" + index + "].lot", wrongLot);
             } else if (stock.compareTo(line.expected()) != 0) {
-                errors.reject(StockAdjustmentPolicy.field(i), "stockChanged(stock=" + stock.stripTrailingZeros().toPlainString() + ")");
-            } else if (reservations.anyActive(line.productId(), warehouseId, utc(now))) {
-                errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.PENDING_SALE);
-            } else if (serials.tracks(line.productId())) {
-                checkSerial(line, i, errors);
+                errors.reject(StockAdjustmentPolicy.lineField(index),
+                    "stockChanged(stock=" + stock.stripTrailingZeros().toPlainString() + ")");
+            } else if (reservations.anyActive(line.productId(), warehouseId, toUtc(now))) {
+                errors.reject(StockAdjustmentPolicy.lineField(index), StockAdjustmentErrors.PENDING_SALE);
+            } else if (serials.tracksSerials(line.productId())) {
+                checkSerial(line, index, errors);
             }
         });
         if (errors.hasErrors()) {
@@ -177,7 +182,8 @@ public class StockAdjustmentService {
     /** Units enter only in a lot; those that already are without one can leave, or be moved to one. */
     private String lotError(StockAdjustmentReason reason, AdjustStockCommand.Line line, LocalDate today) {
         if (line.lot().equals(LotQuantity.NONE) && line.counted().compareTo(line.expected()) > 0) {
-            return serials.tracks(line.productId()) ? StockAdjustmentErrors.SERIAL_REQUIRED : StockAdjustmentErrors.LOT_REQUIRED;
+            return serials.tracksSerials(line.productId()) ? StockAdjustmentErrors.SERIAL_REQUIRED
+                : StockAdjustmentErrors.LOT_REQUIRED;
         }
         if (reason != StockAdjustmentReason.EXPIRED) return null;
         LocalDate expiresOn = line.expiresOn() == null ? lots.expiryOf(line.productId(), line.lot()) : line.expiresOn();
@@ -185,20 +191,20 @@ public class StockAdjustmentService {
     }
 
     /** With the stock of the line already checked: if it is 0, the serial is not in this warehouse. */
-    private void checkSerial(AdjustStockCommand.Line line, int i, ValidationErrors errors) {
+    private void checkSerial(AdjustStockCommand.Line line, int index, ValidationErrors errors) {
         boolean known = !line.lot().equals(LotQuantity.NONE);
         if (line.expiresOn() != null) {
-            errors.reject("lines[" + i + "].expiresOn", "fieldNotAllowed");
-        } else if (known && !SerialNumbers.valid(line.lot())) {
-            errors.reject("lines[" + i + "].lot", "invalidSerial");
+            errors.reject("lines[" + index + "].expiresOn", "fieldNotAllowed");
+        } else if (known && !SerialNumbers.isValid(line.lot())) {
+            errors.reject("lines[" + index + "].lot", "invalidSerial");
         } else if (known && line.counted().compareTo(BigDecimal.ONE) > 0 || line.counted().stripTrailingZeros().scale() > 0) {
-            errors.reject(StockAdjustmentPolicy.field(i), StockAdjustmentErrors.SERIAL_ONE_UNIT);
+            errors.reject(StockAdjustmentPolicy.lineField(index), StockAdjustmentErrors.SERIAL_ONE_UNIT);
         } else if (known && line.counted().compareTo(line.expected()) > 0 && serials.inStock(line.productId(), line.lot())) {
-            errors.reject("lines[" + i + "].lot", StockAdjustmentErrors.SERIAL_IN_STOCK);
+            errors.reject("lines[" + index + "].lot", StockAdjustmentErrors.SERIAL_IN_STOCK);
         }
     }
 
-    private static OffsetDateTime utc(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.atOffset(ZoneOffset.UTC);
     }
 }

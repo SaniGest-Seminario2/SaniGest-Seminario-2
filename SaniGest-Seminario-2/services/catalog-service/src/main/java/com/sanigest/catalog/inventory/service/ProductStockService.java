@@ -7,9 +7,9 @@ import com.sanigest.catalog.inventory.enums.StockMovementKind;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.inventory.repository.StockHistory;
-import com.sanigest.catalog.inventory.repository.StockLevels;
-import com.sanigest.catalog.inventory.repository.Warehouses;
+import com.sanigest.catalog.inventory.repository.StockMovementRepository;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.WarehouseRepository;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -28,12 +28,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class ProductStockService implements Inventory {
 
     private final WarehouseService warehouseService;
-    private final Warehouses warehouses;
-    private final StockLevels levels;
-    private final StockHistory history;
+    private final WarehouseRepository warehouses;
+    private final StockLevelRepository levels;
+    private final StockMovementRepository history;
     private final StockValueOutbox valued;
 
-    public ProductStockService(WarehouseService warehouseService, Warehouses warehouses, StockLevels levels, StockHistory history,
+    public ProductStockService(WarehouseService warehouseService, WarehouseRepository warehouses,
+        StockLevelRepository levels, StockMovementRepository history,
             StockValueOutbox valued) {
         this.warehouseService = warehouseService;
         this.warehouses = warehouses;
@@ -49,8 +50,9 @@ public class ProductStockService implements Inventory {
         levels.enter(settings, warehouseId, stock);
         if (stock.signum() > 0) {
             // The record is already saved with these units and their value: only the history is missing.
-            var value = levels.value(settings.productId());
-            valued.recorded(List.of(history.append(new StockEntry(settings.companyId(), settings.productId(), warehouseId, StockMovementKind.INITIAL,
+            var value = levels.findInventoryValue(settings.productId());
+            valued.appendValuation(List.of(history.append(new StockEntry(settings.companyId(), settings.productId(),
+                warehouseId, StockMovementKind.INITIAL,
                 stock, null, null, StockEntry.Document.NONE, BusinessDay.of(createdAt), createdAt),
                 new InventoryValue.Change(value, value.value(), value.average(), BigDecimal.ZERO))));
         }

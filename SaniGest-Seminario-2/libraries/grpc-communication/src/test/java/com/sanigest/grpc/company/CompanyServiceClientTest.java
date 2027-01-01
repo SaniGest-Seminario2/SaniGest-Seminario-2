@@ -161,14 +161,14 @@ class CompanyServiceClientTest {
     private static <T> StreamObserver<T> observer(CompletableFuture<T> result) {
         return new StreamObserver<>() {
             @Override public void onNext(T value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         };
     }
 
     private static final class NoopObserver<T> implements StreamObserver<T> {
         @Override public void onNext(T value) { }
-        @Override public void onError(Throwable t) { }
+        @Override public void onError(Throwable throwable) { }
         @Override public void onCompleted() { }
     }
 

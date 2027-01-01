@@ -61,6 +61,6 @@ public enum MovementCategory {
 
     /** Those of a manual movement of that type. An internal transfer has none. */
     public static List<MovementCategory> manual(MovementType type) {
-        return Arrays.stream(values()).filter(c -> c.manualType == type).toList();
+        return Arrays.stream(values()).filter(movementCategory -> movementCategory.manualType == type).toList();
     }
 }

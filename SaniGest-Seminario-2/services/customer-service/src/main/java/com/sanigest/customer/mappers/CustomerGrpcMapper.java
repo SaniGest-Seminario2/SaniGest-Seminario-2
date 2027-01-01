@@ -43,7 +43,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
@@ -73,7 +73,7 @@ public class CustomerGrpcMapper {
             blankToNull(request.getFullName()),
             blankToNull(request.getTaxId()),
             blankToNull(request.getPrimaryPhone()),
-            EmailNormalizer.canonical(blankToNull(request.getEmail())),
+            EmailNormalizer.toCanonical(blankToNull(request.getEmail())),
             blankToNull(request.getSecondaryPhone()),
             blankToNull(request.getAddress()),
             blankToNull(request.getProvince()),
@@ -118,8 +118,8 @@ public class CustomerGrpcMapper {
 
     public FindCustomersResponse toResponse(List<Customer> matches) {
         var response = FindCustomersResponse.newBuilder();
-        matches.forEach(c -> response.addCustomers(CustomerMatch.newBuilder().setId(c.getId().toString())
-            .setFullName(c.getFullName()).setTaxId(c.getTaxId() == null ? "" : c.getTaxId())));
+        matches.forEach(customer -> response.addCustomers(CustomerMatch.newBuilder().setId(customer.getId().toString())
+            .setFullName(customer.getFullName()).setTaxId(customer.getTaxId() == null ? "" : customer.getTaxId())));
         return response.build();
     }
 
@@ -154,8 +154,8 @@ public class CustomerGrpcMapper {
             .setNotes(orEmpty(customer.getNotes()))
             .setCreatedBy(customer.getCreatedBy().toString())
             .setVersion(customer.getVersion());
-        if (customer.getCreatedAt() != null) builder.setCreatedAt(timestamp(customer.getCreatedAt()));
-        if (customer.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(customer.getUpdatedAt()));
+        if (customer.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(customer.getCreatedAt()));
+        if (customer.getUpdatedAt() != null) builder.setUpdatedAt(toTimestamp(customer.getUpdatedAt()));
         return builder.build();
     }
 
@@ -233,7 +233,7 @@ public class CustomerGrpcMapper {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    private static Timestamp toTimestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

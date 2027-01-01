@@ -9,8 +9,8 @@ import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.gateway.dtos.ReportBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReportRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -49,15 +49,15 @@ public class ReportGatewayController {
 
     /** Sales, cost and expenses from Analytics, plus the other income and expenses from Billing in that same range. */
     @GetMapping("/income-statement")
-    @Returns(ReportBodies.IncomeStatement.class)
+    @ResponseBodyType(ReportBodies.IncomeStatement.class)
     public Mono<ResponseEntity<ApiResponse<?>>> incomeStatement(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = range(shape, companyId, from, to);
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = parseRange(validator, companyId, from, to);
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return GatewayGrpcCalls.<IncomeStatementResponse, CashFlowResponse>unary("GetIncomeStatement",
             observer -> analytics.getIncomeStatement(AnalyticsRangeRequest.newBuilder()
                 .setCompanyId(request.getCompanyId()).setFrom(request.getFrom()).setTo(request.getTo()).build(),
@@ -67,27 +67,27 @@ public class ReportGatewayController {
     }
 
     @GetMapping("/cash-flow")
-    @Returns(ReportBodies.CashFlow.class)
+    @ResponseBodyType(ReportBodies.CashFlow.class)
     public Mono<ResponseEntity<ApiResponse<?>>> cashFlow(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = range(shape, companyId, from, to);
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = parseRange(validator, companyId, from, to);
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetCashFlow", observer -> movements.getCashFlow(request, authorization, observer),
             HttpStatus.OK, CASH_FLOW_MESSAGE, (CashFlowResponse flow) -> ReportRestMapper.cashFlow(request, flow));
     }
 
-    private static CashFlowRequest range(RequestShape shape, String companyId, String from, String to) {
-        return CashFlowRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setFrom(required(shape, "from", from)).setTo(required(shape, "to", to)).build();
+    private static CashFlowRequest parseRange(RequestValidator validator, String companyId, String from, String to) {
+        return CashFlowRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setFrom(requireText(validator, "from", from)).setTo(requireText(validator, "to", to)).build();
     }
 
-    private static String required(RequestShape shape, String field, String value) {
+    private static String requireText(RequestValidator validator, String field, String value) {
         if (value != null && !value.isBlank()) return value.strip();
-        shape.add(field + ": required");
+        validator.add(field + ": required");
         return "";
     }
 }

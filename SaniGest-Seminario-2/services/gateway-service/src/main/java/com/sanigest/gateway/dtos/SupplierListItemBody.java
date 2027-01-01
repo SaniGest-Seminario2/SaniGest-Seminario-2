@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.purchasing.v1.SupplierCategory;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentTerm;
 import com.sanigest.contract.purchasing.v1.SupplierStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -17,9 +17,9 @@ public record SupplierListItemBody(
     @Nullable String taxId,
     @Nullable String contactName,
     @Nullable String phone,
-    @Values(of = SupplierCategory.class) @Nullable String category,
-    @Values(of = SupplierPaymentTerm.class) String paymentTerm,
-    @Values(of = SupplierStatus.class) String status,
+    @AllowedValues(of = SupplierCategory.class) @Nullable String category,
+    @AllowedValues(of = SupplierPaymentTerm.class) String paymentTerm,
+    @AllowedValues(of = SupplierStatus.class) String status,
     @Nullable String outstandingBalance
 ) {
 

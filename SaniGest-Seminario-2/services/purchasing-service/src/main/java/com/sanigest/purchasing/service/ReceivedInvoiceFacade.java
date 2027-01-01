@@ -74,9 +74,9 @@ public class ReceivedInvoiceFacade {
         if (supplierId == null) {
             return service.receive(companyId, SimulatedReceivedInvoiceProvider.fromUnknownIssuer(kind, calendar.today()));
         }
-        var issuer = service.issuer(companyId, supplierId);
+        var issuer = service.requireIssuer(companyId, supplierId);
         return service.receive(companyId,
-            SimulatedReceivedInvoiceProvider.invoice(kind, issuer.getTaxId(), issuer.getName(), calendar.today()));
+            SimulatedReceivedInvoiceProvider.buildInvoice(kind, issuer.getTaxId(), issuer.getName(), calendar.today()));
     }
 
     private void require(long companyId, PurchasingPermission permission, String authorization) {
@@ -86,7 +86,7 @@ public class ReceivedInvoiceFacade {
         }
     }
 
-    public ElectronicReception reception() {
+    public ElectronicReception getReceptionMode() {
         return reception;
     }
 }

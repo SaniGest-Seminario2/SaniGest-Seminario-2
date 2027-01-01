@@ -1,6 +1,6 @@
 package com.sanigest.company.grpc;
 
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CreateCompanyCommand;
 import com.sanigest.company.enums.CompanyType;
 import com.sanigest.company.enums.EconomicActivity;
 import com.sanigest.company.service.CompanyInvitationFacade;
@@ -59,16 +59,18 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             var economicActivity = errors.parseEnum(EconomicActivity.class, request.getEconomicActivity(),
                     "economicActivity");
             var legalName = request.getLegalName().isBlank() ? request.getName() : request.getLegalName();
-            var dto = new CompanyRequest(request.getName(), legalName, DominicanTaxId.normalize(request.getTaxId()),
+            var command = new CreateCompanyCommand(request.getName(), legalName,
+                DominicanTaxId.normalize(request.getTaxId()),
                     companyType, economicActivity,
                     request.getEmail(), request.getCountry(), request.getProvince(), request.getMunicipality(), request.getCurrency(),
                     request.getAddress());
             if (request.getLegalName().isBlank() && request.getName().isBlank()) {
-                errors.validate(validator, dto, "legalName");
+                errors.validate(validator, command, "legalName");
             } else {
-                errors.validate(validator, dto);
+                errors.validate(validator, command);
             }
-            CompanyTaxIdPolicy.violation(companyType, dto.taxId()).ifPresent(m -> errors.reject("taxId", m));
+            CompanyTaxIdPolicy.findViolation(companyType, command.taxId())
+                .ifPresent(problem -> errors.reject("taxId", problem));
             if (errors.hasErrors()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
@@ -79,7 +81,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             }
             // Remote call to User Service outside the CompanyService.create transaction.
             var owner = currentUser.resolve();
-            var company = service.create(dto, owner.userId());
+            var company = service.create(command, owner.userId());
             return managementMapper.toResponse(company);
         });
     }
@@ -97,7 +99,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             () -> invitationMapper.toResponse(invitations.createInvitation(invitationMapper.toCommand(request))),
             new GrpcUnaryHandler.Listener<>() {
                 @Override
-                public void succeeded(CompanyInvitationResponse response, Duration elapsed) {
+                public void recordSuccess(CompanyInvitationResponse response, Duration elapsed) {
                     log.info("CreateInvitation: companyId={}, invitationId={}", response.getCompanyId(),
                         response.getId());
                 }
@@ -119,7 +121,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             () -> invitationMapper.toResponse(invitations.acceptInvitation(invitationMapper.toCommand(request))),
             new GrpcUnaryHandler.Listener<>() {
                 @Override
-                public void succeeded(AcceptInvitationResponse response, Duration elapsed) {
+                public void recordSuccess(AcceptInvitationResponse response, Duration elapsed) {
                     log.info("AcceptInvitation: invitationId={}, companyId={}, membershipId={}",
                         response.getInvitationId(), response.getCompanyId(), response.getMembershipId());
                 }
@@ -157,7 +159,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void checkPermissions(CheckPermissionsRequest request, StreamObserver<CheckPermissionsResponse> observer) {
         unary("CheckPermissions", observer, () -> {
-            var query = managementMapper.permissions(request);
+            var query = managementMapper.parsePermissions(request);
             return managementMapper.toResponse(management.checkPermissions(query.companyId(), query.permissions()));
         });
     }
@@ -177,7 +179,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void getInvitation(GetInvitationRequest request, StreamObserver<CompanyInvitationResponse> observer) {
         unary("GetInvitation", observer, () -> {
-            var target = managementMapper.invitation(request.getCompanyId(), request.getInvitationId());
+            var target = managementMapper.parseInvitation(request.getCompanyId(), request.getInvitationId());
             return managementMapper.toResponse(management.getInvitation(target.companyId(), target.id()));
         });
     }
@@ -185,7 +187,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void revokeInvitation(RevokeInvitationRequest request, StreamObserver<CompanyInvitationResponse> observer) {
         unary("RevokeInvitation", observer, () -> {
-            var target = managementMapper.invitation(request.getCompanyId(), request.getInvitationId());
+            var target = managementMapper.parseInvitation(request.getCompanyId(), request.getInvitationId());
             return managementMapper.toResponse(management.revokeInvitation(target.companyId(), target.id()));
         });
     }
@@ -199,7 +201,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void resendInvitation(ResendInvitationRequest request, StreamObserver<CompanyInvitationResponse> observer) {
         unary("ResendInvitation", observer, () -> {
-            var target = managementMapper.invitation(request.getCompanyId(), request.getInvitationId());
+            var target = managementMapper.parseInvitation(request.getCompanyId(), request.getInvitationId());
             return managementMapper.toResponse(management.resendInvitation(target.companyId(), target.id()));
         });
     }
@@ -226,7 +228,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void getMember(GetMemberRequest request, StreamObserver<MembershipResponse> observer) {
         unary("GetMember", observer, () -> {
-            var target = managementMapper.member(request.getCompanyId(), request.getUserId());
+            var target = managementMapper.parseMember(request.getCompanyId(), request.getUserId());
             return managementMapper.toResponse(management.getMember(target.companyId(), target.id()));
         });
     }
@@ -243,7 +245,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void suspendMember(MemberActionRequest request, StreamObserver<MembershipResponse> observer) {
         unary("SuspendMember", observer, () -> {
-            var target = managementMapper.member(request.getCompanyId(), request.getUserId());
+            var target = managementMapper.parseMember(request.getCompanyId(), request.getUserId());
             return managementMapper.toResponse(management.suspendMember(target.companyId(), target.id()));
         });
     }
@@ -251,7 +253,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void reactivateMember(MemberActionRequest request, StreamObserver<MembershipResponse> observer) {
         unary("ReactivateMember", observer, () -> {
-            var target = managementMapper.member(request.getCompanyId(), request.getUserId());
+            var target = managementMapper.parseMember(request.getCompanyId(), request.getUserId());
             return managementMapper.toResponse(management.reactivateMember(target.companyId(), target.id()));
         });
     }
@@ -259,7 +261,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void removeMember(MemberActionRequest request, StreamObserver<MembershipResponse> observer) {
         unary("RemoveMember", observer, () -> {
-            var target = managementMapper.member(request.getCompanyId(), request.getUserId());
+            var target = managementMapper.parseMember(request.getCompanyId(), request.getUserId());
             return managementMapper.toResponse(management.removeMember(target.companyId(), target.id()));
         });
     }
@@ -315,7 +317,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
             return CompanySettingsGrpcMapper.toResponse(management.updateSettings(update.companyId(), update.command()));
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(CompanySettingsResponse response, Duration elapsed) {
+            public void recordSuccess(CompanySettingsResponse response, Duration elapsed) {
                 log.info("UpdateCompanySettings: companyId={}, version={}", response.getCompanyId(), response.getVersion());
             }
         });
@@ -381,7 +383,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void getTaxFilings(GetTaxFilingsRequest request, StreamObserver<TaxFilingsResponse> observer) {
         unary("GetTaxFilings", observer, () -> {
-            var filing = managementMapper.filing(request);
+            var filing = managementMapper.parseFiling(request);
             return managementMapper.toResponse(management.getTaxFilings(filing.companyId(), filing.month()));
         });
     }
@@ -389,7 +391,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void markTaxFiling(MarkTaxFilingRequest request, StreamObserver<TaxFilingsResponse> observer) {
         unary("MarkTaxFiling", observer, () -> {
-            var filing = managementMapper.filing(request);
+            var filing = managementMapper.parseFiling(request);
             return managementMapper.toResponse(
                 management.markTaxFiling(filing.companyId(), filing.month(), filing.form(), filing.filedOn()));
         });
@@ -398,7 +400,7 @@ public class CompanyGrpcService extends CompanyServiceGrpc.CompanyServiceImplBas
     @Override
     public void undoTaxFiling(UndoTaxFilingRequest request, StreamObserver<TaxFilingsResponse> observer) {
         unary("UndoTaxFiling", observer, () -> {
-            var filing = managementMapper.filing(request);
+            var filing = managementMapper.parseFiling(request);
             return managementMapper.toResponse(
                 management.undoTaxFiling(filing.companyId(), filing.month(), filing.form()));
         });

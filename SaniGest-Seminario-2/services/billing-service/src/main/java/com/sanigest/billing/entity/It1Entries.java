@@ -34,17 +34,17 @@ public record It1Entries(
 ) {
 
     public It1Entries {
-        importItbis = money(importItbis);
-        importItbisProportional = money(importItbisProportional);
-        adjustmentAmount = money(adjustmentAmount);
-        cardWithheld = money(cardWithheld);
-        stateWithheld = money(stateWithheld);
-        compensable = money(compensable);
-        previousCredit = money(previousCredit);
-        paymentsOnAccount = money(paymentsOnAccount);
-        compensations = money(compensations);
-        withholdingPaymentsOnAccount = money(withholdingPaymentsOnAccount);
-        newCredit = money(newCredit);
+        importItbis = roundToCents(importItbis);
+        importItbisProportional = roundToCents(importItbisProportional);
+        adjustmentAmount = roundToCents(adjustmentAmount);
+        cardWithheld = roundToCents(cardWithheld);
+        stateWithheld = roundToCents(stateWithheld);
+        compensable = roundToCents(compensable);
+        previousCredit = roundToCents(previousCredit);
+        paymentsOnAccount = roundToCents(paymentsOnAccount);
+        compensations = roundToCents(compensations);
+        withholdingPaymentsOnAccount = roundToCents(withholdingPaymentsOnAccount);
+        newCredit = roundToCents(newCredit);
     }
 
     /** The amounts, by their name in the API. */
@@ -64,7 +64,7 @@ public record It1Entries(
         return amounts;
     }
 
-    private static BigDecimal money(BigDecimal value) {
+    private static BigDecimal roundToCents(BigDecimal value) {
         return value == null ? InvoiceCalculator.ZERO : value;
     }
 

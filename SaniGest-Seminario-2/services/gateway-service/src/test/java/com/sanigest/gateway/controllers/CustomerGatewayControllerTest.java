@@ -47,7 +47,7 @@ class CustomerGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -63,7 +63,7 @@ class CustomerGatewayControllerTest {
             ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new CustomerServiceClient(channel, Duration.ofSeconds(5));
-        web = WebTestClient.bindToController(new CustomerGatewayController(client))
+        webClient = WebTestClient.bindToController(new CustomerGatewayController(client))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
@@ -76,7 +76,7 @@ class CustomerGatewayControllerTest {
 
     @Test
     void requiresAuthorizationBeforeReadingTheBody() {
-        web.post().uri("/companies/10/customers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
+        webClient.post().uri("/companies/10/customers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
             .exchange()
             .expectStatus().isUnauthorized()
             .expectBody().jsonPath("$.message").isEqualTo("Authentication required");
@@ -193,17 +193,17 @@ class CustomerGatewayControllerTest {
         post("/companies/10/customers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
         post("/companies/10/customers/import", Map.of("rows", java.util.Collections.nCopies(101, Map.of())))
             .expectStatus().isBadRequest();
-        web.post().uri("/companies/10/customers/import").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/customers/import").exchange().expectStatus().isUnauthorized();
         assertNull(imported.get());
     }
 
     private WebTestClient.ResponseSpec put(Map<String, Object> body) {
-        return web.put().uri("/companies/10/customers/" + CUSTOMER_ID).header("Authorization", TOKEN)
+        return webClient.put().uri("/companies/10/customers/" + CUSTOMER_ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
-        return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        return webClient.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 

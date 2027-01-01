@@ -25,8 +25,8 @@ public final class InvitationOutboxTestSupport {
     public static CompanyInvitationCreatedEvent readAsConsumer(String payload) {
         try {
             return CONSUMER_MAPPER.readValue(payload, CompanyInvitationCreatedEvent.class);
-        } catch (Exception e) {
-            throw new AssertionError("The payload is not readable by the consumer", e);
+        } catch (Exception exception) {
+            throw new AssertionError("The payload is not readable by the consumer", exception);
         }
     }
 

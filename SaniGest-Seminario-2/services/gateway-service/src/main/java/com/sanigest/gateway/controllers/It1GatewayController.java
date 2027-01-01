@@ -8,8 +8,8 @@ import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.gateway.dtos.It1Body;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.It1RestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.SalesTaxReportServiceClient;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -47,48 +47,51 @@ public class It1GatewayController {
     }
 
     @GetMapping("/sales")
-    @Returns(It1Body.Sales.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> sales(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(It1Body.Sales.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getSales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = SalesTaxReportRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setMonth(month(shape, month)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = SalesTaxReportRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setMonth(parseMonth(validator, month)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetSalesIt1", observer -> billing.getSalesIt1(request, authorization, observer), HttpStatus.OK,
-            "IT-1 sales retrieved", It1RestMapper::sales);
+            "IT-1 sales retrieved", It1RestMapper::toSales);
     }
 
     @GetMapping("/purchases")
-    @Returns(It1Body.Purchases.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> purchases(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(It1Body.Purchases.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getPurchases(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = Purchases606Request.newBuilder().setCompanyId(shape.companyId(companyId)).setMonth(month(shape, month)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = Purchases606Request.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setMonth(parseMonth(validator, month)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetPurchasesIt1", observer -> purchasing.getPurchasesIt1(request, authorization, observer), HttpStatus.OK,
-            "IT-1 purchases retrieved", It1RestMapper::purchases);
+            "IT-1 purchases retrieved", It1RestMapper::toPurchases);
     }
 
     /** Replaces what was saved for that month. */
     @PutMapping("/draft")
-    @Returns(It1Body.Draft.class)
+    @ResponseBodyType(It1Body.Draft.class)
     public Mono<ResponseEntity<ApiResponse<?>>> save(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month, @RequestBody It1Body.Draft body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = SaveIt1DraftRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setMonth(month(shape, month))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = SaveIt1DraftRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setMonth(parseMonth(validator, month))
             .setDraft(It1RestMapper.toProto(body)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("SaveIt1Draft", observer -> billing.saveIt1Draft(request, authorization, observer), HttpStatus.OK,
-            "IT-1 draft saved", It1RestMapper::draft);
+            "IT-1 draft saved", It1RestMapper::toDraft);
     }
 
-    private static String month(RequestShape shape, String month) {
-        if (month == null || month.isBlank()) shape.add("month: required");
+    private static String parseMonth(RequestValidator validator, String month) {
+        if (month == null || month.isBlank()) validator.add("month: required");
         return month == null ? "" : month.strip();
     }
 }

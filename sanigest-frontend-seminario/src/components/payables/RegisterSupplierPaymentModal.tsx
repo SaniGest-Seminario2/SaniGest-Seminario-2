@@ -17,12 +17,12 @@ const CONFIG: PaymentModalConfig<PayableDetail, CreateSupplierPaymentRequest> = 
     const companyId = useActiveCompanyId() as number
     return useGetPayableQuery({ companyId, purchaseId })
   },
-  describe: (p) => ({
-    number: p.purchaseNumber, party: p.supplierName, balance: p.balance, minDate: p.documentDate, version: p.purchaseVersion,
-    paymentStatus: p.paymentStatus,
+  describe: (payable) => ({
+    number: payable.purchaseNumber, party: payable.supplierName, balance: payable.balance, minDate: payable.documentDate, version: payable.purchaseVersion,
+    paymentStatus: payable.paymentStatus,
     withholding: {
-      by: 'company', isr: p.withholdable.isrBase, itbis: p.withholdable.itbisBase, usedIsrConcept: p.withholdable.isrConcept,
-      supplierTaxId: p.withholdable.supplierTaxId, ncf: p.ncf, propose: (amount) => proposedBases(p, amount),
+      by: 'company', isr: payable.withholdable.isrBase, itbis: payable.withholdable.itbisBase, usedIsrConcept: payable.withholdable.isrConcept,
+      supplierTaxId: payable.withholdable.supplierTaxId, ncf: payable.ncf, propose: (amount) => proposedBases(payable, amount),
     },
   }),
   toRequest: (fields, purchaseVersion) => ({ ...fields, purchaseVersion }),

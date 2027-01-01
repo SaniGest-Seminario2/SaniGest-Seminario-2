@@ -35,13 +35,13 @@ export function ExpiringLotsCard({ companyId, alertDays }: { companyId: number; 
     <Card title={t('expiring')} subtitle={t('expiringSummary', { count: currentData.totalElements, days })}
       actions={<Link to="/inventory/lots">{t('viewLots')}</Link>}>
       <ul className={styles.rows} aria-label={t('expiring')}>
-        {currentData.items.map((l: StockLot) => (
-          <li key={`${l.productId}:${l.warehouseId}:${l.lot ?? ''}`}>
+        {currentData.items.map((stockLot: StockLot) => (
+          <li key={`${stockLot.productId}:${stockLot.warehouseId}:${stockLot.lot ?? ''}`}>
             <div>
-              <Link to={`/products/${l.productId}`}>{l.productName}</Link>
-              <small>{t('expiringLot', { lot: lotName(l.lot), quantity: formatQuantity(l.onHand) })}</small>
+              <Link to={`/products/${stockLot.productId}`}>{stockLot.productName}</Link>
+              <small>{t('expiringLot', { lot: lotName(stockLot.lot), quantity: formatQuantity(stockLot.onHand) })}</small>
             </div>
-            <Badge tone={toneOf(l.expiresOn, alertDays, today)}>{expiryStatus(l.expiresOn, days, today).label}</Badge>
+            <Badge tone={toneOf(stockLot.expiresOn, alertDays, today)}>{expiryStatus(stockLot.expiresOn, days, today).label}</Badge>
           </li>
         ))}
       </ul>

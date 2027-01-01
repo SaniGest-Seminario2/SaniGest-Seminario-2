@@ -45,16 +45,16 @@ class ServiceTokenProviderTest {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/token", exchange -> {
-            int n = requests.incrementAndGet();
+            int requestNumber = requests.incrementAndGet();
             lastAuthorization.set(exchange.getRequestHeaders().getFirst("Authorization"));
             lastForm.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             try {
                 Thread.sleep(delayMillis.get());
-            } catch (InterruptedException e) {
+            } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
             }
             String response = body.get() != null ? body.get()
-                : "{\"access_token\":\"token-" + n + "\",\"token_type\":\"Bearer\",\"expires_in\":300}";
+                : "{\"access_token\":\"token-" + requestNumber + "\",\"token_type\":\"Bearer\",\"expires_in\":300}";
             byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status.get(), bytes.length);
             exchange.getResponseBody().write(bytes);
@@ -72,8 +72,8 @@ class ServiceTokenProviderTest {
     void obtainsATokenWithClientSecretBasicAndCachesIt() {
         var provider = provider();
 
-        assertEquals("token-1", provider.token());
-        assertEquals("token-1", provider.token());
+        assertEquals("token-1", provider.getToken());
+        assertEquals("token-1", provider.getToken());
 
         assertEquals(1, requests.get());
         assertEquals("grant_type=client_credentials", lastForm.get());
@@ -85,12 +85,12 @@ class ServiceTokenProviderTest {
     @Test
     void renewsBeforeExpirationUsingTheConfiguredSkew() {
         var provider = provider();
-        assertEquals("token-1", provider.token());
+        assertEquals("token-1", provider.getToken());
 
         clock.advance(Duration.ofSeconds(239));
-        assertEquals("token-1", provider.token(), "Still outside the 60 s margin");
+        assertEquals("token-1", provider.getToken(), "Still outside the 60 s margin");
         clock.advance(Duration.ofSeconds(2));
-        assertEquals("token-2", provider.token(), "Inside the margin: it is renewed");
+        assertEquals("token-2", provider.getToken(), "Inside the margin: it is renewed");
         assertEquals(2, requests.get());
     }
 
@@ -106,7 +106,7 @@ class ServiceTokenProviderTest {
             for (int i = 0; i < threads; i++) {
                 results.add(pool.submit(() -> {
                     start.await();
-                    return provider.token();
+                    return provider.getToken();
                 }));
             }
             start.countDown();
@@ -124,27 +124,27 @@ class ServiceTokenProviderTest {
         status.set(401);
         body.set("{\"error\":\"unauthorized_client\",\"error_description\":\"Invalid client secret\"}");
 
-        var e = assertThrows(ServiceTokenException.class, () -> provider().token());
+        var exception = assertThrows(ServiceTokenException.class, () -> provider().getToken());
 
-        assertTrue(e.getMessage().contains("401"));
-        assertFalse(e.getMessage().contains(SECRET));
-        assertFalse(e.getMessage().contains("Invalid client"), "The error body is not propagated");
+        assertTrue(exception.getMessage().contains("401"));
+        assertFalse(exception.getMessage().contains(SECRET));
+        assertFalse(exception.getMessage().contains("Invalid client"), "The error body is not propagated");
     }
 
     @Test
     void renewalFailureKeepsTheStillValidTokenAndFailsClosedOnceItExpires() {
         var provider = provider();
-        assertEquals("token-1", provider.token());
+        assertEquals("token-1", provider.getToken());
 
         status.set(503);
         clock.advance(Duration.ofSeconds(250)); // within the renewal margin, token still valid
-        assertEquals("token-1", provider.token());
+        assertEquals("token-1", provider.getToken());
 
         clock.advance(Duration.ofSeconds(48)); // 2 s before exp: no longer used
-        assertThrows(ServiceTokenException.class, provider::token);
+        assertThrows(ServiceTokenException.class, provider::getToken);
 
         status.set(200);
-        assertTrue(provider.token().startsWith("token-"), "It recovers when the endpoint comes back");
+        assertTrue(provider.getToken().startsWith("token-"), "It recovers when the endpoint comes back");
     }
 
     @Test
@@ -154,7 +154,7 @@ class ServiceTokenProviderTest {
                 "{\"access_token\":\"t\",\"token_type\":\"Bearer\",\"expires_in\":0}",
                 "{\"access_token\":\"\",\"token_type\":\"Bearer\",\"expires_in\":300}")) {
             body.set(invalid);
-            assertThrows(ServiceTokenException.class, () -> provider().token(), invalid);
+            assertThrows(ServiceTokenException.class, () -> provider().getToken(), invalid);
         }
     }
 
@@ -165,7 +165,7 @@ class ServiceTokenProviderTest {
             Duration.ofMillis(200));
         delayMillis.set(2_000);
         long started = System.nanoTime();
-        assertThrows(ServiceTokenException.class, () -> ServiceTokenProvider.create(properties).token());
+        assertThrows(ServiceTokenException.class, () -> ServiceTokenProvider.create(properties).getToken());
         assertTrue(Duration.ofNanos(System.nanoTime() - started).toMillis() < 1_500);
     }
 

@@ -79,7 +79,7 @@ public class MovementService {
     public <T> MovementPage<T> list(MovementQuery query, Function<Movement, T> mapper) {
         var page = movements.findAll(MovementSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), NEWEST_FIRST));
-        return new MovementPage<>(PageResult.of(page, mapper), summaries.summary(query),
+        return new MovementPage<>(PageResult.of(page, mapper), summaries.calculateSummary(query),
             accounts.balancesForTotals(query.companyId(), query.from(), query.to()));
     }
 
@@ -96,7 +96,7 @@ public class MovementService {
     @Transactional(readOnly = true)
     public Optional<Movement> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return manual.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(m -> get(companyId, m.getId()));
+            .map(manualMovement -> get(companyId, manualMovement.getId()));
     }
 
     /** Records a manual movement already validated by {@code MovementPolicy}; what is missing here is the date and that the accounts are valid. */
@@ -114,8 +114,8 @@ public class MovementService {
         var movement = ManualMovement.create(command, numbers.next(command.companyId()), actorId, actorName);
         try {
             manual.saveAndFlush(movement);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
         return get(command.companyId(), movement.getId());
     }
@@ -132,7 +132,7 @@ public class MovementService {
 
     /** Saves or replaces the supporting document. Locking the movement prevents two simultaneous first uploads. */
     @Transactional
-    public Movement attach(AttachSupportCommand command, UUID actorId, String actorName) {
+    public Movement attachSupport(AttachSupportCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
         var support = supports.findById(movement.getId()).orElseGet(() -> MovementSupport.of(movement));
         support.replace(command.fileName(), command.contentType(), command.content(), actorId, actorName, clock.instant());
@@ -141,7 +141,7 @@ public class MovementService {
     }
 
     @Transactional(readOnly = true)
-    public MovementSupport support(long companyId, UUID movementId) {
+    public MovementSupport getSupport(long companyId, UUID movementId) {
         return supports.findByCompanyIdAndMovementId(companyId, movementId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, MovementErrors.NO_SUPPORT));
     }

@@ -119,27 +119,27 @@ public class InboxEvent {
                                     String aggregateType, String aggregateId, String fingerprint, Instant occurredAt,
                                     KafkaRecordMetadata metadata, Instant now, InboxStatus status, String errorCode) {
         Instant at = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
-        var e = new InboxEvent();
-        e.id = UUID.randomUUID();
-        e.consumerName = Objects.requireNonNull(metadata, "metadata").consumerName();
-        e.eventId = Objects.requireNonNull(eventId, "eventId");
-        e.eventType = truncate(Objects.requireNonNull(eventType, "eventType"), EVENT_TYPE_MAX);
-        e.eventVersion = eventVersion;
-        e.sourceService = Objects.requireNonNull(sourceService, "sourceService");
-        e.aggregateType = truncate(Objects.requireNonNull(aggregateType, "aggregateType"), AGGREGATE_TYPE_MAX);
-        e.aggregateId = truncate(Objects.requireNonNull(aggregateId, "aggregateId"), AGGREGATE_ID_MAX);
-        e.topic = metadata.topic();
-        e.partitionNumber = metadata.partition();
-        e.kafkaOffset = metadata.offset();
-        e.payloadFingerprint = Objects.requireNonNull(fingerprint, "fingerprint");
-        e.status = status;
-        e.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt").truncatedTo(ChronoUnit.MICROS);
-        e.receivedAt = metadata.receivedAt().truncatedTo(ChronoUnit.MICROS);
-        e.lastErrorCode = errorCode == null ? null : truncate(errorCode, ERROR_CODE_MAX);
-        e.createdAt = at;
-        e.updatedAt = at;
-        e.version = 0L;
-        return e;
+        var inboxEvent = new InboxEvent();
+        inboxEvent.id = UUID.randomUUID();
+        inboxEvent.consumerName = Objects.requireNonNull(metadata, "metadata").consumerName();
+        inboxEvent.eventId = Objects.requireNonNull(eventId, "eventId");
+        inboxEvent.eventType = truncate(Objects.requireNonNull(eventType, "eventType"), EVENT_TYPE_MAX);
+        inboxEvent.eventVersion = eventVersion;
+        inboxEvent.sourceService = Objects.requireNonNull(sourceService, "sourceService");
+        inboxEvent.aggregateType = truncate(Objects.requireNonNull(aggregateType, "aggregateType"), AGGREGATE_TYPE_MAX);
+        inboxEvent.aggregateId = truncate(Objects.requireNonNull(aggregateId, "aggregateId"), AGGREGATE_ID_MAX);
+        inboxEvent.topic = metadata.topic();
+        inboxEvent.partitionNumber = metadata.partition();
+        inboxEvent.kafkaOffset = metadata.offset();
+        inboxEvent.payloadFingerprint = Objects.requireNonNull(fingerprint, "fingerprint");
+        inboxEvent.status = status;
+        inboxEvent.occurredAt = Objects.requireNonNull(occurredAt, "occurredAt").truncatedTo(ChronoUnit.MICROS);
+        inboxEvent.receivedAt = metadata.receivedAt().truncatedTo(ChronoUnit.MICROS);
+        inboxEvent.lastErrorCode = errorCode == null ? null : truncate(errorCode, ERROR_CODE_MAX);
+        inboxEvent.createdAt = at;
+        inboxEvent.updatedAt = at;
+        inboxEvent.version = 0L;
+        return inboxEvent;
     }
 
     private static String truncate(String value, int max) {

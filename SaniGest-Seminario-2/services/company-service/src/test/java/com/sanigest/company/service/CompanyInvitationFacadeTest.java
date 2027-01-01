@@ -49,9 +49,9 @@ class CompanyInvitationFacadeTest {
     void identityErrorsPropagateWithoutTouchingTheDatabase(ErrorCode code) {
         when(resolver.resolve()).thenThrow(new ServiceException(code, "fallo"));
 
-        var e = assertThrows(ServiceException.class, () -> facade.createInvitation(command));
+        var exception = assertThrows(ServiceException.class, () -> facade.createInvitation(command));
 
-        assertEquals(code, e.getCode());
+        assertEquals(code, exception.getCode());
         verifyNoInteractions(service);
     }
 

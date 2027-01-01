@@ -121,20 +121,24 @@ class Report606IntegrationTest {
         return fees(supplier, ncf, date, PaymentCondition.CASH, PurchaseStatus.REGISTERED);
     }
 
-    private void pay(Purchase p, String amount, String date, SupplierPaymentMethod method, WithholdingCommand withholding) {
-        long version = purchases.get(10, p.getId()).getVersion();
-        payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), LocalDate.parse(date),
+    private void pay(Purchase purchase, String amount, String date, SupplierPaymentMethod method,
+        WithholdingCommand withholding) {
+        long version = purchases.get(10, purchase.getId()).getVersion();
+        payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount),
+            LocalDate.parse(date),
             method, ACCOUNT, method.requiresReference() ? "TR-1" : null, null, version, UUID.randomUUID(), withholding),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Ana", TODAY);
     }
 
-    private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, CashPayment settlement) {
-        note(p, kind, ncf, date, AddedTaxes.NONE, settlement);
+    private void note(Purchase purchase, SupplierNoteKind kind, String ncf, String date, CashPayment settlement) {
+        note(purchase, kind, ncf, date, AddedTaxes.NONE, settlement);
     }
 
-    private void note(Purchase p, SupplierNoteKind kind, String ncf, String date, AddedTaxes taxes, CashPayment settlement) {
-        long version = purchases.get(10, p.getId()).getVersion();
-        notes.register(new RegisterSupplierNoteCommand(10, p.getId(), version, kind, ncf, LocalDate.parse(date), "Ajuste",
+    private void note(Purchase purchase, SupplierNoteKind kind, String ncf, String date, AddedTaxes taxes,
+        CashPayment settlement) {
+        long version = purchases.get(10, purchase.getId()).getVersion();
+        notes.register(new RegisterSupplierNoteCommand(10, purchase.getId(), version, kind, ncf, LocalDate.parse(date),
+            "Ajuste",
             BigDecimal.ZERO, new BigDecimal("100.00"), new BigDecimal("18.00"), taxes, List.of(), settlement, UUID.randomUUID(), null, false),
             ACTOR, "Ana", TODAY);
     }
@@ -144,11 +148,11 @@ class Report606IntegrationTest {
     }
 
     private Report606 report(YearMonth month) {
-        return reports.report(10, month, OWN);
+        return reports.buildReport(10, month, OWN);
     }
 
     private static Row row(Report606 report, String ncf) {
-        return report.rows().stream().filter(r -> r.ncf().equals(ncf)).findFirst().orElseThrow();
+        return report.rows().stream().filter(row -> row.ncf().equals(ncf)).findFirst().orElseThrow();
     }
 
     @Test
@@ -162,12 +166,12 @@ class Report606IntegrationTest {
 
         var report = report(NOVEMBER);
 
-        assertEquals("DGII_F_606_401007551_202611.TXT", Report606File.name(report));
+        assertEquals("DGII_F_606_401007551_202611.TXT", Report606File.fileName(report));
         assertEquals("606|401007551|202611|2\r\n"
             + "00100000001|2|02|B0100000001||20261105|20261105|1000.00|0.00|1000.00|180.00||||180.00||||||||01\r\n"
             + "00100000001|2|02|E310000000001||20261110|20261120|1000.00|0.00|1000.00|180.00|180.00|||180.00||02|150.00|||||02",
-            Report606File.content(report));
-        assertEquals(23, Report606File.content(report).split("\r\n")[1].split("\\|", -1).length);
+            Report606File.toContent(report));
+        assertEquals(23, Report606File.toContent(report).split("\r\n")[1].split("\\|", -1).length);
     }
 
     /** Selective tax, other fees and tip go in their columns; the ITBIS creditable in advance does not carry the part that went to cost. */
@@ -187,7 +191,7 @@ class Report606IntegrationTest {
         assertEquals("606|401007551|202611|2\r\n"
             + "00100000001|2|02|B0100000001||20261105||1000.00|0.00|1000.00|180.00||30.00|60.00|120.00|||||50.00|20.00|100.00|04\r\n"
             + "00100000001|2|02|B0400000001|B0100000001|20261108||100.00|0.00|100.00|18.00||3.00|6.00|12.00|||||5.00|2.00|10.00|06",
-            Report606File.content(report));
+            Report606File.toContent(report));
         assertEquals(new PurchaseTaxes(new BigDecimal("45.00"), new BigDecimal("18.00"), new BigDecimal("90.00"),
             new BigDecimal("54.00"), new BigDecimal("27.00")), report.totals().taxes());
         // What they cost extra reaches the reports: 50 + 20 + 100 + 60, and 5 + 2 + 10 + 6 from the note.
@@ -295,7 +299,7 @@ class Report606IntegrationTest {
         assertEquals(List.of(List.of(), List.of(Problem.DUPLICATED), List.of(Problem.NCF), List.of(Problem.TAX_ID), List.of()),
             report.rows().stream().map(Row::problems).toList());
         assertEquals(OWN, report.rows().getLast().taxId());
-        assertEquals("606|401007551|202611|2", Report606File.content(report).split("\r\n")[0]);
+        assertEquals("606|401007551|202611|2", Report606File.toContent(report).split("\r\n")[0]);
     }
 
     @Test
@@ -311,7 +315,7 @@ class Report606IntegrationTest {
         assertEquals(List.of(Reason.WITHOUT_NCF, Reason.CONSUMER),
             report.excluded().stream().map(Report606.Excluded::reason).toList());
         assertEquals(1, report.drafts());
-        assertEquals(List.of(), reports.report(11, NOVEMBER, OWN).excluded());
+        assertEquals(List.of(), reports.buildReport(11, NOVEMBER, OWN).excluded());
     }
 
     private static void assertMoney(String expected, BigDecimal actual) {
@@ -336,7 +340,7 @@ class Report606IntegrationTest {
         cash(company, "B0100000009", "2026-10-08");
         cash(supplier(10, null), "B0100000003", "2026-11-09");
 
-        var it1 = reports.it1(10, NOVEMBER, OWN);
+        var it1 = reports.buildPurchasesIt1(10, NOVEMBER, OWN);
 
         assertMoney("30", it1.toCost().services());
         assertMoney("50", it1.proportional().services());
@@ -357,7 +361,7 @@ class Report606IntegrationTest {
         pay(credit(company, "B0100000004", "2026-11-07"), "1180.00", "2026-11-13", SupplierPaymentMethod.CASH,
             withholdItbis(WithholdingConcept.ITBIS_INDIVIDUAL, "180.00"));
 
-        var withheld = reports.it1(10, NOVEMBER, OWN).withheld();
+        var withheld = reports.buildPurchasesIt1(10, NOVEMBER, OWN).withheld();
 
         assertMoney("180", withheld.individuals());
         assertMoney("54", withheld.companiesPartial());
@@ -365,6 +369,6 @@ class Report606IntegrationTest {
         assertMoney("180", withheld.simplified18());
         assertMoney("0", withheld.simplified16());
         assertMoney("0", withheld.informal18());
-        assertMoney("0", reports.it1(10, OCTOBER, OWN).withheld().individuals());
+        assertMoney("0", reports.buildPurchasesIt1(10, OCTOBER, OWN).withheld().individuals());
     }
 }

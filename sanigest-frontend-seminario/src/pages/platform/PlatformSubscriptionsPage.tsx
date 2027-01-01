@@ -8,16 +8,16 @@ import { LinkButton, PageHeader, Tabs, type Column } from '@/components/ui'
 import { ACTIVITY, NAME, PLAN, STATUS } from '@/components/platform/companyColumns'
 import { PAYMENT_COLUMNS } from '@/components/platform/paymentColumns'
 import { useGetPlatformCompaniesQuery, useGetPlatformPaymentsQuery } from '@/apis/platform/platformApi'
-import { SITUATIONS, type PlatformCompany, type PlatformPayment, type Situation } from '@/types/platform'
+import { SITUATIONS, type PlatformCompany, type PlatformPayment, type SubscriptionSituation } from '@/types/platform'
 
 const t = translator('platform')
 const common = translator('common')
 
 const PATH = '/platform/subscriptions'
 const RESULTS = ['APPROVED', 'DECLINED'] as const
-type Result = (typeof RESULTS)[number]
+type PaymentResult = (typeof RESULTS)[number]
 
-const TABS: Readonly<Record<Situation, { label: string; date?: string; empty: string }>> = {
+const TABS: Readonly<Record<SubscriptionSituation, { label: string; date?: string; empty: string }>> = {
   TRIAL_ENDING: { label: t('endingTrials'), date: t('trialEndsOn'), empty: t('noEndingTrials') },
   RENEWAL_FAILED: { label: t('failedRenewals'), date: t('becomesReadOnly'), empty: t('noFailedRenewals') },
   CANCELLATION: { label: t('cancellations'), date: t('paidUntil'), empty: t('noCancellations') },
@@ -27,27 +27,27 @@ const TABS: Readonly<Record<Situation, { label: string; date?: string; empty: st
 /** The charges and the subscriptions worth reviewing. The tab goes in `?view=`. */
 export function PlatformSubscriptionsPage() {
   const [params] = useSearchParams()
-  const view = SITUATIONS.find((s) => s === params.get('view'))
+  const view = SITUATIONS.find((text) => text === params.get('view'))
   return (
     <>
       <PageHeader title={t('subscriptions')} description={t('subscriptionsText')} />
       <Tabs label={t('subscriptions')} items={[
         { to: PATH, label: t('payments'), active: view === undefined },
-        ...SITUATIONS.map((s) => ({ to: `${PATH}?view=${s}`, label: TABS[s].label, active: s === view })),
+        ...SITUATIONS.map((text) => ({ to: `${PATH}?view=${text}`, label: TABS[text].label, active: text === view })),
       ]}>
-        {view === undefined ? <Payments /> : <Companies key={view} situation={view} />}
+        {view === undefined ? <SubscriptionPayments /> : <SubscribedCompanies key={view} situation={view} />}
       </Tabs>
     </>
   )
 }
 
-const [DATE, ...REST] = PAYMENT_COLUMNS.map((column): Column<PlatformPayment> => ({ ...column, render: (p) => column.render(p.payment) }))
+const [DATE, ...REST] = PAYMENT_COLUMNS.map((column): Column<PlatformPayment> => ({ ...column, render: (companyPayment) => column.render(companyPayment.payment) }))
 const COLUMNS: readonly Column<PlatformPayment>[] = [
-  DATE, { key: 'company', header: t('company'), render: (p) => p.companyName }, ...REST,
+  DATE, { key: 'company', header: t('company'), render: (companyPayment) => companyPayment.companyName }, ...REST,
 ]
 
-function Payments() {
-  const list = useListQueryParams<Result>({ statuses: RESULTS })
+function SubscriptionPayments() {
+  const list = useListQueryParams<PaymentResult>({ statuses: RESULTS })
   const { data, error, isFetching, refetch } = useGetPlatformPaymentsQuery(
     { page: list.page, size: 20, result: list.status }, { refetchOnMountOrArgChange: true })
   return (
@@ -56,10 +56,10 @@ function Payments() {
       filter={{
         label: t('result'), value: list.status ?? '',
         options: [{ value: '', label: common('all') }, { value: 'APPROVED', label: t('approvedOnes') }, { value: 'DECLINED', label: t('declinedOnes') }],
-        onChange: (value) => list.setStatus(value === '' ? undefined : (value as Result)),
+        onChange: (value) => list.setStatus(value === '' ? undefined : (value as PaymentResult)),
       }}
       columns={COLUMNS}
-      rowKey={(p) => p.payment.id}
+      rowKey={(companyPayment) => companyPayment.payment.id}
       data={data}
       loading={isFetching}
       errorMessage={error ? getErrorMessage(error) : null}
@@ -74,7 +74,7 @@ function Payments() {
   )
 }
 
-function Companies({ situation }: { situation: Situation }) {
+function SubscribedCompanies({ situation }: { situation: SubscriptionSituation }) {
   const location = useLocation()
   const list = useListQueryParams({})
   const { data, error, isFetching, refetch } = useGetPlatformCompaniesQuery(
@@ -83,7 +83,7 @@ function Companies({ situation }: { situation: Situation }) {
   const columns: readonly Column<PlatformCompany>[] = [
     NAME, PLAN, STATUS,
     ...(date === undefined ? [] : [{
-      key: 'date', header: date, render: (c: PlatformCompany) => formatDate(situation === 'RENEWAL_FAILED' ? c.blockedAt : c.periodEnd),
+      key: 'date', header: date, render: (platformCompany: PlatformCompany) => formatDate(situation === 'RENEWAL_FAILED' ? platformCompany.blockedAt : platformCompany.periodEnd),
     }]),
     ACTIVITY,
   ]
@@ -93,9 +93,9 @@ function Companies({ situation }: { situation: Situation }) {
       search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchHint'), label: common('search') }}
       filter={[]}
       columns={columns}
-      rowKey={(c) => String(c.companyId)}
-      actions={(c) => (
-        <LinkButton to={`/platform/companies/${c.companyId}`} state={{ from: location.pathname + location.search }}>{common('viewRecord')}</LinkButton>
+      rowKey={(company) => String(company.companyId)}
+      actions={(company) => (
+        <LinkButton to={`/platform/companies/${company.companyId}`} state={{ from: location.pathname + location.search }}>{common('viewRecord')}</LinkButton>
       )}
       data={data}
       loading={isFetching}

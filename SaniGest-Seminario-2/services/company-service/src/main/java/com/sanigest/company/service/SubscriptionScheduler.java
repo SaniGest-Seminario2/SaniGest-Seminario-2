@@ -12,9 +12,9 @@ import org.springframework.scheduling.annotation.Scheduled;
 public class SubscriptionScheduler {
 
     private final SubscriptionService service;
-    private final SubscriptionBilling billing;
+    private final SubscriptionBillingService billing;
 
-    public SubscriptionScheduler(SubscriptionService service, SubscriptionBilling billing) {
+    public SubscriptionScheduler(SubscriptionService service, SubscriptionBillingService billing) {
         this.service = service;
         this.billing = billing;
     }

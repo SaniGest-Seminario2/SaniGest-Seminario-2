@@ -37,9 +37,10 @@ import com.sanigest.company.dtos.CompanyAccess;
 public class CompanyAuthorizationService {
 
     private final CompanyMembershipRepository memberships;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
 
-    public CompanyAuthorizationService(CompanyMembershipRepository memberships, SubscriptionAccess subscriptions) {
+    public CompanyAuthorizationService(CompanyMembershipRepository memberships,
+        SubscriptionAccessService subscriptions) {
         this.memberships = memberships;
         this.subscriptions = subscriptions;
     }
@@ -69,13 +70,14 @@ public class CompanyAuthorizationService {
         validate(companyId, userId);
         requireDefined(permission);
         return require(memberships.findByCompanyIdAndUserIdForShare(companyId, userId)
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> access(m, companyId, userId)), permission);
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE && membership.getRole() != null
+                && membership.getId() != null)
+            .map(membership -> toAccess(membership, companyId, userId)), permission);
     }
 
     /** Authorizes an ACTIVE membership that the use case already locked in its transaction. */
     CompanyAccess requirePermission(CompanyMembership locked, Long companyId, UUID userId, CompanyPermission permission) {
-        return require(Optional.of(access(locked, companyId, userId)), permission);
+        return require(Optional.of(toAccess(locked, companyId, userId)), permission);
     }
 
     private static CompanyAccess require(Optional<CompanyAccess> found, CompanyPermission permission) {
@@ -90,9 +92,10 @@ public class CompanyAuthorizationService {
         throw CompanyAuthorizationErrors.denied();
     }
 
-    private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
-        return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId),
-            subscriptions.planOf(companyId), m.getCompany().getCountry());
+    private CompanyAccess toAccess(CompanyMembership membership, Long companyId, UUID userId) {
+        return new CompanyAccess(membership.getId(), companyId, userId, membership.getRole(),
+            subscriptions.isReadOnly(companyId),
+            subscriptions.planOf(companyId), membership.getCompany().getCountry());
     }
 
     /** ACTIVE access, if it exists, without throwing: for informative decisions (CheckPermissions). */
@@ -111,8 +114,9 @@ public class CompanyAuthorizationService {
     private Optional<CompanyAccess> findActiveAccess(Long companyId, UUID userId) {
         return memberships.findActiveByCompanyIdAndUserId(companyId, userId)
             // Defense in depth: what the query already filters is checked again.
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> access(m, companyId, userId));
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE && membership.getRole() != null
+                && membership.getId() != null)
+            .map(membership -> toAccess(membership, companyId, userId));
     }
 
     private static void validate(Long companyId, UUID userId) {

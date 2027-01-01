@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.company.v1.CompanyRole;
 import com.sanigest.contract.company.v1.MembershipStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -17,8 +17,8 @@ public record MembershipBody(
     String membershipId,
     long companyId,
     String userId,
-    @Values(of = CompanyRole.class) String role,
-    @Values(of = MembershipStatus.class) String status,
+    @AllowedValues(of = CompanyRole.class) String role,
+    @AllowedValues(of = MembershipStatus.class) String status,
     Instant joinedAt,
     Instant updatedAt,
     @Nullable String firstName,

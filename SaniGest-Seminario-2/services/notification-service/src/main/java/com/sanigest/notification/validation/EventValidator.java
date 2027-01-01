@@ -124,41 +124,42 @@ public class EventValidator implements IncomingEventValidator {
         if (eventIdHeader != null && !eventIdHeader.strip().equalsIgnoreCase(eventId.toString())) {
             throw new InvalidEventException("EVENT_ID_HEADER_MISMATCH", eventId);
         }
-        String eventType = string(root, "eventType", 150, eventId);
+        String eventType = requireString(root, "eventType", 150, eventId);
         if (CompanyInvitationClosedEvent.EVENT_TYPE.equals(eventType)) {
             return validateClosed(root, eventId, eventType);
         }
         if (!CompanyInvitationCreatedEvent.EVENT_TYPE.equals(eventType)) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_TYPE", eventId);
         }
-        int eventVersion = integer(root, "eventVersion", eventId);
+        int eventVersion = requireInteger(root, "eventVersion", eventId);
         if (eventVersion != CompanyInvitationCreatedEvent.EVENT_VERSION) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
         }
-        Instant occurredAt = instant(root, "occurredAt", "occurredAt", eventId);
-        String aggregateType = string(root, "aggregateType", 100, eventId);
-        String aggregateId = string(root, "aggregateId", 100, eventId);
+        Instant occurredAt = requireInstant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = requireString(root, "aggregateType", 100, eventId);
+        String aggregateId = requireString(root, "aggregateId", 100, eventId);
 
-        JsonNode data = object(root, "data", "data", eventId);
-        UUID invitationId = uuid(data, "invitationId", "data.invitationId", eventId);
+        JsonNode data = requireObject(root, "data", "data", eventId);
+        UUID invitationId = requireUuid(data, "invitationId", "data.invitationId", eventId);
         long companyId = longValue(data, "companyId", "data.companyId", eventId);
-        String companyName = string(data, "companyName", "data.companyName", 1000, eventId);
-        String recipientEmail = string(data, "recipientEmail", "data.recipientEmail", 1000, eventId);
-        String role = string(data, "role", "data.role", 50, eventId);
-        UUID invitedBy = uuid(data, "invitedBy", "data.invitedBy", eventId);
-        Instant expiresAt = instant(data, "expiresAt", "data.expiresAt", eventId);
-        String language = language(data, eventId);
+        String companyName = requireString(data, "companyName", "data.companyName", 1000, eventId);
+        String recipientEmail = requireString(data, "recipientEmail", "data.recipientEmail", 1000, eventId);
+        String role = requireString(data, "role", "data.role", 50, eventId);
+        UUID invitedBy = requireUuid(data, "invitedBy", "data.invitedBy", eventId);
+        Instant expiresAt = requireInstant(data, "expiresAt", "data.expiresAt", eventId);
+        String language = requireLanguage(data, eventId);
 
-        JsonNode token = object(root, "protectedToken", "protectedToken", eventId);
-        String algorithm = string(token, "algorithm", "protectedToken.algorithm", 50, eventId);
-        String keyId = string(token, "keyId", "protectedToken.keyId", 200, eventId);
-        String nonce = string(token, "nonce", "protectedToken.nonce", 64, eventId);
-        String ciphertext = string(token, "ciphertext", "protectedToken.ciphertext", 2048, eventId);
+        JsonNode token = requireObject(root, "protectedToken", "protectedToken", eventId);
+        String algorithm = requireString(token, "algorithm", "protectedToken.algorithm", 50, eventId);
+        String keyId = requireString(token, "keyId", "protectedToken.keyId", 200, eventId);
+        String nonce = requireString(token, "nonce", "protectedToken.nonce", 64, eventId);
+        String ciphertext = requireString(token, "ciphertext", "protectedToken.ciphertext", 2048, eventId);
 
         var fields = new ArrayList<>(List.of(
-            eventId.toString(), eventType, Integer.toString(eventVersion), iso(occurredAt), aggregateType, aggregateId,
+            eventId.toString(), eventType, Integer.toString(eventVersion), toIsoText(occurredAt), aggregateType,
+            aggregateId,
             invitationId.toString(), Long.toString(companyId), companyName, recipientEmail, role, invitedBy.toString(),
-            iso(expiresAt), algorithm, keyId, nonce, ciphertext));
+            toIsoText(expiresAt), algorithm, keyId, nonce, ciphertext));
         // Only if it arrives: earlier events keep their fingerprint.
         if (language != null) {
             fields.add(language);
@@ -181,7 +182,7 @@ public class EventValidator implements IncomingEventValidator {
         }
         try {
             RecipientPolicy.normalize(NotificationChannel.EMAIL, recipientEmail);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException("INVALID_RECIPIENT", identified);
         }
         if (!CompanyInvitationCreatedEvent.INVITABLE_ROLES.contains(role)) {
@@ -217,20 +218,21 @@ public class EventValidator implements IncomingEventValidator {
      * ({@link #CLOSED_FINGERPRINT_LABEL}).
      */
     private ValidatedEvent validateClosed(JsonNode root, UUID eventId, String eventType) {
-        int eventVersion = integer(root, "eventVersion", eventId);
+        int eventVersion = requireInteger(root, "eventVersion", eventId);
         if (eventVersion != CompanyInvitationClosedEvent.EVENT_VERSION) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
         }
-        Instant occurredAt = instant(root, "occurredAt", "occurredAt", eventId);
-        String aggregateType = string(root, "aggregateType", 100, eventId);
-        String aggregateId = string(root, "aggregateId", 100, eventId);
-        JsonNode data = object(root, "data", "data", eventId);
-        UUID invitationId = uuid(data, "invitationId", "data.invitationId", eventId);
+        Instant occurredAt = requireInstant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = requireString(root, "aggregateType", 100, eventId);
+        String aggregateId = requireString(root, "aggregateId", 100, eventId);
+        JsonNode data = requireObject(root, "data", "data", eventId);
+        UUID invitationId = requireUuid(data, "invitationId", "data.invitationId", eventId);
         long companyId = longValue(data, "companyId", "data.companyId", eventId);
-        String reasonText = string(data, "reason", "data.reason", 50, eventId);
+        String reasonText = requireString(data, "reason", "data.reason", 50, eventId);
 
         String fingerprint = EventFingerprint.of(CLOSED_FINGERPRINT_LABEL, List.of(
-            eventId.toString(), eventType, Integer.toString(eventVersion), iso(occurredAt), aggregateType, aggregateId,
+            eventId.toString(), eventType, Integer.toString(eventVersion), toIsoText(occurredAt), aggregateType,
+            aggregateId,
             invitationId.toString(), Long.toString(companyId), reasonText));
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt,
             SOURCE_SERVICE, aggregateType, aggregateId, fingerprint);
@@ -247,7 +249,7 @@ public class EventValidator implements IncomingEventValidator {
         CompanyInvitationClosedEvent.Reason reason;
         try {
             reason = CompanyInvitationClosedEvent.Reason.valueOf(reasonText);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException("INVALID_CLOSE_REASON", identified);
         }
         var event = new CompanyInvitationClosedEvent(eventId, eventType, eventVersion, occurredAt, aggregateType,
@@ -267,9 +269,9 @@ public class EventValidator implements IncomingEventValidator {
         JsonNode root;
         try {
             root = mapper.readTree(value);
-        } catch (StreamConstraintsException e) {
+        } catch (StreamConstraintsException exception) {
             throw new InvalidEventException("MESSAGE_LIMITS_EXCEEDED", (UUID) null);
-        } catch (JacksonException e) {
+        } catch (JacksonException exception) {
             // Without Jackson's message: it may quote fragments of the payload.
             throw new InvalidEventException("MALFORMED_JSON", (UUID) null);
         }
@@ -290,7 +292,7 @@ public class EventValidator implements IncomingEventValidator {
         return UUID.fromString(node.stringValue());
     }
 
-    static JsonNode field(JsonNode parent, String name, String path, UUID eventId) {
+    static JsonNode requireField(JsonNode parent, String name, String path, UUID eventId) {
         JsonNode node = parent.get(name);
         if (node == null || node.isNull()) {
             throw new InvalidEventException("MISSING_FIELD:" + path, eventId);
@@ -298,20 +300,20 @@ public class EventValidator implements IncomingEventValidator {
         return node;
     }
 
-    static String string(JsonNode parent, String name, int max, UUID eventId) {
-        return string(parent, name, name, max, eventId);
+    static String requireString(JsonNode parent, String name, int max, UUID eventId) {
+        return requireString(parent, name, name, max, eventId);
     }
 
-    static String string(JsonNode parent, String name, String path, int max, UUID eventId) {
-        JsonNode node = field(parent, name, path, eventId);
+    static String requireString(JsonNode parent, String name, String path, int max, UUID eventId) {
+        JsonNode node = requireField(parent, name, path, eventId);
         if (!node.isString() || node.stringValue().length() > max) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
         return node.stringValue();
     }
 
-    static JsonNode object(JsonNode parent, String name, String path, UUID eventId) {
-        JsonNode node = field(parent, name, path, eventId);
+    static JsonNode requireObject(JsonNode parent, String name, String path, UUID eventId) {
+        JsonNode node = requireField(parent, name, path, eventId);
         if (!node.isObject()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
@@ -319,28 +321,28 @@ public class EventValidator implements IncomingEventValidator {
     }
 
     /** {@code data.language}, optional ({@code null} in the events from before that field). */
-    static String language(JsonNode data, UUID eventId) {
+    static String requireLanguage(JsonNode data, UUID eventId) {
         JsonNode node = data.get("language");
         if (node == null || node.isNull()) {
             return null;
         }
-        String language = string(data, "language", "data.language", 5, eventId);
+        String language = requireString(data, "language", "data.language", 5, eventId);
         if (!LANGUAGE.matcher(language).matches()) {
             throw new InvalidEventException("INVALID_FIELD:data.language", eventId);
         }
         return language;
     }
 
-    static UUID uuid(JsonNode parent, String name, String path, UUID eventId) {
-        String text = string(parent, name, path, 36, eventId);
+    static UUID requireUuid(JsonNode parent, String name, String path, UUID eventId) {
+        String text = requireString(parent, name, path, 36, eventId);
         if (!UUID_TEXT.matcher(text).matches()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
         return UUID.fromString(text);
     }
 
-    static int integer(JsonNode parent, String name, UUID eventId) {
-        JsonNode node = field(parent, name, name, eventId);
+    static int requireInteger(JsonNode parent, String name, UUID eventId) {
+        JsonNode node = requireField(parent, name, name, eventId);
         if (!node.isIntegralNumber() || !node.canConvertToInt()) {
             throw new InvalidEventException("INVALID_FIELD:" + name, eventId);
         }
@@ -348,18 +350,18 @@ public class EventValidator implements IncomingEventValidator {
     }
 
     static long longValue(JsonNode parent, String name, String path, UUID eventId) {
-        JsonNode node = field(parent, name, path, eventId);
+        JsonNode node = requireField(parent, name, path, eventId);
         if (!node.isIntegralNumber() || !node.canConvertToLong()) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
         return node.longValue();
     }
 
-    static Instant instant(JsonNode parent, String name, String path, UUID eventId) {
-        String text = string(parent, name, path, 40, eventId);
+    static Instant requireInstant(JsonNode parent, String name, String path, UUID eventId) {
+        String text = requireString(parent, name, path, 40, eventId);
         try {
             return Instant.parse(text);
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             throw new InvalidEventException("INVALID_FIELD:" + path, eventId);
         }
     }
@@ -370,12 +372,12 @@ public class EventValidator implements IncomingEventValidator {
             byte[] bytes = Base64.getDecoder().decode(text);
             return bytes.length >= minBytes && bytes.length <= maxBytes
                 && Base64.getEncoder().encodeToString(bytes).equals(text);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }
 
-    static String iso(Instant instant) {
+    static String toIsoText(Instant instant) {
         return DateTimeFormatter.ISO_INSTANT.format(instant);
     }
 }

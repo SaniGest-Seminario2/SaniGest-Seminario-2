@@ -25,8 +25,8 @@ public final class StringMethods {
         @Override public String parse(InputStream stream) {
             try {
                 return new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
+            } catch (IOException exception) {
+                throw new IllegalStateException(exception);
             }
         }
     };

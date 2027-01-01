@@ -39,15 +39,15 @@ export function ReceivablesCard({ companyId }: { companyId: number }) {
             <div><dt>{t('dueSoon', { days: DUE_SOON_DAYS })}</dt><dd>{formatMoney(dueSoon.summary.outstanding)}</dd></div>
           </dl>
           <ul className={styles.rows} aria-label={t('receivablesList')}>
-            {data.items.map((r) => (
-              <li key={r.invoiceId}>
+            {data.items.map((receivable) => (
+              <li key={receivable.invoiceId}>
                 <div>
-                  <Link to={`/receivables/${r.invoiceId}`}>{r.customerName}</Link>
-                  <small>{r.invoiceNumber} · {t(r.daysOverdue > 0 ? 'wasDue' : 'isDue', { date: formatBusinessDate(r.dueDate) })}</small>
+                  <Link to={`/receivables/${receivable.invoiceId}`}>{receivable.customerName}</Link>
+                  <small>{receivable.invoiceNumber} · {t(receivable.daysOverdue > 0 ? 'wasDue' : 'isDue', { date: formatBusinessDate(receivable.dueDate) })}</small>
                 </div>
                 <div className={styles.rowEnd}>
-                  <span className={styles.value}>{formatMoney(r.balance)}</span>
-                  {r.daysOverdue > 0 && <Badge tone="danger">{t('overdueBy', { count: r.daysOverdue })}</Badge>}
+                  <span className={styles.value}>{formatMoney(receivable.balance)}</span>
+                  {receivable.daysOverdue > 0 && <Badge tone="danger">{t('overdueBy', { count: receivable.daysOverdue })}</Badge>}
                 </div>
               </li>
             ))}

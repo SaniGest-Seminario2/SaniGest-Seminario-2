@@ -10,7 +10,7 @@ import { useGetAnalyticsSummaryQuery, useGetDailySalesQuery, useGetTopProductsQu
 import { AlertsCard } from '@/components/dashboard/AlertsCard'
 import { Card, CardBoundary } from '@/components/dashboard/Card'
 import { DashboardGuard } from '@/components/dashboard/DashboardGuard'
-import { bucketize, changeOf, granularityOf } from '@/services/dashboard/days'
+import { groupByPeriod, changeOf, granularityOf } from '@/services/dashboard/salesByPeriod'
 import { ExpiringLotsCard } from '@/components/dashboard/ExpiringLotsCard'
 import { DEFAULT_DASHBOARD_PERIOD, previousRange } from '@/services/dashboard/period'
 import type { AnalyticsSummary, PurchaseTotals } from '@/types/dashboard'
@@ -42,10 +42,10 @@ const PURCHASE_ROWS: readonly { key: keyof Omit<PurchaseTotals, 'count' | 'total
   { key: 'purchases', label: t('goods') }, { key: 'expenses', label: t('expenses') }, { key: 'assets', label: t('assets') },
 ]
 
-type Kpi = { label: string; value?: string; change?: number | null; hint?: string; inverse?: boolean }
+type KpiCard = { label: string; value?: string; change?: number | null; hint?: string; inverse?: boolean }
 
 /** Variation against the previous period: arrow + sign + text, never only color. */
-function Change({ value, inverse = false }: { value: number | null | undefined; inverse?: boolean }) {
+function KpiChange({ value, inverse = false }: { value: number | null | undefined; inverse?: boolean }) {
   if (value === undefined) return null
   if (value === null) return <span className={styles.changeNone}>{t('noPrevious')}</span>
   const good = inverse ? value < 0 : value > 0
@@ -57,15 +57,15 @@ function Change({ value, inverse = false }: { value: number | null | undefined; 
   )
 }
 
-function KpiCards({ items }: { items: readonly Kpi[] }) {
+function KpiCards({ items }: { items: readonly KpiCard[] }) {
   return (
     <div className={styles.kpis}>
-      {items.map((k) => (
-        <div key={k.label} className={styles.kpi}>
-          <small>{k.label}</small>
-          <strong>{k.value ?? <span className={styles.skeleton} aria-label={t('loadingShort')} />}</strong>
-          {k.hint && <span className={styles.changeNone}>{k.hint}</span>}
-          <Change value={k.change} inverse={k.inverse} />
+      {items.map((kpi) => (
+        <div key={kpi.label} className={styles.kpi}>
+          <small>{kpi.label}</small>
+          <strong>{kpi.value ?? <span className={styles.skeleton} aria-label={t('loadingShort')} />}</strong>
+          {kpi.hint && <span className={styles.changeNone}>{kpi.hint}</span>}
+          <KpiChange value={kpi.change} inverse={kpi.inverse} />
         </div>
       ))}
     </div>
@@ -73,18 +73,18 @@ function KpiCards({ items }: { items: readonly Kpi[] }) {
 }
 
 /** Horizontal bars of a single series: name and value in text, the bar only gives the proportion. */
-function HBars({ rows, label }: { rows: readonly { key: string; label: string; sub?: string; value: number; text: string }[]; label: string }) {
-  const max = Math.max(0, ...rows.map((r) => r.value))
+function HorizontalBars({ rows, label }: { rows: readonly { key: string; label: string; sub?: string; value: number; text: string }[]; label: string }) {
+  const max = Math.max(0, ...rows.map((row) => row.value))
   return (
     <ol className={styles.hbars} aria-label={label}>
-      {rows.map((r) => (
-        <li key={r.key}>
+      {rows.map((row) => (
+        <li key={row.key}>
           <div className={styles.hbarHead}>
-            <span className={styles.hbarName} title={r.label}>{r.label}{r.sub && <small>{r.sub}</small>}</span>
-            <span className={styles.value}>{r.text}</span>
+            <span className={styles.hbarName} title={row.label}>{row.label}{row.sub && <small>{row.sub}</small>}</span>
+            <span className={styles.value}>{row.text}</span>
           </div>
           <span className={styles.track}>
-            {r.value > 0 && <span className={styles.fill} style={{ width: `${(r.value / max) * 100}%` }} />}
+            {row.value > 0 && <span className={styles.fill} style={{ width: `${(row.value / max) * 100}%` }} />}
           </span>
         </li>
       ))}
@@ -92,17 +92,17 @@ function HBars({ rows, label }: { rows: readonly { key: string; label: string; s
   )
 }
 
-const kpisOf = (s: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefined): Kpi[] => [
-  { label: t('totalSold'), value: s && formatMoney(s.sales.total), change: s && prev ? changeOf(s.sales.total, prev.sales.total) : undefined },
-  { label: t('sales'), value: s && count.format(s.sales.count), change: s && prev ? changeOf(String(s.sales.count), String(prev.sales.count)) : undefined },
-  { label: t('averageTicket'), value: s && formatMoney(s.sales.averageTicket),
-    change: s && prev ? changeOf(s.sales.averageTicket, prev.sales.averageTicket) : undefined },
-  { label: t('costs'), value: s && formatMoney(s.purchases.total), inverse: true,
-    change: s && prev ? changeOf(s.purchases.total, prev.purchases.total) : undefined },
-  { label: t('netResult'), value: s && formatMoney(s.net), hint: s ? t('netHint') : undefined },
+const kpisOf = (text: AnalyticsSummary | undefined, prev: AnalyticsSummary | undefined): KpiCard[] => [
+  { label: t('totalSold'), value: text && formatMoney(text.sales.total), change: text && prev ? changeOf(text.sales.total, prev.sales.total) : undefined },
+  { label: t('sales'), value: text && count.format(text.sales.count), change: text && prev ? changeOf(String(text.sales.count), String(prev.sales.count)) : undefined },
+  { label: t('averageTicket'), value: text && formatMoney(text.sales.averageTicket),
+    change: text && prev ? changeOf(text.sales.averageTicket, prev.sales.averageTicket) : undefined },
+  { label: t('costs'), value: text && formatMoney(text.purchases.total), inverse: true,
+    change: text && prev ? changeOf(text.purchases.total, prev.purchases.total) : undefined },
+  { label: t('netResult'), value: text && formatMoney(text.net), hint: text ? t('netHint') : undefined },
 ]
 
-function Dashboard() {
+function DashboardContent() {
   const companyId = useActiveCompanyId() ?? 0
   const { canRead: canReadReceivables } = useReceivablesAccess()
   const { canRead: canReadProducts, canSeeHistory: canReadLots } = useProductsAccess()
@@ -127,8 +127,8 @@ function Dashboard() {
   const daily = dailyQuery.data
   const granularity = daily ? granularityOf(daily.range.from, daily.range.to) : 'day'
   const salesBy = t(`salesBy_${granularity}`)
-  const buckets = daily ? bucketize(daily.range.from, daily.range.to, daily.days, granularity) : []
-  const hasSales = buckets.some((b) => b.count > 0)
+  const buckets = daily ? groupByPeriod(daily.range.from, daily.range.to, daily.days, granularity) : []
+  const hasSales = buckets.some((bucket) => bucket.count > 0)
   const products = topQuery.data?.products ?? []
   const visibleProducts = showAllProducts ? products : products.slice(0, TOP_COLLAPSED)
   const retry = () => { void summaryQuery.refetch(); void dailyQuery.refetch(); void topQuery.refetch() }
@@ -172,7 +172,7 @@ function Dashboard() {
         <Card title={salesBy}
           subtitle={summary ? t('cashAndCredit', { cash: formatMoney(summary.sales.cash), credit: formatMoney(summary.sales.credit) }) : undefined}
           actions={hasSales && (
-            <Button variant="secondary" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
+            <Button variant="secondary" onClick={() => setShowTable((previous) => !previous)} aria-pressed={showTable}>
               {showTable ? t('showChart') : t('showTable')}
             </Button>
           )}>
@@ -181,7 +181,7 @@ function Dashboard() {
           {daily && hasSales && !showTable && (
             <>
               <ul className={styles.legend} aria-label={t('legend')}>
-                {SERIES.map((s) => <li key={s.key}><i className={s.swatch} />{s.label}</li>)}
+                {SERIES.map((series) => <li key={series.key}><i className={series.swatch} />{series.label}</li>)}
               </ul>
               <SalesChart buckets={buckets} granularity={granularity} />
             </>
@@ -192,10 +192,10 @@ function Dashboard() {
                 <caption className="visually-hidden">{salesBy}</caption>
                 <thead><tr><th>{t('period')}</th><th>{t('cash')}</th><th>{t('credit')}</th><th>{doc('total')}</th><th>{t('sales')}</th></tr></thead>
                 <tbody>
-                  {buckets.map((b) => (
-                    <tr key={b.key}>
-                      <td>{bucketTitle(b, granularity)}</td><td>{formatMoney(b.cash)}</td><td>{formatMoney(b.credit)}</td>
-                      <td>{formatMoney(b.total)}</td><td>{count.format(b.count)}</td>
+                  {buckets.map((bucket) => (
+                    <tr key={bucket.key}>
+                      <td>{bucketTitle(bucket, granularity)}</td><td>{formatMoney(bucket.cash)}</td><td>{formatMoney(bucket.credit)}</td>
+                      <td>{formatMoney(bucket.total)}</td><td>{count.format(bucket.count)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -209,17 +209,17 @@ function Dashboard() {
         <div className={styles.columns}>
           <Card title={t('topProducts')} subtitle={t('topSubtitle')}
             actions={products.length > TOP_COLLAPSED && (
-              <Button variant="link" onClick={() => setShowAllProducts((v) => !v)}>
+              <Button variant="link" onClick={() => setShowAllProducts((previous) => !previous)}>
                 {showAllProducts ? t('showLess') : t('showTop', { n: products.length })}
               </Button>
             )}>
             {!topQuery.data && <div className={styles.listSkeleton} aria-label={t('loadingProducts')} />}
             {topQuery.data && products.length === 0 && <p className={styles.empty}>{t('noSales')}</p>}
             {products.length > 0 && (
-              <HBars label={t('topProducts')} rows={visibleProducts.map((p) => ({
-                key: p.productId, label: p.productName,
-                sub: t(p.itemType === 'SERVICE' ? 'soldServices' : 'soldUnits', { quantity: quantity.format(Number(p.quantity)) }),
-                value: Number(p.total), text: formatMoney(p.total),
+              <HorizontalBars label={t('topProducts')} rows={visibleProducts.map((visibleProduct) => ({
+                key: visibleProduct.productId, label: visibleProduct.productName,
+                sub: t(visibleProduct.itemType === 'SERVICE' ? 'soldServices' : 'soldUnits', { quantity: quantity.format(Number(visibleProduct.quantity)) }),
+                value: Number(visibleProduct.total), text: formatMoney(visibleProduct.total),
               }))} />
             )}
           </Card>
@@ -228,7 +228,7 @@ function Dashboard() {
             {!summary && <div className={styles.listSkeleton} aria-label={t('loadingPurchases')} />}
             {summary && summary.purchases.count === 0 && <p className={styles.empty}>{t('noPurchases')}</p>}
             {summary && summary.purchases.count > 0 && (
-              <HBars label={t('purchasesChart')} rows={PURCHASE_ROWS.map(({ key, label }) => ({
+              <HorizontalBars label={t('purchasesChart')} rows={PURCHASE_ROWS.map(({ key, label }) => ({
                 key, label, value: Number(summary.purchases[key]), text: formatMoney(summary.purchases[key]),
               }))} />
             )}
@@ -244,5 +244,5 @@ function Dashboard() {
 }
 
 export function DashboardRoute() {
-  return <DashboardGuard><Dashboard /></DashboardGuard>
+  return <DashboardGuard><DashboardContent /></DashboardGuard>
 }

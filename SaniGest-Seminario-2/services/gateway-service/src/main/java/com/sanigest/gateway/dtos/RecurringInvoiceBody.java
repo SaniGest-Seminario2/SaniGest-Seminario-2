@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.RecurrenceFrequency;
 import com.sanigest.contract.billing.v1.RecurringInvoiceStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -17,11 +17,11 @@ import org.jspecify.annotations.Nullable;
 public record RecurringInvoiceBody(
     String id,
     long companyId,
-    @Values(of = RecurringInvoiceStatus.class) String status,
+    @AllowedValues(of = RecurringInvoiceStatus.class) String status,
     String customerId,
     String customerName,
     @Nullable String customerTaxId,
-    @Values(of = RecurrenceFrequency.class) String frequency,
+    @AllowedValues(of = RecurrenceFrequency.class) String frequency,
     @Nullable String nextDate,
     @Nullable String endDate,
     int creditDays,
@@ -32,7 +32,7 @@ public record RecurringInvoiceBody(
     long version,
     Instant createdAt,
     Instant updatedAt,
-    @Values(of = IncomeType.class) String incomeType
+    @AllowedValues(of = IncomeType.class) String incomeType
 ) {
 
     /** Without customer, notes or amounts. */

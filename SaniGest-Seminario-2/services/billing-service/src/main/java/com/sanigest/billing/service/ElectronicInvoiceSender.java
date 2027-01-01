@@ -25,7 +25,7 @@ public class ElectronicInvoiceSender {
 
     public void sendDue() {
         if (electronic.available()) {
-            service.due(BATCH).forEach(this::send);
+            service.findDue(BATCH).forEach(this::send);
         }
     }
 
@@ -37,22 +37,23 @@ public class ElectronicInvoiceSender {
             }
             var document = claimed.get();
             var provider = electronic.provider();
-            var result = document.trackId() == null ? provider.submit(document) : provider.status(document);
+            var result = document.trackId() == null ? provider.submit(document) : provider.checkStatus(document);
             service.record(invoiceId, result);
             log.info("Electronic invoice {}: {}", invoiceId, result.status());
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             // Without the message: a real provider's could contain fiscal data.
-            log.warn("Electronic invoice {} without response: {}", invoiceId, e.getClass().getSimpleName());
-            postpone(invoiceId);
+            log.warn("Electronic invoice {} without response: {}", invoiceId, exception.getClass().getSimpleName());
+            postponeDelivery(invoiceId);
         }
     }
 
-    private void postpone(UUID invoiceId) {
+    private void postponeDelivery(UUID invoiceId) {
         try {
-            service.postpone(invoiceId);
-        } catch (RuntimeException e) {
+            service.postponeDelivery(invoiceId);
+        } catch (RuntimeException exception) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("Could not reschedule the electronic invoice {}: {}", invoiceId, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the electronic invoice {}: {}", invoiceId,
+                exception.getClass().getSimpleName());
         }
     }
 }

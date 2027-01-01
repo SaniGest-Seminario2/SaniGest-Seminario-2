@@ -5,7 +5,7 @@ import com.sanigest.contract.billing.v1.MovementConcept;
 import com.sanigest.contract.billing.v1.MovementOrigin;
 import com.sanigest.contract.billing.v1.MovementType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -22,12 +22,12 @@ public record MovementDetailBody(
     String number,
     String date,
     @Nullable String concept,
-    @Values(of = MovementConcept.class) @Nullable String conceptCode,
+    @AllowedValues(of = MovementConcept.class) @Nullable String conceptCode,
     @Nullable String sourceNumber,
-    @Values(of = MovementCategory.class) @Nullable String category,
-    @Values(of = MovementType.class) String type,
-    @Values(of = MovementOrigin.class) String origin,
-    @Values(of = PaymentMethod.class) @Nullable String method,
+    @AllowedValues(of = MovementCategory.class) @Nullable String category,
+    @AllowedValues(of = MovementType.class) String type,
+    @AllowedValues(of = MovementOrigin.class) String origin,
+    @AllowedValues(of = PaymentMethod.class) @Nullable String method,
     String amount,
     boolean voided,
     MoneyAccountBody.@Nullable Ref account,

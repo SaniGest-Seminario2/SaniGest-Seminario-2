@@ -38,44 +38,49 @@ public final class CompanySettingsValidator {
     private CompanySettingsValidator() {}
 
     public static void validate(CompanySettingsValues values, Map<String, String> errors) {
-        var g = values.general();
-        if (g.language() != null && !LANGUAGES.contains(g.language())) {
+        var general = values.general();
+        if (general.language() != null && !LANGUAGES.contains(general.language())) {
             errors.putIfAbsent("general.language", "languageNotSupported(values=" + String.join(", ", LANGUAGES) + ")");
         }
-        if (g.timezone() != null && !TIMEZONES.contains(g.timezone())) {
+        if (general.timezone() != null && !TIMEZONES.contains(general.timezone())) {
             errors.putIfAbsent("general.timezone", "timezoneNotSupported(values=" + String.join(", ", TIMEZONES) + ")");
         }
-        if (!FISCAL_YEAR_START_MONTHS.contains(g.fiscalYearStartMonth())) {
+        if (!FISCAL_YEAR_START_MONTHS.contains(general.fiscalYearStartMonth())) {
             errors.putIfAbsent("general.fiscalYearStartMonth", "fiscalYearStart");
         }
-        if (g.quantityDecimals() < 0 || g.quantityDecimals() > MAX_QUANTITY_DECIMALS) {
+        if (general.quantityDecimals() < 0 || general.quantityDecimals() > MAX_QUANTITY_DECIMALS) {
             errors.putIfAbsent("general.quantityDecimals", "between(min=0|max=" + MAX_QUANTITY_DECIMALS + ")");
         }
 
-        var f = values.fiscal();
-        if (f.itbisRate() != null && ITBIS_RATES.stream().noneMatch(r -> r.compareTo(f.itbisRate()) == 0)) {
+        var fiscal = values.fiscal();
+        if (fiscal.itbisRate() != null && ITBIS_RATES.stream()
+            .noneMatch(allowedRate -> allowedRate.compareTo(fiscal.itbisRate()) == 0)) {
             errors.putIfAbsent("fiscal.itbisRate", ITBIS_RATE_MESSAGE);
         }
 
-        var fin = values.finance();
-        if (fin.defaultCreditTermDays() < MIN_CREDIT_TERM_DAYS || fin.defaultCreditTermDays() > MAX_CREDIT_TERM_DAYS) {
+        var finance = values.finance();
+        if (finance.defaultCreditTermDays() < MIN_CREDIT_TERM_DAYS
+            || finance.defaultCreditTermDays() > MAX_CREDIT_TERM_DAYS) {
             errors.putIfAbsent("finance.defaultCreditTermDays", "wholeNumberBetween(min=1|max=365)");
         }
 
         var alertDays = values.inventory().expiryAlertDays();
-        if (alertDays.size() > MAX_EXPIRY_ALERTS || alertDays.stream().anyMatch(n -> n < 1 || n > MAX_EXPIRY_ALERT_DAYS)) {
+        if (alertDays.size() > MAX_EXPIRY_ALERTS || alertDays.stream()
+            .anyMatch(days -> days < 1 || days > MAX_EXPIRY_ALERT_DAYS)) {
             errors.putIfAbsent("inventory.expiryAlertDays",
                 "alertDays(count=" + MAX_EXPIRY_ALERTS + "|max=" + MAX_EXPIRY_ALERT_DAYS + ")");
         }
 
-        var d = values.documents();
-        text(errors, "documents.invoiceDisplayName", d.invoiceDisplayName(), false, MAX_INVOICE_DISPLAY_NAME);
-        text(errors, "documents.invoiceFooter", d.invoiceFooter(), false, MAX_INVOICE_FOOTER);
-        prefix(errors, "documents.quotePrefix", d.quotePrefix());
-        prefix(errors, "documents.receiptPrefix", d.receiptPrefix());
+        var documents = values.documents();
+        validateText(errors, "documents.invoiceDisplayName", documents.invoiceDisplayName(), false,
+            MAX_INVOICE_DISPLAY_NAME);
+        validateText(errors, "documents.invoiceFooter", documents.invoiceFooter(), false, MAX_INVOICE_FOOTER);
+        validatePrefix(errors, "documents.quotePrefix", documents.quotePrefix());
+        validatePrefix(errors, "documents.receiptPrefix", documents.receiptPrefix());
     }
 
-    private static void text(Map<String, String> errors, String field, String value, boolean required, int max) {
+    private static void validateText(Map<String, String> errors, String field, String value, boolean required,
+        int max) {
         if (value == null || (required && value.isBlank())) {
             errors.putIfAbsent(field, REQUIRED);
         } else if (value.length() > max) {
@@ -83,7 +88,7 @@ public final class CompanySettingsValidator {
         }
     }
 
-    private static void prefix(Map<String, String> errors, String field, String value) {
+    private static void validatePrefix(Map<String, String> errors, String field, String value) {
         if (value == null || value.isEmpty()) {
             errors.putIfAbsent(field, REQUIRED);
         } else if (value.length() > MAX_PREFIX) {

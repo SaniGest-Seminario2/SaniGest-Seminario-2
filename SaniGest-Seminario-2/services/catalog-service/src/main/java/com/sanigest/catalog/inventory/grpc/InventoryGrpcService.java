@@ -99,15 +99,16 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     public void listStockMovements(ListStockMovementsRequest request,
             StreamObserver<ListStockMovementsResponse> observer) {
         GrpcUnaryHandler.unary(log, MOVEMENTS, observer,
-            () -> mapper.toMovementsResponse(inventory.movements(mapper.toQuery(request), authorization())),
-            metrics.listener(MOVEMENTS, response -> {}));
+            () -> mapper.toMovementsResponse(inventory.listMovements(mapper.toQuery(request), currentAuthorization())),
+            metrics.metricsListener(MOVEMENTS, response -> {}));
     }
 
     @Override
     public void adjustStock(AdjustStockRequest request, StreamObserver<StockAdjustmentResponse> observer) {
         GrpcUnaryHandler.unary(log, ADJUST, observer,
-            () -> mapper.toResponse(inventory.adjust(mapper.toCommand(request), authorization())),
-            metrics.listener(ADJUST, response -> log.info("AdjustStock: companyId={}, number={}, counted={}, changed={}",
+            () -> mapper.toResponse(inventory.adjust(mapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(ADJUST,
+                response -> log.info("AdjustStock: companyId={}, number={}, counted={}, changed={}",
                 request.getCompanyId(), response.getNumber(), response.getCountedProducts(),
                 response.getChangedProducts())));
     }
@@ -115,40 +116,41 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     @Override
     public void reserveStock(ReserveStockRequest request, StreamObserver<ReserveStockResponse> observer) {
         GrpcUnaryHandler.unary(log, RESERVE, observer,
-            () -> mapper.toResponse(inventory.reserve(mapper.toReservation(request), authorization())),
-            metrics.listener(RESERVE, response -> {}));
+            () -> mapper.toResponse(inventory.reserve(mapper.toReservation(request), currentAuthorization())),
+            metrics.metricsListener(RESERVE, response -> {}));
     }
 
     @Override
     public void releaseStock(ReleaseStockRequest request, StreamObserver<ReleaseStockResponse> observer) {
         GrpcUnaryHandler.unary(log, RELEASE, observer, () -> {
             inventory.release(InventoryGrpcMapper.companyId(request.getCompanyId()),
-                mapper.toReservationId(request.getReservationId()), authorization());
+                mapper.toReservationId(request.getReservationId()), currentAuthorization());
             return ReleaseStockResponse.getDefaultInstance();
-        }, metrics.listener(RELEASE, response -> {}));
+        }, metrics.metricsListener(RELEASE, response -> {}));
     }
 
     @Override
     public void listWarehouses(ListWarehousesRequest request, StreamObserver<ListWarehousesResponse> observer) {
         GrpcUnaryHandler.unary(log, WAREHOUSES, observer, () -> ListWarehousesResponse.newBuilder()
-            .addAllWarehouses(inventory.warehouses(InventoryGrpcMapper.companyId(request.getCompanyId()), authorization())
+            .addAllWarehouses(inventory.listWarehouses(InventoryGrpcMapper.companyId(request.getCompanyId()),
+                currentAuthorization())
                 .stream().map(mapper::toResponse).toList()).build(),
-            metrics.listener(WAREHOUSES, response -> {}));
+            metrics.metricsListener(WAREHOUSES, response -> {}));
     }
 
     @Override
     public void getWarehouse(GetWarehouseRequest request, StreamObserver<Warehouse> observer) {
         GrpcUnaryHandler.unary(log, GET_WAREHOUSE, observer,
-            () -> mapper.toResponse(inventory.warehouse(InventoryGrpcMapper.companyId(request.getCompanyId()),
-                mapper.toWarehouseId(request), authorization())),
-            metrics.listener(GET_WAREHOUSE, response -> {}));
+            () -> mapper.toResponse(inventory.getWarehouse(InventoryGrpcMapper.companyId(request.getCompanyId()),
+                mapper.toWarehouseId(request), currentAuthorization())),
+            metrics.metricsListener(GET_WAREHOUSE, response -> {}));
     }
 
     @Override
     public void createWarehouse(CreateWarehouseRequest request, StreamObserver<Warehouse> observer) {
         GrpcUnaryHandler.unary(log, CREATE_WAREHOUSE, observer,
-            () -> mapper.toResponse(inventory.createWarehouse(mapper.toCommand(request), authorization())),
-            metrics.listener(CREATE_WAREHOUSE, response ->
+            () -> mapper.toResponse(inventory.createWarehouse(mapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(CREATE_WAREHOUSE, response ->
                 log.info("CreateWarehouse: companyId={}, warehouseId={}", response.getCompanyId(), response.getId())));
     }
 
@@ -156,8 +158,8 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     public void updateWarehouse(UpdateWarehouseRequest request, StreamObserver<Warehouse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE_WAREHOUSE, observer,
             () -> mapper.toResponse(inventory.updateWarehouse(mapper.toWarehouseId(request.getWarehouseId()),
-                mapper.toCommand(request), request.getVersion(), authorization())),
-            metrics.listener(UPDATE_WAREHOUSE, response ->
+                mapper.toCommand(request), request.getVersion(), currentAuthorization())),
+            metrics.metricsListener(UPDATE_WAREHOUSE, response ->
                 log.info("UpdateWarehouse: companyId={}, warehouseId={}, active={}, default={}", response.getCompanyId(),
                     response.getId(), response.getActive(), response.getIsDefault())));
     }
@@ -165,83 +167,87 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     @Override
     public void listStockLevels(ListStockLevelsRequest request, StreamObserver<ListStockLevelsResponse> observer) {
         GrpcUnaryHandler.unary(log, LEVELS, observer,
-            () -> mapper.toLevelsResponse(inventory.levels(mapper.toQuery(request), authorization())),
-            metrics.listener(LEVELS, response -> {}));
+            () -> mapper.toLevelsResponse(inventory.listStockLevels(mapper.toQuery(request), currentAuthorization())),
+            metrics.metricsListener(LEVELS, response -> {}));
     }
 
     @Override
     public void listStockLots(ListStockLotsRequest request, StreamObserver<ListStockLotsResponse> observer) {
         GrpcUnaryHandler.unary(log, LOTS, observer,
-            () -> mapper.toLotsResponse(inventory.lots(mapper.toQuery(request), authorization())),
-            metrics.listener(LOTS, response -> {}));
+            () -> mapper.toLotsResponse(inventory.listLots(mapper.toQuery(request), currentAuthorization())),
+            metrics.metricsListener(LOTS, response -> {}));
     }
 
     @Override
     public void listStockSerials(ListStockSerialsRequest request, StreamObserver<ListStockSerialsResponse> observer) {
         GrpcUnaryHandler.unary(log, SERIALS, observer,
-            () -> mapper.toSerialsResponse(inventory.serials(mapper.toQuery(request), authorization())),
-            metrics.listener(SERIALS, response -> {}));
+            () -> mapper.toSerialsResponse(inventory.listSerials(mapper.toQuery(request), currentAuthorization())),
+            metrics.metricsListener(SERIALS, response -> {}));
     }
 
     @Override
     public void findStockedSerials(FindStockedSerialsRequest request, StreamObserver<FindStockedSerialsResponse> observer) {
         GrpcUnaryHandler.unary(log, STOCKED_SERIALS, observer,
             () -> mapper.toStockedResponse(inventory.stockedSerials(InventoryGrpcMapper.companyId(request.getCompanyId()),
-                InventoryGrpcMapper.productId(request.getProductId()), mapper.toSerials(request.getSerialsList()), authorization())),
-            metrics.listener(STOCKED_SERIALS, response -> {}));
+                InventoryGrpcMapper.productId(request.getProductId()), mapper.toSerials(request.getSerialsList()),
+                currentAuthorization())),
+            metrics.metricsListener(STOCKED_SERIALS, response -> {}));
     }
 
     @Override
     public void updateStockLevel(UpdateStockLevelRequest request, StreamObserver<StockLevel> observer) {
         GrpcUnaryHandler.unary(log, UPDATE_LEVEL, observer,
             () -> mapper.toResponse(inventory.updateLevel(mapper.toSettings(request),
-                mapper.toWarehouseId(request.getWarehouseId()), request.getVersion(), authorization())),
-            metrics.listener(UPDATE_LEVEL, response -> {}));
+                mapper.toWarehouseId(request.getWarehouseId()), request.getVersion(), currentAuthorization())),
+            metrics.metricsListener(UPDATE_LEVEL, response -> {}));
     }
 
     @Override
     public void getKardex(GetKardexRequest request, StreamObserver<GetKardexResponse> observer) {
         GrpcUnaryHandler.unary(log, KARDEX, observer,
-            () -> mapper.toResponse(inventory.kardex(mapper.toQuery(request), authorization())),
-            metrics.listener(KARDEX, response -> {}));
+            () -> mapper.toResponse(inventory.getKardex(mapper.toQuery(request), currentAuthorization())),
+            metrics.metricsListener(KARDEX, response -> {}));
     }
 
     @Override
     public void exportKardex(ExportKardexRequest request, StreamObserver<KardexExport> observer) {
         GrpcUnaryHandler.unary(log, EXPORT_KARDEX, observer, () -> {
             String language = mapper.toLanguage(request);
-            return mapper.toExport(inventory.exportKardex(mapper.toQuery(request.getFilter()), authorization()), language);
-        }, metrics.listener(EXPORT_KARDEX, response -> {}));
+            return mapper.toExport(inventory.exportKardex(mapper.toQuery(request.getFilter()), currentAuthorization()),
+                language);
+        }, metrics.metricsListener(EXPORT_KARDEX, response -> {}));
     }
 
     @Override
     public void revalueStock(RevalueStockRequest request, StreamObserver<StockRevaluationResponse> observer) {
         GrpcUnaryHandler.unary(log, REVALUE, observer,
-            () -> mapper.toResponse(inventory.revalue(mapper.toCommand(request), authorization())),
-            metrics.listener(REVALUE, response -> log.info("RevalueStock: companyId={}, number={}", request.getCompanyId(),
+            () -> mapper.toResponse(inventory.revalue(mapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(REVALUE,
+                response -> log.info("RevalueStock: companyId={}, number={}", request.getCompanyId(),
                 response.getNumber())));
     }
 
     @Override
     public void listStockTransfers(ListStockTransfersRequest request, StreamObserver<ListStockTransfersResponse> observer) {
         GrpcUnaryHandler.unary(log, "ListStockTransfers", observer,
-            () -> transferMapper.toResponse(transfers.page(transferMapper.toQuery(request), authorization())),
-            metrics.listener("ListStockTransfers", response -> {}));
+            () -> transferMapper.toResponse(transfers.listTransfers(transferMapper.toQuery(request),
+                currentAuthorization())),
+            metrics.metricsListener("ListStockTransfers", response -> {}));
     }
 
     @Override
     public void getStockTransfer(GetStockTransferRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "GetStockTransfer", observer,
             () -> transferMapper.toResponse(transfers.get(InventoryGrpcMapper.companyId(request.getCompanyId()),
-                transferMapper.toId(request.getTransferId()), authorization())),
-            metrics.listener("GetStockTransfer", response -> {}));
+                transferMapper.toId(request.getTransferId()), currentAuthorization())),
+            metrics.metricsListener("GetStockTransfer", response -> {}));
     }
 
     @Override
     public void createStockTransfer(CreateStockTransferRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "CreateStockTransfer", observer,
             () -> transferMapper.toResponse(transfers.create(transferMapper.toCommand(request.getCompanyId(), request.getDraft()),
-                transferMapper.toKey(request.getIdempotencyKey()), authorization())),
+                transferMapper.toKey(request.getIdempotencyKey()), currentAuthorization())),
             transferListener("CreateStockTransfer"));
     }
 
@@ -249,14 +255,15 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     public void updateStockTransfer(UpdateStockTransferRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "UpdateStockTransfer", observer,
             () -> transferMapper.toResponse(transfers.update(transferMapper.toId(request.getTransferId()),
-                transferMapper.toCommand(request.getCompanyId(), request.getDraft()), request.getVersion(), authorization())),
+                transferMapper.toCommand(request.getCompanyId(), request.getDraft()), request.getVersion(),
+                currentAuthorization())),
             transferListener("UpdateStockTransfer"));
     }
 
     @Override
     public void sendStockTransfer(StockTransferActionRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "SendStockTransfer", observer,
-            () -> transferMapper.toResponse(transfers.send(transferMapper.toAction(request), authorization())),
+            () -> transferMapper.toResponse(transfers.send(transferMapper.toAction(request), currentAuthorization())),
             transferListener("SendStockTransfer"));
     }
 
@@ -264,7 +271,7 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     public void receiveStockTransfer(ReceiveStockTransferRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "ReceiveStockTransfer", observer,
             () -> transferMapper.toResponse(transfers.receive(transferMapper.toAction(request.getAction()),
-                transferMapper.toArrived(request.getLinesList()), authorization())),
+                transferMapper.toArrived(request.getLinesList()), currentAuthorization())),
             transferListener("ReceiveStockTransfer"));
     }
 
@@ -272,22 +279,23 @@ public class InventoryGrpcService extends InventoryServiceGrpc.InventoryServiceI
     public void closeStockTransfer(CloseStockTransferRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "CloseStockTransfer", observer,
             () -> transferMapper.toResponse(transfers.close(transferMapper.toAction(request.getAction()),
-                transferMapper.toReason(request.getReason()), authorization())),
+                transferMapper.toReason(request.getReason()), currentAuthorization())),
             transferListener("CloseStockTransfer"));
     }
 
     @Override
     public void cancelStockTransfer(StockTransferActionRequest request, StreamObserver<StockTransfer> observer) {
         GrpcUnaryHandler.unary(log, "CancelStockTransfer", observer,
-            () -> transferMapper.toResponse(transfers.cancel(transferMapper.toAction(request), authorization())),
+            () -> transferMapper.toResponse(transfers.cancel(transferMapper.toAction(request), currentAuthorization())),
             transferListener("CancelStockTransfer"));
     }
 
     private GrpcUnaryHandler.Listener<StockTransfer> transferListener(String operation) {
-        return metrics.listener(operation, response -> log.info("{}: number={}, status={}", operation, response.getNumber(), response.getStatus()));
+        return metrics.metricsListener(operation,
+            response -> log.info("{}: number={}, status={}", operation, response.getNumber(), response.getStatus()));
     }
 
-    private static String authorization() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 }

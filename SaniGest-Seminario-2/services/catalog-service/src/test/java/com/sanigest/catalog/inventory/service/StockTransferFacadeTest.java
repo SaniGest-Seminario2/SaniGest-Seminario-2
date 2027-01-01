@@ -38,7 +38,8 @@ class StockTransferFacadeTest {
 
     @Test
     void readingRequiresInventoryRead() {
-        denied("INVENTORY_READ", List.of(() -> facade.page(new StockTransferQuery(10, null, 0, 20), TOKEN), () -> facade.get(10, ID, TOKEN)));
+        denied("INVENTORY_READ", List.of(() -> facade.listTransfers(new StockTransferQuery(10, null, 0, 20), TOKEN),
+            () -> facade.get(10, ID, TOKEN)));
     }
 
     @Test

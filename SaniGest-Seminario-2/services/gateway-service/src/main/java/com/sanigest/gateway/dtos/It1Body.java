@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.IncomeType;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -17,7 +17,7 @@ public final class It1Body {
 
     public record Counted(int count, String amount) {}
 
-    public record Income(@Values(of = IncomeType.class) String incomeType, String amount) {}
+    public record Income(@AllowedValues(of = IncomeType.class) String incomeType, String amount) {}
 
     public record Sales(
         String month,

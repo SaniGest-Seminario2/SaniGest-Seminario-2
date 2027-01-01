@@ -42,13 +42,13 @@ public class SaleService {
             case TOTAL_DESC -> Sort.by(Sort.Order.desc("total"), Sort.Order.desc("issueDate"), Sort.Order.asc("id"));
         };
         var page = invoices.findAll(SaleSpecifications.matching(query), PageRequest.of(query.page(), query.size(), sort));
-        return new SalePage<>(PageResult.of(page, mapper), totals.totals(query));
+        return new SalePage<>(PageResult.of(page, mapper), totals.calculateTotals(query));
     }
 
     @Transactional(readOnly = true)
     public <T> T get(long companyId, UUID invoiceId, Function<Invoice, T> mapper) {
         return invoices.findByCompanyIdAndId(companyId, invoiceId)
-            .filter(i -> i.getStatus() == InvoiceStatus.ISSUED)
+            .filter(invoice -> invoice.getStatus() == InvoiceStatus.ISSUED)
             .map(mapper)
             .orElseThrow(SaleErrors::notFound);
     }

@@ -1,6 +1,6 @@
 package com.sanigest.gateway.controllers;
 
-import static com.sanigest.gateway.grpc.GatewayGrpcCalls.file;
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.fileResponse;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.google.protobuf.ByteString;
@@ -22,8 +22,8 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls.FileBody;
 import com.sanigest.gateway.mappers.MovementRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.Languages;
@@ -90,7 +90,7 @@ public class MovementGatewayController {
      * concept, reference and category by its name in any language; {@code from}/{@code to} are on the movement's date. Safe to retry.
      */
     @GetMapping
-    @Returns(MovementPageBody.class)
+    @ResponseBodyType(MovementPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -102,15 +102,15 @@ public class MovementGatewayController {
             @RequestParam(value = "origin", required = false) String origin,
             @RequestParam(value = "method", required = false) String method,
             @RequestParam(value = "category", required = false) String category) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = filter(shape, companyId, search, from, to, type, origin, method, category)
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = filter(validator, companyId, search, from, to, type, origin, method, category)
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListMovements", observer -> client.listMovements(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, MovementRestMapper::movements);
+            HttpStatus.OK, LISTED_MESSAGE, MovementRestMapper::toMovements);
     }
 
     /**
@@ -118,7 +118,7 @@ public class MovementGatewayController {
      * The errors arrive as {@link ApiResponse}.
      */
     @GetMapping("/export")
-    @Returns(byte[].class)
+    @ResponseBodyType(byte[].class)
     public Mono<ResponseEntity<?>> export(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "search", required = false) String search,
@@ -129,49 +129,52 @@ public class MovementGatewayController {
             @RequestParam(value = "method", required = false) String method,
             @RequestParam(value = "category", required = false) String category,
             @RequestParam(value = "language", required = false) String language) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        if (language == null || language.isBlank()) shape.add("language: required");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        if (language == null || language.isBlank()) validator.add("language: required");
         var request = ExportMovementsRequest.newBuilder()
-            .setFilter(filter(shape, companyId, search, from, to, type, origin, method, category))
-            .setLanguage(shape.enumParam("language", language, v -> Languages.SUPPORTED.contains(v) ? v : null, "",
+            .setFilter(filter(validator, companyId, search, from, to, type, origin, method, category))
+            .setLanguage(validator.enumParam("language", language,
+                candidate -> Languages.SUPPORTED.contains(candidate) ? candidate : null, "",
                 String.join(", ", Languages.SUPPORTED)))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
-        return file("ExportMovements", observer -> client.exportMovements(request, authorization, observer),
-            (MovementExport r) -> new FileBody(EXPORT_FILE, "text/csv;charset=UTF-8", r.getContent().toByteArray()));
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
+        return fileResponse("ExportMovements", observer -> client.exportMovements(request, authorization, observer),
+            (MovementExport movementExport) -> new FileBody(EXPORT_FILE, "text/csv;charset=UTF-8",
+                movementExport.getContent().toByteArray()));
     }
 
-    private static ListMovementsRequest.Builder filter(RequestShape shape, String companyId, String search, String from,
+    private static ListMovementsRequest.Builder filter(RequestValidator validator, String companyId, String search,
+        String from,
             String to, String type, String origin, String method, String category) {
         return ListMovementsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setQuery(text(shape, "search", search))
+            .setCompanyId(validator.companyId(companyId))
+            .setQuery(parseText(validator, "search", search))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setType(shape.enumParam("type", type, MovementRestMapper::parseType,
+            .setType(validator.enumParam("type", type, MovementRestMapper::parseType,
                 MovementType.MOVEMENT_TYPE_UNSPECIFIED, MovementRestMapper.TYPES))
-            .setOrigin(shape.enumParam("origin", origin, MovementRestMapper::parseOrigin,
+            .setOrigin(validator.enumParam("origin", origin, MovementRestMapper::parseOrigin,
                 MovementOrigin.MOVEMENT_ORIGIN_UNSPECIFIED, MovementRestMapper.ORIGINS))
-            .setMethod(shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
+            .setMethod(validator.enumParam("method", method, ReceivableRestMapper::parseMethod,
                 PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
-            .setCategory(shape.enumParam("category", category, MovementRestMapper::parseCategory,
+            .setCategory(validator.enumParam("category", category, MovementRestMapper::parseCategory,
                 MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED, MovementRestMapper.CATEGORIES));
     }
 
     /** Detail; 404 if it does not exist, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/{movementId}")
-    @Returns(MovementDetailBody.class)
+    @ResponseBodyType(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetMovementRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetMovementRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setMovementId(movementId).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetMovement", observer -> client.getMovement(request, authorization, observer),
-            HttpStatus.OK, FOUND_MESSAGE, MovementRestMapper::detail);
+            HttpStatus.OK, FOUND_MESSAGE, MovementRestMapper::toDetail);
     }
 
     /**
@@ -179,58 +182,59 @@ public class MovementGatewayController {
      * had already been used: after a 504 the client can repeat it with the same key, without duplicating it.
      */
     @PostMapping
-    @Returns(MovementDetailBody.class)
+    @ResponseBodyType(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> register(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = key(shape, idempotencyKey);
-            shape.onlyAllowed(json, MOVEMENT_PROPERTIES);
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = requireIdempotencyKey(validator, idempotencyKey);
+            validator.onlyAllowed(json, MOVEMENT_PROPERTIES);
             var request = RegisterMovementRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setType(shape.enumParam("type", required(shape, json, "type"), MovementRestMapper::parseType,
+                .setCompanyId(validator.companyId(companyId))
+                .setType(validator.enumParam("type", requireText(validator, json, "type"),
+                    MovementRestMapper::parseType,
                     MovementType.MOVEMENT_TYPE_UNSPECIFIED, MovementRestMapper.TYPES))
-                .setDate(required(shape, json, "date"))
-                .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+                .setDate(requireText(validator, json, "date"))
+                .setCategory(validator.enumParam("category", validator.optionalText(json, "category"),
                     MovementRestMapper::parseCategory, MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED,
                     MovementRestMapper.CATEGORIES))
-                .setConcept(required(shape, json, "concept"))
-                .setMethod(shape.enumParam("method", shape.optionalText(json, "method"),
+                .setConcept(requireText(validator, json, "concept"))
+                .setMethod(validator.enumParam("method", validator.optionalText(json, "method"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
                     ReceivableRestMapper.METHODS))
-                .setAccountId(shape.requiredUuid(json, "account"))
-                .setDestinationAccountId(shape.optionalUuid(json, "destinationAccount"))
-                .setParty(shape.optionalText(json, "party"))
-                .setReference(shape.optionalText(json, "reference"))
-                .setAmount(required(shape, json, "amount"))
-                .setNotes(shape.optionalText(json, "notes"))
+                .setAccountId(validator.requiredUuid(json, "account"))
+                .setDestinationAccountId(validator.optionalUuid(json, "destinationAccount"))
+                .setParty(validator.optionalText(json, "party"))
+                .setReference(validator.optionalText(json, "reference"))
+                .setAmount(requireText(validator, json, "amount"))
+                .setNotes(validator.optionalText(json, "notes"))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("RegisterMovement", observer -> client.registerMovement(request, authorization, observer),
-                HttpStatus.CREATED, REGISTERED_MESSAGE, MovementRestMapper::detail);
+                HttpStatus.CREATED, REGISTERED_MESSAGE, MovementRestMapper::toDetail);
         });
     }
 
     /** Voids a manual movement with {@code reason}. 409 if it was already voided; 400 if it is not manual. */
     @PostMapping("/{movementId}/void")
-    @Returns(MovementDetailBody.class)
+    @ResponseBodyType(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voidMovement(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, VOID_PROPERTIES);
-            var request = VoidMovementRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setMovementId(movementId).setReason(required(shape, json, "reason")).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, VOID_PROPERTIES);
+            var request = VoidMovementRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setMovementId(movementId).setReason(requireText(validator, json, "reason")).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("VoidMovement", observer -> client.voidMovement(request, authorization, observer),
-                HttpStatus.OK, VOIDED_MESSAGE, MovementRestMapper::detail);
+                HttpStatus.OK, VOIDED_MESSAGE, MovementRestMapper::toDetail);
         });
     }
 
@@ -240,78 +244,79 @@ public class MovementGatewayController {
      * is not accepted; 409 if the movement is voided. Repeating it gives the same result.
      */
     @PutMapping("/{movementId}/support")
-    @Returns(MovementDetailBody.class)
+    @ResponseBodyType(MovementDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> attachSupport(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = HttpHeaders.CONTENT_TYPE, required = false) String contentType,
             @RequestParam(value = "fileName", required = false) String fileName, ServerHttpRequest http) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         if (contentType == null || !SUPPORT_TYPES.contains(contentType)) {
-            return Mono.just(GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
+            return Mono.just(GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(),
                 "Unsupported content type", "Content-Type: contentTypes(types=" + String.join(", ", SUPPORT_TYPES) + ")"));
         }
-        var shape = new RequestShape();
-        var request = AttachSupportRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        var validator = new RequestValidator();
+        var request = AttachSupportRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setMovementId(movementId).setContentType(contentType).setFileName(fileName == null ? "" : fileName);
-        if (fileName == null || fileName.isBlank()) shape.add("fileName: required");
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (fileName == null || fileName.isBlank()) validator.add("fileName: required");
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return DataBufferUtils.join(http.getBody(), MAX_SUPPORT_BYTES)
-            .map(MovementGatewayController::content)
+            .map(MovementGatewayController::toByteString)
             .defaultIfEmpty(ByteString.EMPTY)
             .flatMap(content -> unary("AttachSupport",
                 observer -> client.attachSupport(request.setContent(content).build(), authorization, observer),
-                HttpStatus.OK, ATTACHED_MESSAGE, MovementRestMapper::detail))
-            .onErrorResume(DataBufferLimitException.class, e -> Mono.just(GatewayGrpcCalls.error(
+                HttpStatus.OK, ATTACHED_MESSAGE, MovementRestMapper::toDetail))
+            .onErrorResume(DataBufferLimitException.class, exception -> Mono.just(GatewayGrpcCalls.errorResponse(
                 HttpStatus.CONTENT_TOO_LARGE.value(), "fileTooLarge(max=5)", null)));
     }
 
-    private static ByteString content(DataBuffer buffer) {
+    private static ByteString toByteString(DataBuffer buffer) {
         try (var input = buffer.asInputStream(true)) {
             return ByteString.readFrom(input);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
     }
 
     /** The supporting document's file, as a download; 404 if it has none. */
     @GetMapping("/{movementId}/support")
-    @Returns(byte[].class)
-    public Mono<ResponseEntity<?>> support(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(byte[].class)
+    public Mono<ResponseEntity<?>> downloadSupport(@PathVariable("companyId") String companyId,
             @PathVariable("movementId") String movementId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetMovementRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetMovementRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setMovementId(movementId).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
-        return file("GetSupport", observer -> client.getSupport(request, authorization, observer),
-            (SupportFile f) -> new FileBody(f.getFileName(), f.getContentType(), f.getContent().toByteArray()));
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
+        return fileResponse("GetSupport", observer -> client.getSupport(request, authorization, observer),
+            (SupportFile supportFile) -> new FileBody(supportFile.getFileName(), supportFile.getContentType(),
+                supportFile.getContent().toByteArray()));
     }
 
-    private static String required(RequestShape shape, Map<String, Object> json, String field) {
-        String value = shape.requiredText(json, field);
+    private static String requireText(RequestValidator validator, Map<String, Object> json, String field) {
+        String value = validator.requiredText(json, field);
         return value == null ? "" : value;
     }
 
-    private static String text(RequestShape shape, String field, String value) {
+    private static String parseText(RequestValidator validator, String field, String value) {
         if (value == null) return "";
         String text = value.strip();
-        if (text.length() > MAX_TEXT) shape.add(field + ": maxCharactersExceeded(max=" + MAX_TEXT + ")");
+        if (text.length() > MAX_TEXT) validator.add(field + ": maxCharactersExceeded(max=" + MAX_TEXT + ")");
         return text;
     }
 
-    private static String key(RequestShape shape, String idempotencyKey) {
+    private static String requireIdempotencyKey(RequestValidator validator, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": required");
+            validator.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
-        return shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+        return validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

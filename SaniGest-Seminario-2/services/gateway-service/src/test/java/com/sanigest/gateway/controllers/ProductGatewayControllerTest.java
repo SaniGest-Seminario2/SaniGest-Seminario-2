@@ -56,7 +56,7 @@ class ProductGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -72,7 +72,7 @@ class ProductGatewayControllerTest {
             ServerInterceptors.intercept(new Backend(), capture),
             ServerInterceptors.intercept(new InventoryBackend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5)),
                     new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
@@ -92,12 +92,12 @@ class ProductGatewayControllerTest {
 
     @Test
     void everyOperationRequiresAuthorization() {
-        web.get().uri(COLLECTION).exchange().expectStatus().isUnauthorized();
-        web.get().uri(COLLECTION + "/summary").exchange().expectStatus().isUnauthorized();
-        web.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
-        web.post().uri(COLLECTION).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+        webClient.get().uri(COLLECTION).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(COLLECTION + "/summary").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
+        webClient.post().uri(COLLECTION).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
             .expectStatus().isUnauthorized();
-        web.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+        webClient.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
             .expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
@@ -183,7 +183,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void listsForwardingFilters() {
-        web.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
+        webClient.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
                 + "&sort=createdAt,desc&code={code}", " tin ", " 746001 ").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Items retrieved")
@@ -201,7 +201,8 @@ class ProductGatewayControllerTest {
 
     @Test
     void listRejectsInvalidParams() {
-        web.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101").header("Authorization", TOKEN)
+        webClient.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101")
+            .header("Authorization", TOKEN)
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("size: Must be a whole number between 1 and 100; type: Value not allowed. Values: PRODUCT, SERVICE; stockStatus: Value not allowed. Values: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; sort: Value not allowed. Values: name,asc, createdAt,desc");
         assertTrue(received.isEmpty());
@@ -209,7 +210,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void summaryIsNotAProductId() {
-        web.get().uri(COLLECTION + "/summary").header("Authorization", TOKEN).exchange().expectStatus().isOk()
+        webClient.get().uri(COLLECTION + "/summary").header("Authorization", TOKEN).exchange().expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Summary retrieved")
             .jsonPath("$.data.total").isEqualTo(6)
@@ -221,7 +222,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void readsAndUpdates() {
-        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+        webClient.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Item retrieved")
             .jsonPath("$.data.version").isEqualTo(7);
         var body = product();
@@ -260,13 +261,13 @@ class ProductGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec send(String method, String uri, Map<String, Object> body) {
-        return web.method(HttpMethod.valueOf(method)).uri(uri).header("Authorization", TOKEN)
+        return webClient.method(HttpMethod.valueOf(method)).uri(uri).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void listsStockMovementsWithSignedQuantitiesAndNullDocuments() {
-        web.get().uri(DETAIL + "/stock-movements?page=1&size=5").header("Authorization", TOKEN).exchange()
+        webClient.get().uri(DETAIL + "/stock-movements?page=1&size=5").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].kind").isEqualTo("SALE")
             .jsonPath("$.data.items[0].quantity").isEqualTo("-2.5")
@@ -281,7 +282,7 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[1].documentId").isEqualTo(null)
             .jsonPath("$.data.items[1].missing").isEqualTo(null)
             .jsonPath("$.data.page").isEqualTo(1);
-        web.get().uri(DETAIL + "/stock-movements?size=500").header("Authorization", TOKEN).exchange()
+        webClient.get().uri(DETAIL + "/stock-movements?size=500").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
     }
 
@@ -289,7 +290,8 @@ class ProductGatewayControllerTest {
     void adjustsStockWithItsIdempotencyKey() {
         var body = Map.<String, Object>of("warehouseId", WAREHOUSE_ID, "reason", "LOSS", "notes", " Robo ", "lines",
             List.of(Map.of("productId", PRODUCT_ID, "lot", "L1", "expiresOn", "2027-03-31", "expectedStock", "3", "countedStock", "2.5")));
-        web.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN).header("Idempotency-Key", SUPPLIER_ID)
+        webClient.post().uri(COLLECTION + "/stock-adjustments").header("Authorization", TOKEN)
+            .header("Idempotency-Key", SUPPLIER_ID)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isCreated().expectBody()
             .jsonPath("$.data.number").isEqualTo("AJU-000001")
@@ -321,16 +323,18 @@ class ProductGatewayControllerTest {
     void warehousesRequireAuthorization() {
         for (String uri : List.of("/companies/10/warehouses", "/companies/10/inventory/levels", "/companies/10/inventory/lots",
                 "/companies/10/inventory/serials")) {
-            web.get().uri(uri).exchange().expectStatus().isUnauthorized();
+            webClient.get().uri(uri).exchange().expectStatus().isUnauthorized();
         }
-        web.post().uri("/companies/10/warehouses").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+        webClient.post().uri("/companies/10/warehouses").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
+            .exchange()
             .expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     @Test
     void listsCreatesAndUpdatesWarehouses() {
-        web.get().uri("/companies/10/warehouses").header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
+        webClient.get().uri("/companies/10/warehouses").header("Authorization", TOKEN).exchange().expectStatus().isOk()
+            .expectBody()
             .jsonPath("$.data[0].code").isEqualTo("ALM-01")
             .jsonPath("$.data[0].name").isEqualTo(null)
             .jsonPath("$.data[0].isDefault").isEqualTo(true);
@@ -357,7 +361,8 @@ class ProductGatewayControllerTest {
 
     @Test
     void listsAndUpdatesStockByWarehouse() {
-        web.get().uri("/companies/10/inventory/levels?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID + "&query= tin &stockStatus=LOW&allProducts=true&page=1&size=5")
+        webClient.get().uri("/companies/10/inventory/levels?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
+            + "&query= tin &stockStatus=LOW&allProducts=true&page=1&size=5")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].available").isEqualTo("2")
             .jsonPath("$.data.items[0].unit").isEqualTo("BOX")
@@ -375,9 +380,10 @@ class ProductGatewayControllerTest {
             .setWarehouseId(WAREHOUSE_ID).setMinStock("4").setLocation("A1").setVersion(2).build(), received.getLast());
 
         received.clear();
-        web.get().uri("/companies/10/inventory/levels?warehouseId=x&stockStatus=NONE").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/inventory/levels?warehouseId=x&stockStatus=NONE")
+            .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
-        web.get().uri("/companies/10/inventory/levels?productId=x").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/inventory/levels?productId=x").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         // The stock is not edited here: only with an adjustment.
         send("PUT", "/companies/10/inventory/levels/" + PRODUCT_ID + "/" + WAREHOUSE_ID,
@@ -387,7 +393,7 @@ class ProductGatewayControllerTest {
 
     @Test
     void listsTheLots() {
-        web.get().uri("/companies/10/inventory/lots?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
+        webClient.get().uri("/companies/10/inventory/lots?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
                 + "&query= l1 &expiresUntil=2027-04-30&page=1&size=5")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].lot").isEqualTo("L1")
@@ -401,14 +407,15 @@ class ProductGatewayControllerTest {
             .setQuery("l1").setExpiresUntil("2027-04-30").setPage(1).setSize(5).build(), received.getLast());
 
         received.clear();
-        web.get().uri("/companies/10/inventory/lots?warehouseId=x&size=500").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/inventory/lots?warehouseId=x&size=500").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
 
     @Test
     void listsTheSerials() {
-        web.get().uri("/companies/10/inventory/serials?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
+        webClient.get().uri("/companies/10/inventory/serials?warehouseId=" + WAREHOUSE_ID + "&productId=" + PRODUCT_ID
                 + "&query= sn-1 &status=SOLD&page=1&size=5")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].serial").isEqualTo("SN-1")
@@ -423,14 +430,16 @@ class ProductGatewayControllerTest {
             .setQuery("sn-1").setStatus(SerialStatus.SERIAL_STATUS_SOLD).setPage(1).setSize(5).build(), received.getLast());
 
         received.clear();
-        web.get().uri("/companies/10/inventory/serials?productId=x&status=GONE").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/inventory/serials?productId=x&status=GONE").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
 
     @Test
     void theKardexForwardsTheFilterAndHidesWhatDoesNotCome() {
-        web.get().uri(DETAIL + "/kardex?from=2026-03-01&to=2026-03-31&kind=SALE&warehouseId=" + WAREHOUSE_ID + "&page=1&size=5")
+        webClient.get().uri(DETAIL + "/kardex?from=2026-03-01&to=2026-03-31&kind=SALE&warehouseId=" + WAREHOUSE_ID
+            + "&page=1&size=5")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].kind").isEqualTo("SALE")
             .jsonPath("$.data.items[0].quantity").isEqualTo("-1")
@@ -442,31 +451,32 @@ class ProductGatewayControllerTest {
             .setTo("2026-03-31").setKind(StockMovementKind.STOCK_MOVEMENT_KIND_SALE).setWarehouseId(WAREHOUSE_ID);
         assertEquals(filter.clone().setPage(1).setSize(5).build(), received.getLast());
 
-        web.get().uri(DETAIL + "/kardex/export?language=en-US").header("Authorization", TOKEN).exchange()
+        webClient.get().uri(DETAIL + "/kardex/export?language=en-US").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectHeader().contentType("text/csv;charset=UTF-8").expectBody(String.class).isEqualTo("a;b");
         assertEquals("en-US", ((ExportKardexRequest) received.getLast()).getLanguage());
 
         received.clear();
         for (String wrong : List.of("/kardex?kind=GIFT", "/kardex?warehouseId=x", "/kardex/export", "/kardex/export?language=fr")) {
-            web.get().uri(DETAIL + wrong).header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+            webClient.get().uri(DETAIL + wrong).header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
         }
-        web.get().uri(DETAIL + "/kardex").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(DETAIL + "/kardex").exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     @Test
     void aRevaluationNeedsItsKeyAndItsReason() {
         var body = Map.of("productId", PRODUCT_ID, "unitCost", "12.50", "reason", "Error");
-        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
             .header("Idempotency-Key", WAREHOUSE_ID).bodyValue(body).exchange().expectStatus().isCreated().expectBody()
             .jsonPath("$.data.number").isEqualTo("REV-000001").jsonPath("$.data.value").isEqualTo("37.50");
         assertEquals(RevalueStockRequest.newBuilder().setCompanyId(10).setIdempotencyKey(WAREHOUSE_ID).setProductId(PRODUCT_ID)
             .setUnitCost("12.50").setReason("Error").build(), received.getLast());
 
         received.clear();
-        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN).bodyValue(body).exchange()
+        webClient.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN).bodyValue(body)
+            .exchange()
             .expectStatus().isBadRequest();
-        web.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/inventory/revaluations").header("Authorization", TOKEN)
             .header("Idempotency-Key", WAREHOUSE_ID).bodyValue(Map.of("productId", PRODUCT_ID, "unitCost", "1")).exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
@@ -512,14 +522,18 @@ class ProductGatewayControllerTest {
                 observer);
         }
 
-        private ProductResponse detail(CreateProductRequest p, long version) {
-            return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(p.getCompanyId()).setType(p.getType())
-                .setName(p.getName()).setSku("PRO-001").setCategory(p.getCategory()).setUnit(p.getUnit())
-                .setCost(p.getCost()).setPrice(p.getPrice()).setTaxRate(p.getTaxRate())
-                .setTrackInventory(p.getTrackInventory())
-                .setTracking(p.getTracking() == ProductTracking.PRODUCT_TRACKING_UNSPECIFIED ? ProductTracking.PRODUCT_TRACKING_NONE : p.getTracking())
-                .mergeFrom(p.hasWarrantyMonths() ? ProductResponse.newBuilder().setWarrantyMonths(p.getWarrantyMonths()).build() : ProductResponse.getDefaultInstance())
-                .setStatus(p.getStatus()).setFinalPrice("1475.00")
+        private ProductResponse detail(CreateProductRequest request, long version) {
+            return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(request.getCompanyId())
+                .setType(request.getType())
+                .setName(request.getName()).setSku("PRO-001").setCategory(request.getCategory())
+                .setUnit(request.getUnit())
+                .setCost(request.getCost()).setPrice(request.getPrice()).setTaxRate(request.getTaxRate())
+                .setTrackInventory(request.getTrackInventory())
+                .setTracking(request.getTracking() == ProductTracking.PRODUCT_TRACKING_UNSPECIFIED
+                    ? ProductTracking.PRODUCT_TRACKING_NONE : request.getTracking())
+                .mergeFrom(request.hasWarrantyMonths() ? ProductResponse.newBuilder()
+                    .setWarrantyMonths(request.getWarrantyMonths()).build() : ProductResponse.getDefaultInstance())
+                .setStatus(request.getStatus()).setFinalPrice("1475.00")
                 .setGrossProfit("400.00").setCurrentStock("3").setStockStatus(StockStatus.STOCK_STATUS_LOW)
                 .setStockValue("2550.00").setVersion(version)
                 .setCreatedAt(Timestamp.newBuilder().setSeconds(java.time.Instant.parse("2026-12-19T14:00:00Z")

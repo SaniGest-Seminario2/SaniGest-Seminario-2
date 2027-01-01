@@ -9,18 +9,18 @@ const t = translator('inventory')
 const doc = translator('documents')
 const products = translator('products')
 
-export const lotColumn: Column<StockLot> = { key: 'lot', header: doc('lot'), render: (l) => lotName(l.lot) }
+export const lotColumn: Column<StockLot> = { key: 'lot', header: doc('lot'), render: (lot) => lotName(lot.lot) }
 
 /** `alertDays`: those of the company's settings. */
 export const lotStockColumns = (alertDays: readonly number[]): readonly Column<StockLot>[] => [
-  { key: 'expiresOn', header: t('expiresOn'), render: (l) => (l.expiresOn ? formatBusinessDate(l.expiresOn) : '—') },
-  { key: 'onHand', header: products('stock'), align: 'end', render: (l) => formatQuantity(l.onHand) },
-  { key: 'reserved', header: t('reserved'), align: 'end', render: (l) => formatQuantity(l.reserved) },
-  { key: 'available', header: t('available'), align: 'end', render: (l) => formatQuantity(l.available) },
+  { key: 'expiresOn', header: t('expiresOn'), render: (lot) => (lot.expiresOn ? formatBusinessDate(lot.expiresOn) : '—') },
+  { key: 'onHand', header: products('stock'), align: 'end', render: (lot) => formatQuantity(lot.onHand) },
+  { key: 'reserved', header: t('reserved'), align: 'end', render: (lot) => formatQuantity(lot.reserved) },
+  { key: 'available', header: t('available'), align: 'end', render: (lot) => formatQuantity(lot.available) },
   {
     key: 'status', header: doc('status'),
-    render: (l) => {
-      const { tone, label } = expiryStatus(l.expiresOn, soonDays(alertDays))
+    render: (lot) => {
+      const { tone, label } = expiryStatus(lot.expiresOn, soonDays(alertDays))
       return <Badge tone={tone}>{label}</Badge>
     },
   },

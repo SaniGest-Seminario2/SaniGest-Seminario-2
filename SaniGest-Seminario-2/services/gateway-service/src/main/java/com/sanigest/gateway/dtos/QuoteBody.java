@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.QuoteStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +16,7 @@ public record QuoteBody(
     String id,
     long companyId,
     String number,
-    @Values(of = QuoteStatus.class) String status,
+    @AllowedValues(of = QuoteStatus.class) String status,
     String customerId,
     String customerName,
     @Nullable String customerTaxId,

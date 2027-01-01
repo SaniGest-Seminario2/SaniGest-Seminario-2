@@ -25,7 +25,7 @@ public interface ElectronicInvoiceProvider {
      *
      * @throws ElectronicProviderUnavailableException if there is no answer; it is retried later
      */
-    ElectronicInvoiceResult status(ElectronicInvoiceDocument document);
+    ElectronicInvoiceResult checkStatus(ElectronicInvoiceDocument document);
 
     /**
      * Reports that some e-NCFs will not be used. It is repeated while the result is not final: it must be idempotent by

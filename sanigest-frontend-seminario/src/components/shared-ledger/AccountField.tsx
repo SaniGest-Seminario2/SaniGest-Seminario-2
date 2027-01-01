@@ -43,9 +43,9 @@ export function AccountField({ method, value, onChange, onSuggest, preferred, re
   const lastMethod = useRef(method)
   const suggest = useEffectEvent((methodChanged: boolean) => {
     const wanted = TYPE_BY_METHOD[method]
-    if (value !== '' && (!methodChanged || data?.find((a) => a.id === value)?.type === wanted)) return
-    const candidates = (data ?? []).filter((a) => a.active && a.type === wanted)
-    const usual = data?.find((a) => a.active && a.id === preferred)
+    if (value !== '' && (!methodChanged || data?.find((account) => account.id === value)?.type === wanted)) return
+    const candidates = (data ?? []).filter((account) => account.active && account.type === wanted)
+    const usual = data?.find((account) => account.active && account.id === preferred)
     const next = usual?.id ?? (candidates.length === 1 ? candidates[0].id : '')
     if (next !== value) onSuggest(next)
   })
@@ -65,8 +65,8 @@ export function AccountField({ method, value, onChange, onSuggest, preferred, re
     )
   }
   // An account saved in a draft may have been deactivated later: it is shown so that it gets changed.
-  const options = (data ?? []).filter((a) => a.active || a.id === value)
-    .map((a) => ({ value: a.id, label: a.active ? a.name : t('accountInactive', { name: a.name }) }))
+  const options = (data ?? []).filter((account) => account.active || account.id === value)
+    .map((account) => ({ value: account.id, label: account.active ? account.name : t('accountInactive', { name: account.name }) }))
   return (
     <SelectField {...rest} ref={ref} label={ACCOUNT_LABEL} required value={value} error={error}
       hint={data && options.length === 0 ? NO_ACCOUNTS : undefined}

@@ -41,20 +41,21 @@ public class PayableTotalsQuery {
         this.entityManager = entityManager;
     }
 
-    public PayableTotals totals(PayableQuery query) {
-        var b = balances(query);
-        return new PayableTotals(b.outstanding(), b.overdue(), b.current(), b.d1To30(), b.d31To60(), b.d61To90(),
-            b.d90Plus(), paidInRange(query));
+    public PayableTotals calculateTotals(PayableQuery query) {
+        var agingBalances = calculateBalances(query);
+        return new PayableTotals(agingBalances.outstanding(), agingBalances.overdue(), agingBalances.current(),
+            agingBalances.d1To30(), agingBalances.d31To60(), agingBalances.d61To90(),
+            agingBalances.d90Plus(), paidInRange(query));
     }
 
     /** Balance of the whole filter, by bucket. */
-    public AgingBalances balances(PayableQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+    public AgingBalances calculateBalances(PayableQuery query) {
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Purchase.class);
-        criteria.select(cb.tuple(new ArrayList<>(balanceSums(query, root, cb))))
-            .where(PayableSpecifications.matching(query).toPredicate(root, criteria, cb));
-        return balances(entityManager.createQuery(criteria).getSingleResult(), 0);
+        criteria.select(criteriaBuilder.tuple(new ArrayList<>(balanceSums(query, root, criteriaBuilder))))
+            .where(PayableSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder));
+        return calculateBalances(entityManager.createQuery(criteria).getSingleResult(), 0);
     }
 
     /**
@@ -62,77 +63,82 @@ public class PayableTotalsQuery {
      * changed between documents, it is still a single row.
      */
     public PageResult<SupplierAging> bySupplier(PayableQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Purchase.class);
         Path<UUID> id = root.get("supplierId");
         Path<BigDecimal> balance = root.get("balance");
         var selections = new ArrayList<Selection<?>>();
         selections.add(id);
-        selections.add(cb.greatest(root.<String>get("supplierName")));
-        selections.addAll(balanceSums(query, root, cb));
-        criteria.select(cb.tuple(selections))
-            .where(PayableSpecifications.matching(query).toPredicate(root, criteria, cb))
+        selections.add(criteriaBuilder.greatest(root.<String>get("supplierName")));
+        selections.addAll(balanceSums(query, root, criteriaBuilder));
+        criteria.select(criteriaBuilder.tuple(selections))
+            .where(PayableSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder))
             .groupBy(id)
-            .orderBy(cb.desc(cb.sum(balance)), cb.asc(id));
+            .orderBy(criteriaBuilder.desc(criteriaBuilder.sum(balance)), criteriaBuilder.asc(id));
         var items = entityManager.createQuery(criteria)
             .setFirstResult(query.page() * query.size()).setMaxResults(query.size())
             .getResultList().stream()
-            .map(row -> new SupplierAging(row.get(0, UUID.class), row.get(1, String.class), balances(row, 2)))
+            .map(row -> new SupplierAging(row.get(0, UUID.class), row.get(1, String.class), calculateBalances(row, 2)))
             .toList();
 
-        var counting = cb.createQuery(Long.class);
+        var counting = criteriaBuilder.createQuery(Long.class);
         var counted = counting.from(Purchase.class);
-        counting.select(cb.countDistinct(counted.get("supplierId")))
-            .where(PayableSpecifications.matching(query).toPredicate(counted, counting, cb));
+        counting.select(criteriaBuilder.countDistinct(counted.get("supplierId")))
+            .where(PayableSpecifications.matching(query).toPredicate(counted, counting, criteriaBuilder));
         long total = entityManager.createQuery(counting).getSingleResult();
         return new PageResult<>(items, query.page(), query.size(), total, (int) Math.ceilDiv(total, query.size()));
     }
 
     /** Total balance and one per bucket, in the order of {@link PayableAging}. */
     private static List<Expression<BigDecimal>> balanceSums(PayableQuery query, Root<Purchase> root,
-            CriteriaBuilder cb) {
+            CriteriaBuilder criteriaBuilder) {
         Path<BigDecimal> balance = root.get("balance");
         Path<LocalDate> dueDate = root.get("dueDate");
         var sums = new ArrayList<Expression<BigDecimal>>();
-        sums.add(cb.sum(balance));
+        sums.add(criteriaBuilder.sum(balance));
         for (var aging : PayableAging.values()) {
-            sums.add(sumWhen(cb, PayableSpecifications.inAging(aging, dueDate, query.today(), cb), balance));
+            sums.add(sumWhen(criteriaBuilder,
+                PayableSpecifications.inAging(aging, dueDate, query.today(), criteriaBuilder), balance));
         }
         return sums;
     }
 
     /** Reads {@link #balanceSums} starting at column {@code first}. */
-    private static AgingBalances balances(Tuple row, int first) {
-        return new AgingBalances(money(row.get(first, BigDecimal.class)), money(row.get(first + 1, BigDecimal.class)),
-            money(row.get(first + 2, BigDecimal.class)), money(row.get(first + 3, BigDecimal.class)),
-            money(row.get(first + 4, BigDecimal.class)), money(row.get(first + 5, BigDecimal.class)));
+    private static AgingBalances calculateBalances(Tuple row, int first) {
+        return new AgingBalances(toCents(row.get(first, BigDecimal.class)),
+            toCents(row.get(first + 1, BigDecimal.class)),
+            toCents(row.get(first + 2, BigDecimal.class)), toCents(row.get(first + 3, BigDecimal.class)),
+            toCents(row.get(first + 4, BigDecimal.class)), toCents(row.get(first + 5, BigDecimal.class)));
     }
 
     /** Payments dated in [from, to] (without a limit if they are missing) of the records in scope. */
     private BigDecimal paidInRange(PayableQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createQuery(BigDecimal.class);
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createQuery(BigDecimal.class);
         var payment = criteria.from(SupplierPayment.class);
         var purchases = criteria.subquery(UUID.class);
         var purchase = purchases.from(Purchase.class);
         purchases.select(purchase.get("id"))
-            .where(PayableSpecifications.scope(query).toPredicate(purchase, criteria, cb));
+            .where(PayableSpecifications.matchingScope(query).toPredicate(purchase, criteria, criteriaBuilder));
         var predicates = new ArrayList<Predicate>();
-        predicates.add(cb.equal(payment.get("companyId"), query.companyId()));
+        predicates.add(criteriaBuilder.equal(payment.get("companyId"), query.companyId()));
         predicates.add(payment.get("purchaseId").in(purchases));
         Path<LocalDate> date = payment.get("paymentDate");
-        if (query.from() != null) predicates.add(cb.greaterThanOrEqualTo(date, query.from()));
-        if (query.to() != null) predicates.add(cb.lessThanOrEqualTo(date, query.to()));
-        criteria.select(cb.sum(payment.<BigDecimal>get("amount"))).where(predicates.toArray(Predicate[]::new));
-        return money(entityManager.createQuery(criteria).getSingleResult());
+        if (query.from() != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(date, query.from()));
+        if (query.to() != null) predicates.add(criteriaBuilder.lessThanOrEqualTo(date, query.to()));
+        criteria.select(criteriaBuilder.sum(payment.<BigDecimal>get("amount")))
+            .where(predicates.toArray(Predicate[]::new));
+        return toCents(entityManager.createQuery(criteria).getSingleResult());
     }
 
-    private static Expression<BigDecimal> sumWhen(CriteriaBuilder cb, Predicate condition, Path<BigDecimal> value) {
-        return cb.sum(cb.<BigDecimal>selectCase().when(condition, value).otherwise(BigDecimal.ZERO));
+    private static Expression<BigDecimal> sumWhen(CriteriaBuilder criteriaBuilder, Predicate condition,
+        Path<BigDecimal> value) {
+        return criteriaBuilder.sum(criteriaBuilder.<BigDecimal>selectCase().when(condition, value)
+            .otherwise(BigDecimal.ZERO));
     }
 
-    private static BigDecimal money(BigDecimal value) {
-        return PurchaseCalculator.round2(value == null ? BigDecimal.ZERO : value);
+    private static BigDecimal toCents(BigDecimal value) {
+        return PurchaseCalculator.roundToCents(value == null ? BigDecimal.ZERO : value);
     }
 }

@@ -20,7 +20,7 @@ import { REPORT_606, Report606Panel } from '@/components/reports/Report606Panel'
 import { REPORT_607, Report607Panel } from '@/components/reports/Report607Panel'
 import { REPORT_608, Report608Panel } from '@/components/reports/Report608Panel'
 import { useReportsAccess } from '@/hooks/access/reportsAccess'
-import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from '@/services/reports/statement'
+import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from '@/services/reports/financialStatements'
 import type { ReportParams, ReportRange } from '@/types/reports'
 import styles from '@/components/reports/Reports.module.css'
 
@@ -44,7 +44,7 @@ function ReportsGuard({ children }: { children: ReactNode }) {
   return isLoading ? <Spinner /> : <NoAccessPage />
 }
 
-type Report = {
+type ReportTab = {
   title: string
   fileName: string
   range: ReportRange
@@ -55,7 +55,7 @@ type Report = {
   children?: ReactNode
 }
 
-function ReportView({ title, fileName, range, rows, indicators, query, children }: Report) {
+function ReportView({ title, fileName, range, rows, indicators, query, children }: ReportTab) {
   const { canExport } = useReportsAccess()
   if (query.error && !query.isFetching) {
     return (
@@ -86,11 +86,11 @@ function ReportView({ title, fileName, range, rows, indicators, query, children 
             <caption className="visually-hidden">{title}</caption>
             <thead><tr><th scope="col">{doc('concept')}</th><th scope="col">{t('amount')}</th></tr></thead>
             <tbody>
-              {rows.map((r, i) => (
-                <tr key={i} className={styles[r.kind]}>
-                  {r.amount === undefined
-                    ? <th scope="rowgroup" colSpan={2}>{r.label}</th>
-                    : <><th scope="row">{r.label}</th><td>{formatMoney(r.amount)}</td></>}
+              {rows.map((row, index) => (
+                <tr key={index} className={styles[row.kind]}>
+                  {row.amount === undefined
+                    ? <th scope="rowgroup" colSpan={2}>{row.label}</th>
+                    : <><th scope="row">{row.label}</th><td>{formatMoney(row.amount)}</td></>}
                 </tr>
               ))}
             </tbody>

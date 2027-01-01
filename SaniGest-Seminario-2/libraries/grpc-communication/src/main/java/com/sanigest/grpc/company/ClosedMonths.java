@@ -27,7 +27,7 @@ public record ClosedMonths(LocalDate through) {
         if (response.getClosedThrough().isEmpty()) return NONE;
         try {
             return new ClosedMonths(LocalDate.parse(response.getClosedThrough()));
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             throw CommonErrors.internal();
         }
     }

@@ -27,11 +27,11 @@ const STATUS_OPTIONS = [
 ] as const
 
 const COLUMNS: readonly Column<SupplierListItem>[] = [
-  { key: 'name', header: t('supplier'), render: (s) => <RecordLink to={`/suppliers/${s.id}`}>{s.name}</RecordLink> },
-  { key: 'contact', header: t('contact'), render: (s) => s.contactName || EMPTY },
-  { key: 'phone', header: common('phone'), render: (s) => s.phone || EMPTY },
+  { key: 'name', header: t('supplier'), render: (supplier) => <RecordLink to={`/suppliers/${supplier.id}`}>{supplier.name}</RecordLink> },
+  { key: 'contact', header: t('contact'), render: (supplier) => supplier.contactName || EMPTY },
+  { key: 'phone', header: common('phone'), render: (supplier) => supplier.phone || EMPTY },
   // `null` without permission to see Cuentas por pagar.
-  { key: 'balance', header: common('outstandingBalance'), align: 'end', render: (s) => (s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY) },
+  { key: 'balance', header: common('outstandingBalance'), align: 'end', render: (supplier) => (supplier.outstandingBalance ? formatMoney(supplier.outstandingBalance) : EMPTY) },
 ]
 
 export function SuppliersListRoute() {
@@ -68,11 +68,11 @@ export function SuppliersListPage() {
           options: STATUS_OPTIONS,
         }}
         columns={COLUMNS}
-        rowKey={(s) => s.id}
-        actions={(s) => (
+        rowKey={(supplier) => supplier.id}
+        actions={(supplier) => (
           <ListRowActions>
-            <LinkButton to={`/suppliers/${s.id}`} state={from}>{common('viewRecord')}</LinkButton>
-            {canUpdate && <LinkButton to={`/suppliers/${s.id}/edit`} state={from}>{common('edit')}</LinkButton>}
+            <LinkButton to={`/suppliers/${supplier.id}`} state={from}>{common('viewRecord')}</LinkButton>
+            {canUpdate && <LinkButton to={`/suppliers/${supplier.id}/edit`} state={from}>{common('edit')}</LinkButton>}
           </ListRowActions>
         )}
         data={data}

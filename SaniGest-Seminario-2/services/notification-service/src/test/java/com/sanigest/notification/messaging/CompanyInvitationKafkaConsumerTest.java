@@ -84,7 +84,7 @@ class CompanyInvitationKafkaConsumerTest {
     }
 
     private double count(String name) {
-        return registry.find(name).counters().stream().mapToDouble(c -> c.count()).sum();
+        return registry.find(name).counters().stream().mapToDouble(counter -> counter.count()).sum();
     }
 
     // ---------- Handler's contract: return = durably resolved; throw = no commit ----------
@@ -100,15 +100,15 @@ class CompanyInvitationKafkaConsumerTest {
         var metadata = ArgumentCaptor.forClass(KafkaRecordMetadata.class);
         verify(inbox).process(event.capture(), metadata.capture());
         assertEquals(fixture.eventId(), event.getValue().eventId());
-        var m = metadata.getValue();
-        assertEquals(CompanyInvitationKafkaConsumer.CONSUMER_NAME, m.consumerName());
-        assertEquals(TOPIC, m.topic());
-        assertEquals(2, m.partition());
-        assertEquals(7, m.offset());
-        assertEquals(NOW.minusSeconds(1), m.recordTimestamp());
-        assertEquals(NOW, m.receivedAt());
-        assertEquals(64, m.payloadSha256().length());
-        assertTrue(m.payloadBytes() > 0);
+        var kafkaRecordMetadata = metadata.getValue();
+        assertEquals(CompanyInvitationKafkaConsumer.CONSUMER_NAME, kafkaRecordMetadata.consumerName());
+        assertEquals(TOPIC, kafkaRecordMetadata.topic());
+        assertEquals(2, kafkaRecordMetadata.partition());
+        assertEquals(7, kafkaRecordMetadata.offset());
+        assertEquals(NOW.minusSeconds(1), kafkaRecordMetadata.recordTimestamp());
+        assertEquals(NOW, kafkaRecordMetadata.receivedAt());
+        assertEquals(64, kafkaRecordMetadata.payloadSha256().length());
+        assertTrue(kafkaRecordMetadata.payloadBytes() > 0);
         assertEquals(1, count("sanigest.inbox.events.processed"));
         verifyNoInteractions(quarantine);
     }
@@ -138,7 +138,7 @@ class CompanyInvitationKafkaConsumerTest {
     void invalidJsonWithoutEventIdIsQuarantinedDurablyThenAcknowledged() {
         assertDoesNotThrow(() -> consumer.onRecord(record(10, "{no es json")));
         var metadata = ArgumentCaptor.forClass(KafkaRecordMetadata.class);
-        verify(quarantine).quarantine(metadata.capture(), eq("MALFORMED_JSON"), isNull(), isNull());
+        verify(quarantine).quarantineMessage(metadata.capture(), eq("MALFORMED_JSON"), isNull(), isNull());
         assertEquals(10, metadata.getValue().offset());
         verify(inbox, never()).process(any(), any());
         assertEquals(1, count("sanigest.inbox.events.rejected"));
@@ -146,15 +146,16 @@ class CompanyInvitationKafkaConsumerTest {
 
     @Test
     void unsupportedTypeIsQuarantinedWithEventId() {
-        String json = InvitationEventFixtures.mutate(fixture.json(), r -> r.put("eventType", "company.other"));
+        String json = InvitationEventFixtures.mutate(fixture.json(), node -> node.put("eventType", "company.other"));
         consumer.onRecord(record(11, json));
-        verify(quarantine).quarantine(any(), eq("UNSUPPORTED_EVENT_TYPE"), eq(fixture.eventId()), isNull());
+        verify(quarantine).quarantineMessage(any(), eq("UNSUPPORTED_EVENT_TYPE"), eq(fixture.eventId()), isNull());
     }
 
     @Test
     void identifiableInvalidEventIsRegisteredAsInboxRejected() {
         when(inbox.reject(any(), any(), any())).thenReturn(InboxProcessingResult.REJECTED);
-        String json = InvitationEventFixtures.mutate(fixture.json(), r -> InvitationEventFixtures.data(r).put("role", "OWNER"));
+        String json = InvitationEventFixtures.mutate(fixture.json(),
+            node -> InvitationEventFixtures.data(node).put("role", "OWNER"));
         consumer.onRecord(record(12, json));
         var identified = ArgumentCaptor.forClass(InvalidEventException.Identified.class);
         verify(inbox).reject(identified.capture(), eq("ROLE_NOT_INVITABLE"), any());
@@ -174,16 +175,18 @@ class CompanyInvitationKafkaConsumerTest {
     void deterministicConstraintViolationIsQuarantined() {
         when(inbox.process(any(), any())).thenThrow(new DataIntegrityViolationException("x"));
         assertDoesNotThrow(() -> consumer.onRecord(record(14, fixture.json())));
-        verify(quarantine).quarantine(any(), eq("PERSISTENCE_REJECTED"), eq(fixture.eventId()), any());
+        verify(quarantine).quarantineMessage(any(), eq("PERSISTENCE_REJECTED"), eq(fixture.eventId()), any());
     }
 
     // 9
     @Test
     void quarantineFailureIsNotAcknowledged() {
-        when(quarantine.quarantine(any(), any(), any(), any())).thenThrow(new CannotCreateTransactionException("db"));
+        when(quarantine.quarantineMessage(any(), any(), any(), any()))
+            .thenThrow(new CannotCreateTransactionException("db"));
         assertThrows(CannotCreateTransactionException.class, () -> consumer.onRecord(record(15, "{")));
         when(inbox.reject(any(), any(), any())).thenThrow(new CannotCreateTransactionException("db"));
-        String owner = InvitationEventFixtures.mutate(fixture.json(), r -> InvitationEventFixtures.data(r).put("role", "OWNER"));
+        String owner = InvitationEventFixtures.mutate(fixture.json(),
+            node -> InvitationEventFixtures.data(node).put("role", "OWNER"));
         assertThrows(CannotCreateTransactionException.class, () -> consumer.onRecord(record(16, owner)));
     }
 
@@ -196,7 +199,7 @@ class CompanyInvitationKafkaConsumerTest {
         consumer.onRecord(record(17, fixture.json()));
         assertThrows(CannotCreateTransactionException.class, () -> consumer.onRecord(record(18, fixture.json())));
         consumer.onRecord(record(19, InvitationEventFixtures.mutate(fixture.json(),
-            r -> InvitationEventFixtures.data(r).put("recipientEmail", "mal formado@example.com"))));
+            node -> InvitationEventFixtures.data(node).put("recipientEmail", "mal formado@example.com"))));
         consumer.onRecord(record(20, "{\"eventId\":\"x\",\"secret\":\"ana@example.com\"}"));
 
         String logs = output.getAll();
@@ -213,14 +216,14 @@ class CompanyInvitationKafkaConsumerTest {
     // 11
     @Test
     void lifecycleSubscribesOnceAndStopsByClosingTheSubscription() {
-        var sub = mock(Subscription.class);
-        when(messaging.subscribeRecords(eq(TOPIC), eq(FAST), any())).thenReturn(sub);
+        var subscription = mock(Subscription.class);
+        when(messaging.subscribeRecords(eq(TOPIC), eq(FAST), any())).thenReturn(subscription);
         consumer.start();
         consumer.start();
         assertTrue(consumer.isRunning());
         verify(messaging, times(1)).subscribeRecords(eq(TOPIC), eq(FAST), any());
         consumer.stop();
-        verify(sub).close();
+        verify(subscription).close();
         assertFalse(consumer.isRunning());
     }
 
@@ -248,7 +251,7 @@ class CompanyInvitationKafkaConsumerTest {
         public synchronized void commitSync(Map<TopicPartition, OffsetAndMetadata> offsets) {
             committedAfterTransaction.add(transactionFinished);
             super.commitSync(offsets);
-            offsets.values().forEach(o -> commits.add(o.offset()));
+            offsets.values().forEach(offset -> commits.add(offset.offset()));
         }
     }
 
@@ -283,7 +286,7 @@ class CompanyInvitationKafkaConsumerTest {
     @Test
     void offsetIsCommittedOnlyAfterTheTransactionReturns() throws Exception {
         var mock = startReal();
-        when(inbox.process(any(), any())).thenAnswer(inv -> {
+        when(inbox.process(any(), any())).thenAnswer(invocation -> {
             assertTrue(mock.commits.isEmpty(), "no commit before the transaction ends");
             Thread.sleep(30);
             mock.transactionFinished = true;
@@ -299,7 +302,7 @@ class CompanyInvitationKafkaConsumerTest {
     void recoverableErrorIsRetriedAndCommittedAfterRecovery() throws Exception {
         var mock = startReal();
         var calls = new AtomicInteger();
-        when(inbox.process(any(), any())).thenAnswer(inv -> {
+        when(inbox.process(any(), any())).thenAnswer(invocation -> {
             if (calls.incrementAndGet() < 3) throw new CannotCreateTransactionException("db");
             return InboxProcessingResult.PROCESSED;
         });
@@ -318,7 +321,7 @@ class CompanyInvitationKafkaConsumerTest {
     void invalidMessageIsCommittedOnlyAfterQuarantineAndLaterOffsetWaitsForEarlierOne() throws Exception {
         var mock = startReal();
         var quarantineCalls = new AtomicInteger();
-        when(quarantine.quarantine(any(), any(), any(), any())).thenAnswer(inv -> {
+        when(quarantine.quarantineMessage(any(), any(), any(), any())).thenAnswer(invocation -> {
             if (quarantineCalls.incrementAndGet() == 1) throw new CannotCreateTransactionException("db");
             assertTrue(mock.commits.isEmpty(), "no commit before the quarantine");
             return true;

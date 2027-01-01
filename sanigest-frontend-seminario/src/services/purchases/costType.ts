@@ -15,13 +15,13 @@ export function defaultCostType(type: PurchaseType, category: ExpenseCategory): 
 
 /** What was bought in an expense or an asset. With `BOTH` it is stated which part is services. */
 export const NATURES = ['SERVICES', 'GOODS', 'BOTH'] as const
-export type Nature = (typeof NATURES)[number]
-export const NATURE_LABELS: Readonly<Record<Nature, string>> = { SERVICES: t('nature_SERVICES'), GOODS: t('nature_GOODS'), BOTH: t('nature_BOTH') }
+export type PurchaseNature = (typeof NATURES)[number]
+export const NATURE_LABELS: Readonly<Record<PurchaseNature, string>> = { SERVICES: t('nature_SERVICES'), GOODS: t('nature_GOODS'), BOTH: t('nature_BOTH') }
 
-export const defaultNature = (type: PurchaseType): Nature => (type === 'EXPENSE' ? 'SERVICES' : 'GOODS')
+export const defaultNature = (type: PurchaseType): PurchaseNature => (type === 'EXPENSE' ? 'SERVICES' : 'GOODS')
 
 /** What is stored → what is chosen. An amount of zero (incomplete draft) says nothing: the type's usual one stays. */
-export function natureOf(type: PurchaseType, goods: string, services: string): Nature {
+export function natureOf(type: PurchaseType, goods: string, services: string): PurchaseNature {
   if (toCents(goods) === 0n && toCents(services) === 0n) return defaultNature(type)
   if (toCents(services) === 0n) return 'GOODS'
   return toCents(goods) === 0n ? 'SERVICES' : 'BOTH'

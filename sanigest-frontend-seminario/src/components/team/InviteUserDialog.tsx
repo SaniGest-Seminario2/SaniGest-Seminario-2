@@ -25,7 +25,7 @@ const schema = z.object({
   email: z.string().trim().min(1, REQUIRED).max(EMAIL_MAX, maxLengthMessage(EMAIL_MAX)).pipe(z.email(EMAIL_MESSAGE)),
   role: z.string().min(1, REQUIRED),
 })
-type Form = z.infer<typeof schema>
+type InviteUserForm = z.infer<typeof schema>
 
 type Props = {
   companyId: number
@@ -47,7 +47,7 @@ export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose,
   const [invite, { isLoading }] = useCreateInvitationMutation()
   const [formError, setFormError] = useState<string | null>(null)
   const submitting = useRef(false)
-  const { register, handleSubmit, setError, formState: { errors } } = useForm<Form>({
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<InviteUserForm>({
     resolver: zodResolver(schema),
     defaultValues: {
       email: defaultValues?.email ?? '',
@@ -55,7 +55,7 @@ export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose,
     },
   })
 
-  async function submit(values: Form) {
+  async function submit(values: InviteUserForm) {
     if (submitting.current) return
     submitting.current = true
     setFormError(null)
@@ -80,7 +80,7 @@ export function InviteUserDialog({ companyId, actorRole, defaultValues, onClose,
         {formError && <Alert variant="error">{formError}</Alert>}
         <TextField label={common('email')} placeholder={t('emailExample')} type="email" required autoComplete="off" {...register('email')}
           error={errors.email?.message} />
-        <SelectField label={t('assignedRole')} required options={roles.map((r) => ({ value: r, label: ROLE_LABELS[r] }))}
+        <SelectField label={t('assignedRole')} required options={roles.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
           {...register('role')} error={errors.role?.message} />
         <Actions>
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>

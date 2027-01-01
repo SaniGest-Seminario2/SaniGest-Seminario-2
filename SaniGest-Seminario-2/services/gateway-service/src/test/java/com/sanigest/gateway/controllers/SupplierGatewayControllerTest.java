@@ -50,7 +50,7 @@ class SupplierGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -66,7 +66,7 @@ class SupplierGatewayControllerTest {
             ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new SupplierServiceClient(channel, Duration.ofSeconds(5));
-        web = WebTestClient.bindToController(new SupplierGatewayController(client))
+        webClient = WebTestClient.bindToController(new SupplierGatewayController(client))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
@@ -79,7 +79,7 @@ class SupplierGatewayControllerTest {
 
     @Test
     void requiresAuthorizationBeforeReadingTheBody() {
-        web.post().uri("/companies/10/suppliers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
+        webClient.post().uri("/companies/10/suppliers").contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json")
             .exchange()
             .expectStatus().isUnauthorized()
             .expectBody().jsonPath("$.message").isEqualTo("Authentication required");
@@ -170,7 +170,7 @@ class SupplierGatewayControllerTest {
 
     @Test
     void listsSuppliersForwardingFiltersAndAuthorization() {
-        web.get().uri("/companies/10/suppliers?page=1&size=5&q={q}&status=INACTIVE&sort=createdAt,desc", " sol ")
+        webClient.get().uri("/companies/10/suppliers?page=1&size=5&q={q}&status=INACTIVE&sort=createdAt,desc", " sol ")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
@@ -200,7 +200,7 @@ class SupplierGatewayControllerTest {
 
     @Test
     void listDefaultsLeaveTheDecisionToTheService() {
-        web.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isOk();
+        webClient.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isOk();
         var request = listed.get(0);
         assertEquals(0, request.getPage());
         assertEquals(0, request.getSize());
@@ -211,20 +211,22 @@ class SupplierGatewayControllerTest {
 
     @Test
     void listRejectsInvalidParamsAndMissingAuthorization() {
-        web.get().uri("/companies/10/suppliers").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/suppliers?page=-1&size=500&status=active&sort=name,desc&q=" + "a".repeat(101))
+        webClient.get().uri("/companies/10/suppliers").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/suppliers?page=-1&size=500&status=active&sort=name,desc&q="
+            + "a".repeat(101))
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("q: Must be 100 characters or fewer; page: Must be a whole number between 0 and 10000; size: Must be a whole number between 1 and 100; status: Value not allowed. Values: ACTIVE, INACTIVE; sort: Value not allowed. Values: name,asc, createdAt,desc");
         assertTrue(listed.isEmpty());
 
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
-        web.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
+        webClient.get().uri("/companies/10/suppliers").header("Authorization", TOKEN).exchange().expectStatus()
+            .isForbidden();
     }
 
     @Test
     void getsTheDetailWithTheVersionAtTheSameLevel() {
-        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange()
+        webClient.get().uri(DETAIL).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Supplier retrieved")
@@ -241,16 +243,16 @@ class SupplierGatewayControllerTest {
 
     @Test
     void detailMapsAuthenticationShapeAndServiceErrors() {
-        web.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/0/suppliers/" + SUPPLIER_ID).header("Authorization", TOKEN).exchange()
+        webClient.get().uri(DETAIL).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/0/suppliers/" + SUPPLIER_ID).header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(read.isEmpty());
 
         failWith.set(Status.NOT_FOUND.withDescription("supplierNotFound"));
-        web.get().uri("/companies/10/suppliers/abc").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/suppliers/abc").header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
         failWith.set(Status.PERMISSION_DENIED);
-        web.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
+        webClient.get().uri(DETAIL).header("Authorization", TOKEN).exchange().expectStatus().isForbidden();
     }
 
     @Test
@@ -276,7 +278,7 @@ class SupplierGatewayControllerTest {
 
     @Test
     void updateRejectsInvalidShapeWithoutCallingTheService() {
-        web.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
+        webClient.put().uri(DETAIL).contentType(MediaType.APPLICATION_JSON).bodyValue("no-es-json").exchange()
             .expectStatus().isUnauthorized();
         put(Map.of("createdBy", USER)).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("name: Required; version: Required; createdBy: Field not allowed");
@@ -329,17 +331,17 @@ class SupplierGatewayControllerTest {
         post("/companies/10/suppliers/import", Map.of("rows", List.of())).expectStatus().isBadRequest();
         post("/companies/10/suppliers/import", Map.of("rows", Collections.nCopies(101, Map.of())))
             .expectStatus().isBadRequest();
-        web.post().uri("/companies/10/suppliers/import").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/suppliers/import").exchange().expectStatus().isUnauthorized();
         assertNull(imported.get());
     }
 
     private WebTestClient.ResponseSpec put(Map<String, Object> body) {
-        return web.put().uri(DETAIL).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        return webClient.put().uri(DETAIL).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec post(String uri, Map<String, Object> body) {
-        return web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        return webClient.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 

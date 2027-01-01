@@ -50,22 +50,22 @@ export function SupplierNoteModal({ open, ...props }: Props & { open: boolean })
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={open} title={NOTE_TITLE} onClose={props.onClose} busy={busy} wide>
-      {open && <Form {...props} onBusy={setBusy} />}
+      {open && <SupplierNoteForm {...props} onBusy={setBusy} />}
     </Modal>
   )
 }
 
-function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { onBusy: (busy: boolean) => void }) {
+function SupplierNoteForm({ purchase: currentPurchase, data, onClose, onRegistered, onBusy }: Props & { onBusy: (busy: boolean) => void }) {
   const [today] = useState(() => todayIso())
-  const quantityDecimals = useQuantityDecimals(p.companyId)
-  const { refetch: refetchPurchase } = useGetPurchaseQuery({ companyId: p.companyId, id: p.id })
-  const { refetch: refetchNotes } = useGetSupplierNotesQuery({ companyId: p.companyId, purchaseId: p.id })
-  const [warehouse, setWarehouse] = useState(p.warehouseId ?? '')
+  const quantityDecimals = useQuantityDecimals(currentPurchase.companyId)
+  const { refetch: refetchPurchase } = useGetPurchaseQuery({ companyId: currentPurchase.companyId, id: currentPurchase.id })
+  const { refetch: refetchNotes } = useGetSupplierNotesQuery({ companyId: currentPurchase.companyId, purchaseId: currentPurchase.id })
+  const [warehouse, setWarehouse] = useState(currentPurchase.warehouseId ?? '')
   const [create] = useCreateSupplierNoteMutation()
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<{ text: string; retry?: CreateSupplierNoteRequest; version?: number } | null>(null)
   const { control, register, handleSubmit, setError, setValue, clearErrors, formState: { errors } } = useForm<SupplierNoteFormValues>({
-    resolver: zodResolver(supplierNoteSchema({ purchase: p, data, quantityDecimals, today })),
+    resolver: zodResolver(supplierNoteSchema({ purchase: currentPurchase, data, quantityDecimals, today })),
     defaultValues: {
       kind: 'CREDIT', ncf: '', noteDate: today, reason: '', goodsAmount: '0.00', servicesAmount: '0.00', itbis: '0.00',
       taxes: addedTaxesFormValues(), returned: {}, returnedSerials: {},
@@ -77,19 +77,19 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
     control, name: ['kind', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'paymentMethod'],
   })
   const returnedSerials = useWatch({ control, name: 'returnedSerials' })
-  const [rate, setRate] = useState<NoteItbisRate>(() => itbisRateOf(p))
+  const [rate, setRate] = useState<NoteItbisRate>(() => itbisRateOf(currentPurchase))
   /** With «Otro monto» what was typed is kept. */
   const updateItbis = (goods: string, services: string, next: NoteItbisRate) => {
     if (next !== 'OTHER') setValue('itbis', noteItbis(goods, services, next), { shouldDirty: true, shouldValidate: errors.itbis !== undefined })
   }
   const credit = kind === 'CREDIT'
-  const { total, balance, settled } = notePreview(p, { kind, goodsAmount, servicesAmount, itbis, taxes: addedTaxesOf(taxes) })
+  const { total, balance, settled } = notePreview(currentPurchase, { kind, goodsAmount, servicesAmount, itbis, taxes: addedTaxesOf(taxes) })
   const needsReference = METHODS_WITH_REFERENCE.includes(method)
 
   async function send(body: CreateSupplierNoteRequest) {
     onBusy(true)
     try {
-      const result = await create({ companyId: p.companyId, purchaseId: p.id, body, idempotencyKey: idempotency.keyFor(body) })
+      const result = await create({ companyId: currentPurchase.companyId, purchaseId: currentPurchase.id, body, idempotencyKey: idempotency.keyFor(body) })
       if (result.data) {
         onRegistered(result.data.number)
         onClose()
@@ -109,9 +109,9 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         const mapped = isApiError(failure) ? {
           ...failure,
           fieldErrors: Object.fromEntries(Object.entries(failure.fieldErrors).map(([field, message]) => [
-            field.replace(/^returned\.(\d+)\.\w+$/, (all, n: string) => (body.returned?.[Number(n)] ? `returned.${body.returned[Number(n)].productId}` : all)), message])),
+            field.replace(/^returned\.(\d+)\.\w+$/, (all, count: string) => (body.returned?.[Number(count)] ? `returned.${body.returned[Number(count)].productId}` : all)), message])),
         } : failure
-        const other = applyServerErrors(mapped, setError, [...FIELDS, ...data.returnable.map((r) => `returned.${r.productId}` as const)])
+        const other = applyServerErrors(mapped, setError, [...FIELDS, ...data.returnable.map((line) => `returned.${line.productId}` as const)])
         setNotice(other ? { text: other } : null)
       }
     } finally {
@@ -120,12 +120,12 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
   }
   const [submit, saving] = useSingleSubmit(send)
   // The older of the two reads: if one fell behind, the server answers 409 instead of accepting old data.
-  const version = Math.min(p.version, data.purchaseVersion)
+  const version = Math.min(currentPurchase.version, data.purchaseVersion)
   // What was read again reaches the screen an instant after the response: until then it cannot be retried.
   const updating = notice?.version !== undefined && version < notice.version
   const onSubmit = handleSubmit((values) => {
     setNotice(null)
-    const body = toSupplierNoteRequest(values, p, data.returnable, version)
+    const body = toSupplierNoteRequest(values, currentPurchase, data.returnable, version)
     return submit(body.returned && warehouse ? { ...body, warehouseId: warehouse } : body)
   })
 
@@ -142,7 +142,7 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         <SelectField label={t('noteKind')} required options={KIND_OPTIONS} error={errors.kind?.message} {...register('kind')} />
         <TextField label={t('noteNcf')} required autoComplete="off" placeholder={t('noteNcfPlaceholder', { ncf: credit ? 'B0400000001' : 'B0300000001' })}
           error={errors.ncf?.message} {...register('ncf')} />
-        <TextField label={t('noteDate')} type="date" required min={p.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
+        <TextField label={t('noteDate')} type="date" required min={currentPurchase.documentDate} max={today} error={errors.noteDate?.message} {...register('noteDate')} />
         {AMOUNTS.map(({ name, label }) => (
           <Controller key={name} control={control} name={name} render={({ field }) => (
             <MoneyInput label={label} showPrefix={false} {...field} error={errors[name]?.message}
@@ -171,20 +171,20 @@ function Form({ purchase: p, data, onClose, onRegistered, onBusy }: Props & { on
         <fieldset className={styles.group}>
           <legend>{t('returnedGoods')}</legend>
           <p>{t('returnedHint')}</p>
-          <WarehouseField companyId={p.companyId} label={inventory('goodsFrom')} value={warehouse} onChange={setWarehouse} disabled={saving} />
+          <WarehouseField companyId={currentPurchase.companyId} label={inventory('goodsFrom')} value={warehouse} onChange={setWarehouse} disabled={saving} />
           <div className={styles.grid}>
-            {data.returnable.map((r) => (r.serials.length > 0 ? (
-              <SerialsField key={r.productId} label={t('serialsOf', { product: r.productName })} hint={t('returnedSerialsHint')} options={r.serials} disabled={saving}
-                value={returnedSerials[r.productId] ?? []} error={errors.returned?.[r.productId]?.message}
+            {data.returnable.map((line) => (line.serials.length > 0 ? (
+              <SerialsField key={line.productId} label={t('serialsOf', { product: line.productName })} hint={t('returnedSerialsHint')} options={line.serials} disabled={saving}
+                value={returnedSerials[line.productId] ?? []} error={errors.returned?.[line.productId]?.message}
                 onChange={(serials) => {
-                  clearErrors(`returned.${r.productId}`)
-                  setValue(`returnedSerials.${r.productId}`, serials, { shouldDirty: true })
-                  setValue(`returned.${r.productId}`, serials.length === 0 ? '' : String(serials.length), { shouldDirty: true })
+                  clearErrors(`returned.${line.productId}`)
+                  setValue(`returnedSerials.${line.productId}`, serials, { shouldDirty: true })
+                  setValue(`returned.${line.productId}`, serials.length === 0 ? '' : String(serials.length), { shouldDirty: true })
                 }} />
             ) : (
-              <TextField key={r.productId} label={r.productName} inputMode="decimal" autoComplete="off" placeholder="0"
-                hint={t('returnableOf', { quantity: formatQuantity(r.quantity) })} error={errors.returned?.[r.productId]?.message}
-                {...register(`returned.${r.productId}`)} />
+              <TextField key={line.productId} label={line.productName} inputMode="decimal" autoComplete="off" placeholder="0"
+                hint={t('returnableOf', { quantity: formatQuantity(line.quantity) })} error={errors.returned?.[line.productId]?.message}
+                {...register(`returned.${line.productId}`)} />
             )))}
           </div>
         </fieldset>

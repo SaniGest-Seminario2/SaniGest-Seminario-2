@@ -13,6 +13,6 @@ export function useToast(): [toast: ToastState, show: (message: string) => void]
     const id = setTimeout(() => setMessage(null), TOAST_MS)
     return () => clearTimeout(id)
   }, [message])
-  const show = useCallback((text: string) => setMessage(text), [])
-  return [{ message, onClose: () => setMessage(null) }, show]
+  const showToast = useCallback((text: string) => setMessage(text), [])
+  return [{ message, onClose: () => setMessage(null) }, showToast]
 }

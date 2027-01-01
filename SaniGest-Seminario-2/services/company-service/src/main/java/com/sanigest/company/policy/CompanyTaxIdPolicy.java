@@ -18,7 +18,7 @@ public final class CompanyTaxIdPolicy {
     private CompanyTaxIdPolicy() {}
 
     /** The error's message, or empty if it is valid. Without a document it says nothing: the DTO validates that it is required. */
-    public static Optional<String> violation(CompanyType type, String taxId) {
+    public static Optional<String> findViolation(CompanyType type, String taxId) {
         if (DominicanTaxId.normalize(taxId) == null) return Optional.empty();
         if (type == CompanyType.PERSONA_JURIDICA) {
             return DominicanTaxId.isValidRnc(taxId) ? Optional.empty() : Optional.of(INVALID_RNC);

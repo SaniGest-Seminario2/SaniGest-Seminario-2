@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.StockTransferStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -17,7 +17,7 @@ public record StockTransferBody(
     String number,
     String fromWarehouseId,
     String toWarehouseId,
-    @Values(of = StockTransferStatus.class) String status,
+    @AllowedValues(of = StockTransferStatus.class) String status,
     @Nullable String notes,
     @Nullable String closeReason,
     @Nullable String adjustmentNumber,

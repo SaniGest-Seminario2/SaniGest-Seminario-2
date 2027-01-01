@@ -70,9 +70,9 @@ class ReceivedInvoiceFacadeTest {
 
     @Test
     void simulatesOnlyWithTheSimulatedProvider() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> facade(new ElectronicReception(null)).simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN));
-        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
         facade(new ElectronicReception(new SimulatedReceivedInvoiceProvider()))
             .simulate(10, null, SimulatedInvoiceKind.SUPPLIES, TOKEN);
         verify(service).receive(eq(10L), any());
@@ -96,8 +96,8 @@ class ReceivedInvoiceFacadeTest {
     }
 
     private static void assertInvalid(String expected, ReceivedInvoiceStatus decision, String reason) {
-        var e = assertThrows(ServiceException.class, () -> rejection(decision, reason));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals(expected, e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> rejection(decision, reason));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals(expected, exception.getMessage());
     }
 }

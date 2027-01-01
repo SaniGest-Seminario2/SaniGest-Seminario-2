@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.CustomerType;
 import com.sanigest.contract.customer.v1.PaymentTerm;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -14,12 +14,12 @@ import org.jspecify.annotations.Nullable;
  */
 public record CustomerListItemBody(
     String id,
-    @Values(of = CustomerType.class) String customerType,
+    @AllowedValues(of = CustomerType.class) String customerType,
     String fullName,
     @Nullable String taxId,
     @Nullable String primaryPhone,
-    @Values(of = PaymentTerm.class) String paymentTerm,
-    @Values(of = CustomerStatus.class) String status,
+    @AllowedValues(of = PaymentTerm.class) String paymentTerm,
+    @AllowedValues(of = CustomerStatus.class) String status,
     @Nullable String outstandingBalance
 ) {
 

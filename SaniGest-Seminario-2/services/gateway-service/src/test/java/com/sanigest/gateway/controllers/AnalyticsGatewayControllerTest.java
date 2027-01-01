@@ -38,13 +38,13 @@ class AnalyticsGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new AnalyticsGatewayController(new AnalyticsServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -60,7 +60,7 @@ class AnalyticsGatewayControllerTest {
     void requiresAuthorization() {
         for (String path : List.of("summary", "sales/daily", "sales/projection", "purchases/daily",
                 "products/top", "alerts")) {
-            web.get().uri("/companies/10/analytics/" + path).exchange().expectStatus().isUnauthorized();
+            webClient.get().uri("/companies/10/analytics/" + path).exchange().expectStatus().isUnauthorized();
         }
         assertTrue(ranges.isEmpty());
         assertTrue(tops.isEmpty());
@@ -68,7 +68,7 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void summaryForwardsTheRange() {
-        web.get().uri("/companies/10/analytics/summary?from=2026-12-01&to=2026-12-31")
+        webClient.get().uri("/companies/10/analytics/summary?from=2026-12-01&to=2026-12-31")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
@@ -87,7 +87,7 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void withoutRangeSendsEmptyDates() {
-        web.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.days[0].day").isEqualTo("2026-12-20")
@@ -98,7 +98,7 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void salesProjectionIsNullWithoutEnoughHistory() {
-        web.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Sales forecast retrieved")
@@ -109,12 +109,12 @@ class AnalyticsGatewayControllerTest {
             .jsonPath("$.data.previousMonth").isEqualTo("70000.00")
             .jsonPath("$.data.historyDays").isEqualTo(23);
         projected.set(null);
-        web.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/sales/projection").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.actual").isEqualTo("62976.00")
             .jsonPath("$.data.projected").isEmpty();
-        web.get().uri("/companies/abc/analytics/sales/projection").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/abc/analytics/sales/projection").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
     }
 
@@ -126,7 +126,7 @@ class AnalyticsGatewayControllerTest {
             .addInactiveCustomers(InactiveCustomer.newBuilder().setCustomerId(PRODUCT).setLastPurchase("2026-10-31")
                 .setDaysSince(54).setUsualIntervalDays(10).setTotal("13120.00"))
             .build());
-        web.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Alerts retrieved")
@@ -138,19 +138,19 @@ class AnalyticsGatewayControllerTest {
             .jsonPath("$.data.inactiveCustomers[0].usualIntervalDays").isEqualTo(10);
 
         alerts.set(AlertsResponse.newBuilder().setAsOf("2026-12-24").build());
-        web.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/alerts").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.salesEvaluated").isEqualTo(false)
             .jsonPath("$.data.salesDrop").isEmpty()
             .jsonPath("$.data.inactiveCustomers.length()").isEqualTo(0);
-        web.get().uri("/companies/abc/analytics/alerts").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/abc/analytics/alerts").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
     }
 
     @Test
     void dailyPurchasesUseDomainNames() {
-        web.get().uri("/companies/10/analytics/purchases/daily").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/purchases/daily").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.days[0].type").isEqualTo("EXPENSE")
@@ -159,7 +159,7 @@ class AnalyticsGatewayControllerTest {
 
     @Test
     void topProductsTranslatesFilters() {
-        web.get().uri("/companies/10/analytics/products/top?limit=5&itemType=PRODUCT")
+        webClient.get().uri("/companies/10/analytics/products/top?limit=5&itemType=PRODUCT")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
@@ -170,7 +170,7 @@ class AnalyticsGatewayControllerTest {
         assertEquals(5, tops.getFirst().getLimit());
         assertEquals(ItemType.ITEM_TYPE_PRODUCT, tops.getFirst().getItemType());
 
-        web.get().uri("/companies/10/analytics/products/top").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/products/top").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk();
         assertEquals(0, tops.get(1).getLimit());
         assertEquals(ItemType.ITEM_TYPE_UNSPECIFIED, tops.get(1).getItemType());
@@ -179,10 +179,10 @@ class AnalyticsGatewayControllerTest {
     @Test
     void rejectsInvalidShape() {
         for (String query : List.of("limit=0", "limit=51", "limit=abc", "itemType=product", "itemType=OTHER")) {
-            web.get().uri("/companies/10/analytics/products/top?" + query).header("Authorization", TOKEN)
+            webClient.get().uri("/companies/10/analytics/products/top?" + query).header("Authorization", TOKEN)
                 .exchange().expectStatus().isBadRequest();
         }
-        web.get().uri("/companies/abc/analytics/summary").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/abc/analytics/summary").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(ranges.isEmpty());
         assertTrue(tops.isEmpty());
@@ -191,14 +191,15 @@ class AnalyticsGatewayControllerTest {
     @Test
     void mapsServiceErrors() {
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tienes permiso para ver los reportes"));
-        web.get().uri("/companies/10/analytics/summary").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/summary").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
         failWith.set(Status.INVALID_ARGUMENT.withDescription("from: rangeFromAfterTo"));
-        web.get().uri("/companies/10/analytics/summary?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN)
+        webClient.get().uri("/companies/10/analytics/summary?from=2026-12-31&to=2026-12-01")
+            .header("Authorization", TOKEN)
             .exchange().expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("from: Can’t be after the end date");
         failWith.set(Status.UNAVAILABLE);
-        web.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/analytics/sales/daily").header("Authorization", TOKEN).exchange()
             .expectStatus().isEqualTo(503);
     }
 

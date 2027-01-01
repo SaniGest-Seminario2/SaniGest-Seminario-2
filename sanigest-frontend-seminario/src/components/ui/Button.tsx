@@ -2,10 +2,10 @@ import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import styles from './ui.module.css'
 import { Spinner } from './Spinner'
 
-type Variant = 'primary' | 'secondary' | 'link' | 'danger'
+type ButtonVariant = 'primary' | 'secondary' | 'link' | 'danger'
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: Variant
+  variant?: ButtonVariant
   /** Disables the button and announces the state: it avoids the double submission. */
   loading?: boolean
   loadingText?: string

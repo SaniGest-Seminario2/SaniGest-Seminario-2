@@ -6,10 +6,10 @@ import com.sanigest.catalog.inventory.dtos.StockReservation;
 import com.sanigest.catalog.inventory.dtos.StockShortage;
 import com.sanigest.catalog.inventory.policy.BusinessDay;
 import com.sanigest.catalog.inventory.policy.LotAllocation;
-import com.sanigest.catalog.inventory.repository.StockLevels;
-import com.sanigest.catalog.inventory.repository.ProcessedStockMovements;
-import com.sanigest.catalog.inventory.repository.StockLots;
-import com.sanigest.catalog.inventory.repository.StockReservations;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.ProcessedStockMovementRepository;
+import com.sanigest.catalog.inventory.repository.StockLotRepository;
+import com.sanigest.catalog.inventory.repository.StockReservationRepository;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -42,15 +42,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockReservationService {
 
-    private final StockReservations reservations;
-    private final ProcessedStockMovements processed;
-    private final StockLevels levels;
-    private final StockLots lots;
+    private final StockReservationRepository reservations;
+    private final ProcessedStockMovementRepository processed;
+    private final StockLevelRepository levels;
+    private final StockLotRepository lots;
     private final WarehouseService warehouses;
     private final Duration ttl;
 
-    public StockReservationService(StockReservations reservations, ProcessedStockMovements processed, StockLevels levels,
-            StockLots lots, WarehouseService warehouses,
+    public StockReservationService(StockReservationRepository reservations, ProcessedStockMovementRepository processed,
+        StockLevelRepository levels,
+            StockLotRepository lots, WarehouseService warehouses,
             @Value("${catalog.stock-reservation.ttl:24h}") Duration ttl) {
         this.reservations = reservations;
         this.processed = processed;
@@ -83,10 +84,10 @@ public class StockReservationService {
         var shortages = new ArrayList<StockShortage>();
         stocks.forEach((productId, stock) -> {
             reservations.deleteExpired(productId, now);
-            boolean byLot = lots.tracks(productId);
+            boolean byLot = lots.tracksLots(productId);
             var chosen = byLot ? shortLots(reservation, productId, warehouseId, now) : List.<StockShortage>of();
             shortages.addAll(chosen);
-            BigDecimal available = available(productId, warehouseId, stock, now);
+            BigDecimal available = availableQuantity(productId, warehouseId, stock, now);
             if (chosen.isEmpty() && (byLot || !allowNegative) && reservation.quantities().get(productId).compareTo(available) > 0) {
                 shortages.add(new StockShortage(productId, null, available, false));
             }
@@ -101,7 +102,7 @@ public class StockReservationService {
     private List<StockShortage> shortLots(StockReservation reservation, UUID productId, UUID warehouseId, OffsetDateTime now) {
         var shortages = new ArrayList<StockShortage>();
         for (var chosen : reservation.lotsOf(productId)) {
-            var stock = lot(productId, warehouseId, chosen.lot(), now);
+            var stock = findLotStock(productId, warehouseId, chosen.lot(), now);
             boolean expired = stock.expired(BusinessDay.of(now.toInstant()));
             if (expired || chosen.quantity().compareTo(stock.free()) > 0) {
                 shortages.add(new StockShortage(productId, chosen.lot(), expired ? BigDecimal.ZERO : stock.free(), expired));
@@ -111,15 +112,17 @@ public class StockReservationService {
     }
 
     /** A lot in a warehouse, without units if it is not there. */
-    LotStock lot(UUID productId, UUID warehouseId, String lot, OffsetDateTime now) {
-        return lots.in(productId, warehouseId, now).stream().filter(s -> s.lot().equals(lot)).findFirst()
+    LotStock findLotStock(UUID productId, UUID warehouseId, String lot, OffsetDateTime now) {
+        return lots.findInWarehouse(productId, warehouseId, now).stream().filter(lotStock -> lotStock.lot().equals(lot))
+            .findFirst()
             .orElseGet(() -> new LotStock(lot, null, BigDecimal.ZERO, BigDecimal.ZERO));
     }
 
     private void setAside(StockReservation reservation, UUID productId, UUID warehouseId, OffsetDateTime now) {
         BigDecimal quantity = reservation.quantities().get(productId);
-        var chosen = lots.tracks(productId)
-            ? LotAllocation.sellable(quantity, reservation.lotsOf(productId), lots.in(productId, warehouseId, now),
+        var chosen = lots.tracksLots(productId)
+            ? LotAllocation.allocateSellable(quantity, reservation.lotsOf(productId),
+                lots.findInWarehouse(productId, warehouseId, now),
                 BusinessDay.of(now.toInstant())) : List.<LotQuantity>of();
         reservations.insert(reservation.id(), reservation.companyId(), productId, warehouseId, quantity, now.plus(ttl));
         lots.reserve(reservation.id(), productId, chosen);
@@ -129,11 +132,12 @@ public class StockReservationService {
      * What can leave a warehouse with {@code onHand} units: neither expired nor set aside by the invoices in progress. With the
      * product locked, nobody sets more aside.
      */
-    BigDecimal available(UUID productId, UUID warehouseId, BigDecimal onHand, OffsetDateTime now) {
-        if (lots.tracks(productId)) {
-            return LotAllocation.available(lots.in(productId, warehouseId, now), BusinessDay.of(now.toInstant()));
+    BigDecimal availableQuantity(UUID productId, UUID warehouseId, BigDecimal onHand, OffsetDateTime now) {
+        if (lots.tracksLots(productId)) {
+            return LotAllocation.availableQuantity(lots.findInWarehouse(productId, warehouseId, now),
+                BusinessDay.of(now.toInstant()));
         }
-        return onHand.subtract(reservations.reserved(productId, warehouseId, now)).max(BigDecimal.ZERO);
+        return onHand.subtract(reservations.sumReserved(productId, warehouseId, now)).max(BigDecimal.ZERO);
     }
 
     /** Idempotent: releasing a reservation that does not exist does nothing. */

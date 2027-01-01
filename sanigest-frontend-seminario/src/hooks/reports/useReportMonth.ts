@@ -8,9 +8,9 @@ export function useReportMonth(): readonly [string, (month: string) => void] {
   const today = todayIso()
   const requested = search.get('month')
   const month = requested && offeredMonths(today).includes(requested) ? requested : defaultMonth(today)
-  const select = (value: string) => setSearch((params) => {
+  const selectMonth = (value: string) => setSearch((params) => {
     params.set('month', value)
     return params
   }, { replace: true })
-  return [month, select]
+  return [month, selectMonth]
 }

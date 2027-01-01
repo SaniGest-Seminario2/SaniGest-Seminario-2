@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.purchasing.v1.WithholdingConcept;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -9,5 +9,6 @@ import org.jspecify.annotations.Nullable;
 public record WithholdingBody(@Nullable Tax isr, @Nullable Tax itbis) {
 
     /** {@code rate} is the percentage that applied on the payment's date; {@code amount}, base times rate. */
-    public record Tax(@Values(of = WithholdingConcept.class) String concept, String rate, String base, String amount) {}
+    public record Tax(@AllowedValues(of = WithholdingConcept.class) String concept, String rate, String base,
+        String amount) {}
 }

@@ -34,12 +34,12 @@ public class CompanyAutomationGrpcService extends CompanyAutomationServiceGrpc.C
     public void getReminderSender(GetReminderSenderRequest request, StreamObserver<ReminderSenderResponse> observer) {
         GrpcUnaryHandler.<ReminderSenderResponse>unary(log, "GetReminderSender", observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return settings.reminderSender(request.getCompanyId()).map(CompanyAutomationGrpcService::response)
+            return settings.reminderSender(request.getCompanyId()).map(CompanyAutomationGrpcService::toResponse)
                 .orElseGet(ReminderSenderResponse::getDefaultInstance);
         });
     }
 
-    private static ReminderSenderResponse response(ReminderSenderView sender) {
+    private static ReminderSenderResponse toResponse(ReminderSenderView sender) {
         return ReminderSenderResponse.newBuilder().setAllowed(true).setDisplayName(sender.displayName())
             .setEmail(orEmpty(sender.email())).setTaxId(orEmpty(sender.taxId()))
             .setLanguage(sender.language()).build();

@@ -57,7 +57,7 @@ class CompanyInvitationGatewayControllerTest {
     private GrpcClient channel;
     private ValidatorFactory validation;
     private CompanyInvitationGatewayController controller;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -103,7 +103,7 @@ class CompanyInvitationGatewayControllerTest {
         validation = Validation.buildDefaultValidatorFactory();
         controller = new CompanyInvitationGatewayController(new CompanyServiceClient(channel, Duration.ofSeconds(5)),
             validation.getValidator());
-        web = WebTestClient.bindToController(controller).webFilter(new ContractCheck()).build();
+        webClient = WebTestClient.bindToController(controller).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach
@@ -115,7 +115,7 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void createsInvitationAndReturns201WithApiResponse() {
-        web.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange()
@@ -159,7 +159,7 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void responseContainsNoSecrets() {
-        String body = new String(web.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+        String body = new String(webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isCreated().expectBody().returnResult().getResponseBody()).toLowerCase();
 
@@ -170,11 +170,11 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void missingAuthorizationIs401WithoutCallingCompanyService() {
-        web.post().uri("/companies/10/invitations")
+        webClient.post().uri("/companies/10/invitations")
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isUnauthorized()
             .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Authentication required");
-        web.post().uri("/companies/10/invitations").header("Authorization", "  ")
+        webClient.post().uri("/companies/10/invitations").header("Authorization", "  ")
             .contentType(MediaType.APPLICATION_JSON).bodyValue("{not json")
             .exchange().expectStatus().isUnauthorized();
 
@@ -184,7 +184,7 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void invalidJwtIs401() {
-        web.post().uri("/companies/10/invitations").header("Authorization", "Bearer expired")
+        webClient.post().uri("/companies/10/invitations").header("Authorization", "Bearer expired")
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isUnauthorized()
             .expectBody().jsonPath("$.success").isEqualTo(false);
@@ -260,7 +260,7 @@ class CompanyInvitationGatewayControllerTest {
 
     @Test
     void nonJsonContentTypeIs415WithApiResponse() {
-        web.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
             .contentType(MediaType.TEXT_PLAIN).bodyValue("email=a@example.com")
             .exchange().expectStatus().isEqualTo(415)
             .expectBody().jsonPath("$.success").isEqualTo(false);
@@ -270,13 +270,15 @@ class CompanyInvitationGatewayControllerTest {
     @Test
     void malformedOrMissingBodyIs400WithApiResponse() {
         for (String raw : new String[] {"{not json", "[]", "\"text\""}) {
-            web.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+            webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(raw)
                 .exchange().expectStatus().isBadRequest()
-                .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.data").value(v -> assertTrue(
-                    v.toString().startsWith("body:"), v.toString()));
+                .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.data")
+                .value(propertyValue -> assertTrue(
+                    propertyValue.toString().startsWith("body:"), propertyValue.toString()));
         }
-        web.post().uri("/companies/10/invitations").header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false)
             .jsonPath("$.errors[0].field").isEqualTo("body").jsonPath("$.errors[0].code").isEqualTo("invalidBody");
         assertTrue(received.isEmpty());
@@ -296,7 +298,7 @@ class CompanyInvitationGatewayControllerTest {
     void grpcErrorsAreMappedWithTheSharedErrorMapper(Status.Code code, int http) {
         failWith.set(Status.fromCode(code).withDescription("detalle interno de " + code));
 
-        var body = new String(web.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
+        var body = new String(webClient.post().uri("/companies/10/invitations").header("Authorization", TOKEN)
             .bodyValue(Map.of("email", "accountant@example.com", "role", "ACCOUNTANT"))
             .exchange().expectStatus().isEqualTo(http)
             .expectBody().jsonPath("$.success").isEqualTo(false).returnResult().getResponseBody());
@@ -343,7 +345,7 @@ class CompanyInvitationGatewayControllerTest {
     @Test
     void concurrentRequestsAreIndependent() {
         for (int i = 1; i <= 5; i++) {
-            web.post().uri("/companies/" + i + "/invitations").header("Authorization", TOKEN)
+            webClient.post().uri("/companies/" + i + "/invitations").header("Authorization", TOKEN)
                 .bodyValue(Map.of("email", "user" + i + "@example.com", "role", "VIEWER"))
                 .exchange().expectStatus().isCreated().expectBody().jsonPath("$.data.companyId").isEqualTo(i);
         }
@@ -352,12 +354,12 @@ class CompanyInvitationGatewayControllerTest {
 
     private String expectValidationError(String uri, Map<String, ?> body, String expectedFragment) {
         var details = new AtomicReference<String>();
-        web.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body)
+        webClient.post().uri(uri).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body)
             .exchange().expectStatus().isBadRequest()
             .expectBody()
             .jsonPath("$.success").isEqualTo(false)
             .jsonPath("$.message").isEqualTo("Validation error")
-            .jsonPath("$.data").value(v -> details.set(v.toString()));
+            .jsonPath("$.data").value(propertyValue -> details.set(propertyValue.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
         assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");
         return details.get();

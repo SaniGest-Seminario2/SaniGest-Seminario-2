@@ -42,7 +42,7 @@ const doc = translator('documents')
 const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
-type Filters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
+type ReceivableFilters = { status: ReceivableStatusFilter; aging: AgingBucket; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, includePaid: ['true'] } as const
 const DATES = ['from', 'to'] as const
 const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
@@ -58,7 +58,7 @@ function ReceivablesListPage() {
   const { canCollect, canImport, canManage } = useReceivablesAccess()
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, ReceivableFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [customerId, setCustomerId] = useUuidParam('customerId')
   const { from, to } = list.dates
   const { status, aging, includePaid } = list.filters
@@ -72,23 +72,23 @@ function ReceivablesListPage() {
   const fromList: FromList = { from: location.pathname + location.search }
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'customer', header: doc('customer'), render: (r) => <RecordLink to={`/receivables/${r.invoiceId}`}>{r.customerName}</RecordLink> },
+    { key: 'customer', header: doc('customer'), render: (receivable) => <RecordLink to={`/receivables/${receivable.invoiceId}`}>{receivable.customerName}</RecordLink> },
     {
-      key: 'document', header: doc('document'), render: (r) => (
+      key: 'document', header: doc('document'), render: (receivable) => (
         <>
-          {r.openingBalance ? r.invoiceNumber : <InvoiceLink invoiceId={r.invoiceId} state={fromList}>{r.invoiceNumber}</InvoiceLink>}
-          <span className={styles.sub}>{r.openingBalance ? OPENING_BALANCE : r.ncf}</span>
+          {receivable.openingBalance ? receivable.invoiceNumber : <InvoiceLink invoiceId={receivable.invoiceId} state={fromList}>{receivable.invoiceNumber}</InvoiceLink>}
+          <span className={styles.sub}>{receivable.openingBalance ? OPENING_BALANCE : receivable.ncf}</span>
         </>
       ),
     },
     {
-      key: 'dueDate', header: doc('due'), render: (r) => (
-        <>{formatBusinessDate(r.dueDate)}{r.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(r.daysOverdue)}</span>}</>
+      key: 'dueDate', header: doc('due'), render: (receivable) => (
+        <>{formatBusinessDate(receivable.dueDate)}{receivable.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(receivable.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: doc('originalAmount'), align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: doc('balance'), align: 'end', render: (r) => formatMoney(r.balance) },
-    { key: 'status', header: doc('status'), render: (r) => <LedgerStatusBadge paymentStatus={r.paymentStatus} daysOverdue={r.daysOverdue} annulled={isAnnulled(r)} /> },
+    { key: 'total', header: doc('originalAmount'), align: 'end', render: (receivable) => formatMoney(receivable.total) },
+    { key: 'balance', header: doc('balance'), align: 'end', render: (receivable) => formatMoney(receivable.balance) },
+    { key: 'status', header: doc('status'), render: (receivable) => <LedgerStatusBadge paymentStatus={receivable.paymentStatus} daysOverdue={receivable.daysOverdue} annulled={isAnnulled(receivable)} /> },
   ]
 
   return (
@@ -128,7 +128,7 @@ function ReceivablesListPage() {
             {canPickCustomer && (
               <div className={styles.customerFilter}>
                 <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel={t('allCustomers')}
-                  currentName={data?.items.find((r) => r.customerId === customerId)?.customerName ?? null}
+                  currentName={data?.items.find((receivable) => receivable.customerId === customerId)?.customerName ?? null}
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
@@ -142,12 +142,12 @@ function ReceivablesListPage() {
         // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockReceivables && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
-        rowKey={(r) => r.invoiceId}
-        actions={(r) => (
+        rowKey={(receivable) => receivable.invoiceId}
+        actions={(receivable) => (
           <ListRowActions>
-            <LinkButton to={`/receivables/${r.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
-            {canCollect && hasBalance(r.balance) && (
-              <Button variant="primary" onClick={() => setPaying(r.invoiceId)}>{t('collect')}</Button>
+            <LinkButton to={`/receivables/${receivable.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
+            {canCollect && hasBalance(receivable.balance) && (
+              <Button variant="primary" onClick={() => setPaying(receivable.invoiceId)}>{t('collect')}</Button>
             )}
           </ListRowActions>
         )}
@@ -161,7 +161,7 @@ function ReceivablesListPage() {
         filtered={list.hasFilters || customerId !== undefined}
         showTotal
       />
-      <RegisterPaymentModal invoiceId={paying} onClose={() => setPaying(null)} onRegistered={(n) => showToast(registeredToast(n))}
+      <RegisterPaymentModal invoiceId={paying} onClose={() => setPaying(null)} onRegistered={(count) => showToast(registeredToast(count))}
         onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       <Toast {...toast} />
     </>

@@ -24,30 +24,30 @@ const doc = translator('documents')
 const count = new Intl.NumberFormat('en-US')
 const RESULTS = Object.entries(SIMULATED_RESULT_LABELS).map(([value, label]) => ({ value, label }))
 
-const remaining = (s: FiscalSequence) => {
-  if (s.rangeEnd === null) return isElectronic(s.series) ? t('missingRange') : t('noRange')
-  return s.next > s.rangeEnd ? t('usedUp') : count.format(s.rangeEnd - s.next + 1)
+const countRemaining = (fiscalSequence: FiscalSequence) => {
+  if (fiscalSequence.rangeEnd === null) return isElectronic(fiscalSequence.series) ? t('missingRange') : t('noRange')
+  return fiscalSequence.next > fiscalSequence.rangeEnd ? t('usedUp') : count.format(fiscalSequence.rangeEnd - fiscalSequence.next + 1)
 }
 
 const COLUMNS: readonly Column<FiscalSequence>[] = [
-  { key: 'series', header: t('receipt'), render: (s) => `${s.series} · ${SERIES_LABELS[s.series]}` },
-  { key: 'next', header: t('next'), render: (s) => count.format(s.next) },
-  { key: 'end', header: t('last'), render: (s) => (s.rangeEnd === null ? '—' : count.format(s.rangeEnd)) },
-  { key: 'left', header: t('available'), render: remaining },
-  { key: 'expires', header: t('expires'), render: (s) => (s.expiresOn ? formatBusinessDate(s.expiresOn) : '—') },
+  { key: 'series', header: t('receipt'), render: (sequence) => `${sequence.series} · ${SERIES_LABELS[sequence.series]}` },
+  { key: 'next', header: t('next'), render: (sequence) => count.format(sequence.next) },
+  { key: 'end', header: t('last'), render: (sequence) => (sequence.rangeEnd === null ? '—' : count.format(sequence.rangeEnd)) },
+  { key: 'left', header: t('available'), render: countRemaining },
+  { key: 'expires', header: t('expires'), render: (sequence) => (sequence.expiresOn ? formatBusinessDate(sequence.expiresOn) : '—') },
 ]
 
 const VOID_COLUMNS: readonly Column<VoidedRange>[] = [
-  { key: 'series', header: t('series'), render: (v) => v.series },
-  { key: 'numbers', header: t('numbers'), render: (v) => (v.from === v.to ? count.format(v.from) : t('range', { from: count.format(v.from), to: count.format(v.to) })) },
-  { key: 'reason', header: doc('reason'), render: (v) => v.reason },
-  { key: 'by', header: t('voidedBy'), render: (v) => `${v.createdBy} · ${formatDateTime(v.createdAt)}` },
+  { key: 'series', header: t('series'), render: (voidedRange) => voidedRange.series },
+  { key: 'numbers', header: t('numbers'), render: (voidedRange) => (voidedRange.from === voidedRange.to ? count.format(voidedRange.from) : t('range', { from: count.format(voidedRange.from), to: count.format(voidedRange.to) })) },
+  { key: 'reason', header: doc('reason'), render: (voidedRange) => voidedRange.reason },
+  { key: 'by', header: t('voidedBy'), render: (voidedRange) => `${voidedRange.createdBy} · ${formatDateTime(voidedRange.createdAt)}` },
   {
     key: 'status', header: 'DGII',
-    render: (v) => (v.status === null ? (v.dgiiType ? VOID_TYPE_LABELS[v.dgiiType] : t('reportIn608')) : [ELECTRONIC_STATUS_LABELS[v.status], v.message && electronicMessage(v.message)].filter(Boolean).join(': ')),
+    render: (voidedRange) => (voidedRange.status === null ? (voidedRange.dgiiType ? VOID_TYPE_LABELS[voidedRange.dgiiType] : t('reportIn608')) : [ELECTRONIC_STATUS_LABELS[voidedRange.status], voidedRange.message && electronicMessage(voidedRange.message)].filter(Boolean).join(': ')),
   },
 ]
-const isWaiting = (v: VoidedRange) => v.status === 'PENDING' || v.status === 'IN_PROCESS'
+const isWaiting = (voidedRange: VoidedRange) => voidedRange.status === 'PENDING' || voidedRange.status === 'IN_PROCESS'
 
 /** Receipt ranges authorized by the DGII and, in development, what the simulated DGII answers. */
 export function FiscalSequencesTab() {
@@ -61,7 +61,7 @@ export function FiscalSequencesTab() {
   const [simulate, simulation] = useSetSimulatedResultMutation()
   const [editing, setEditing] = useState<FiscalSequence | null>(null)
   const [toast, showToast] = useToast()
-  const rows = currentData?.sequences.filter((s) => currentData.electronicAvailable || !isElectronic(s.series))
+  const rows = currentData?.sequences.filter((sequence) => currentData.electronicAvailable || !isElectronic(sequence.series))
 
   return (
     <>
@@ -69,12 +69,12 @@ export function FiscalSequencesTab() {
       <Panel className={styles.panel}>
         <h2>{t('title')}</h2>
         <p>{t('intro')} {currentData?.electronicAvailable && t('introElectronic')}</p>
-        <DataTable caption={t('rangesCaption')} columns={COLUMNS} rows={rows} rowKey={(s) => s.series} loading={isFetching && !currentData}
+        <DataTable caption={t('rangesCaption')} columns={COLUMNS} rows={rows} rowKey={(sequence) => sequence.series} loading={isFetching && !currentData}
           error={error} onRetry={() => void refetch()} bare
-          actions={canUpdate ? (s) => (
+          actions={canUpdate ? (sequence) => (
             <>
-              <Button variant="secondary" onClick={() => setEditing(s)}>{t('loadRange')}</Button>{' '}
-              {canVoid(s) && <Button variant="secondary" onClick={() => setVoiding(s)}>{t('voidUnused')}</Button>}
+              <Button variant="secondary" onClick={() => setEditing(sequence)}>{t('loadRange')}</Button>{' '}
+              {canVoid(sequence) && <Button variant="secondary" onClick={() => setVoiding(sequence)}>{t('voidUnused')}</Button>}
             </>
           ) : undefined} />
       </Panel>
@@ -82,9 +82,9 @@ export function FiscalSequencesTab() {
         <Panel className={styles.panel}>
           <h3>{t('voidedNumbers')}</h3>
           {resending.error && <Alert variant="error">{getErrorMessage(resending.error)}</Alert>}
-          <DataTable caption={t('voidedNumbers')} columns={VOID_COLUMNS} rows={currentData.voids} rowKey={(v) => v.id} bare
-            actions={canUpdate ? (v) => (v.status === 'REJECTED'
-              ? <Button variant="secondary" disabled={resending.isLoading} onClick={() => void resend({ companyId, id: v.id })}>{t('resend')}</Button>
+          <DataTable caption={t('voidedNumbers')} columns={VOID_COLUMNS} rows={currentData.voids} rowKey={(values) => values.id} bare
+            actions={canUpdate ? (values) => (values.status === 'REJECTED'
+              ? <Button variant="secondary" disabled={resending.isLoading} onClick={() => void resend({ companyId, id: values.id })}>{t('resend')}</Button>
               : null) : undefined} />
         </Panel>
       )}

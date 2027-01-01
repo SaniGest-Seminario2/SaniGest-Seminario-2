@@ -55,9 +55,11 @@ public final class Invoices {
     }
 
     /** The same invoice with another income type and what it charges besides the amount. */
-    public static InvoiceCommand taxed(InvoiceCommand c, IncomeType incomeType, SaleTaxes taxes) {
-        return new InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(), c.paymentCondition(), c.issueDate(),
-            c.dueDate(), c.notes(), c.status(), c.lines(), c.cashPayment(), incomeType, taxes, null);
+    public static InvoiceCommand taxed(InvoiceCommand command, IncomeType incomeType, SaleTaxes taxes) {
+        return new InvoiceCommand(command.companyId(), command.customerId(), command.receiptType(),
+            command.paymentCondition(), command.issueDate(),
+            command.dueDate(), command.notes(), command.status(), command.lines(), command.cashPayment(), incomeType,
+            taxes, null);
     }
 
     public static SaleTaxes taxes(String selectiveTax, String otherTaxes, String legalTip) {

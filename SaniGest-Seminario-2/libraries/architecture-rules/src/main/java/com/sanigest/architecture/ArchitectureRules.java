@@ -72,7 +72,7 @@ public final class ArchitectureRules {
     public static ArchRule innerLayersDoNotUseServices(String base) {
         return noClasses().that().resideInAnyPackage(Stream.of("mappers", "repository", "policy", "entity", "dtos", "enums",
                 "exceptions", "utils").map(layer -> base + ".." + layer + "..").toArray(String[]::new))
-            .should().dependOnClassesThat().resideInAnyPackage(base + "..service..", base + "..services..")
+            .should().dependOnClassesThat().resideInAnyPackage(base + "..service..")
             .because("a service uses these layers, not the other way around")
             .allowEmptyShould(true);
     }
@@ -82,7 +82,7 @@ public final class ArchitectureRules {
      * is offered.
      */
     public static ArchRule serviceMessagesAreInExceptions(String base) {
-        return noFields().that().areDeclaredInClassesThat().resideInAnyPackage(base + "..service..", base + "..services..")
+        return noFields().that().areDeclaredInClassesThat().resideInAnyPackage(base + "..service..")
             .and().haveRawType(String.class).and().areStatic()
             .should().bePublic()
             .because("a text that another layer needs goes in 'exceptions' if it is an error, or in 'enums'")
@@ -150,9 +150,10 @@ public final class ArchitectureRules {
             @Override
             public void check(JavaClass controller, ConditionEvents events) {
                 controller.getDirectDependenciesFromSelf().stream()
-                    .filter(d -> isController.test(d.getTargetClass()))
-                    .filter(d -> !topLevel(d.getTargetClass()).equals(topLevel(controller)))
-                    .forEach(d -> events.add(SimpleConditionEvent.violated(controller, d.getDescription())));
+                    .filter(dependency -> isController.test(dependency.getTargetClass()))
+                    .filter(dependency -> !topLevel(dependency.getTargetClass()).equals(topLevel(controller)))
+                    .forEach(dependency -> events.add(SimpleConditionEvent.violated(controller,
+                        dependency.getDescription())));
             }
         };
     }

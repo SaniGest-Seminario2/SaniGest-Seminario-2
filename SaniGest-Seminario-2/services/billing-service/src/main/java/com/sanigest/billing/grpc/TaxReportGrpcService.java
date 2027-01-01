@@ -48,54 +48,60 @@ public class TaxReportGrpcService extends SalesTaxReportServiceGrpc.SalesTaxRepo
     @Override
     public void getSales607(SalesTaxReportRequest request, StreamObserver<Sales607Response> observer) {
         GrpcUnaryHandler.unary(log, GET_607, observer, () -> mapper.toResponse(
-            reports.sales(mapper.companyId(request), mapper.month(request), bearer())), listener(GET_607));
+            reports.getSalesReport(mapper.companyId(request), mapper.parseMonth(request), currentAuthorization())),
+            metricsListener(GET_607));
     }
 
     @Override
     public void exportSales607(SalesTaxReportRequest request, StreamObserver<SalesTaxReportFileResponse> observer) {
         GrpcUnaryHandler.unary(log, EXPORT_607, observer, () -> mapper.toResponse(
-            reports.exportSales(mapper.companyId(request), mapper.month(request), bearer())), listener(EXPORT_607));
+            reports.exportSales(mapper.companyId(request), mapper.parseMonth(request), currentAuthorization())),
+            metricsListener(EXPORT_607));
     }
 
     @Override
     public void getVoided608(SalesTaxReportRequest request, StreamObserver<Voided608Response> observer) {
         GrpcUnaryHandler.unary(log, GET_608, observer, () -> mapper.toResponse(
-            reports.voided(mapper.companyId(request), mapper.month(request), bearer())), listener(GET_608));
+            reports.getVoidedReport(mapper.companyId(request), mapper.parseMonth(request), currentAuthorization())),
+            metricsListener(GET_608));
     }
 
     @Override
     public void exportVoided608(SalesTaxReportRequest request, StreamObserver<SalesTaxReportFileResponse> observer) {
         GrpcUnaryHandler.unary(log, EXPORT_608, observer, () -> mapper.toResponse(
-            reports.exportVoided(mapper.companyId(request), mapper.month(request), bearer())), listener(EXPORT_608));
+            reports.exportVoided(mapper.companyId(request), mapper.parseMonth(request), currentAuthorization())),
+            metricsListener(EXPORT_608));
     }
 
     @Override
     public void getSalesIt1(SalesTaxReportRequest request, StreamObserver<SalesIt1Response> observer) {
         GrpcUnaryHandler.unary(log, GET_IT1, observer, () -> mapper.toResponse(
-            reports.it1(mapper.companyId(request), mapper.month(request), bearer())), listener(GET_IT1));
+            reports.getSalesIt1(mapper.companyId(request), mapper.parseMonth(request), currentAuthorization())),
+            metricsListener(GET_IT1));
     }
 
     @Override
     public void saveIt1Draft(SaveIt1DraftRequest request, StreamObserver<It1Draft> observer) {
         GrpcUnaryHandler.unary(log, SAVE_IT1, observer, () -> mapper.toDraft(reports.saveIt1(
-            mapper.companyId(request.getCompanyId()), mapper.month(request.getMonth()), mapper.toEntries(request.getDraft()),
-            bearer())), listener(SAVE_IT1));
+            mapper.companyId(request.getCompanyId()), mapper.parseMonth(request.getMonth()),
+            mapper.toEntries(request.getDraft()),
+            currentAuthorization())), metricsListener(SAVE_IT1));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

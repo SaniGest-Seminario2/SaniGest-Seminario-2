@@ -4,7 +4,7 @@ import com.sanigest.catalog.inventory.dtos.SaveWarehouseCommand;
 import com.sanigest.catalog.inventory.dtos.Warehouse;
 import com.sanigest.catalog.inventory.exceptions.WarehouseErrors;
 import com.sanigest.catalog.inventory.policy.WarehousePolicy;
-import com.sanigest.catalog.inventory.repository.Warehouses;
+import com.sanigest.catalog.inventory.repository.WarehouseRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 
@@ -20,9 +20,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class WarehouseService {
 
-    private final Warehouses warehouses;
+    private final WarehouseRepository warehouses;
 
-    public WarehouseService(Warehouses warehouses) {
+    public WarehouseService(WarehouseRepository warehouses) {
         this.warehouses = warehouses;
     }
 
@@ -38,7 +38,7 @@ public class WarehouseService {
         if (warehouseId == null) {
             return warehouses.defaultOf(companyId);
         }
-        var warehouse = warehouses.use(companyId, warehouseId)
+        var warehouse = warehouses.findForShare(companyId, warehouseId)
             .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.FOREIGN));
         if (!warehouse.active()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.INACTIVE);
@@ -49,7 +49,7 @@ public class WarehouseService {
     /** Like {@link #resolve}, for a service about to store it in a document. */
     @Transactional
     public Warehouse get(long companyId, UUID warehouseId) {
-        return warehouses.use(companyId, resolve(companyId, warehouseId)).orElseThrow();
+        return warehouses.findForShare(companyId, resolve(companyId, warehouseId)).orElseThrow();
     }
 
     @Transactional
@@ -63,14 +63,15 @@ public class WarehouseService {
         // The first one of a company is always the default one.
         warehouses.defaultOf(values.companyId());
         UUID id = UUID.randomUUID();
-        unique(() -> warehouses.insert(id, values));
-        return warehouses.use(values.companyId(), id).orElseThrow();
+        requireUniqueCode(() -> warehouses.insert(id, values));
+        return warehouses.findForShare(values.companyId(), id).orElseThrow();
     }
 
     /** @throws ServiceException NOT_FOUND, ALREADY_EXISTS if the version is not the current one, or INVALID_ARGUMENT */
     @Transactional
     public Warehouse update(UUID id, SaveWarehouseCommand values, long expectedVersion) {
-        var current = warehouses.lockAll(values.companyId()).stream().filter(w -> w.id().equals(id)).findFirst()
+        var current = warehouses.lockAll(values.companyId()).stream().filter(warehouse -> warehouse.id().equals(id))
+            .findFirst()
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, WarehouseErrors.NOT_FOUND));
         if (current.version() != expectedVersion) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, WarehouseErrors.VERSION_CONFLICT);
@@ -79,23 +80,23 @@ public class WarehouseService {
         if (values.isDefault() && !current.isDefault()) {
             warehouses.clearDefault(values.companyId());
         }
-        unique(() -> warehouses.update(id, values));
-        return warehouses.use(values.companyId(), id).orElseThrow();
+        requireUniqueCode(() -> warehouses.update(id, values));
+        return warehouses.findForShare(values.companyId(), id).orElseThrow();
     }
 
     /** The unique indexes are the guarantee, also between two simultaneous creations. */
-    private static void unique(Runnable write) {
+    private static void requireUniqueCode(Runnable write) {
         try {
             write.run();
-        } catch (DataIntegrityViolationException e) {
-            String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            String cause = String.valueOf(exception.getMostSpecificCause().getMessage());
             if (cause.contains("uk_warehouses_company_code")) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.DUPLICATE_CODE);
             }
             if (cause.contains("uk_warehouses_company_name")) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WarehouseErrors.DUPLICATE_NAME);
             }
-            throw e;
+            throw exception;
         }
     }
 }

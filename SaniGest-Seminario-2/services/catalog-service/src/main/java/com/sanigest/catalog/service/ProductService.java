@@ -74,7 +74,7 @@ public class ProductService {
         if (product.isTrackInventory()) {
             inventory.productCreated(stockSettings(product), command.warehouseId(), product.getCurrentStock(), product.getCreatedAt());
         }
-        costs.recorded(product);
+        costs.appendCost(product);
         return product;
     }
 
@@ -92,14 +92,15 @@ public class ProductService {
             repository.lock("import-products-" + companyId);
         }
         var skus = new HashSet<>(repository.findExistingSkus(companyId,
-            rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::key).toList()));
+            rows.stream().map(CreateProductCommand::sku).filter(Objects::nonNull).map(ProductService::duplicateKey)
+            .toList()));
         var names = new HashSet<>(repository.findExistingNames(companyId,
-            rows.stream().filter(row -> row.sku() == null).map(row -> key(row.name())).toList()));
+            rows.stream().filter(row -> row.sku() == null).map(row -> duplicateKey(row.name())).toList()));
         var existing = new ArrayList<Integer>();
         var added = new ArrayList<CreateProductCommand>();
         for (int i = 0; i < rows.size(); i++) {
             var row = rows.get(i);
-            if (row.sku() == null ? names.add(key(row.name())) : skus.add(key(row.sku()))) {
+            if (row.sku() == null ? names.add(duplicateKey(row.name())) : skus.add(duplicateKey(row.sku()))) {
                 added.add(row);
             } else {
                 existing.add(i);
@@ -113,7 +114,7 @@ public class ProductService {
         return new ImportResult(added.size(), existing);
     }
 
-    private static String key(String value) {
+    private static String duplicateKey(String value) {
         return value.toLowerCase(Locale.ROOT);
     }
 
@@ -123,7 +124,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
-    public ProductSummary summary(long companyId) {
+    public ProductSummary getSummary(long companyId) {
         return repository.summarize(companyId);
     }
 
@@ -158,7 +159,7 @@ public class ProductService {
         } else if (tracked) {
             inventory.trackingStopped(saved.getCompanyId(), saved.getId());
         }
-        if (cost.compareTo(saved.getCost()) != 0) costs.recorded(saved);
+        if (cost.compareTo(saved.getCost()) != 0) costs.appendCost(saved);
         return saved;
     }
 
@@ -193,10 +194,10 @@ public class ProductService {
     private Product save(Product product) {
         try {
             return repository.saveAndFlush(product);
-        } catch (DataIntegrityViolationException e) {
-            String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+        } catch (DataIntegrityViolationException exception) {
+            String cause = String.valueOf(exception.getMostSpecificCause().getMessage());
             if (cause.contains(UNIQUE_SKU_INDEX)) throw ProductErrors.duplicateSku();
-            throw e;
+            throw exception;
         }
     }
 }

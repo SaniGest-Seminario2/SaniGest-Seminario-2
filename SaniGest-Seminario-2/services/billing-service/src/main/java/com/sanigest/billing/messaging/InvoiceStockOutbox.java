@@ -54,13 +54,13 @@ public class InvoiceStockOutbox {
      *
      * @param allowNegative the company sells what it does not have
      */
-    public void issued(Invoice invoice, boolean allowNegative) {
+    public void appendIssued(Invoice invoice, boolean allowNegative) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Only an issued invoice moves stock");
         }
         List<Line> lines = invoice.getLines().stream()
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> line(line, invoice.getWarehouseId()))
+            .map(line -> toLine(line, invoice.getWarehouseId()))
             .toList();
         if (lines.isEmpty()) {
             return;
@@ -77,10 +77,10 @@ public class InvoiceStockOutbox {
      *
      * @param warehouseId the one of the invoice: the goods return to where they left from
      */
-    public void returned(CreditNote note, UUID warehouseId) {
+    public void appendReturn(CreditNote note, UUID warehouseId) {
         List<Line> lines = note.getLines().stream().map(CreditNoteLine::getCredited)
             .filter(line -> line.getProductType() == ProductType.PRODUCT)
-            .map(line -> line(line, warehouseId))
+            .map(line -> toLine(line, warehouseId))
             .toList();
         if (!note.isRestocked() || lines.isEmpty()) {
             return;
@@ -90,7 +90,7 @@ public class InvoiceStockOutbox {
             note.getNumber(), Direction.IN, lines).datedOn(note.getIssueDate()), note.getInvoiceId());
     }
 
-    private static Line line(InvoiceLine line, UUID warehouseId) {
+    private static Line toLine(InvoiceLine line, UUID warehouseId) {
         var moved = new Line(line.getProductId(), line.getQuantity(), warehouseId);
         return line.getSerials().isEmpty() ? moved.ofLot(line.getLot(), null) : moved.ofSerials(line.getSerials());
     }

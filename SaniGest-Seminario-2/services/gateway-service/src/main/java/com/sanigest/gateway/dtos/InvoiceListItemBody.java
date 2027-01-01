@@ -4,7 +4,7 @@ import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
 import com.sanigest.contract.billing.v1.InvoicePaymentCondition;
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -18,11 +18,11 @@ public record InvoiceListItemBody(
     String customerName,
     String issueDate,
     @Nullable String dueDate,
-    @Values(of = InvoicePaymentCondition.class) String paymentCondition,
+    @AllowedValues(of = InvoicePaymentCondition.class) String paymentCondition,
     String total,
     String balance,
-    @Values(of = InvoicePaymentStatus.class) @Nullable String paymentStatus,
-    @Values(of = InvoiceStatus.class) String status,
-    @Values(of = ElectronicInvoiceStatus.class) @Nullable String electronicStatus,
+    @AllowedValues(of = InvoicePaymentStatus.class) @Nullable String paymentStatus,
+    @AllowedValues(of = InvoiceStatus.class) String status,
+    @AllowedValues(of = ElectronicInvoiceStatus.class) @Nullable String electronicStatus,
     String credited
 ) {}

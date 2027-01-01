@@ -63,15 +63,15 @@ public class InventoryFacade {
     }
 
     /** Stock history: it only requires {@code INVENTORY_READ}. Without costs. */
-    public PageResult<StockMovement> movements(StockMovementQuery query, String authorization) {
+    public PageResult<StockMovement> listMovements(StockMovementQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
-        return movements.history(query);
+        return movements.listHistory(query);
     }
 
     /** Valued history: it requires {@code INVENTORY_READ}, and comes without costs if they cannot see them. */
-    public Kardex kardex(KardexQuery query, String authorization) {
+    public Kardex getKardex(KardexQuery query, String authorization) {
         boolean costs = grantsCosts(query.companyId(), authorization, CatalogPermission.INVENTORY_READ);
-        var result = kardex.page(query);
+        var result = kardex.getPage(query);
         return costs ? result : result.withoutCosts();
     }
 
@@ -79,7 +79,7 @@ public class InventoryFacade {
     public Kardex exportKardex(KardexQuery query, String authorization) {
         boolean costs = grantsCosts(query.companyId(), authorization, CatalogPermission.INVENTORY_READ,
             CatalogPermission.REPORTS_EXPORT);
-        var result = kardex.all(query);
+        var result = kardex.getAllEntries(query);
         return costs ? result : result.withoutCosts();
     }
 
@@ -110,13 +110,13 @@ public class InventoryFacade {
         reservations.release(companyId, reservationId);
     }
 
-    public List<Warehouse> warehouses(long companyId, String authorization) {
+    public List<Warehouse> listWarehouses(long companyId, String authorization) {
         require(companyId, CatalogPermission.INVENTORY_READ, authorization);
         return warehouses.list(companyId);
     }
 
     /** @param warehouseId {@code null}: the default one */
-    public Warehouse warehouse(long companyId, UUID warehouseId, String authorization) {
+    public Warehouse getWarehouse(long companyId, UUID warehouseId, String authorization) {
         require(companyId, CatalogPermission.PRODUCTS_READ, authorization);
         return warehouses.get(companyId, warehouseId);
     }
@@ -131,19 +131,19 @@ public class InventoryFacade {
         return warehouses.update(id, values, expectedVersion);
     }
 
-    public PageResult<StockLevel> levels(StockLevelQuery query, String authorization) {
+    public PageResult<StockLevel> listStockLevels(StockLevelQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
-        return levels.page(query);
+        return levels.listStockLevels(query);
     }
 
-    public PageResult<StockLot> lots(StockLotQuery query, String authorization) {
+    public PageResult<StockLot> listLots(StockLotQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
-        return levels.lots(query);
+        return levels.listLots(query);
     }
 
-    public PageResult<StockSerial> serials(StockSerialQuery query, String authorization) {
+    public PageResult<StockSerial> listSerials(StockSerialQuery query, String authorization) {
         require(query.companyId(), CatalogPermission.INVENTORY_READ, authorization);
-        return levels.serials(query);
+        return levels.listSerials(query);
     }
 
     /** Only {@code PRODUCTS_READ}, like {@link #warehouse}: whoever receives or returns does not need to see the inventory. */

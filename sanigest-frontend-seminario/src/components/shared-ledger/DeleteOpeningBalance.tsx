@@ -28,9 +28,9 @@ export function DeleteOpeningBalance({ number, party, conflict, listPath, onDele
     try {
       await onDelete()
       void navigate(listPath, { replace: true })
-    } catch (e) {
+    } catch (error) {
       setLoading(false)
-      setError(getErrorMessage(e, { 409: conflict }))
+      setError(getErrorMessage(error, { 409: conflict }))
     }
   }
 

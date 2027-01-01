@@ -28,7 +28,7 @@ public enum VoidType {
     }
 
     public static Optional<VoidType> of(String code) {
-        return Arrays.stream(values()).filter(t -> t.code.equals(code)).findFirst();
+        return Arrays.stream(values()).filter(voidType -> voidType.code.equals(code)).findFirst();
     }
 
     public static String codes() {

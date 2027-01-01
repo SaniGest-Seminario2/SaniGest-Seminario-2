@@ -32,27 +32,30 @@ public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider
 
     /** From an issuer the company does not have registered. */
     public static IncomingInvoice fromUnknownIssuer(SimulatedInvoiceKind kind, LocalDate today) {
-        return invoice(kind, randomRnc(), switch (kind) {
+        return buildInvoice(kind, randomRnc(), switch (kind) {
             case SUPPLIES -> "Papelería Arcoíris SRL";
             case RESTAURANT -> "Restaurante Brisas del Ozama SRL";
             case TELECOM -> "Telecomunicaciones Cibao Norte SRL";
         }, today);
     }
 
-    public static IncomingInvoice invoice(SimulatedInvoiceKind kind, String issuerTaxId, String issuerName, LocalDate today) {
+    public static IncomingInvoice buildInvoice(SimulatedInvoiceKind kind, String issuerTaxId, String issuerName,
+        LocalDate today) {
         var lines = switch (kind) {
-            case SUPPLIES -> List.of(line("Resma de papel bond 8 1/2 x 11", "5", "285.00", "0.00"),
-                line("Tóner negro para impresora láser", "1", "3450.00", "5.00"));
-            case RESTAURANT -> List.of(line("Almuerzo de trabajo", "6", "850.00", "0.00"));
-            case TELECOM -> List.of(line("Internet empresarial de 300 Mbps", "1", "4500.00", "0.00"),
-                line("Línea móvil con datos", "3", "950.00", "0.00"));
+            case SUPPLIES -> List.of(buildLine("Resma de papel bond 8 1/2 x 11", "5", "285.00", "0.00"),
+                buildLine("Tóner negro para impresora láser", "1", "3450.00", "5.00"));
+            case RESTAURANT -> List.of(buildLine("Almuerzo de trabajo", "6", "850.00", "0.00"));
+            case TELECOM -> List.of(buildLine("Internet empresarial de 300 Mbps", "1", "4500.00", "0.00"),
+                buildLine("Línea móvil con datos", "3", "950.00", "0.00"));
         };
-        var sum = PurchaseCalculator.sum(lines.stream().map(SimulatedReceivedInvoiceProvider::amounts).toList());
+        var sum = PurchaseCalculator.sum(lines.stream().map(SimulatedReceivedInvoiceProvider::calculateAmounts)
+            .toList());
         var net = sum.subtotal().subtract(sum.discount());
         var taxes = switch (kind) {
             case SUPPLIES -> List.<AdditionalTax>of();
-            case RESTAURANT -> List.of(tax(AdditionalTax.LEGAL_TIP, net, "0.10"));
-            case TELECOM -> List.of(tax(AdditionalTax.CDT, net, "0.02"), tax(AdditionalTax.SELECTIVE_TELECOM, net, "0.10"));
+            case RESTAURANT -> List.of(buildTax(AdditionalTax.LEGAL_TIP, net, "0.10"));
+            case TELECOM -> List.of(buildTax(AdditionalTax.CDT, net, "0.02"),
+                buildTax(AdditionalTax.SELECTIVE_TELECOM, net, "0.10"));
         };
         var amounts = new Amounts(sum.subtotal(), sum.discount(), sum.itbis(),
             sum.total().add(AdditionalTax.classify(taxes).total()));
@@ -61,20 +64,22 @@ public class SimulatedReceivedInvoiceProvider implements ReceivedInvoiceProvider
             amounts, taxes, lines);
     }
 
-    private static AdditionalTax tax(String code, BigDecimal net, String rate) {
-        return new AdditionalTax(code, PurchaseCalculator.round2(net.multiply(new BigDecimal(rate))));
+    private static AdditionalTax buildTax(String code, BigDecimal net, String rate) {
+        return new AdditionalTax(code, PurchaseCalculator.roundToCents(net.multiply(new BigDecimal(rate))));
     }
 
-    private static ReceivedInvoiceLine line(String description, String quantity, String price, String discountPercent) {
+    private static ReceivedInvoiceLine buildLine(String description, String quantity, String price,
+        String discountPercent) {
         var units = new BigDecimal(quantity);
         var unitPrice = new BigDecimal(price);
         var discount = new BigDecimal(discountPercent);
         return new ReceivedInvoiceLine(description, units, unitPrice, discount, ITBIS,
-            PurchaseCalculator.line(units, unitPrice, discount, ITBIS).total());
+            PurchaseCalculator.calculateLine(units, unitPrice, discount, ITBIS).total());
     }
 
-    private static Amounts amounts(ReceivedInvoiceLine l) {
-        return PurchaseCalculator.line(l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate());
+    private static Amounts calculateAmounts(ReceivedInvoiceLine receivedInvoiceLine) {
+        return PurchaseCalculator.calculateLine(receivedInvoiceLine.getQuantity(), receivedInvoiceLine.getUnitPrice(),
+            receivedInvoiceLine.getDiscountPercent(), receivedInvoiceLine.getItbisRate());
     }
 
     /** RNC with a valid check digit: the issuer can be registered as a supplier. */

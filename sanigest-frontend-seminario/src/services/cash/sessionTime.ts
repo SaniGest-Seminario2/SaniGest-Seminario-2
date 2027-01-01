@@ -40,7 +40,7 @@ export function relativeTime(iso: string, now: number): string {
 }
 
 /** The shift's label in the history. "Vencido" is an open shift that only accepts the count. */
-export function sessionBadge(s: Pick<CashSession, 'status' | 'expired'>): { label: string; tone: 'success' | 'warning' | 'neutral' } {
-  if (s.expired) return { label: t('statusExpiredLabel'), tone: 'warning' }
-  return { label: SESSION_STATUS_LABELS[s.status], tone: s.status === 'OPEN' ? 'success' : 'neutral' }
+export function sessionBadge(text: Pick<CashSession, 'status' | 'expired'>): { label: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (text.expired) return { label: t('statusExpiredLabel'), tone: 'warning' }
+  return { label: SESSION_STATUS_LABELS[text.status], tone: text.status === 'OPEN' ? 'success' : 'neutral' }
 }

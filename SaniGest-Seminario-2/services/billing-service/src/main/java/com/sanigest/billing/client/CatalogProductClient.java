@@ -63,20 +63,20 @@ public class CatalogProductClient {
                 default -> null;
             };
             return Optional.of(new CatalogItem(product.getName(), type,
-                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, stock(product.getCurrentStock()),
-                price(product.getPrice()),
-                unit(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
+                product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE, parseStock(product.getCurrentStock()),
+                parsePrice(product.getPrice()),
+                unitLabel(product.getUnit()), product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL));
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "catalog");
+            throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
     }
 
     /** It is only printed: an unknown one does not prevent invoicing. */
-    private static String unit(ProductUnit unit) {
+    private static String unitLabel(ProductUnit unit) {
         return switch (unit) {
             case PRODUCT_UNIT_UNSPECIFIED, UNRECOGNIZED -> null;
             default -> unit.name().substring("PRODUCT_UNIT_".length());
@@ -89,13 +89,13 @@ public class CatalogProductClient {
      * @param warehouseId {@code null}: the company's default one
      * @throws ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is inactive
      */
-    public UUID warehouse(long companyId, UUID warehouseId, String authorization) {
+    public UUID requireWarehouse(long companyId, UUID warehouseId, String authorization) {
         var request = GetWarehouseRequest.newBuilder().setCompanyId(companyId)
             .setWarehouseId(warehouseId == null ? "" : warehouseId.toString()).build();
         try {
             return UUID.fromString(inventory.getWarehouse(request, authorization).getId());
-        } catch (StatusRuntimeException e) {
-            throw warehouseError(e.getStatus());
+        } catch (StatusRuntimeException exception) {
+            throw warehouseError(exception.getStatus());
         }
     }
 
@@ -121,21 +121,23 @@ public class CatalogProductClient {
             .setReservationId(reservationId.toString())
             .setWarehouseId(warehouseId == null ? "" : warehouseId.toString());
         demand.forEach((productId, wanted) -> {
-            var line = StockReservationLine.newBuilder().setProductId(productId.toString()).setQuantity(plain(wanted.quantity()));
+            var line = StockReservationLine.newBuilder().setProductId(productId.toString())
+                .setQuantity(toPlainText(wanted.quantity()));
             wanted.lots().forEach((lot, quantity) ->
-                line.addLots(StockReservationLot.newBuilder().setLot(lot).setQuantity(plain(quantity))));
+                line.addLots(StockReservationLot.newBuilder().setLot(lot).setQuantity(toPlainText(quantity))));
             request.addLines(line);
         });
         try {
             return inventory.reserveStock(request.build(), authorization).getShortagesList().stream()
-                .map(s -> new StockShortage(UUID.fromString(s.getProductId()), s.getLot().isEmpty() ? null : s.getLot(),
-                    new BigDecimal(s.getAvailable()), s.getExpired())).toList();
-        } catch (StatusRuntimeException e) {
-            throw warehouseError(e.getStatus());
+                .map(stockShortage -> new StockShortage(UUID.fromString(stockShortage.getProductId()),
+                    stockShortage.getLot().isEmpty() ? null : stockShortage.getLot(),
+                    new BigDecimal(stockShortage.getAvailable()), stockShortage.getExpired())).toList();
+        } catch (StatusRuntimeException exception) {
+            throw warehouseError(exception.getStatus());
         }
     }
 
-    private static String plain(BigDecimal quantity) {
+    private static String toPlainText(BigDecimal quantity) {
         return quantity.stripTrailingZeros().toPlainString();
     }
 
@@ -144,8 +146,8 @@ public class CatalogProductClient {
         try {
             inventory.releaseStock(ReleaseStockRequest.newBuilder().setCompanyId(companyId)
                 .setReservationId(reservationId.toString()).build(), authorization);
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "catalog");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
     }
 
@@ -153,13 +155,13 @@ public class CatalogProductClient {
      * Sale price without ITBIS: it is the one the invoice uses. Fail-closed: if it is missing or not a valid amount, the
      * invoice is not saved (the price sent by the client is never used).
      */
-    static BigDecimal price(String value) {
+    static BigDecimal parsePrice(String value) {
         try {
             var price = new BigDecimal(value == null ? "" : value.strip());
             if (price.signum() >= 0) {
                 return price;
             }
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException exception) {
             // falls through to the common error
         }
         throw new ServiceException(ErrorCode.INTERNAL, "The item's price could not be obtained from the catalog");
@@ -169,13 +171,13 @@ public class CatalogProductClient {
      * Empty = does not track stock. Fail-closed: a value that is not a number is not interpreted as "no limit" (it
      * would allow selling without stock), but prevents saving the invoice.
      */
-    static BigDecimal stock(String value) {
+    static BigDecimal parseStock(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
         try {
             return new BigDecimal(value.strip());
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException exception) {
             throw new ServiceException(ErrorCode.INTERNAL, "The stock could not be checked in the catalog");
         }
     }

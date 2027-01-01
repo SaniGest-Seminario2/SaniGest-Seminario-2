@@ -35,11 +35,11 @@ public class TaxFilingService {
     private final TaxFilingRepository filings;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public TaxFilingService(TaxFilingRepository filings, CompanyRepository companies,
-            CompanyAuthorizationService authorization, AuditTrail audit, Clock clock) {
+            CompanyAuthorizationService authorization, AuditService audit, Clock clock) {
         this.filings = filings;
         this.companies = companies;
         this.authorization = authorization;
@@ -51,7 +51,7 @@ public class TaxFilingService {
     public TaxFilings get(Long companyId, UUID actorId, YearMonth month) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.REPORTS_READ);
         authorization.requirePermission(companyId, actorId, CompanyPermission.DGII_MODULES);
-        return view(companyId, month);
+        return getFilings(companyId, month);
     }
 
     @Transactional
@@ -79,7 +79,7 @@ public class TaxFilingService {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.REPORTS_EXPORT);
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.DGII_MODULES);
         companies.findByIdForUpdate(companyId);
-        return filings.current(companyId, month).stream().anyMatch(f -> f.form() == form);
+        return filings.findCurrent(companyId, month).stream().anyMatch(event -> event.form() == form);
     }
 
     private TaxFilings record(Long companyId, UUID actorId, YearMonth month, TaxForm form, LocalDate filedOn) {
@@ -87,10 +87,11 @@ public class TaxFilingService {
             new TaxFilings.Event(form, filedOn, actorId, null, clock.instant().truncatedTo(ChronoUnit.MICROS)));
         audit.record(filedOn != null ? AuditAction.TAX_FILED : AuditAction.TAX_FILING_UNDONE, actorId, companyId, null,
             "MONTH", month, "form=" + form.code() + (filedOn != null ? ",filedOn=" + filedOn : ""));
-        return view(companyId, month);
+        return getFilings(companyId, month);
     }
 
-    private TaxFilings view(Long companyId, YearMonth month) {
-        return new TaxFilings(companyId, month, filings.current(companyId, month), filings.latest(companyId, month, EVENTS));
+    private TaxFilings getFilings(Long companyId, YearMonth month) {
+        return new TaxFilings(companyId, month, filings.findCurrent(companyId, month),
+            filings.findLatest(companyId, month, EVENTS));
     }
 }

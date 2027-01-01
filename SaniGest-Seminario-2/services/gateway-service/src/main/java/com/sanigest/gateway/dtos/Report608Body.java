@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -15,11 +15,11 @@ public record Report608Body(String month, @Nullable String taxId, List<Range> ra
     /** @param dgiiType {@code null} in those from before it was requested: they do not go in the file */
     public record Range(
         String id,
-        @Values({"B01", "B02", "B04", "B14", "B15", "E31", "E32", "E34", "E44", "E45"}) String series,
+        @AllowedValues({"B01", "B02", "B04", "B14", "B15", "E31", "E32", "E34", "E44", "E45"}) String series,
         long from,
         long to,
         String voidedOn,
-        @Values({"01", "02", "03", "08", "09", "10"}) @Nullable String dgiiType,
+        @AllowedValues({"01", "02", "03", "08", "09", "10"}) @Nullable String dgiiType,
         String reason
     ) {}
 }

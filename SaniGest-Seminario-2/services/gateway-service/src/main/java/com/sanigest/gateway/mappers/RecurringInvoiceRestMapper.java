@@ -2,7 +2,7 @@ package com.sanigest.gateway.mappers;
 
 import static com.sanigest.gateway.mappers.InvoiceRestMapper.domainName;
 import static com.sanigest.gateway.mappers.InvoiceRestMapper.emptyToNull;
-import static com.sanigest.gateway.mappers.InvoiceRestMapper.instant;
+import static com.sanigest.gateway.mappers.InvoiceRestMapper.toInstant;
 
 import com.sanigest.contract.billing.v1.ListRecurringInvoicesResponse;
 import com.sanigest.contract.billing.v1.RecurrenceFrequency;
@@ -40,21 +40,29 @@ public final class RecurringInvoiceRestMapper {
             RecurrenceFrequency.RECURRENCE_FREQUENCY_UNSPECIFIED);
     }
 
-    public static RecurringInvoiceBody detail(RecurringInvoiceResponse r) {
-        return new RecurringInvoiceBody(r.getId(), r.getCompanyId(), domainName(r.getStatus(), STATUS), r.getCustomerId(),
-            r.getCustomerName(), emptyToNull(r.getCustomerTaxId()), domainName(r.getFrequency(), FREQUENCY),
-            emptyToNull(r.getNextDate()), emptyToNull(r.getEndDate()), r.getCreditDays(), emptyToNull(r.getNotes()),
-            r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
-            new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
-            InvoiceRestMapper.reference(r.getLastInvoiceId(), r.getLastInvoiceNumber()), r.getVersion(),
-            instant(r.getCreatedAt()), instant(r.getUpdatedAt()), InvoiceRestMapper.incomeType(r.getIncomeType()));
+    public static RecurringInvoiceBody toDetail(RecurringInvoiceResponse response) {
+        return new RecurringInvoiceBody(response.getId(), response.getCompanyId(),
+            domainName(response.getStatus(), STATUS), response.getCustomerId(),
+            response.getCustomerName(), emptyToNull(response.getCustomerTaxId()),
+            domainName(response.getFrequency(), FREQUENCY),
+            emptyToNull(response.getNextDate()), emptyToNull(response.getEndDate()), response.getCreditDays(),
+            emptyToNull(response.getNotes()),
+            response.getLinesList().stream().map(InvoiceRestMapper::toLine).toList(),
+            new InvoiceAmountsBody(response.getSubtotal(), response.getDiscount(), response.getItbis(),
+                response.getTotal()),
+            InvoiceRestMapper.toDocumentRef(response.getLastInvoiceId(), response.getLastInvoiceNumber()),
+            response.getVersion(),
+            toInstant(response.getCreatedAt()), toInstant(response.getUpdatedAt()),
+            InvoiceRestMapper.incomeType(response.getIncomeType()));
     }
 
-    public static RecurringInvoicePageBody page(ListRecurringInvoicesResponse r) {
-        var page = r.getPage();
-        return new RecurringInvoicePageBody(r.getRecurringInvoicesList().stream()
-            .map(i -> new RecurringInvoicePageBody.Item(i.getId(), domainName(i.getStatus(), STATUS), i.getCustomerName(),
-                domainName(i.getFrequency(), FREQUENCY), emptyToNull(i.getNextDate()), i.getTotal())).toList(),
+    public static RecurringInvoicePageBody toPage(ListRecurringInvoicesResponse response) {
+        var page = response.getPage();
+        return new RecurringInvoicePageBody(response.getRecurringInvoicesList().stream()
+            .map(recurringInvoiceSummary -> new RecurringInvoicePageBody.Item(recurringInvoiceSummary.getId(),
+                domainName(recurringInvoiceSummary.getStatus(), STATUS), recurringInvoiceSummary.getCustomerName(),
+                domainName(recurringInvoiceSummary.getFrequency(), FREQUENCY),
+                emptyToNull(recurringInvoiceSummary.getNextDate()), recurringInvoiceSummary.getTotal())).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 }

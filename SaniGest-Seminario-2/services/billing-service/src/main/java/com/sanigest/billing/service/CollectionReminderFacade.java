@@ -50,29 +50,31 @@ public class CollectionReminderFacade {
     public SentReminder send(long companyId, UUID invoiceId, boolean includeOverdue, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, BillingPermission.RECEIVABLES_MANAGE.name(), authorization);
-        var sender = senders.forReminders(companyId, authorization).orElseThrow(() -> invalid(CollectionReminderErrors.NOT_IN_PLAN));
+        var sender = senders.forReminders(companyId, authorization)
+            .orElseThrow(() -> invalidArgument(CollectionReminderErrors.NOT_IN_PLAN));
         String email = customers.find(companyId, service.customerOf(companyId, invoiceId), authorization)
-            .map(InvoiceCustomer::email).orElseThrow(() -> invalid(CollectionReminderErrors.NO_EMAIL));
+            .map(InvoiceCustomer::email).orElseThrow(() -> invalidArgument(CollectionReminderErrors.NO_EMAIL));
         return service.send(companyId, invoiceId, includeOverdue, new InvoiceMailing(email, sender), actor.userId(),
             calendar.today());
     }
 
     public ReminderSchedule schedule(long companyId, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.RECEIVABLES_MANAGE.name(), authorization);
-        return new ReminderSchedule(settings.days(companyId), senders.forReminders(companyId, authorization).isPresent());
+        return new ReminderSchedule(settings.getReminderDays(companyId),
+            senders.forReminders(companyId, authorization).isPresent());
     }
 
     /** @param days empty turns them off, which can be done on any plan */
     public ReminderSchedule updateSchedule(long companyId, List<Integer> days, String authorization) {
-        if (!ReminderSettings.ALLOWED_DAYS.containsAll(days)) throw invalid(CollectionReminderErrors.INVALID_DAYS);
+        if (!ReminderSettings.ALLOWED_DAYS.containsAll(days)) throw invalidArgument(CollectionReminderErrors.INVALID_DAYS);
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, BillingPermission.RECEIVABLES_MANAGE.name(), authorization);
         boolean included = senders.forReminders(companyId, authorization).isPresent();
-        if (!included && !days.isEmpty()) throw invalid(CollectionReminderErrors.NOT_IN_PLAN);
+        if (!included && !days.isEmpty()) throw invalidArgument(CollectionReminderErrors.NOT_IN_PLAN);
         return new ReminderSchedule(settings.update(companyId, days, actor.userId(), calendar.today()), included);
     }
 
-    private static ServiceException invalid(String detail) {
+    private static ServiceException invalidArgument(String detail) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
     }
 }

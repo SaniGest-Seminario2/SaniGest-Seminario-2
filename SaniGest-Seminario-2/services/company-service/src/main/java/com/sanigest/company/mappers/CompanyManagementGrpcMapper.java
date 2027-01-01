@@ -62,26 +62,26 @@ public class CompanyManagementGrpcMapper {
 
     public UUID invitationId(long companyId, String invitationId, Errors errors) {
         errors.companyId(companyId);
-        return errors.uuid("invitationId", invitationId);
+        return errors.parseUuid("invitationId", invitationId);
     }
 
     /** Invitation without a company in the route (the recipient's operations, such as declining it). */
     public UUID invitationId(String invitationId) {
         var errors = new Errors();
-        UUID id = errors.uuid("invitationId", invitationId);
+        UUID id = errors.parseUuid("invitationId", invitationId);
         errors.throwIfAny();
         return id;
     }
 
-    public Target member(long companyId, String userId) {
+    public Target parseMember(long companyId, String userId) {
         var errors = new Errors();
         errors.companyId(companyId);
-        UUID id = errors.uuid("userId", userId);
+        UUID id = errors.parseUuid("userId", userId);
         errors.throwIfAny();
         return new Target(companyId, id);
     }
 
-    public Target invitation(long companyId, String invitationId) {
+    public Target parseInvitation(long companyId, String invitationId) {
         var errors = new Errors();
         UUID id = invitationId(companyId, invitationId, errors);
         errors.throwIfAny();
@@ -91,7 +91,7 @@ public class CompanyManagementGrpcMapper {
     public RoleChange roleChange(UpdateMemberRoleRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        UUID userId = errors.uuid("userId", request.getUserId());
+        UUID userId = errors.parseUuid("userId", request.getUserId());
         CompanyRole role = errors.requiredRole(request.getRole());
         errors.throwIfAny();
         return new RoleChange(request.getCompanyId(), userId, role);
@@ -100,12 +100,12 @@ public class CompanyManagementGrpcMapper {
     public Target transfer(TransferOwnershipRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        UUID id = errors.uuid("newOwnerUserId", request.getNewOwnerUserId());
+        UUID id = errors.parseUuid("newOwnerUserId", request.getNewOwnerUserId());
         errors.throwIfAny();
         return new Target(request.getCompanyId(), id);
     }
 
-    public PermissionsQuery permissions(CheckPermissionsRequest request) {
+    public PermissionsQuery parsePermissions(CheckPermissionsRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
         var permissions = new ArrayList<CompanyPermission>();
@@ -115,7 +115,7 @@ public class CompanyManagementGrpcMapper {
             for (String name : request.getPermissionsList()) {
                 try {
                     permissions.add(CompanyPermission.valueOf(name));
-                } catch (IllegalArgumentException e) {
+                } catch (IllegalArgumentException exception) {
                     errors.put("permissions", "unknownPermission");
                 }
             }
@@ -127,7 +127,7 @@ public class CompanyManagementGrpcMapper {
     public MonthRequest close(CloseMonthRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        YearMonth month = errors.month(request.getMonth());
+        YearMonth month = errors.parseMonth(request.getMonth());
         errors.throwIfAny();
         return new MonthRequest(request.getCompanyId(), month, null);
     }
@@ -135,7 +135,7 @@ public class CompanyManagementGrpcMapper {
     public MonthRequest reopen(ReopenMonthRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        YearMonth month = errors.month(request.getMonth());
+        YearMonth month = errors.parseMonth(request.getMonth());
         String reason = request.getReason().strip();
         if (reason.isEmpty()) {
             errors.put("reason", "required");
@@ -152,38 +152,39 @@ public class CompanyManagementGrpcMapper {
         var builder = MonthClosingResponse.newBuilder().setCompanyId(closing.companyId())
             .setLastClosableMonth(closing.lastClosableMonth().toString());
         if (closing.closedThrough() != null) builder.setClosedThrough(closing.closedThrough().toString());
-        closing.events().forEach(e -> {
-            var event = MonthClosingEvent.newBuilder().setClosed(e.closed()).setMonth(e.month().toString())
-                .setOccurredAt(toTimestamp(e.occurredAt()));
-            if (e.reason() != null) event.setReason(e.reason());
-            if (e.actorName() != null) event.setActorName(e.actorName());
+        closing.events().forEach(closingEvent -> {
+            var event = MonthClosingEvent.newBuilder().setClosed(closingEvent.closed())
+                .setMonth(closingEvent.month().toString())
+                .setOccurredAt(toTimestamp(closingEvent.occurredAt()));
+            if (closingEvent.reason() != null) event.setReason(closingEvent.reason());
+            if (closingEvent.actorName() != null) event.setActorName(closingEvent.actorName());
             builder.addEvents(event);
         });
         return builder.build();
     }
 
-    public FilingRequest filing(GetTaxFilingsRequest request) {
+    public FilingRequest parseFiling(GetTaxFilingsRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        YearMonth month = errors.month(request.getMonth());
+        YearMonth month = errors.parseMonth(request.getMonth());
         errors.throwIfAny();
         return new FilingRequest(request.getCompanyId(), month, null, null);
     }
 
-    public FilingRequest filing(MarkTaxFilingRequest request) {
+    public FilingRequest parseFiling(MarkTaxFilingRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        YearMonth month = errors.month(request.getMonth());
+        YearMonth month = errors.parseMonth(request.getMonth());
         TaxForm form = errors.taxForm(request.getForm());
-        LocalDate filedOn = errors.date("filedOn", request.getFiledOn());
+        LocalDate filedOn = errors.parseDate("filedOn", request.getFiledOn());
         errors.throwIfAny();
         return new FilingRequest(request.getCompanyId(), month, form, filedOn);
     }
 
-    public FilingRequest filing(UndoTaxFilingRequest request) {
+    public FilingRequest parseFiling(UndoTaxFilingRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        YearMonth month = errors.month(request.getMonth());
+        YearMonth month = errors.parseMonth(request.getMonth());
         TaxForm form = errors.taxForm(request.getForm());
         errors.throwIfAny();
         return new FilingRequest(request.getCompanyId(), month, form, null);
@@ -195,17 +196,18 @@ public class CompanyManagementGrpcMapper {
             .addAllEvents(filings.events().stream().map(CompanyManagementGrpcMapper::toEvent).toList()).build();
     }
 
-    private static TaxFilingEvent toEvent(TaxFilings.Event e) {
-        var event = TaxFilingEvent.newBuilder().setForm(e.form().code()).setFiled(e.filedOn() != null)
-            .setOccurredAt(toTimestamp(e.occurredAt()));
-        if (e.filedOn() != null) event.setFiledOn(e.filedOn().toString());
-        if (e.actorName() != null) event.setActorName(e.actorName());
+    private static TaxFilingEvent toEvent(TaxFilings.Event filingEvent) {
+        var event = TaxFilingEvent.newBuilder().setForm(filingEvent.form().code())
+            .setFiled(filingEvent.filedOn() != null)
+            .setOccurredAt(toTimestamp(filingEvent.occurredAt()));
+        if (filingEvent.filedOn() != null) event.setFiledOn(filingEvent.filedOn().toString());
+        if (filingEvent.actorName() != null) event.setActorName(filingEvent.actorName());
         return event.build();
     }
 
     public InvitationQuery invitationQuery(ListInvitationsRequest request, Errors errors) {
         errors.companyId(request.getCompanyId());
-        PageQuery page = errors.page(request.getPage(), request.getSize());
+        PageQuery page = errors.parsePage(request.getPage(), request.getSize());
         InvitationStatus status = switch (request.getStatus()) {
             case INVITATION_STATUS_UNSPECIFIED -> null;
             case INVITATION_STATUS_PENDING -> InvitationStatus.PENDING;
@@ -240,7 +242,7 @@ public class CompanyManagementGrpcMapper {
     public MemberQuery memberQuery(ListMembersRequest request) {
         var errors = new Errors();
         errors.companyId(request.getCompanyId());
-        PageQuery page = errors.page(request.getPage(), request.getSize());
+        PageQuery page = errors.parsePage(request.getPage(), request.getSize());
         MembershipStatus status = switch (request.getStatus()) {
             case MEMBERSHIP_STATUS_UNSPECIFIED -> null;
             case MEMBERSHIP_STATUS_ACTIVE -> MembershipStatus.ACTIVE;
@@ -270,19 +272,24 @@ public class CompanyManagementGrpcMapper {
 
     public ListMyCompaniesResponse toResponse(List<MyCompanyView> companies) {
         var builder = ListMyCompaniesResponse.newBuilder();
-        for (var c : companies) {
-            builder.addCompanies(MyCompany.newBuilder().setCompanyId(c.companyId()).setCompanyName(c.companyName())
-                .setMembershipId(c.membershipId().toString()).setRole(toProto(c.role()))
-                .setMembershipStatus(toProto(c.membershipStatus())).setJoinedAt(toTimestamp(c.joinedAt()))
-                .setCountry(c.country()).setLanguage(c.language()));
+        for (var myCompanyView : companies) {
+            builder.addCompanies(MyCompany.newBuilder().setCompanyId(myCompanyView.companyId())
+                .setCompanyName(myCompanyView.companyName())
+                .setMembershipId(myCompanyView.membershipId().toString()).setRole(toProto(myCompanyView.role()))
+                .setMembershipStatus(toProto(myCompanyView.membershipStatus()))
+                .setJoinedAt(toTimestamp(myCompanyView.joinedAt()))
+                .setCountry(myCompanyView.country()).setLanguage(myCompanyView.language()));
         }
         return builder.build();
     }
 
-    public MembershipResponse toResponse(MembershipView m) {
-        return MembershipResponse.newBuilder().setMembershipId(m.membershipId().toString()).setCompanyId(m.companyId())
-            .setUserId(m.userId().toString()).setRole(toProto(m.role())).setStatus(toProto(m.status()))
-            .setJoinedAt(toTimestamp(m.joinedAt())).setUpdatedAt(toTimestamp(m.updatedAt())).build();
+    public MembershipResponse toResponse(MembershipView membershipView) {
+        return MembershipResponse.newBuilder().setMembershipId(membershipView.membershipId().toString())
+            .setCompanyId(membershipView.companyId())
+            .setUserId(membershipView.userId().toString()).setRole(toProto(membershipView.role()))
+            .setStatus(toProto(membershipView.status()))
+            .setJoinedAt(toTimestamp(membershipView.joinedAt())).setUpdatedAt(toTimestamp(membershipView.updatedAt()))
+            .build();
     }
 
     /** Membership plus profile; without a profile (User Service did not respond or the user does not exist) the fields are absent. */
@@ -294,11 +301,12 @@ public class CompanyManagementGrpcMapper {
             .setEmail(profile.email()).build();
     }
 
-    public EffectivePermissionsResponse toResponse(EffectivePermissions p) {
-        return EffectivePermissionsResponse.newBuilder().setCompanyId(p.companyId())
-            .setMembershipId(p.membershipId().toString()).setRole(toProto(p.role()))
-            .addAllPermissions(p.permissions().stream().map(Enum::name).toList())
-            .setReadOnly(p.readOnly()).build();
+    public EffectivePermissionsResponse toResponse(EffectivePermissions effectivePermissions) {
+        return EffectivePermissionsResponse.newBuilder().setCompanyId(effectivePermissions.companyId())
+            .setMembershipId(effectivePermissions.membershipId().toString())
+            .setRole(toProto(effectivePermissions.role()))
+            .addAllPermissions(effectivePermissions.permissions().stream().map(Enum::name).toList())
+            .setReadOnly(effectivePermissions.readOnly()).build();
     }
 
     public CheckPermissionsResponse toResponse(PermissionCheck check) {
@@ -313,26 +321,28 @@ public class CompanyManagementGrpcMapper {
         return builder.build();
     }
 
-    public CompanyInvitationResponse toResponse(InvitationView i) {
+    public CompanyInvitationResponse toResponse(InvitationView invitationView) {
         var builder = CompanyInvitationResponse.newBuilder()
-            .setId(i.invitationId().toString()).setCompanyId(i.companyId()).setEmail(i.email())
-            .setRole(toProto(i.role())).setStatus(toProto(i.status())).setInvitedBy(i.invitedBy().toString())
-            .setCreatedAt(toTimestamp(i.createdAt())).setExpiresAt(toTimestamp(i.expiresAt()))
-            .setUpdatedAt(toTimestamp(i.updatedAt())).setResendCount(i.resendCount())
-            .setLastSentAt(toTimestamp(i.lastSentAt()));
-        if (i.acceptedAt() != null) builder.setAcceptedAt(toTimestamp(i.acceptedAt()));
-        if (i.acceptedBy() != null) builder.setAcceptedBy(i.acceptedBy().toString());
-        if (i.revokedAt() != null) builder.setRevokedAt(toTimestamp(i.revokedAt()));
-        if (i.revokedBy() != null) builder.setRevokedBy(i.revokedBy().toString());
-        if (i.declinedAt() != null) builder.setDeclinedAt(toTimestamp(i.declinedAt()));
-        if (i.declinedBy() != null) builder.setDeclinedBy(i.declinedBy().toString());
+            .setId(invitationView.invitationId().toString()).setCompanyId(invitationView.companyId())
+            .setEmail(invitationView.email())
+            .setRole(toProto(invitationView.role())).setStatus(toProto(invitationView.status()))
+            .setInvitedBy(invitationView.invitedBy().toString())
+            .setCreatedAt(toTimestamp(invitationView.createdAt())).setExpiresAt(toTimestamp(invitationView.expiresAt()))
+            .setUpdatedAt(toTimestamp(invitationView.updatedAt())).setResendCount(invitationView.resendCount())
+            .setLastSentAt(toTimestamp(invitationView.lastSentAt()));
+        if (invitationView.acceptedAt() != null) builder.setAcceptedAt(toTimestamp(invitationView.acceptedAt()));
+        if (invitationView.acceptedBy() != null) builder.setAcceptedBy(invitationView.acceptedBy().toString());
+        if (invitationView.revokedAt() != null) builder.setRevokedAt(toTimestamp(invitationView.revokedAt()));
+        if (invitationView.revokedBy() != null) builder.setRevokedBy(invitationView.revokedBy().toString());
+        if (invitationView.declinedAt() != null) builder.setDeclinedAt(toTimestamp(invitationView.declinedAt()));
+        if (invitationView.declinedBy() != null) builder.setDeclinedBy(invitationView.declinedBy().toString());
         return builder.build();
     }
 
-    public DeclineInvitationResponse toResponse(DeclinedInvitation d) {
-        return DeclineInvitationResponse.newBuilder().setInvitationId(d.invitationId().toString())
-            .setCompanyId(d.companyId()).setInvitationStatus(toProto(d.status()))
-            .setDeclinedAt(toTimestamp(d.declinedAt())).build();
+    public DeclineInvitationResponse toResponse(DeclinedInvitation declinedInvitation) {
+        return DeclineInvitationResponse.newBuilder().setInvitationId(declinedInvitation.invitationId().toString())
+            .setCompanyId(declinedInvitation.companyId()).setInvitationStatus(toProto(declinedInvitation.status()))
+            .setDeclinedAt(toTimestamp(declinedInvitation.declinedAt())).build();
     }
 
     public ListInvitationsResponse toInvitationsResponse(PageResult<InvitationView> page) {
@@ -349,10 +359,12 @@ public class CompanyManagementGrpcMapper {
 
     public ListMyInvitationsResponse toMyInvitationsResponse(List<MyInvitationView> invitations) {
         var builder = ListMyInvitationsResponse.newBuilder();
-        for (var i : invitations) {
-            builder.addInvitations(MyInvitation.newBuilder().setInvitationId(i.invitationId().toString())
-                .setCompanyId(i.companyId()).setCompanyName(i.companyName()).setRole(toProto(i.role()))
-                .setCreatedAt(toTimestamp(i.createdAt())).setExpiresAt(toTimestamp(i.expiresAt())));
+        for (var myInvitationView : invitations) {
+            builder.addInvitations(MyInvitation.newBuilder().setInvitationId(myInvitationView.invitationId().toString())
+                .setCompanyId(myInvitationView.companyId()).setCompanyName(myInvitationView.companyName())
+                .setRole(toProto(myInvitationView.role()))
+                .setCreatedAt(toTimestamp(myInvitationView.createdAt()))
+                .setExpiresAt(toTimestamp(myInvitationView.expiresAt())));
         }
         return builder.build();
     }
@@ -398,7 +410,7 @@ public class CompanyManagementGrpcMapper {
             }
         }
 
-        UUID uuid(String field, String value) {
+        UUID parseUuid(String field, String value) {
             if (value == null || value.isEmpty()) {
                 put(field, "required");
                 return null;
@@ -410,7 +422,7 @@ public class CompanyManagementGrpcMapper {
             return parsed;
         }
 
-        YearMonth month(String value) {
+        YearMonth parseMonth(String value) {
             if (value.isEmpty()) {
                 put("month", "required");
             } else if (!MONTH.matcher(value).matches()) {
@@ -424,20 +436,20 @@ public class CompanyManagementGrpcMapper {
         TaxForm taxForm(String value) {
             try {
                 return TaxForm.ofCode(value);
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException exception) {
                 put("form", value.isEmpty() ? "required" : "taxForm");
                 return null;
             }
         }
 
-        LocalDate date(String field, String value) {
+        LocalDate parseDate(String field, String value) {
             if (value.isEmpty()) {
                 put(field, "required");
                 return null;
             }
             try {
                 return LocalDate.parse(value);
-            } catch (DateTimeException e) {
+            } catch (DateTimeException exception) {
                 put(field, "invalidDate");
                 return null;
             }
@@ -459,7 +471,7 @@ public class CompanyManagementGrpcMapper {
             };
         }
 
-        PageQuery page(int page, int size) {
+        PageQuery parsePage(int page, int size) {
             if (page < 0 || page > PageQuery.MAX_PAGE) {
                 put("page", "between(min=0|max=" + PageQuery.MAX_PAGE + ")");
             }
@@ -472,7 +484,7 @@ public class CompanyManagementGrpcMapper {
         public void throwIfAny() {
             if (!errors.isEmpty()) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-                    .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+                    .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
             }
         }
 
@@ -483,7 +495,7 @@ public class CompanyManagementGrpcMapper {
             try {
                 UUID uuid = UUID.fromString(value);
                 return uuid.toString().equalsIgnoreCase(value) ? uuid : null;
-            } catch (IllegalArgumentException e) {
+            } catch (IllegalArgumentException exception) {
                 return null;
             }
         }

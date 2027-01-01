@@ -54,8 +54,8 @@ public class CompanyInvitationGrpcMapper {
         } else {
             try {
                 EmailNormalizer.normalize(email);
-            } catch (ServiceException e) {
-                errors.put("email", e.getMessage());
+            } catch (ServiceException exception) {
+                errors.put("email", exception.getMessage());
             }
         }
         CompanyRole role = null;
@@ -66,7 +66,7 @@ public class CompanyInvitationGrpcMapper {
         }
         if (!errors.isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-                .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+                .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
         }
         return new CreateCompanyInvitationCommand(request.getCompanyId(), email, role);
     }
@@ -113,7 +113,7 @@ public class CompanyInvitationGrpcMapper {
         }
         if (!errors.isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-                .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+                .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
         }
         return new AcceptCompanyInvitationCommand(invitationId, token);
     }
@@ -141,7 +141,7 @@ public class CompanyInvitationGrpcMapper {
         try {
             UUID uuid = UUID.fromString(value);
             return uuid.toString().equalsIgnoreCase(value) ? uuid : null;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }

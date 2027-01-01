@@ -7,5 +7,5 @@ import com.sanigest.billing.dtos.InvoiceTotals;
 public interface InvoiceTotalsRepository {
 
     /** Totals of the <b>issued</b> invoices that match {@code query}; drafts never count. */
-    InvoiceTotals totals(InvoiceQuery query);
+    InvoiceTotals calculateTotals(InvoiceQuery query);
 }

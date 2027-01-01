@@ -56,7 +56,7 @@ public class NotificationPayloadRepositoryCustomImpl implements NotificationPayl
 
     @Override
     public boolean clearProtectedData(UUID notificationId, Instant now) {
-        return jdbc.sql(CLEAR).param("id", notificationId).param("now", ts(now)).update() == 1;
+        return jdbc.sql(CLEAR).param("id", notificationId).param("now", toUtc(now)).update() == 1;
     }
 
     @Override
@@ -64,7 +64,7 @@ public class NotificationPayloadRepositoryCustomImpl implements NotificationPayl
         if (notificationIds.isEmpty()) {
             return 0;
         }
-        return jdbc.sql(CLEAR_MANY).param("ids", List.copyOf(notificationIds)).param("now", ts(now)).update();
+        return jdbc.sql(CLEAR_MANY).param("ids", List.copyOf(notificationIds)).param("now", toUtc(now)).update();
     }
 
     @Override
@@ -72,10 +72,10 @@ public class NotificationPayloadRepositoryCustomImpl implements NotificationPayl
         if (limit <= 0) {
             return 0;
         }
-        return jdbc.sql(CLEAR_RETIRED).param("now", ts(now)).param("limit", limit).update();
+        return jdbc.sql(CLEAR_RETIRED).param("now", toUtc(now)).param("limit", limit).update();
     }
 
-    private static OffsetDateTime ts(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

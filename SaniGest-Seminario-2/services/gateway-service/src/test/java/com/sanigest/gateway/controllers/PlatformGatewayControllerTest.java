@@ -36,7 +36,7 @@ class PlatformGatewayControllerTest {
     private volatile boolean billingDown;
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -44,7 +44,8 @@ class PlatformGatewayControllerTest {
             new Usage().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var timeout = Duration.ofSeconds(5);
-        web = WebTestClient.bindToController(new PlatformGatewayController(new PlatformServiceClient(channel, timeout),
+        webClient = WebTestClient.bindToController(new PlatformGatewayController(new PlatformServiceClient(channel,
+            timeout),
             new PlatformUsageServiceClient(channel, timeout))).webFilter(new ContractCheck()).build();
     }
 
@@ -97,13 +98,15 @@ class PlatformGatewayControllerTest {
         complimentary(Map.of("reason", "Empresa propia")).expectStatus().isBadRequest();
         complimentary(Map.of("complimentary", "true", "reason", "Empresa propia")).expectStatus().isBadRequest();
         complimentary(Map.of("complimentary", true)).expectStatus().isBadRequest();
-        web.put().uri("/platform/companies/2/complimentary").bodyValue(Map.of("complimentary", true, "reason", "Propia"))
+        webClient.put().uri("/platform/companies/2/complimentary")
+            .bodyValue(Map.of("complimentary", true, "reason", "Propia"))
             .exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec complimentary(Object body) {
-        return web.put().uri("/platform/companies/2/complimentary").header("Authorization", "Bearer t").bodyValue(body)
+        return webClient.put().uri("/platform/companies/2/complimentary").header("Authorization", "Bearer t")
+            .bodyValue(body)
             .exchange();
     }
 
@@ -125,14 +128,15 @@ class PlatformGatewayControllerTest {
         change("suspension", Map.of("suspended", "true", "reason", "Uso indebido")).expectStatus().isBadRequest();
         change("suspension", Map.of("suspended", true)).expectStatus().isBadRequest();
         for (var path : List.of("trial", "suspension")) {
-            web.put().uri("/platform/companies/2/" + path).bodyValue(Map.of("reason", "Uso indebido")).exchange()
+            webClient.put().uri("/platform/companies/2/" + path).bodyValue(Map.of("reason", "Uso indebido")).exchange()
                 .expectStatus().isUnauthorized();
         }
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec change(String path, Object body) {
-        return web.put().uri("/platform/companies/2/" + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
+        return webClient.put().uri("/platform/companies/2/" + path).header("Authorization", "Bearer t").bodyValue(body)
+            .exchange();
     }
 
     @Test
@@ -165,19 +169,20 @@ class PlatformGatewayControllerTest {
         get("/companies?size=101").expectStatus().isBadRequest();
         get("/companies?q=" + "x".repeat(101)).expectStatus().isBadRequest();
         for (var path : List.of("/summary", "/companies", "/payments", "/accesses")) {
-            web.get().uri("/platform" + path).exchange().expectStatus().isUnauthorized();
+            webClient.get().uri("/platform" + path).exchange().expectStatus().isUnauthorized();
         }
-        web.post().uri("/platform/companies/2/open").bodyValue(Map.of("reason", "Soporte")).exchange()
+        webClient.post().uri("/platform/companies/2/open").bodyValue(Map.of("reason", "Soporte")).exchange()
             .expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec get(String path) {
-        return web.get().uri("/platform" + path).header("Authorization", "Bearer t").exchange();
+        return webClient.get().uri("/platform" + path).header("Authorization", "Bearer t").exchange();
     }
 
     private WebTestClient.ResponseSpec open(String id, Object body) {
-        return web.post().uri("/platform/companies/" + id + "/open").header("Authorization", "Bearer t").bodyValue(body)
+        return webClient.post().uri("/platform/companies/" + id + "/open").header("Authorization", "Bearer t")
+            .bodyValue(body)
             .exchange();
     }
 

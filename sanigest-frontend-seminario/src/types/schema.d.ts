@@ -27,7 +27,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["CompanyContext.company"];
+        get: operations["CompanyContext.getCompany"];
         put?: never;
         post?: never;
         delete?: never;
@@ -43,7 +43,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Analytics.alerts"];
+        get: operations["Analytics.getAlerts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -123,7 +123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Analytics.summary"];
+        get: operations["Analytics.getSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -155,7 +155,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Assistant.capabilities"];
+        get: operations["Assistant.getCapabilities"];
         put?: never;
         post?: never;
         delete?: never;
@@ -187,7 +187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["CashSession.current"];
+        get: operations["CashSession.getCurrent"];
         put?: never;
         post?: never;
         delete?: never;
@@ -667,7 +667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Invoice.usage"];
+        get: operations["Invoice.getUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -731,7 +731,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["InvoiceFile.file"];
+        get: operations["InvoiceFile.downloadFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -875,7 +875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["MoneyAccount.balances"];
+        get: operations["MoneyAccount.listBalances"];
         put?: never;
         post?: never;
         delete?: never;
@@ -923,7 +923,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Reconciliation.movements"];
+        get: operations["Reconciliation.listUnreconciledMovements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1115,7 +1115,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Movement.support"];
+        get: operations["Movement.downloadSupport"];
         put: operations["Movement.attachSupport"];
         post?: never;
         delete?: never;
@@ -1307,7 +1307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Product.summary"];
+        get: operations["Product.getSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1339,7 +1339,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Kardex.kardex"];
+        get: operations["Kardex.getKardex"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1371,7 +1371,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Product.movements"];
+        get: operations["Product.listMovements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1435,7 +1435,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Purchase.receptions"];
+        get: operations["Purchase.getReceptions"];
         put?: never;
         post: operations["Purchase.registerReception"];
         delete?: never;
@@ -1645,7 +1645,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["Receivable.remind"];
+        post: operations["Receivable.sendReminder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1787,7 +1787,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["TaxReport.file"];
+        get: operations["TaxReport.downloadFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1803,7 +1803,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["SalesTaxReport.sales"];
+        get: operations["SalesTaxReport.getSalesReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1835,7 +1835,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["SalesTaxReport.voided"];
+        get: operations["SalesTaxReport.getVoidedReport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1915,7 +1915,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["It1.purchases"];
+        get: operations["It1.getPurchases"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1931,7 +1931,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["It1.sales"];
+        get: operations["It1.getSales"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2267,7 +2267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Platform.accesses"];
+        get: operations["Platform.listAccesses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2283,7 +2283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Platform.companies"];
+        get: operations["Platform.listCompanies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2300,7 +2300,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["Platform.complimentary"];
+        put: operations["Platform.setComplimentary"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2332,7 +2332,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["Platform.suspension"];
+        put: operations["Platform.setSuspended"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2348,7 +2348,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["Platform.trial"];
+        put: operations["Platform.extendTrial"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2363,7 +2363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Platform.payments"];
+        get: operations["Platform.listPayments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2379,7 +2379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["Platform.summary"];
+        get: operations["Platform.getSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2413,7 +2413,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["User.bootstrap"];
+        post: operations["User.provisionCurrentUser"];
         delete?: never;
         options?: never;
         head?: never;
@@ -5022,7 +5022,7 @@ export interface operations {
             };
         };
     };
-    "CompanyContext.company": {
+    "CompanyContext.getCompany": {
         parameters: {
             query?: never;
             header?: never;
@@ -5058,7 +5058,7 @@ export interface operations {
             };
         };
     };
-    "Analytics.alerts": {
+    "Analytics.getAlerts": {
         parameters: {
             query?: never;
             header?: never;
@@ -5249,7 +5249,7 @@ export interface operations {
             };
         };
     };
-    "Analytics.summary": {
+    "Analytics.getSummary": {
         parameters: {
             query?: {
                 from?: string;
@@ -5328,7 +5328,7 @@ export interface operations {
             };
         };
     };
-    "Assistant.capabilities": {
+    "Assistant.getCapabilities": {
         parameters: {
             query?: {
                 language?: string;
@@ -5451,7 +5451,7 @@ export interface operations {
             };
         };
     };
-    "CashSession.current": {
+    "CashSession.getCurrent": {
         parameters: {
             query?: never;
             header?: never;
@@ -6910,7 +6910,7 @@ export interface operations {
             };
         };
     };
-    "Invoice.usage": {
+    "Invoice.getUsage": {
         parameters: {
             query?: never;
             header?: never;
@@ -7141,7 +7141,7 @@ export interface operations {
             };
         };
     };
-    "InvoiceFile.file": {
+    "InvoiceFile.downloadFile": {
         parameters: {
             query?: {
                 format?: string;
@@ -7561,7 +7561,7 @@ export interface operations {
             };
         };
     };
-    "MoneyAccount.balances": {
+    "MoneyAccount.listBalances": {
         parameters: {
             query?: {
                 from?: string;
@@ -7684,7 +7684,7 @@ export interface operations {
             };
         };
     };
-    "Reconciliation.movements": {
+    "Reconciliation.listUnreconciledMovements": {
         parameters: {
             query?: {
                 from?: string;
@@ -8251,7 +8251,7 @@ export interface operations {
             };
         };
     };
-    "Movement.support": {
+    "Movement.downloadSupport": {
         parameters: {
             query?: never;
             header?: never;
@@ -8810,7 +8810,7 @@ export interface operations {
             };
         };
     };
-    "Product.summary": {
+    "Product.getSummary": {
         parameters: {
             query?: never;
             header?: never;
@@ -8924,7 +8924,7 @@ export interface operations {
             };
         };
     };
-    "Kardex.kardex": {
+    "Kardex.getKardex": {
         parameters: {
             query?: {
                 from?: string;
@@ -9006,7 +9006,7 @@ export interface operations {
             };
         };
     };
-    "Product.movements": {
+    "Product.listMovements": {
         parameters: {
             query?: {
                 page?: string;
@@ -9254,7 +9254,7 @@ export interface operations {
             };
         };
     };
-    "Purchase.receptions": {
+    "Purchase.getReceptions": {
         parameters: {
             query?: never;
             header?: never;
@@ -9971,7 +9971,7 @@ export interface operations {
             };
         };
     };
-    "Receivable.remind": {
+    "Receivable.sendReminder": {
         parameters: {
             query?: never;
             header?: never;
@@ -10411,7 +10411,7 @@ export interface operations {
             };
         };
     };
-    "TaxReport.file": {
+    "TaxReport.downloadFile": {
         parameters: {
             query?: {
                 month?: string;
@@ -10449,7 +10449,7 @@ export interface operations {
             };
         };
     };
-    "SalesTaxReport.sales": {
+    "SalesTaxReport.getSalesReport": {
         parameters: {
             query?: {
                 month?: string;
@@ -10525,7 +10525,7 @@ export interface operations {
             };
         };
     };
-    "SalesTaxReport.voided": {
+    "SalesTaxReport.getVoidedReport": {
         parameters: {
             query?: {
                 month?: string;
@@ -10721,7 +10721,7 @@ export interface operations {
             };
         };
     };
-    "It1.purchases": {
+    "It1.getPurchases": {
         parameters: {
             query?: {
                 month?: string;
@@ -10759,7 +10759,7 @@ export interface operations {
             };
         };
     };
-    "It1.sales": {
+    "It1.getSales": {
         parameters: {
             query?: {
                 month?: string;
@@ -11740,7 +11740,7 @@ export interface operations {
             };
         };
     };
-    "Platform.accesses": {
+    "Platform.listAccesses": {
         parameters: {
             query?: {
                 page?: string;
@@ -11777,7 +11777,7 @@ export interface operations {
             };
         };
     };
-    "Platform.companies": {
+    "Platform.listCompanies": {
         parameters: {
             query: {
                 page?: string;
@@ -11818,7 +11818,7 @@ export interface operations {
             };
         };
     };
-    "Platform.complimentary": {
+    "Platform.setComplimentary": {
         parameters: {
             query?: never;
             header?: never;
@@ -11898,7 +11898,7 @@ export interface operations {
             };
         };
     };
-    "Platform.suspension": {
+    "Platform.setSuspended": {
         parameters: {
             query?: never;
             header?: never;
@@ -11938,7 +11938,7 @@ export interface operations {
             };
         };
     };
-    "Platform.trial": {
+    "Platform.extendTrial": {
         parameters: {
             query?: never;
             header?: never;
@@ -11978,7 +11978,7 @@ export interface operations {
             };
         };
     };
-    "Platform.payments": {
+    "Platform.listPayments": {
         parameters: {
             query: {
                 page?: string;
@@ -12016,7 +12016,7 @@ export interface operations {
             };
         };
     };
-    "Platform.summary": {
+    "Platform.getSummary": {
         parameters: {
             query?: never;
             header?: never;
@@ -12122,7 +12122,7 @@ export interface operations {
             };
         };
     };
-    "User.bootstrap": {
+    "User.provisionCurrentUser": {
         parameters: {
             query?: never;
             header?: never;

@@ -44,8 +44,8 @@ export function PlatformCompaniesPage() {
           },
         ]}
         columns={COLUMNS}
-        rowKey={(c) => String(c.companyId)}
-        actions={(c) => <LinkButton to={`/platform/companies/${c.companyId}`} state={from}>{common('viewRecord')}</LinkButton>}
+        rowKey={(company) => String(company.companyId)}
+        actions={(company) => <LinkButton to={`/platform/companies/${company.companyId}`} state={from}>{common('viewRecord')}</LinkButton>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

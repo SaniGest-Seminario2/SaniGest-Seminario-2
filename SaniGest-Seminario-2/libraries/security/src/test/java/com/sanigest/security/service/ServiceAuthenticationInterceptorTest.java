@@ -98,16 +98,18 @@ class ServiceAuthenticationInterceptorTest {
     @Test
     void invalidServiceTokensAreRejected() {
         String user = support.userToken("kc-user-1");
-        String foreign = support.sign(support.foreignKeys, c -> c.claim("azp", GATEWAY)
+        String foreign = support.sign(support.foreignKeys, builder -> builder.claim("azp", GATEWAY)
             .audience(List.of(USER_SERVICE_AUDIENCE)).claim("scope", USER_SCOPE).claim("typ", "Bearer"));
-        String expired = support.sign(support.keys, c -> c.claim("azp", GATEWAY).audience(List.of(USER_SERVICE_AUDIENCE))
+        String expired = support.sign(support.keys,
+            builder -> builder.claim("azp", GATEWAY).audience(List.of(USER_SERVICE_AUDIENCE))
             .claim("scope", USER_SCOPE).claim("typ", "Bearer").issuedAt(Instant.now().minusSeconds(900))
             .expiresAt(Instant.now().minusSeconds(120)));
         String valid = support.serviceToken(GATEWAY, USER_SERVICE_AUDIENCE, USER_SCOPE);
         String tampered = valid.substring(0, valid.lastIndexOf('.') - 2) + "xx" + valid.substring(valid.lastIndexOf('.'));
-        String otherIssuer = support.sign(support.keys, c -> c.issuer("http://evil.example/realms/sanigest")
+        String otherIssuer = support.sign(support.keys, builder -> builder.issuer("http://evil.example/realms/sanigest")
             .claim("azp", GATEWAY).audience(List.of(USER_SERVICE_AUDIENCE)).claim("scope", USER_SCOPE).claim("typ", "Bearer"));
-        String idToken = support.sign(support.keys, c -> c.claim("azp", GATEWAY).audience(List.of(USER_SERVICE_AUDIENCE))
+        String idToken = support.sign(support.keys,
+            builder -> builder.claim("azp", GATEWAY).audience(List.of(USER_SERVICE_AUDIENCE))
             .claim("scope", USER_SCOPE).claim("typ", "ID"));
 
         for (String token : List.of(foreign, expired, tampered, otherIssuer, idToken, "no-es-un-jwt")) {
@@ -190,9 +192,10 @@ class ServiceAuthenticationInterceptorTest {
     }
 
     private static void assertStatus(Status.Code expected, Runnable call) {
-        var e = assertThrows(StatusRuntimeException.class, call::run);
-        assertEquals(expected, e.getStatus().getCode());
-        assertFalse(String.valueOf(e.getStatus().getDescription()).contains("eyJ"), "The error does not repeat the token");
+        var exception = assertThrows(StatusRuntimeException.class, call::run);
+        assertEquals(expected, exception.getStatus().getCode());
+        assertFalse(String.valueOf(exception.getStatus().getDescription()).contains("eyJ"),
+            "The error does not repeat the token");
     }
 
     static MethodDescriptor<String, String> method(String fullName) {

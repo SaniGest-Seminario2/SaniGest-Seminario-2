@@ -17,12 +17,12 @@ export const LUIS = '33333333-cccc-4ccc-8ccc-333333333333'
 export const me = { id: ME, firstName: 'Rosa', lastName: 'Díaz', email: 'rosa@example.com', phone: null, avatarUrl: null,
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
-export function member(userId: string, role: Role, status: MembershipStatus = 'ACTIVE'): MembershipBody {
+export function createMember(userId: string, role: Role, status: MembershipStatus = 'ACTIVE'): MembershipBody {
   return { membershipId: `m-${userId}`, companyId: 1, userId, role, status, joinedAt: '2026-01-10T14:00:00Z', updatedAt: '2026-01-10T14:00:00Z',
     firstName: null, lastName: null, email: null }
 }
 
-export const page = (items: MembershipBody[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
+export const createPage = (items: MembershipBody[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
 
 export const company = {
   id: 1, name: 'Ferretería Sol', legalName: 'Ferretería Sol SRL', taxId: '131234567', companyType: 'SRL',

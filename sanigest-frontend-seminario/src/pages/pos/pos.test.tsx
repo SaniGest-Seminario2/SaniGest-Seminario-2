@@ -45,10 +45,10 @@ const BINDER = '7460000001000'
 const INVOICES = apiUrl('/companies/1/invoices')
 const WALK_IN = '00000000-0000-4000-9000-0001ffffffff'
 
-type Body = { customerId: string; receiptType: string; paymentMethod: string; lines: { productId: string; quantity: string }[] }
+type InvoiceRequestBody = { customerId: string; receiptType: string; paymentMethod: string; lines: { productId: string; quantity: string }[] }
 
 function setup({ permissions = BILLER, hasWalkIn = true } = {}) {
-  const sent: { key: string | null; body: Body }[] = []
+  const sent: { key: string | null; body: InvoiceRequestBody }[] = []
   const state = { hasWalkIn, imports: [] as unknown[] }
   const walkIn = { id: WALK_IN, customerType: 'INDIVIDUAL', fullName: 'Consumidor final', taxId: null, primaryPhone: null, paymentTerm: 'CASH',
     status: 'ACTIVE', outstandingBalance: null }
@@ -69,7 +69,7 @@ function setup({ permissions = BILLER, hasWalkIn = true } = {}) {
       return ok({ newCount: 1, existingRows: [] })
     }),
     http.post(INVOICES, async ({ request }) => {
-      sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as Body })
+      sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as InvoiceRequestBody })
     }),
     ...createInvoicesHandlers({ latencyMs: 0 }),
     ...createCustomersHandlers({ latencyMs: 0 }),
@@ -85,15 +85,15 @@ function setup({ permissions = BILLER, hasWalkIn = true } = {}) {
 }
 
 const scanField = () => screen.findByLabelText<HTMLInputElement>(/^Código de barras/)
-const scan = async (code: string) => userEvent.type(await scanField(), `${code}{Enter}`)
-const quantity = (name = 'Archivador esencial') => screen.findByLabelText<HTMLInputElement>(`Cantidad de ${name}`)
-const charge = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Cobrar/ })
-const pay = async () => {
-  await waitFor(() => expect(charge().disabled).toBe(false))
+const scanCode = async (code: string) => userEvent.type(await scanField(), `${code}{Enter}`)
+const findQuantity = (name = 'Archivador esencial') => screen.findByLabelText<HTMLInputElement>(`Cantidad de ${name}`)
+const getCharge = () => screen.getByRole<HTMLButtonElement>('button', { name: /^Cobrar/ })
+const payAndCharge = async () => {
+  await waitFor(() => expect(getCharge().disabled).toBe(false))
   // The sample company has two cash accounts: none is suggested.
   await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>(/^Cuenta/).options.length).toBeGreaterThan(1))
   await userEvent.selectOptions(screen.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
-  await userEvent.click(charge())
+  await userEvent.click(getCharge())
 }
 /** The invoice mock only knows the sample customers. */
 const pickKnownCustomer = async () => {
@@ -113,12 +113,12 @@ describe('sale rules', () => {
   })
 
   it('does not sell more than there is, nor invalid quantities', () => {
-    const problems = (q: string, currentStock: string | null = '2') => lineProblems([{ product: { ...product, currentStock }, quantity: q }], 2)[0]
-    expect(problems('2')).toBeNull()
-    expect(problems('3')).toBe('Existencias insuficientes: disponibles 2')
-    expect(problems('3', null)).toBeNull()
+    const problemsInCart = (searchText: string, currentStock: string | null = '2') => lineProblems([{ product: { ...product, currentStock }, quantity: searchText }], 2)[0]
+    expect(problemsInCart('2')).toBeNull()
+    expect(problemsInCart('3')).toBe('Existencias insuficientes: disponibles 2')
+    expect(problemsInCart('3', null)).toBeNull()
     expect(lineProblems([{ product: { ...product, currentStock: '2' }, quantity: '3' }], 2, true)).toEqual([null])
-    expect([problems('0'), problems(''), problems('1.234')].every((p) => p !== null)).toBe(true)
+    expect([problemsInCart('0'), problemsInCart(''), problemsInCart('1.234')].every((part) => part !== null)).toBe(true)
   })
 
   it('change: exact if the received amount is not typed, and nothing if it is not enough', () => {
@@ -129,12 +129,12 @@ describe('sale rules', () => {
 describe('point of sale', () => {
   it('two scans in a row of the same code add up to two, and it is issued in cash to final consumer', async () => {
     const { sent } = setup()
-    await scan(BINDER)
-    await scan(BINDER)
-    await waitFor(async () => expect((await quantity()).value).toBe('2'))
+    await scanCode(BINDER)
+    await scanCode(BINDER)
+    await waitFor(async () => expect((await findQuantity()).value).toBe('2'))
     // 2 × 210.00 + 18 %.
-    expect(charge().textContent).toBe('Cobrar RD$ 495.60')
-    await pay()
+    expect(getCharge().textContent).toBe('Cobrar RD$ 495.60')
+    await payAndCharge()
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].key).toBeTruthy()
     expect(sent[0].body).toMatchObject({
@@ -145,9 +145,9 @@ describe('point of sale', () => {
 
   it('creates the «Consumidor final» record only if missing', async () => {
     const { sent, state } = setup({ hasWalkIn: false })
-    await scan(BINDER)
-    await quantity()
-    await pay()
+    await scanCode(BINDER)
+    await findQuantity()
+    await payAndCharge()
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(state.imports).toEqual([{ validateOnly: false, rows: [{ customerType: 'INDIVIDUAL', fullName: 'Consumidor final' }] }])
     expect(sent[0].body.customerId).toBe(WALK_IN)
@@ -160,15 +160,15 @@ describe('point of sale', () => {
       expect(document.querySelector('style[data-receipt-style]')?.textContent).toContain('size: 58mm')
     })
     setup()
-    await scan(BINDER)
-    await quantity()
+    await scanCode(BINDER)
+    await findQuantity()
     await pickKnownCustomer()
     await userEvent.type(screen.getByLabelText(/^Recibido/), '200')
     expect(await screen.findByText('Lo recibido no alcanza para el total')).toBeTruthy()
-    expect(charge().disabled).toBe(true)
+    expect(getCharge().disabled).toBe(true)
     await userEvent.clear(screen.getByLabelText(/^Recibido/))
     await userEvent.type(screen.getByLabelText(/^Recibido/), '300')
-    await pay()
+    await payAndCharge()
 
     const next = await screen.findByRole('button', { name: 'Nueva venta' })
     expect(within(screen.getByLabelText('Resultado')).getByText('RD$ 52.20')).toBeTruthy()
@@ -190,42 +190,42 @@ describe('point of sale', () => {
 
   it('without an exact code it searches by name and lets you choose; if there is nothing, it says so', async () => {
     setup()
-    await scan('Archivador')
+    await scanCode('Archivador')
     const options = within(await screen.findByRole('list', { name: 'Artículos encontrados' })).getAllByRole('button')
     expect(options.length).toBeGreaterThan(1)
-    await userEvent.click(options.find((o) => o.textContent?.startsWith('Archivador esencial'))!)
-    expect((await quantity()).value).toBe('1')
-    await scan('999')
+    await userEvent.click(options.find((option) => option.textContent?.startsWith('Archivador esencial'))!)
+    expect((await findQuantity()).value).toBe('1')
+    await scanCode('999')
     expect(await screen.findByText(notFound('999'))).toBeTruthy()
   })
 
   it('does not allow charging for more than there is', async () => {
     setup()
-    await scan(BINDER)
-    const input = await quantity()
+    await scanCode(BINDER)
+    const input = await findQuantity()
     await userEvent.clear(input)
     await userEvent.type(input, '41')
     expect(await screen.findByText('Existencias insuficientes: disponibles 40')).toBeTruthy()
-    expect(charge().disabled).toBe(true)
+    expect(getCharge().disabled).toBe(true)
   })
 
   it('without a response from the server it locks the sale and retries with the same key', async () => {
     const { sent } = setup()
     server.use(http.post(INVOICES, async ({ request }) => {
-      sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as Body })
+      sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as InvoiceRequestBody })
       return sent.length === 1
         ? HttpResponse.json({ success: false, message: 'Sin respuesta', data: null }, { status: 504 }) : undefined
     }))
-    await scan(BINDER)
-    await quantity()
+    await scanCode(BINDER)
+    await findQuantity()
     await pickKnownCustomer()
-    await pay()
+    await payAndCharge()
     const retry = await screen.findByRole('button', { name: 'Reintentar' })
-    expect((await quantity()).disabled).toBe(true)
+    expect((await findQuantity()).disabled).toBe(true)
     expect((await scanField()).disabled).toBe(true)
     await userEvent.click(retry)
     await screen.findByRole('button', { name: 'Nueva venta' })
-    expect(new Set(sent.map((s) => s.key)).size).toBe(1)
+    expect(new Set(sent.map((request) => request.key)).size).toBe(1)
     expect(sent.at(-1)?.body).toEqual(sent[0].body)
   })
 
@@ -233,20 +233,20 @@ describe('point of sale', () => {
     setup()
     server.use(http.post(INVOICES, () => HttpResponse.json(
       { success: false, message: 'Error de validación', data: 'lines[0].quantity: Existencias insuficientes: disponibles 0' }, { status: 400 })))
-    await scan(BINDER)
-    await quantity()
-    await pay()
+    await scanCode(BINDER)
+    await findQuantity()
+    await payAndCharge()
     expect(await screen.findByText('Existencias insuficientes: disponibles 0')).toBeTruthy()
-    expect(charge().disabled).toBe(true)
+    expect(getCharge().disabled).toBe(true)
   })
 
   it("remembers each payment method's account on coming back, and does not ask for a reference with cash", async () => {
     const { sent } = setup()
-    await scan(BINDER)
-    await quantity()
+    await scanCode(BINDER)
+    await findQuantity()
     expect(screen.queryByLabelText(/^Referencia/)).toBeNull()
     await pickKnownCustomer()
-    await pay()
+    await payAndCharge()
     await screen.findByRole('button', { name: 'Nueva venta' })
     cleanup()
     setup()
@@ -261,19 +261,19 @@ describe('point of sale', () => {
 
   describe('selling on credit', () => {
     const WITH_DEBTS = [...BILLER, 'RECEIVABLES_READ']
-    const balances = (amount: string) => http.get(apiUrl('/companies/1/receivables/customer-balances'), ({ request }) =>
+    const balancesHandler = (amount: string) => http.get(apiUrl('/companies/1/receivables/customer-balances'), ({ request }) =>
       ok([{ customerId: new URL(request.url).searchParams.get('customerIds'), outstandingBalance: amount }]))
     const openDialog = async () => {
-      await scan(BINDER)
-      await quantity()
-      await waitFor(() => expect(charge().disabled).toBe(false))
+      await scanCode(BINDER)
+      await findQuantity()
+      await waitFor(() => expect(getCharge().disabled).toBe(false))
       await userEvent.click(screen.getByRole('button', { name: 'Fiar' }))
       return within(await screen.findByRole('dialog', { name: CREDIT_TITLE }))
     }
 
     it('to a registered customer: shows what they owed and issues on credit, without payment method or account', async () => {
       const { sent } = setup({ permissions: WITH_DEBTS })
-      server.use(balances('100.00'))
+      server.use(balancesHandler('100.00'))
       const dialog = await openDialog()
       const select = dialog.getByLabelText<HTMLSelectElement>(/^Cliente/)
       await waitFor(() => expect(select.options.length).toBeGreaterThan(1))
@@ -330,7 +330,7 @@ describe('point of sale', () => {
     it('on choosing someone who owes, it says so and leads to collecting from them', async () => {
       vi.stubEnv('VITE_FEATURE_CASH', 'true')
       setup({ permissions: [...WITH_DEBTS, 'PAYMENTS_CREATE'] })
-      server.use(balances('100.00'), http.get(apiUrl('/companies/1/cash-sessions/current'),
+      server.use(balancesHandler('100.00'), http.get(apiUrl('/companies/1/cash-sessions/current'),
         () => HttpResponse.json({ success: false, message: 'No tienes un turno de caja abierto', data: null }, { status: 404 })))
       await scanField()
       await pickKnownCustomer()

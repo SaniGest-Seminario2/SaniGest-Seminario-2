@@ -10,7 +10,7 @@ import com.sanigest.billing.entity.VoidedRange;
 import com.sanigest.billing.enums.BillingPermission;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -28,7 +28,7 @@ public class FiscalSequenceFacade {
 
     private final CompanyPermissionClient permissions;
     private final NcfSequence sequences;
-    private final ElectronicSimulation simulation;
+    private final ElectronicSimulationRepository simulation;
     private final ElectronicInvoicing electronic;
     private final BusinessCalendar calendar;
     private final CurrentUserResolver currentUser;
@@ -36,7 +36,7 @@ public class FiscalSequenceFacade {
     private final VoidedRangeService voids;
 
     public FiscalSequenceFacade(CompanyPermissionClient permissions, NcfSequence sequences,
-            ElectronicSimulation simulation, ElectronicInvoicing electronic, BusinessCalendar calendar,
+            ElectronicSimulationRepository simulation, ElectronicInvoicing electronic, BusinessCalendar calendar,
             CurrentUserResolver currentUser, InvoiceSenderClient senders, VoidedRangeService voids) {
         this.permissions = permissions;
         this.sequences = sequences;
@@ -50,7 +50,7 @@ public class FiscalSequenceFacade {
 
     public FiscalSequences get(long companyId, String authorization) {
         require(companyId, BillingPermission.COMPANY_SETTINGS_READ, authorization);
-        return view(companyId);
+        return buildSequences(companyId);
     }
 
     /** @param expiresOn {@code null} if the range does not expire */
@@ -72,7 +72,7 @@ public class FiscalSequenceFacade {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         sequences.setRange(companyId, series, from, to, expiresOn);
-        return view(companyId);
+        return buildSequences(companyId);
     }
 
     /**
@@ -112,14 +112,14 @@ public class FiscalSequenceFacade {
         String issuer = electronicSeries ? senders.get(companyId, authorization).taxId() : null;
         voids.create(companyId, series, from, to, text, voidType, issuer, actor.userId(),
             actor.displayName());
-        return view(companyId);
+        return buildSequences(companyId);
     }
 
     /** Reports a rejected voiding to the DGII again. */
     public FiscalSequences resendVoid(long companyId, UUID id, String authorization) {
         require(companyId, BillingPermission.COMPANY_SETTINGS_UPDATE, authorization);
         voids.resend(companyId, id);
-        return view(companyId);
+        return buildSequences(companyId);
     }
 
     public FiscalSequences simulate(long companyId, SimulatedResult result, String authorization) {
@@ -128,7 +128,7 @@ public class FiscalSequenceFacade {
             throw new ServiceException(ErrorCode.NOT_FOUND, "The simulation is not available");
         }
         simulation.set(companyId, result);
-        return view(companyId);
+        return buildSequences(companyId);
     }
 
     private void require(long companyId, BillingPermission permission, String authorization) {
@@ -137,7 +137,7 @@ public class FiscalSequenceFacade {
         required.forEach(name -> CompanyPermissionClient.require(granted, name));
     }
 
-    private FiscalSequences view(long companyId) {
+    private FiscalSequences buildSequences(long companyId) {
         return new FiscalSequences(sequences.list(companyId), electronic.available(),
             electronic.simulated() ? simulation.get(companyId) : null, voids.list(companyId));
     }

@@ -32,13 +32,13 @@ export function usePurchasesAccess(): PurchasesAccess {
   const products = usePermission('PRODUCTS_READ')
   const dgii = usePermission('DGII_MODULES')
   const { isLoading } = useActivePermissions()
-  const types = (action: 'read' | 'create' | 'update') => (featureFlags.purchases
+  const purchaseTypesFor = (action: 'read' | 'create' | 'update') => (featureFlags.purchases
     ? PURCHASE_TYPES.filter((type) => (type === 'EXPENSE' ? expenses : purchases)[action]
       && (type !== 'PURCHASE' || action === 'read' || products))
     : [])
-  const readableTypes = types('read')
-  const creatableTypes = types('create')
-  const updatableTypes = types('update')
+  const readableTypes = purchaseTypesFor('read')
+  const creatableTypes = purchaseTypesFor('create')
+  const updatableTypes = purchaseTypesFor('update')
   return {
     readableTypes, creatableTypes, updatableTypes,
     canRead: readableTypes.length > 0,

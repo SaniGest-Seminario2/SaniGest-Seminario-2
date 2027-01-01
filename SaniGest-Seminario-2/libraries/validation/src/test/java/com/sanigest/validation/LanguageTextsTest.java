@@ -31,10 +31,10 @@ class LanguageTextsTest {
 
     @Test
     void findsAValueByItsNameInAnyLanguage() {
-        assertEquals(Set.of(Fruit.PINEAPPLE), texts.matching(Fruit.class, "fruit_", " PINA "));
-        assertEquals(Set.of(Fruit.APPLE, Fruit.PINEAPPLE), texts.matching(Fruit.class, "fruit_", "apple"));
-        assertEquals(Set.of(), texts.matching(Fruit.class, "fruit_", " "));
-        assertEquals(Set.of(), texts.matching(Fruit.class, "fruit_", null));
+        assertEquals(Set.of(Fruit.PINEAPPLE), texts.findMatching(Fruit.class, "fruit_", " PINA "));
+        assertEquals(Set.of(Fruit.APPLE, Fruit.PINEAPPLE), texts.findMatching(Fruit.class, "fruit_", "apple"));
+        assertEquals(Set.of(), texts.findMatching(Fruit.class, "fruit_", " "));
+        assertEquals(Set.of(), texts.findMatching(Fruit.class, "fruit_", null));
     }
 
     @Test

@@ -23,30 +23,31 @@ class InvoiceTotalsRepositoryImpl implements InvoiceTotalsRepository {
     }
 
     @Override
-    public InvoiceTotals totals(InvoiceQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+    public InvoiceTotals calculateTotals(InvoiceQuery query) {
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Invoice.class);
-        var predicate = cb.and(
-            InvoiceSpecifications.matching(query).toPredicate(root, criteria, cb),
-            cb.equal(root.get("status"), InvoiceStatus.ISSUED));
-        criteria.select(cb.tuple(cb.sum(net(root, cb)), cb.sum(root.<BigDecimal>get("balance")),
-                cb.count(root)))
+        var predicate = criteriaBuilder.and(
+            InvoiceSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder),
+            criteriaBuilder.equal(root.get("status"), InvoiceStatus.ISSUED));
+        criteria.select(criteriaBuilder.tuple(criteriaBuilder.sum(netTotal(root, criteriaBuilder)),
+            criteriaBuilder.sum(root.<BigDecimal>get("balance")),
+                criteriaBuilder.count(root)))
             .where(predicate);
         var row = entityManager.createQuery(criteria).getSingleResult();
-        BigDecimal invoiced = money(row.get(0, BigDecimal.class));
-        BigDecimal outstanding = money(row.get(1, BigDecimal.class));
+        BigDecimal invoiced = toCents(row.get(0, BigDecimal.class));
+        BigDecimal outstanding = toCents(row.get(1, BigDecimal.class));
         Long count = row.get(2, Long.class);
         return new InvoiceTotals(invoiced, invoiced.subtract(outstanding), outstanding, count == null ? 0 : count);
     }
 
     /** The invoice's total minus its credit notes. */
-    static Expression<BigDecimal> net(Root<Invoice> invoice, CriteriaBuilder cb) {
-        return cb.diff(invoice.<BigDecimal>get("total"),
-            cb.coalesce(invoice.<BigDecimal>get("credited"), BigDecimal.ZERO));
+    static Expression<BigDecimal> netTotal(Root<Invoice> invoice, CriteriaBuilder criteriaBuilder) {
+        return criteriaBuilder.diff(invoice.<BigDecimal>get("total"),
+            criteriaBuilder.coalesce(invoice.<BigDecimal>get("credited"), BigDecimal.ZERO));
     }
 
-    private static BigDecimal money(BigDecimal value) {
-        return InvoiceCalculator.round2(value == null ? BigDecimal.ZERO : value);
+    private static BigDecimal toCents(BigDecimal value) {
+        return InvoiceCalculator.roundToCents(value == null ? BigDecimal.ZERO : value);
     }
 }

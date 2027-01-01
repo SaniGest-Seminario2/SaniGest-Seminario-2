@@ -106,9 +106,9 @@ class RateLimitWebFilterTest {
         filter.filter(get("ana"), chain).block();
 
         assertThat(passed).hasValue(2);
-        assertThat(limiter.counts.entrySet()).anySatisfy(e -> {
-            assertThat(e.getKey()).endsWith(":all");
-            assertThat(e.getValue()).isEqualTo(3);
+        assertThat(limiter.counts.entrySet()).anySatisfy(entry -> {
+            assertThat(entry.getKey()).endsWith(":all");
+            assertThat(entry.getValue()).isEqualTo(3);
         });
     }
 

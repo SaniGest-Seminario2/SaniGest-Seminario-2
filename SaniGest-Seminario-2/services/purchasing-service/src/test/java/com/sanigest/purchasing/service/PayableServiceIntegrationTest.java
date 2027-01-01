@@ -91,8 +91,8 @@ class PayableServiceIntegrationTest {
         return create(purchase(companyId, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT));
     }
 
-    private static RegisterSupplierPaymentCommand pay(Purchase p, long version, String amount, UUID key) {
-        return new RegisterSupplierPaymentCommand(p.getCompanyId(), p.getId(), new BigDecimal(amount),
+    private static RegisterSupplierPaymentCommand pay(Purchase purchase, long version, String amount, UUID key) {
+        return new RegisterSupplierPaymentCommand(purchase.getCompanyId(), purchase.getId(), new BigDecimal(amount),
             LocalDate.parse("2026-03-20"), SupplierPaymentMethod.TRANSFER, ACCOUNT, "TRX-1", null, version, key);
     }
 
@@ -127,21 +127,22 @@ class PayableServiceIntegrationTest {
     /** The supplier's "Balance pendiente": it goes up when a purchase is registered on credit and down with each payment. */
     @Test
     void supplierBalanceFollowsItsCreditPurchasesAndPayments() {
-        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, ALL));
+        assertEquals(new BigDecimal("0.00"), supplierService.getOutstandingBalance(10, supplier, ALL));
 
         var purchase = credit(10);
         create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH));
         create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CREDIT));
-        assertEquals(TOTAL, supplierService.outstanding(10, supplier, ALL));
+        assertEquals(TOTAL, supplierService.getOutstandingBalance(10, supplier, ALL));
 
         service.register(pay(purchase, purchase.getVersion(), "100.00", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
-        assertEquals(new BigDecimal("112.40"), supplierService.outstanding(10, supplier, ALL));
-        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(10, supplier, Set.of(PurchaseType.EXPENSE)));
-        assertEquals(new BigDecimal("0.00"), supplierService.outstanding(11, supplier, ALL));
-        assertNull(supplierService.outstanding(10, supplier, Set.of()));
+        assertEquals(new BigDecimal("112.40"), supplierService.getOutstandingBalance(10, supplier, ALL));
+        assertEquals(new BigDecimal("0.00"),
+            supplierService.getOutstandingBalance(10, supplier, Set.of(PurchaseType.EXPENSE)));
+        assertEquals(new BigDecimal("0.00"), supplierService.getOutstandingBalance(11, supplier, ALL));
+        assertNull(supplierService.getOutstandingBalance(10, supplier, Set.of()));
 
         var row = supplierService.list(new SupplierQuery(10, 0, 20, "", null, SupplierSort.NAME_ASC), ALL,
-            (s, owed) -> owed);
+            (supplier, owed) -> owed);
         assertEquals(java.util.List.of(new BigDecimal("112.40")), row.items());
     }
 
@@ -180,10 +181,10 @@ class PayableServiceIntegrationTest {
     void payingATypeTheUserCannotReadIsDenied() {
         var purchase = credit(10);
 
-        var e = assertThrows(ServiceException.class, () -> service.register(
+        var exception = assertThrows(ServiceException.class, () -> service.register(
             pay(purchase, purchase.getVersion(), "10.00", UUID.randomUUID()), EnumSet.of(PurchaseType.EXPENSE), ACTOR,
             "Ana", TODAY));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         assertTrue(paymentRepository.findAll().isEmpty());
     }
 
@@ -195,14 +196,14 @@ class PayableServiceIntegrationTest {
             SupplierCommands.cash(11, null), ACTOR)).getId();
         var foreign = create(purchase(11, otherSupplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT));
 
-        for (var p : new Purchase[] {cash, draft}) {
-            var e = assertThrows(ServiceException.class, () -> service.get(10, p.getId(), TODAY));
-            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
-            assertThrows(ServiceException.class, () -> service.register(pay(p, p.getVersion(), "1.00",
+        for (var purchase : new Purchase[] {cash, draft}) {
+            var exception = assertThrows(ServiceException.class, () -> service.get(10, purchase.getId(), TODAY));
+            assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
+            assertThrows(ServiceException.class, () -> service.register(pay(purchase, purchase.getVersion(), "1.00",
                 UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY));
         }
         assertThrows(ServiceException.class, () -> service.get(10, foreign.getId(), TODAY));
-        assertEquals(0, service.list(query(null, null, true), p -> p).page().totalElements());
+        assertEquals(0, service.list(query(null, null, true), purchase -> purchase).page().totalElements());
     }
 
     @Test
@@ -224,7 +225,7 @@ class PayableServiceIntegrationTest {
         var paid = credit(10);
         service.register(pay(paid, paid.getVersion(), "212.40", UUID.randomUUID()), ALL, ACTOR, "Ana", TODAY);
 
-        var open = service.list(query(null, null, false), p -> p);
+        var open = service.list(query(null, null, false), purchase -> purchase);
         assertEquals(1, open.page().totalElements());
         assertEquals(overdue.getId(), open.page().items().get(0).getId());
         assertEquals(TOTAL, open.totals().outstanding());
@@ -233,14 +234,18 @@ class PayableServiceIntegrationTest {
         assertEquals(0, open.totals().current().signum());
         assertEquals(TOTAL, open.totals().paidInRange());
 
-        assertEquals(2, service.list(query(null, null, true), p -> p).page().totalElements());
-        assertEquals(1, service.list(query(PayableStatusFilter.PAID, null, false), p -> p).page().totalElements());
-        assertEquals(1, service.list(query(PayableStatusFilter.OVERDUE, null, false), p -> p).page().totalElements());
-        assertEquals(1, service.list(query(null, PayableAging.D1_30, false), p -> p).page().totalElements());
-        assertEquals(0, service.list(query(null, PayableAging.CURRENT, false), p -> p).page().totalElements());
+        assertEquals(2, service.list(query(null, null, true), purchase -> purchase).page().totalElements());
+        assertEquals(1, service.list(query(PayableStatusFilter.PAID, null, false), purchase -> purchase).page()
+            .totalElements());
+        assertEquals(1, service.list(query(PayableStatusFilter.OVERDUE, null, false), purchase -> purchase).page()
+            .totalElements());
+        assertEquals(1, service.list(query(null, PayableAging.D1_30, false), purchase -> purchase).page()
+            .totalElements());
+        assertEquals(0, service.list(query(null, PayableAging.CURRENT, false), purchase -> purchase).page()
+            .totalElements());
         // Without PURCHASES_READ, purchases do not appear.
         assertEquals(0, service.list(query(null, null, true).withVisibleTypes(EnumSet.of(PurchaseType.EXPENSE)),
-            p -> p).page().totalElements());
+            purchase -> purchase).page().totalElements());
     }
 
     /** One row per supplier with a balance; without the types the user cannot read. */

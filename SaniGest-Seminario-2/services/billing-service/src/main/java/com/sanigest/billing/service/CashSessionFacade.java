@@ -57,37 +57,37 @@ public class CashSessionFacade {
         this.companies = companies;
     }
 
-    public CashSession current(long companyId, String authorization) {
-        var actor = operator(companyId, authorization);
-        return service.current(companyId, actor.userId());
+    public CashSession getCurrentSession(long companyId, String authorization) {
+        var actor = requireOperator(companyId, authorization);
+        return service.findCurrentSession(companyId, actor.userId());
     }
 
     public CashSessionDetail get(long companyId, UUID sessionId, String authorization) {
         var actor = currentUser.resolve(authorization);
-        return service.get(companyId, sessionId, scope(companyId, actor, authorization));
+        return service.get(companyId, sessionId, visibleCashierId(companyId, actor, authorization));
     }
 
     public <T> PageResult<T> list(CashSessionQuery query, String authorization, Function<CashSession, T> mapper) {
         var actor = currentUser.resolve(authorization);
-        UUID onlyCashier = scope(query.companyId(), actor, authorization);
+        UUID onlyCashier = visibleCashierId(query.companyId(), actor, authorization);
         return service.list(onlyCashier == null ? query : query.onlyCashier(onlyCashier), mapper);
     }
 
     /** An already used key returns the shift opened with it; if two openings compete, the second one gets the first one's. */
     public CashSession open(OpenSessionCommand command, String authorization) {
-        var actor = operator(command.companyId(), authorization);
+        var actor = requireOperator(command.companyId(), authorization);
         var existing = service.findOpenedWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.open(command, actor.userId(), name(actor));
-        } catch (DuplicateIdempotencyKeyException e) {
+            return service.open(command, actor.userId(), cashierName(actor));
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findOpenedWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.ALREADY_OPEN));
         }
     }
 
     public CashSession extend(ExtendSessionCommand command, String authorization) {
-        return service.extend(command, operator(command.companyId(), authorization).userId());
+        return service.extend(command, requireOperator(command.companyId(), authorization).userId());
     }
 
     /** Whoever also sees everyone's shifts (OWNER and ADMIN) can close another cashier's expired one. */
@@ -98,8 +98,8 @@ public class CashSessionFacade {
         var existing = service.findClosedWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.close(command, actor.userId(), name(actor), granted.contains(READ_ALL));
-        } catch (DuplicateIdempotencyKeyException e) {
+            return service.close(command, actor.userId(), cashierName(actor), granted.contains(READ_ALL));
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findClosedWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.DUPLICATE_SUBMISSION));
         }
@@ -107,33 +107,33 @@ public class CashSessionFacade {
 
     /** An already used key returns the collection recorded with it, without validating again. */
     public CollectionResult collect(RegisterCollectionCommand command, String authorization) {
-        var actor = operator(command.companyId(), authorization);
+        var actor = requireOperator(command.companyId(), authorization);
         var existing = service.findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         try {
-            return service.collect(command, actor.userId(), name(actor), calendar.today(),
+            return service.collect(command, actor.userId(), cashierName(actor), calendar.today(),
                 companies.receiptPrefix(command.companyId(), authorization));
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findCollectionWith(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.DUPLICATE_SUBMISSION));
         }
     }
 
-    private CurrentUserIdentity operator(long companyId, String authorization) {
+    private CurrentUserIdentity requireOperator(long companyId, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, OPERATE, authorization);
         return actor;
     }
 
     /** {@code null} if they see everyone's shifts; their own id if they only see theirs. Without either of the two, 403. */
-    private UUID scope(long companyId, CurrentUserIdentity actor, String authorization) {
+    private UUID visibleCashierId(long companyId, CurrentUserIdentity actor, String authorization) {
         var granted = permissions.grantedPermissions(companyId, Set.of(OPERATE, READ_ALL), authorization);
         if (granted.contains(READ_ALL)) return null;
         CompanyPermissionClient.require(granted, OPERATE);
         return actor.userId();
     }
 
-    private static String name(CurrentUserIdentity actor) {
+    private static String cashierName(CurrentUserIdentity actor) {
         return actor.displayName();
     }
 }

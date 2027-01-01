@@ -41,9 +41,10 @@ class CompanyPermissionClientTest {
     @Test
     void deniedPermissionIsPermissionDeniedWithGenericMessage() {
         when(company.checkPermissions(any(), eq(TOKEN))).thenReturn(response(false, "SUPPLIERS_CREATE", false));
-        var e = assertThrows(ServiceException.class, () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
-        assertEquals(RemoteErrors.DENIED, e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
+        assertEquals(RemoteErrors.DENIED, exception.getMessage());
     }
 
     @Test
@@ -55,12 +56,13 @@ class CompanyPermissionClientTest {
     @Test
     void unavailableDependencyNeverGrants() {
         when(company.checkPermissions(any(), eq(TOKEN))).thenThrow(Status.UNAVAILABLE.asRuntimeException());
-        var e = assertThrows(ServiceException.class, () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
-        assertEquals(ErrorCode.UNAVAILABLE, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
+        assertEquals(ErrorCode.UNAVAILABLE, exception.getCode());
 
         when(company.checkPermissions(any(), eq(TOKEN))).thenThrow(Status.DEADLINE_EXCEEDED.asRuntimeException());
-        e = assertThrows(ServiceException.class, () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
-        assertEquals(ErrorCode.DEADLINE_EXCEEDED, e.getCode());
+        exception = assertThrows(ServiceException.class, () -> client.requirePermission(10, "SUPPLIERS_CREATE", TOKEN));
+        assertEquals(ErrorCode.DEADLINE_EXCEEDED, exception.getCode());
     }
 
     @Test

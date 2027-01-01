@@ -24,7 +24,7 @@ export const purchasesApi = baseApi.injectEndpoints({
     getPurchases: build.query<PurchasesPage, PurchaseListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/purchases'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Purchase'],
     }),

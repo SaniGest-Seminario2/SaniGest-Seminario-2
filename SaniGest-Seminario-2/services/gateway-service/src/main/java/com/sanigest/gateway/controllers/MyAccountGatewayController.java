@@ -8,8 +8,8 @@ import com.sanigest.gateway.dtos.MyCompanyBody;
 import com.sanigest.gateway.dtos.MyInvitationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -40,11 +40,11 @@ public class MyAccountGatewayController {
     }
 
     @GetMapping("/companies")
-    @Returns(value = MyCompanyBody.class, in = List.class)
+    @ResponseBodyType(value = MyCompanyBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myCompanies(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
         return unary("ListMyCompanies",
             observer -> client.listMyCompanies(ListMyCompaniesRequest.getDefaultInstance(), authorization, observer),
@@ -52,11 +52,11 @@ public class MyAccountGatewayController {
     }
 
     @GetMapping("/invitations")
-    @Returns(value = MyInvitationBody.class, in = List.class)
+    @ResponseBodyType(value = MyInvitationBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myInvitations(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
         return unary("ListMyInvitations",
             observer -> client.listMyInvitations(ListMyInvitationsRequest.getDefaultInstance(), authorization, observer),

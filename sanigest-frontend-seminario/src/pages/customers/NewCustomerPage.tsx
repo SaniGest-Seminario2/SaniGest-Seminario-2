@@ -11,7 +11,7 @@ import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader
 import { useCreateCustomerMutation } from '@/apis/customers/customersApi'
 import { CustomerForm } from '@/components/customers/CustomerForm'
 import { useCustomersAccess } from '@/hooks/access/customersAccess'
-import { toCreateCustomerRequest } from '@/services/customers/mappers'
+import { toCreateCustomerRequest } from '@/services/customers/customerMappers'
 import { CUSTOMER_FORM_DEFAULTS, CUSTOMER_FORM_FIELDS, type CustomerFormInput, type CustomerFormOutput } from '@/schemas/customers'
 import {
   CATEGORY_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, FISCAL_RECEIPT_LABELS, PAYMENT_TERM_LABELS,
@@ -35,7 +35,7 @@ export function NewCustomerPage() {
     <>
       <PageHeader nested title={t('title')} />
       {created
-        ? <CreatedCustomer customer={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
+        ? <CreatedCustomer customer={created} onAnother={() => { setCreated(null); setFormKey((key) => key + 1) }} />
         : <NewCustomerForm key={formKey} onCreated={setCreated} />}
     </>
   )

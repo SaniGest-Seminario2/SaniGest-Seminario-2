@@ -24,8 +24,8 @@ public class CompanyTaxIdClient {
         try {
             return DominicanTaxId.normalize(client.getCompanyBlocking(GetCompanyRequest.newBuilder().setCompanyId(companyId).build(),
                 authorization).getTaxId());
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "companies");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "companies");
         }
     }
 }

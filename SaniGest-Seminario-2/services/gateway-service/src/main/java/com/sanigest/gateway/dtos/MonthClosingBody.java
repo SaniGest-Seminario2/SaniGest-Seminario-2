@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -26,7 +26,7 @@ public record MonthClosingBody(
      * @param actorName {@code null} if it could not be obtained
      */
     public record Event(
-        @Values({"CLOSED", "REOPENED"}) String action,
+        @AllowedValues({"CLOSED", "REOPENED"}) String action,
         String month,
         @Nullable String reason,
         @Nullable String actorName,

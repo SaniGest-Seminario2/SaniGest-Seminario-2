@@ -14,11 +14,11 @@ class NotificationPayloadTest {
 
     @Test
     void createsVersionedPayloadWithMicrosecondTimestamps() {
-        var p = NotificationPayload.create(UUID.randomUUID(), "{\"a\":1}", PROTECTED, NOW);
-        assertEquals(NotificationPayload.CURRENT_VERSION, p.getPayloadVersion());
-        assertTrue(p.hasProtectedData());
-        assertEquals(Instant.parse("2026-01-10T10:00:00.123456Z"), p.getCreatedAt());
-        assertEquals(p.getCreatedAt(), p.getUpdatedAt());
+        var payload = NotificationPayload.create(UUID.randomUUID(), "{\"a\":1}", PROTECTED, NOW);
+        assertEquals(NotificationPayload.CURRENT_VERSION, payload.getPayloadVersion());
+        assertTrue(payload.hasProtectedData());
+        assertEquals(Instant.parse("2026-01-10T10:00:00.123456Z"), payload.getCreatedAt());
+        assertEquals(payload.getCreatedAt(), payload.getUpdatedAt());
     }
 
     @Test
@@ -34,21 +34,22 @@ class NotificationPayloadTest {
 
     @Test
     void clearProtectedDataIsIdempotentAndRejectsTimeTravel() {
-        var p = NotificationPayload.create(UUID.randomUUID(), "{}", PROTECTED, NOW);
-        assertThrows(IllegalArgumentException.class, () -> p.clearProtectedData(NOW.minusSeconds(1)));
-        assertTrue(p.hasProtectedData());
-        p.clearProtectedData(NOW.plusSeconds(5));
-        assertFalse(p.hasProtectedData());
-        assertNull(p.getProtectedData());
-        var updated = p.getUpdatedAt();
-        p.clearProtectedData(NOW.plusSeconds(10));
-        assertEquals(updated, p.getUpdatedAt(), "second call without changes");
+        var payload = NotificationPayload.create(UUID.randomUUID(), "{}", PROTECTED, NOW);
+        assertThrows(IllegalArgumentException.class, () -> payload.clearProtectedData(NOW.minusSeconds(1)));
+        assertTrue(payload.hasProtectedData());
+        payload.clearProtectedData(NOW.plusSeconds(5));
+        assertFalse(payload.hasProtectedData());
+        assertNull(payload.getProtectedData());
+        var updated = payload.getUpdatedAt();
+        payload.clearProtectedData(NOW.plusSeconds(10));
+        assertEquals(updated, payload.getUpdatedAt(), "second call without changes");
     }
 
     @Test
     void toStringDoesNotExposeContent() {
-        var p = NotificationPayload.create(UUID.randomUUID(), "{\"recipientEmail\":\"ana@example.com\"}", PROTECTED, NOW);
-        assertFalse(p.toString().contains("ana@example.com"));
-        assertFalse(p.toString().contains("c2VjcmV0"));
+        var payload = NotificationPayload.create(UUID.randomUUID(), "{\"recipientEmail\":\"ana@example.com\"}",
+            PROTECTED, NOW);
+        assertFalse(payload.toString().contains("ana@example.com"));
+        assertFalse(payload.toString().contains("c2VjcmV0"));
     }
 }

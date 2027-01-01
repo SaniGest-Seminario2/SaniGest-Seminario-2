@@ -20,10 +20,10 @@ export function TransferOwnershipSection({ companyId, companyName }: { companyId
   const [done, setDone] = useState(false)
   const headingId = useId()
 
-  const candidates = (data?.items ?? []).filter((m) => m.userId !== me?.id && m.status === 'ACTIVE')
-  const target = candidates.find((m) => m.userId === selected)
-  const label = (userId: string) => {
-    const member = candidates.find((m) => m.userId === userId)
+  const candidates = (data?.items ?? []).filter((member) => member.userId !== me?.id && member.status === 'ACTIVE')
+  const target = candidates.find((member) => member.userId === selected)
+  const memberLabel = (userId: string) => {
+    const member = candidates.find((member) => member.userId === userId)
     return member ? memberDisplayName(member, me?.id).name : ''
   }
 
@@ -37,13 +37,13 @@ export function TransferOwnershipSection({ companyId, companyName }: { companyId
       ) : (
         <form onSubmit={(event) => { event.preventDefault(); if (target) setConfirming(true) }} style={{ display: 'grid', gap: 16, maxWidth: 420 }}>
           <SelectField label={t('newOwner')} required value={selected} onChange={(event) => setSelected(event.target.value)}
-            options={[{ value: '', label: t('chooseMember') }, ...candidates.map((m) => ({ value: m.userId, label: memberDisplayName(m, me?.id).name }))]} />
+            options={[{ value: '', label: t('chooseMember') }, ...candidates.map((member) => ({ value: member.userId, label: memberDisplayName(member, me?.id).name }))]} />
           <div><Button type="submit" variant="danger" disabled={!target}>{t('transferOwnership')}</Button></div>
         </form>
       ))}
       {target && (
         <TransferOwnershipDialog open={confirming} companyId={companyId} companyName={companyName}
-          newOwnerUserId={target.userId} newOwnerLabel={label(target.userId)}
+          newOwnerUserId={target.userId} newOwnerLabel={memberLabel(target.userId)}
           onClose={() => setConfirming(false)}
           onTransferred={() => { setConfirming(false); setDone(true); setSelected('') }} />
       )}

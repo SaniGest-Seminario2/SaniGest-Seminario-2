@@ -11,7 +11,7 @@ export const salesApi = baseApi.injectEndpoints({
     getSales: build.query<SalesPage, SalesListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/sales'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Invoice'],
     }),

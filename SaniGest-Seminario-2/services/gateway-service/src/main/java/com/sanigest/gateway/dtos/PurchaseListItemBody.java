@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,11 +16,11 @@ public record PurchaseListItemBody(
     String supplierId,
     String supplierName,
     String documentDate,
-    @Values(of = PurchaseType.class) String type,
+    @AllowedValues(of = PurchaseType.class) String type,
     String total,
     String credited,
     String debited,
     String balance,
-    @Values(of = PurchasePaymentStatus.class) @Nullable String paymentStatus,
-    @Values(of = PurchaseStatus.class) String status
+    @AllowedValues(of = PurchasePaymentStatus.class) @Nullable String paymentStatus,
+    @AllowedValues(of = PurchaseStatus.class) String status
 ) {}

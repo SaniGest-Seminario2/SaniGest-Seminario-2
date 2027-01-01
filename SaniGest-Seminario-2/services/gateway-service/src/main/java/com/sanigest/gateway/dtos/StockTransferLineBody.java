@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import java.util.List;
 
 import com.sanigest.contract.catalog.v1.ProductUnit;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +15,7 @@ public record StockTransferLineBody(
     String productId,
     String productName,
     String sku,
-    @Values(of = ProductUnit.class) String unit,
+    @AllowedValues(of = ProductUnit.class) String unit,
     String quantity,
     String received,
     @Nullable String lot,

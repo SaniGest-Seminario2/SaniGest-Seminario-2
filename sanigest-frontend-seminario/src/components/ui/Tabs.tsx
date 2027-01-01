@@ -39,9 +39,9 @@ export function Tabs({ label, items, variant = 'bar', children }: TabsProps) {
     : items.findIndex((item) => item.active === undefined && (pathname === item.to || pathname.startsWith(`${item.to}/`)))
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const keys: Record<string, (i: number) => number> = {
-      ArrowRight: (i) => (i + 1) % items.length,
-      ArrowLeft: (i) => (i - 1 + items.length) % items.length,
+    const keys: Record<string, (index: number) => number> = {
+      ArrowRight: (index) => (index + 1) % items.length,
+      ArrowLeft: (index) => (index - 1 + items.length) % items.length,
       Home: () => 0,
       End: () => items.length - 1,
     }

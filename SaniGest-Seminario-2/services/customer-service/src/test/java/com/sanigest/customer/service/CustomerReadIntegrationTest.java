@@ -52,8 +52,8 @@ class CustomerReadIntegrationTest {
         var customer = service.create(individual(10, CEDULA), ACTOR);
 
         assertEquals(customer.getId(), service.get(10, customer.getId()).getId());
-        var e = assertThrows(ServiceException.class, () -> service.get(11, customer.getId()));
-        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> service.get(11, customer.getId()));
+        assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
     }
 
     @Test

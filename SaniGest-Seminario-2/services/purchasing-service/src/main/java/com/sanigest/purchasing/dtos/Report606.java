@@ -60,7 +60,7 @@ public record Report606(YearMonth month, String taxId, List<Row> rows, Totals to
 
     /** The ones the file accepts. */
     public List<Row> valid() {
-        return rows.stream().filter(r -> r.problems().isEmpty()).toList();
+        return rows.stream().filter(row -> row.problems().isEmpty()).toList();
     }
 
     @Override

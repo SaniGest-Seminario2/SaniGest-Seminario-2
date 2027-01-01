@@ -35,7 +35,7 @@ export function RecordStatus({ error, notFoundText, listPath, onRetry }: RecordS
           <div role="status">
             <span className={styles.srOnly}>{t('loading')}</span>
             <div className={styles.skeleton} aria-hidden="true">
-              {Array.from({ length: SKELETON_LINES }, (_, i) => <span key={i} />)}
+              {Array.from({ length: SKELETON_LINES }, (_, index) => <span key={index} />)}
             </div>
           </div>
         )}

@@ -88,8 +88,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     MembershipManagementService.class, InvitationManagementService.class, CompanyQueryService.class, CompanySettingsService.class,
-    CompanyInvitationService.class, AcceptInvitationService.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyInvitationService.class, AcceptInvitationService.class, AuditService.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
+    CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class,
     MonthClosingService.class, com.sanigest.company.repository.MonthClosingRepository.class,
@@ -143,41 +144,42 @@ class CompanyManagementIntegrationTest {
     void closingAMonthClosesTheEarlierOnesAndReopeningOneReopensTheLaterOnes() {
         // December 1 at 03:00 UTC: in Santo Domingo it is still November 30.
         clock.set(Instant.parse("2026-12-01T03:00:00Z"));
-        var f = fixture();
+        var fixture = fixture();
         var october = java.time.YearMonth.of(2026, 10);
         var november = october.plusMonths(1);
-        assertEquals(october, months.get(f.id(), f.owner).lastClosableMonth());
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> months.close(f.id(), f.owner, november));
+        assertEquals(october, months.get(fixture.id(), fixture.owner).lastClosableMonth());
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> months.close(fixture.id(), fixture.owner, november));
 
         clock.set(Instant.parse("2026-12-01T05:00:00Z"));
-        assertEquals("2026-11-30", months.close(f.id(), f.owner, november).closedThrough().toString());
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(f.id(), f.owner, november));
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(f.id(), f.owner, october));
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.reopen(f.id(), f.owner, november.plusMonths(1), "Un motivo"));
+        assertEquals("2026-11-30", months.close(fixture.id(), fixture.owner, november).closedThrough().toString());
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(fixture.id(), fixture.owner, november));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.close(fixture.id(), fixture.owner, october));
+        assertCode(ErrorCode.ALREADY_EXISTS,
+            () -> months.reopen(fixture.id(), fixture.owner, november.plusMonths(1), "Un motivo"));
 
-        var reopened = months.reopen(f.id(), f.owner, october, "Un motivo");
+        var reopened = months.reopen(fixture.id(), fixture.owner, october, "Un motivo");
         assertEquals("2026-09-30", reopened.closedThrough().toString());
-        assertEquals(List.of(false, true), reopened.events().stream().map(e -> e.closed()).toList());
+        assertEquals(List.of(false, true), reopened.events().stream().map(event -> event.closed()).toList());
         assertEquals("Un motivo", reopened.events().getFirst().reason());
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.reopen(f.id(), f.owner, november, "Un motivo"));
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> months.reopen(fixture.id(), fixture.owner, november, "Un motivo"));
         assertEquals(List.of("MONTH_CLOSED closedThrough=2026-11-30", "MONTH_REOPENED closedThrough=2026-09-30"),
             jdbc.queryForList("SELECT action || ' ' || details FROM audit_events WHERE company_id = ? "
-                + "AND target_type = 'MONTH' ORDER BY action", String.class, f.id()));
+                + "AND target_type = 'MONTH' ORDER BY action", String.class, fixture.id()));
     }
 
     @Test
     void theAccountantClosesButDoesNotReopenAndTheViewerOnlyLooks() {
-        var f = fixture();
+        var fixture = fixture();
         var month = java.time.YearMonth.of(2026, 1);
-        UUID accountant = member(f.company, CompanyRole.ACCOUNTANT);
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.close(f.id(), viewer, month));
-        months.close(f.id(), accountant, month);
-        assertEquals("2026-01-31", months.get(f.id(), viewer).closedThrough().toString());
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.reopen(f.id(), accountant, month, "Un motivo"));
+        UUID accountant = member(fixture.company, CompanyRole.ACCOUNTANT);
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.close(fixture.id(), viewer, month));
+        months.close(fixture.id(), accountant, month);
+        assertEquals("2026-01-31", months.get(fixture.id(), viewer).closedThrough().toString());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> months.reopen(fixture.id(), accountant, month, "Un motivo"));
         assertCode(ErrorCode.PERMISSION_DENIED,
-            () -> months.get(f.id(), member(f.company, CompanyRole.CASHIER)));
-        months.reopen(f.id(), member(f.company, CompanyRole.ADMIN), month, "Un motivo");
+            () -> months.get(fixture.id(), member(fixture.company, CompanyRole.CASHIER)));
+        months.reopen(fixture.id(), member(fixture.company, CompanyRole.ADMIN), month, "Un motivo");
     }
 
     // --- Filed returns -------------------------------------------------------------------------------
@@ -186,72 +188,78 @@ class CompanyManagementIntegrationTest {
     void aFilingIsMarkedOnceUndoneAndKeptInTheHistory() {
         // In Santo Domingo it is still December 15.
         clock.set(Instant.parse("2026-12-16T03:00:00Z"));
-        var f = fixture();
-        UUID accountant = member(f.company, CompanyRole.ACCOUNTANT);
+        var fixture = fixture();
+        UUID accountant = member(fixture.company, CompanyRole.ACCOUNTANT);
         var november = java.time.YearMonth.of(2026, 11);
         var today = java.time.LocalDate.of(2026, 12, 15);
 
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> filings.mark(f.id(), accountant, november.plusMonths(1), TaxForm.F606, today));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> filings.mark(f.id(), accountant, november, TaxForm.F606, today.plusDays(1)));
         assertCode(ErrorCode.INVALID_ARGUMENT,
-            () -> filings.mark(f.id(), accountant, november, TaxForm.F606, november.atEndOfMonth()));
+            () -> filings.mark(fixture.id(), accountant, november.plusMonths(1), TaxForm.F606, today));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> filings.mark(fixture.id(), accountant, november, TaxForm.F606, today.plusDays(1)));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> filings.mark(fixture.id(), accountant, november, TaxForm.F606, november.atEndOfMonth()));
 
-        filings.mark(f.id(), accountant, november, TaxForm.F606, today);
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> filings.mark(f.id(), f.owner, november, TaxForm.F606, today));
-        var both = filings.mark(f.id(), f.owner, november, TaxForm.IT1, today.minusDays(1));
-        assertEquals(List.of(TaxForm.F606, TaxForm.IT1), both.filings().stream().map(e -> e.form()).toList());
+        filings.mark(fixture.id(), accountant, november, TaxForm.F606, today);
+        assertCode(ErrorCode.ALREADY_EXISTS,
+            () -> filings.mark(fixture.id(), fixture.owner, november, TaxForm.F606, today));
+        var both = filings.mark(fixture.id(), fixture.owner, november, TaxForm.IT1, today.minusDays(1));
+        assertEquals(List.of(TaxForm.F606, TaxForm.IT1), both.filings().stream().map(event -> event.form()).toList());
         assertEquals(accountant, both.filings().getFirst().actorId());
 
-        var undone = filings.undo(f.id(), accountant, november, TaxForm.F606);
-        assertCode(ErrorCode.ALREADY_EXISTS, () -> filings.undo(f.id(), accountant, november, TaxForm.F606));
-        assertEquals(List.of(TaxForm.IT1), undone.filings().stream().map(e -> e.form()).toList());
+        var undone = filings.undo(fixture.id(), accountant, november, TaxForm.F606);
+        assertCode(ErrorCode.ALREADY_EXISTS, () -> filings.undo(fixture.id(), accountant, november, TaxForm.F606));
+        assertEquals(List.of(TaxForm.IT1), undone.filings().stream().map(event -> event.form()).toList());
         assertEquals(3, undone.events().size());
         assertEquals(null, undone.events().getFirst().filedOn());
-        assertTrue(filings.get(f.id(), f.owner, november.minusMonths(1)).events().isEmpty(), "Each month, its own");
+        assertTrue(filings.get(fixture.id(), fixture.owner, november.minusMonths(1)).events().isEmpty(),
+            "Each month, its own");
         // It can be marked again, with another date.
-        filings.mark(f.id(), accountant, november, TaxForm.F606, today.minusDays(3));
+        filings.mark(fixture.id(), accountant, november, TaxForm.F606, today.minusDays(3));
         assertEquals(List.of("TAX_FILED form=606,filedOn=2026-12-12", "TAX_FILED form=606,filedOn=2026-12-15",
                 "TAX_FILED form=IT1,filedOn=2026-12-14", "TAX_FILING_UNDONE form=606"),
             jdbc.queryForList("SELECT action || ' ' || details FROM audit_events WHERE company_id = ? "
-                + "AND target_type = 'MONTH' ORDER BY action, details", String.class, f.id()));
+                + "AND target_type = 'MONTH' ORDER BY action, details", String.class, fixture.id()));
     }
 
     @Test
     void whoOnlyReadsReportsSeesTheFilingsButDoesNotMarkThem() {
         clock.set(Instant.parse("2026-12-16T03:00:00Z"));
-        var f = fixture();
+        var fixture = fixture();
         var month = java.time.YearMonth.of(2026, 11);
         var day = java.time.LocalDate.of(2026, 12, 10);
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
-        filings.mark(f.id(), f.owner, month, TaxForm.F608, day);
-        assertEquals(1, filings.get(f.id(), viewer, month).filings().size());
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.mark(f.id(), viewer, month, TaxForm.F606, day));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.undo(f.id(), viewer, month, TaxForm.F608));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(f.id(), member(f.company, CompanyRole.CASHIER), month));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(f.id(), UUID.randomUUID(), month));
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
+        filings.mark(fixture.id(), fixture.owner, month, TaxForm.F608, day);
+        assertEquals(1, filings.get(fixture.id(), viewer, month).filings().size());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.mark(fixture.id(), viewer, month, TaxForm.F606, day));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.undo(fixture.id(), viewer, month, TaxForm.F608));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> filings.get(fixture.id(), member(fixture.company, CompanyRole.CASHIER), month));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> filings.get(fixture.id(), UUID.randomUUID(), month));
     }
 
     // --- Members ------------------------------------------------------------------------------------------------
 
     @Test
     void ownerChangesRolesSuspendsReactivatesAndRemovesAndEveryChangeIsAudited() {
-        var f = fixture();
-        UUID cashier = member(f.company, CompanyRole.CASHIER);
+        var fixture = fixture();
+        UUID cashier = member(fixture.company, CompanyRole.CASHIER);
 
-        assertEquals(CompanyRole.BILLER, members.updateRole(f.id(), f.owner, cashier, CompanyRole.BILLER).role());
+        assertEquals(CompanyRole.BILLER,
+            members.updateRole(fixture.id(), fixture.owner, cashier, CompanyRole.BILLER).role());
         clock.advance(Duration.ofSeconds(1));
-        assertEquals(MembershipStatus.SUSPENDED, members.suspend(f.id(), f.owner, cashier).status());
+        assertEquals(MembershipStatus.SUSPENDED, members.suspend(fixture.id(), fixture.owner, cashier).status());
         clock.advance(Duration.ofSeconds(1));
-        assertEquals(MembershipStatus.ACTIVE, members.reactivate(f.id(), f.owner, cashier).status());
+        assertEquals(MembershipStatus.ACTIVE, members.reactivate(fixture.id(), fixture.owner, cashier).status());
         clock.advance(Duration.ofSeconds(1));
-        assertEquals(MembershipStatus.INACTIVE, members.remove(f.id(), f.owner, cashier).status());
+        assertEquals(MembershipStatus.INACTIVE, members.remove(fixture.id(), fixture.owner, cashier).status());
 
         assertEquals(List.of("MEMBER_ROLE_CHANGED", "MEMBER_SUSPENDED", "MEMBER_REACTIVATED", "MEMBER_REMOVED"),
             jdbc.queryForList("SELECT action FROM audit_events WHERE company_id = ? AND target_user_id = ? "
-                + "ORDER BY occurred_at", String.class, f.id(), cashier));
+                + "ORDER BY occurred_at", String.class, fixture.id(), cashier));
         var row = jdbc.queryForMap("SELECT * FROM audit_events WHERE company_id = ? AND action = 'MEMBER_ROLE_CHANGED'",
-            f.id());
-        assertEquals(f.owner, row.get("actor_user_id"));
+            fixture.id());
+        assertEquals(fixture.owner, row.get("actor_user_id"));
         assertEquals("SUCCESS", row.get("outcome"));
         assertEquals("company-service", row.get("actor_service"));
         assertEquals("fromRole=CASHIER,toRole=BILLER", row.get("details"));
@@ -259,176 +267,196 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void repeatedStatusChangesAreIdempotentAndAuditedOnce() {
-        var f = fixture();
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
 
-        members.suspend(f.id(), f.owner, viewer);
-        members.suspend(f.id(), f.owner, viewer);
-        members.remove(f.id(), f.owner, viewer);
-        members.remove(f.id(), f.owner, viewer);
-        members.updateRole(f.id(), f.owner, member(f.company, CompanyRole.CASHIER), CompanyRole.CASHIER);
+        members.suspend(fixture.id(), fixture.owner, viewer);
+        members.suspend(fixture.id(), fixture.owner, viewer);
+        members.remove(fixture.id(), fixture.owner, viewer);
+        members.remove(fixture.id(), fixture.owner, viewer);
+        members.updateRole(fixture.id(), fixture.owner, member(fixture.company, CompanyRole.CASHIER),
+            CompanyRole.CASHIER);
 
-        assertEquals(2, auditCount(f.id(), null));
+        assertEquals(2, auditCount(fixture.id(), null));
     }
 
     @Test
     void adminCannotManageAdminsOwnerOrThemselvesAndOperationalRolesCannotManageAnyone() {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
-        UUID otherAdmin = member(f.company, CompanyRole.ADMIN);
-        UUID cashier = member(f.company, CompanyRole.CASHIER);
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
+        UUID otherAdmin = member(fixture.company, CompanyRole.ADMIN);
+        UUID cashier = member(fixture.company, CompanyRole.CASHIER);
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), admin, otherAdmin));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), admin, f.owner));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(f.id(), admin, admin));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.updateRole(f.id(), admin, cashier, CompanyRole.ADMIN));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.updateRole(f.id(), viewer, cashier, CompanyRole.VIEWER));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(f.id(), cashier, viewer));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> members.updateRole(f.id(), f.owner, cashier, CompanyRole.OWNER));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(fixture.id(), admin, otherAdmin));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(fixture.id(), admin, fixture.owner));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(fixture.id(), admin, admin));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.updateRole(fixture.id(), admin, cashier, CompanyRole.ADMIN));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.updateRole(fixture.id(), viewer, cashier, CompanyRole.VIEWER));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(fixture.id(), cashier, viewer));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> members.updateRole(fixture.id(), fixture.owner, cashier, CompanyRole.OWNER));
 
-        assertEquals(CompanyRole.VIEWER, members.updateRole(f.id(), admin, cashier, CompanyRole.VIEWER).role());
-        assertEquals(1, auditCount(f.id(), null));
-        assertEquals(MembershipStatus.ACTIVE, statusOf(f.id(), otherAdmin));
+        assertEquals(CompanyRole.VIEWER, members.updateRole(fixture.id(), admin, cashier, CompanyRole.VIEWER).role());
+        assertEquals(1, auditCount(fixture.id(), null));
+        assertEquals(MembershipStatus.ACTIVE, statusOf(fixture.id(), otherAdmin));
     }
 
     @Test
     void ownerCannotBeSuspendedRemovedOrDemotedAndAlwaysRemainsTheOnlyOwner() {
-        var f = fixture();
+        var fixture = fixture();
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), f.owner, f.owner));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(f.id(), f.owner, f.owner));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.updateRole(f.id(), f.owner, f.owner, CompanyRole.ADMIN));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(fixture.id(), fixture.owner, fixture.owner));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.remove(fixture.id(), fixture.owner, fixture.owner));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.updateRole(fixture.id(), fixture.owner, fixture.owner, CompanyRole.ADMIN));
 
-        assertEquals(1, ownerCount(f.id()));
-        assertEquals(MembershipStatus.ACTIVE, statusOf(f.id(), f.owner));
+        assertEquals(1, ownerCount(fixture.id()));
+        assertEquals(MembershipStatus.ACTIVE, statusOf(fixture.id(), fixture.owner));
     }
 
     @Test
     void suspendedActorLosesManagementRightsImmediately() {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
-        members.suspend(f.id(), f.owner, admin);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
+        members.suspend(fixture.id(), fixture.owner, admin);
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), admin, viewer));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.list(f.id(), admin, new MemberQuery(FIRST_PAGE, null, null)));
-        assertFalse(queries.checkPermissions(f.id(), admin, List.of(CompanyPermission.MEMBERS_READ)).allowed());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(fixture.id(), admin, viewer));
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.list(fixture.id(), admin, new MemberQuery(FIRST_PAGE, null, null)));
+        assertFalse(queries.checkPermissions(fixture.id(), admin, List.of(CompanyPermission.MEMBERS_READ)).allowed());
     }
 
     @Test
     void unknownOrRemovedTargetIsNotFoundButOnlyForAuthorizedActors() {
-        var f = fixture();
-        UUID removed = member(f.company, CompanyRole.VIEWER);
-        members.remove(f.id(), f.owner, removed);
+        var fixture = fixture();
+        UUID removed = member(fixture.company, CompanyRole.VIEWER);
+        members.remove(fixture.id(), fixture.owner, removed);
         UUID stranger = UUID.randomUUID();
 
-        assertCode(ErrorCode.NOT_FOUND, () -> members.suspend(f.id(), f.owner, UUID.randomUUID()));
-        assertCode(ErrorCode.NOT_FOUND, () -> members.suspend(f.id(), f.owner, removed));
+        assertCode(ErrorCode.NOT_FOUND, () -> members.suspend(fixture.id(), fixture.owner, UUID.randomUUID()));
+        assertCode(ErrorCode.NOT_FOUND, () -> members.suspend(fixture.id(), fixture.owner, removed));
         // Whoever is not a member gets the generic denial, whether the target exists or not.
-        var a = assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), stranger, removed));
-        var b = assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), stranger, UUID.randomUUID()));
-        var c = assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(999_999L, stranger, UUID.randomUUID()));
-        assertEquals(a.getMessage(), b.getMessage());
-        assertEquals(a.getMessage(), c.getMessage());
+        var firstException = assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.suspend(fixture.id(), stranger, removed));
+        var secondException = assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.suspend(fixture.id(), stranger, UUID.randomUUID()));
+        var exception = assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.suspend(999_999L, stranger, UUID.randomUUID()));
+        assertEquals(firstException.getMessage(), secondException.getMessage());
+        assertEquals(firstException.getMessage(), exception.getMessage());
     }
 
     @Test
     void membersAreListedPerCompanyWithPaginationAndFilters() {
-        var f = fixture();
+        var fixture = fixture();
         var other = fixture();
         for (int i = 0; i < 4; i++) {
-            member(f.company, CompanyRole.CASHIER);
+            member(fixture.company, CompanyRole.CASHIER);
         }
-        UUID removed = member(f.company, CompanyRole.VIEWER);
-        members.remove(f.id(), f.owner, removed);
+        UUID removed = member(fixture.company, CompanyRole.VIEWER);
+        members.remove(fixture.id(), fixture.owner, removed);
         member(other.company, CompanyRole.CASHIER);
 
-        var page = members.list(f.id(), f.owner, new MemberQuery(PageQuery.of(0, 2), null, null));
+        var page = members.list(fixture.id(), fixture.owner, new MemberQuery(PageQuery.of(0, 2), null, null));
         assertEquals(5, page.totalElements(), "OWNER + 4 cashiers; the removed one does not appear by default");
         assertEquals(3, page.totalPages());
         assertEquals(2, page.items().size());
-        assertTrue(page.items().stream().allMatch(m -> m.companyId().equals(f.id())));
+        assertTrue(page.items().stream().allMatch(membershipView -> membershipView.companyId().equals(fixture.id())));
 
-        var cashiers = members.list(f.id(), f.owner, new MemberQuery(FIRST_PAGE, null, CompanyRole.CASHIER));
+        var cashiers = members.list(fixture.id(), fixture.owner,
+            new MemberQuery(FIRST_PAGE, null, CompanyRole.CASHIER));
         assertEquals(4, cashiers.totalElements());
-        var inactive = members.list(f.id(), f.owner, new MemberQuery(FIRST_PAGE, MembershipStatus.INACTIVE, null));
-        assertEquals(List.of(removed), inactive.items().stream().map(m -> m.userId()).toList());
+        var inactive = members.list(fixture.id(), fixture.owner,
+            new MemberQuery(FIRST_PAGE, MembershipStatus.INACTIVE, null));
+        assertEquals(List.of(removed),
+            inactive.items().stream().map(membershipView -> membershipView.userId()).toList());
 
         assertCode(ErrorCode.INVALID_ARGUMENT, () -> PageQuery.of(0, PageQuery.MAX_SIZE + 1));
         assertCode(ErrorCode.PERMISSION_DENIED,
-            () -> members.get(other.id(), f.owner, other.owner)); // BOLA: another company
+            () -> members.get(other.id(), fixture.owner, other.owner)); // BOLA: another company
     }
 
     // --- Ownership transfer --------------------------------------------------------------------------------
 
     @Test
     void transferMakesTheTargetTheOnlyOwnerAndTheFormerOwnerAnAdmin() {
-        var f = fixture();
-        UUID accountant = member(f.company, CompanyRole.ACCOUNTANT);
+        var fixture = fixture();
+        UUID accountant = member(fixture.company, CompanyRole.ACCOUNTANT);
 
-        var result = members.transferOwnership(f.id(), f.owner, accountant);
+        var result = members.transferOwnership(fixture.id(), fixture.owner, accountant);
 
         assertEquals(CompanyRole.ADMIN, result.previousOwner().role());
         assertEquals(CompanyRole.OWNER, result.newOwner().role());
-        assertEquals(1, ownerCount(f.id()));
-        assertEquals(accountant.toString(), companies.findById(f.id()).orElseThrow().getOwnerId());
-        assertEquals(1, auditCount(f.id(), "OWNERSHIP_TRANSFERRED"));
+        assertEquals(1, ownerCount(fixture.id()));
+        assertEquals(accountant.toString(), companies.findById(fixture.id()).orElseThrow().getOwnerId());
+        assertEquals(1, auditCount(fixture.id(), "OWNERSHIP_TRANSFERRED"));
         // The former OWNER can no longer transfer or delete the company.
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.transferOwnership(f.id(), f.owner, accountant));
-        assertFalse(queries.checkPermissions(f.id(), f.owner, List.of(CompanyPermission.COMPANY_OWNERSHIP_TRANSFER)).allowed());
+        assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> members.transferOwnership(fixture.id(), fixture.owner, accountant));
+        assertFalse(queries.checkPermissions(fixture.id(), fixture.owner,
+            List.of(CompanyPermission.COMPANY_OWNERSHIP_TRANSFER)).allowed());
     }
 
     @Test
     void transferPreconditions() {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
-        UUID suspended = member(f.company, CompanyRole.VIEWER);
-        members.suspend(f.id(), f.owner, suspended);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
+        UUID suspended = member(fixture.company, CompanyRole.VIEWER);
+        members.suspend(fixture.id(), fixture.owner, suspended);
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.transferOwnership(f.id(), admin, admin));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> members.transferOwnership(f.id(), f.owner, f.owner));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> members.transferOwnership(f.id(), f.owner, suspended));
-        assertCode(ErrorCode.NOT_FOUND, () -> members.transferOwnership(f.id(), f.owner, UUID.randomUUID()));
-        assertEquals(1, ownerCount(f.id()));
-        assertEquals(0, auditCount(f.id(), "OWNERSHIP_TRANSFERRED"));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.transferOwnership(fixture.id(), admin, admin));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> members.transferOwnership(fixture.id(), fixture.owner, fixture.owner));
+        assertCode(ErrorCode.INVALID_ARGUMENT, () -> members.transferOwnership(fixture.id(), fixture.owner, suspended));
+        assertCode(ErrorCode.NOT_FOUND,
+            () -> members.transferOwnership(fixture.id(), fixture.owner, UUID.randomUUID()));
+        assertEquals(1, ownerCount(fixture.id()));
+        assertEquals(0, auditCount(fixture.id(), "OWNERSHIP_TRANSFERRED"));
     }
 
     @Test
     void databaseRejectsASecondOwnerOrASuspendedOwner() {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-            "UPDATE company_memberships SET role = 'OWNER' WHERE company_id = ? AND user_id = ?", f.id(), admin));
+            "UPDATE company_memberships SET role = 'OWNER' WHERE company_id = ? AND user_id = ?", fixture.id(), admin));
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
-            "UPDATE company_memberships SET status = 'SUSPENDED' WHERE company_id = ? AND user_id = ?", f.id(), f.owner));
-        assertEquals(1, ownerCount(f.id()));
+            "UPDATE company_memberships SET status = 'SUSPENDED' WHERE company_id = ? AND user_id = ?", fixture.id(),
+            fixture.owner));
+        assertEquals(1, ownerCount(fixture.id()));
     }
 
     // --- Invitations: revocation and resend ---------------------------------------------------------------------
 
     @Test
     void revokeIsIdempotentAuditedOnceAndTheLinkStopsWorking() {
-        var f = fixture();
-        UUID invitationId = invite(f, "revocar@example.com", CompanyRole.CASHIER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "revocar@example.com", CompanyRole.CASHIER);
         String token = latestToken(invitationId);
 
-        assertEquals(InvitationStatus.REVOKED, invitationManagement.revoke(f.id(), f.owner, invitationId).status());
-        assertEquals(InvitationStatus.REVOKED, invitationManagement.revoke(f.id(), f.owner, invitationId).status());
+        assertEquals(InvitationStatus.REVOKED,
+            invitationManagement.revoke(fixture.id(), fixture.owner, invitationId).status());
+        assertEquals(InvitationStatus.REVOKED,
+            invitationManagement.revoke(fixture.id(), fixture.owner, invitationId).status());
 
-        assertEquals(1, auditCount(f.id(), "INVITATION_REVOKED"));
+        assertEquals(1, auditCount(fixture.id(), "INVITATION_REVOKED"));
         assertThrows(InvitationStateException.class, () -> acceptance.acceptInvitation(
             new AcceptCompanyInvitationCommand(invitationId, token), recipient("revocar@example.com")));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
     }
 
     // --- Invitations: declined by the recipient ---------------------------------------------------------------
 
     @Test
     void recipientDeclinesWithoutMembershipAndTheInvitationCannotBeAcceptedRevokedOrResentAfterwards() {
-        var f = fixture();
-        UUID invitationId = invite(f, "rechaza@example.com", CompanyRole.CASHIER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "rechaza@example.com", CompanyRole.CASHIER);
         String token = latestToken(invitationId);
         var recipient = recipient("Rechaza@Example.com");
 
@@ -439,9 +467,9 @@ class CompanyManagementIntegrationTest {
         assertFalse(declined.replayed());
         assertTrue(replay.replayed(), "Repeating the rejection neither writes nor audits");
         assertEquals(declined.declinedAt(), replay.declinedAt());
-        assertEquals(1, auditCount(f.id(), "INVITATION_DECLINED"));
+        assertEquals(1, auditCount(fixture.id(), "INVITATION_DECLINED"));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
-            Integer.class, f.id(), recipient.userId()));
+            Integer.class, fixture.id(), recipient.userId()));
         var row = jdbc.queryForMap("SELECT status, declined_by, declined_at FROM company_invitations WHERE id = ?",
             invitationId);
         assertEquals("DECLINED", row.get("status"));
@@ -451,19 +479,22 @@ class CompanyManagementIntegrationTest {
         var stateError = assertThrows(InvitationStateException.class, () -> acceptance.acceptInvitation(
             new AcceptCompanyInvitationCommand(invitationId, token), recipient));
         assertEquals(InvitationStateException.Reason.DECLINED, stateError.getReason());
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.revoke(f.id(), f.owner, invitationId));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> invitationManagement.revoke(fixture.id(), fixture.owner, invitationId));
         clock.advance(Duration.ofSeconds(61));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
         assertEquals(InvitationStatus.DECLINED,
-            invitationManagement.get(f.id(), f.owner, invitationId).status(), "The administrator sees the rejection");
+            invitationManagement.get(fixture.id(), fixture.owner, invitationId).status(),
+            "The administrator sees the rejection");
         // Inviting again creates a new invitation (the unique index only counts PENDING).
-        assertNotEquals(invitationId, invite(f, "rechaza@example.com", CompanyRole.CASHIER));
+        assertNotEquals(invitationId, invite(fixture, "rechaza@example.com", CompanyRole.CASHIER));
     }
 
     @Test
     void onlyTheCurrentVerifiedRecipientCanDeclineAndTheErrorRevealsNothing() {
-        var f = fixture();
-        UUID invitationId = invite(f, "destinatario@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "destinatario@example.com", CompanyRole.VIEWER);
 
         var other = assertCode(ErrorCode.PERMISSION_DENIED,
             () -> invitationManagement.decline(invitationId, recipient("otro@example.com")));
@@ -475,14 +506,14 @@ class CompanyManagementIntegrationTest {
 
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
             invitationId));
-        assertEquals(0, auditCount(f.id(), "INVITATION_DECLINED"));
+        assertEquals(0, auditCount(fixture.id(), "INVITATION_DECLINED"));
     }
 
     @Test
     void declineRespectsExpirationAndTerminalStates() {
-        var f = fixture();
-        UUID expired = invite(f, "tarde@example.com", CompanyRole.VIEWER);
-        UUID accepted = invite(f, "acepto@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID expired = invite(fixture, "tarde@example.com", CompanyRole.VIEWER);
+        UUID accepted = invite(fixture, "acepto@example.com", CompanyRole.VIEWER);
         var acceptor = recipient("acepto@example.com");
         acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(accepted, latestToken(accepted)), acceptor);
 
@@ -495,13 +526,13 @@ class CompanyManagementIntegrationTest {
             () -> invitationManagement.decline(expired, recipient("tarde@example.com")));
         assertEquals(InvitationStateException.Reason.EXPIRED, expiredError.getReason());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
-            Integer.class, f.id(), acceptor.userId()), "Declining does not touch an already created membership");
+            Integer.class, fixture.id(), acceptor.userId()), "Declining does not touch an already created membership");
     }
 
     @Test
     void theDeclinedStateIsGuardedByTheDatabase() {
-        var f = fixture();
-        UUID invitationId = invite(f, "check@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "check@example.com", CompanyRole.VIEWER);
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
             "UPDATE company_invitations SET status = 'DECLINED' WHERE id = ?", invitationId),
@@ -513,13 +544,13 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void resendRotatesTheTokenAppendsANewDeliveryEventAndInvalidatesTheOldLink() {
-        var f = fixture();
-        UUID invitationId = invite(f, "reenviar@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "reenviar@example.com", CompanyRole.VIEWER);
         String oldToken = latestToken(invitationId);
         String oldHash = hashOf(invitationId);
 
         clock.advance(Duration.ofSeconds(61));
-        var view = invitationManagement.resend(f.id(), f.owner, invitationId);
+        var view = invitationManagement.resend(fixture.id(), fixture.owner, invitationId);
 
         assertEquals(1, view.resendCount());
         assertNotEquals(oldHash, hashOf(invitationId));
@@ -527,7 +558,7 @@ class CompanyManagementIntegrationTest {
             Integer.class, invitationId.toString()), "A new event with another eventId; the contract stays at v1");
         String newToken = latestToken(invitationId);
         assertNotEquals(oldToken, newToken);
-        assertEquals(1, auditCount(f.id(), "INVITATION_RESENT"));
+        assertEquals(1, auditCount(fixture.id(), "INVITATION_RESENT"));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM audit_events a WHERE a::text LIKE ? OR a::text LIKE ?",
             Integer.class, "%" + newToken + "%", "%reenviar@%"), "The audit stores neither tokens nor emails");
 
@@ -547,13 +578,13 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void eachTerminalTransitionAppendsExactlyOneClosedEventAndReplaysAppendNone() {
-        var f = fixture();
-        UUID revoked = invite(f, "cierre-revocada@example.com", CompanyRole.CASHIER);
-        UUID declined = invite(f, "cierre-rechazada@example.com", CompanyRole.CASHIER);
-        UUID accepted = invite(f, "cierre-aceptada@example.com", CompanyRole.CASHIER);
+        var fixture = fixture();
+        UUID revoked = invite(fixture, "cierre-revocada@example.com", CompanyRole.CASHIER);
+        UUID declined = invite(fixture, "cierre-rechazada@example.com", CompanyRole.CASHIER);
+        UUID accepted = invite(fixture, "cierre-aceptada@example.com", CompanyRole.CASHIER);
 
-        invitationManagement.revoke(f.id(), f.owner, revoked);
-        invitationManagement.revoke(f.id(), f.owner, revoked);
+        invitationManagement.revoke(fixture.id(), fixture.owner, revoked);
+        invitationManagement.revoke(fixture.id(), fixture.owner, revoked);
         var decliner = recipient("cierre-rechazada@example.com");
         invitationManagement.decline(declined, decliner);
         invitationManagement.decline(declined, decliner);
@@ -573,12 +604,12 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void eachResendCarriesAStrictlyLaterExpirationThanThePreviousDelivery() {
-        var f = fixture();
-        UUID invitationId = invite(f, "vigencia@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "vigencia@example.com", CompanyRole.VIEWER);
         clock.advance(Duration.ofSeconds(61));
-        invitationManagement.resend(f.id(), f.owner, invitationId);
+        invitationManagement.resend(fixture.id(), fixture.owner, invitationId);
         clock.advance(Duration.ofSeconds(61));
-        invitationManagement.resend(f.id(), f.owner, invitationId);
+        invitationManagement.resend(fixture.id(), fixture.owner, invitationId);
 
         List<String> expirations = jdbc.queryForList("""
             SELECT payload #>> '{data,expiresAt}' FROM outbox_events
@@ -593,18 +624,21 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void resendRespectsTheCooldownAndTheMaximumWithoutSideEffects() {
-        var f = fixture();
-        UUID invitationId = invite(f, "limite@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "limite@example.com", CompanyRole.VIEWER);
 
-        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
         clock.advance(Duration.ofSeconds(61));
-        invitationManagement.resend(f.id(), f.owner, invitationId);
-        assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
+        invitationManagement.resend(fixture.id(), fixture.owner, invitationId);
+        assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
         clock.advance(Duration.ofSeconds(61));
-        invitationManagement.resend(f.id(), f.owner, invitationId);
+        invitationManagement.resend(fixture.id(), fixture.owner, invitationId);
         clock.advance(Duration.ofSeconds(61));
-        var e = assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
-        assertEquals(InvitationErrors.MAX_RESENDS, e.getMessage());
+        var exception = assertCode(ErrorCode.RESOURCE_EXHAUSTED,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
+        assertEquals(InvitationErrors.MAX_RESENDS, exception.getMessage());
 
         assertEquals(3, jdbc.queryForObject("SELECT count(*) FROM outbox_events WHERE aggregate_id = ?", Integer.class,
             invitationId.toString()), "Creation + 2 resends; the rejected ones generate no email");
@@ -612,52 +646,56 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void expiredInvitationIsReportedAsExpiredAndCannotBeResent() {
-        var f = fixture();
-        UUID invitationId = invite(f, "vencida@example.com", CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID invitationId = invite(fixture, "vencida@example.com", CompanyRole.VIEWER);
         clock.advance(Duration.ofHours(49));
 
-        assertEquals(InvitationStatus.EXPIRED, invitationManagement.get(f.id(), f.owner, invitationId).status());
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.resend(f.id(), f.owner, invitationId));
-        assertCode(ErrorCode.INVALID_ARGUMENT, () -> invitationManagement.revoke(f.id(), f.owner, invitationId));
-        var expired = invitationManagement.list(f.id(), f.owner,
+        assertEquals(InvitationStatus.EXPIRED,
+            invitationManagement.get(fixture.id(), fixture.owner, invitationId).status());
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> invitationManagement.resend(fixture.id(), fixture.owner, invitationId));
+        assertCode(ErrorCode.INVALID_ARGUMENT,
+            () -> invitationManagement.revoke(fixture.id(), fixture.owner, invitationId));
+        var expired = invitationManagement.list(fixture.id(), fixture.owner,
             new InvitationQuery(FIRST_PAGE, InvitationStatus.EXPIRED, null, null, null));
-        assertEquals(List.of(invitationId), expired.items().stream().map(i -> i.invitationId()).toList());
+        assertEquals(List.of(invitationId),
+            expired.items().stream().map(invitationView -> invitationView.invitationId()).toList());
     }
 
     @Test
     void adminCannotRevokeOrResendAnAdminInvitationCreatedByTheOwner() {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
-        UUID invitationId = invite(f, "nuevo-admin@example.com", CompanyRole.ADMIN);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
+        UUID invitationId = invite(fixture, "nuevo-admin@example.com", CompanyRole.ADMIN);
         clock.advance(Duration.ofSeconds(61));
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.revoke(f.id(), admin, invitationId));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.resend(f.id(), admin, invitationId));
-        assertEquals(InvitationStatus.PENDING, invitationManagement.get(f.id(), admin, invitationId).status());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.revoke(fixture.id(), admin, invitationId));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.resend(fixture.id(), admin, invitationId));
+        assertEquals(InvitationStatus.PENDING, invitationManagement.get(fixture.id(), admin, invitationId).status());
     }
 
     @Test
     void invitationsAreScopedToTheirCompany() {
-        var f = fixture();
+        var fixture = fixture();
         var other = fixture();
         UUID foreign = invite(other, "ajena@example.com", CompanyRole.VIEWER);
 
         // f.owner is OWNER in their company, but the invitation belongs to another one: it does not exist in this scope.
-        assertCode(ErrorCode.NOT_FOUND, () -> invitationManagement.get(f.id(), f.owner, foreign));
-        assertCode(ErrorCode.NOT_FOUND, () -> invitationManagement.revoke(f.id(), f.owner, foreign));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.get(other.id(), f.owner, foreign));
-        assertEquals(0, invitationManagement.list(f.id(), f.owner,
+        assertCode(ErrorCode.NOT_FOUND, () -> invitationManagement.get(fixture.id(), fixture.owner, foreign));
+        assertCode(ErrorCode.NOT_FOUND, () -> invitationManagement.revoke(fixture.id(), fixture.owner, foreign));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> invitationManagement.get(other.id(), fixture.owner, foreign));
+        assertEquals(0, invitationManagement.list(fixture.id(), fixture.owner,
             new InvitationQuery(FIRST_PAGE, null, null, "ajena@example.com", null)).totalElements());
     }
 
     @Test
     void recipientSeesOnlyPendingCurrentInvitationsForTheirVerifiedEmail() {
-        var a = fixture();
-        var b = fixture();
-        invite(a, "persona@example.com", CompanyRole.VIEWER);
-        invite(b, "persona@example.com", CompanyRole.CASHIER);
-        UUID revoked = invite(b, "otra@example.com", CompanyRole.VIEWER);
-        invitationManagement.revoke(b.id(), b.owner, revoked);
+        var firstFixture = fixture();
+        var secondFixture = fixture();
+        invite(firstFixture, "persona@example.com", CompanyRole.VIEWER);
+        invite(secondFixture, "persona@example.com", CompanyRole.CASHIER);
+        UUID revoked = invite(secondFixture, "otra@example.com", CompanyRole.VIEWER);
+        invitationManagement.revoke(secondFixture.id(), secondFixture.owner, revoked);
 
         var mine = invitationManagement.listForRecipient(recipient("  Persona@Example.com "));
         assertEquals(2, mine.size());
@@ -669,31 +707,31 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void myCompaniesMembershipAndPermissions() {
-        var f = fixture();
-        var g = fixture();
-        UUID user = member(f.company, CompanyRole.CASHIER);
-        memberships.saveAndFlush(new CompanyMembership(g.company, user, CompanyRole.VIEWER));
-        members.suspend(g.id(), g.owner, user);
+        var fixture = fixture();
+        var otherFixture = fixture();
+        UUID user = member(fixture.company, CompanyRole.CASHIER);
+        memberships.saveAndFlush(new CompanyMembership(otherFixture.company, user, CompanyRole.VIEWER));
+        members.suspend(otherFixture.id(), otherFixture.owner, user);
 
         var mine = queries.listMyCompanies(user);
         assertEquals(2, mine.size(), "The suspended ones are shown to explain the access");
-        assertEquals(MembershipStatus.SUSPENDED, queries.getMyMembership(g.id(), user).status());
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getMyPermissions(g.id(), user));
+        assertEquals(MembershipStatus.SUSPENDED, queries.getMyMembership(otherFixture.id(), user).status());
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getMyPermissions(otherFixture.id(), user));
 
-        var permissions = queries.getMyPermissions(f.id(), user);
+        var permissions = queries.getMyPermissions(fixture.id(), user);
         assertEquals(CompanyRole.CASHIER, permissions.role());
         assertFalse(permissions.permissions().contains(CompanyPermission.MEMBERS_UPDATE_ROLE));
 
-        var check = queries.checkPermissions(f.id(), user,
+        var check = queries.checkPermissions(fixture.id(), user,
             List.of(CompanyPermission.COMPANY_READ, CompanyPermission.MEMBERS_REMOVE));
         assertFalse(check.allowed());
         assertTrue(check.decisions().get(CompanyPermission.COMPANY_READ));
         assertFalse(check.decisions().get(CompanyPermission.MEMBERS_REMOVE));
 
-        members.remove(f.id(), f.owner, user);
+        members.remove(fixture.id(), fixture.owner, user);
         assertEquals(1, queries.listMyCompanies(user).size());
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getMyMembership(f.id(), user));
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getCompany(f.id(), user));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getMyMembership(fixture.id(), user));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> queries.getCompany(fixture.id(), user));
     }
 
     /** The application uses it for whoever has not chosen a language: it is that of the country until the company saves another. */
@@ -737,44 +775,44 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void removedMemberRejoinsThroughANewInvitation() {
-        var f = fixture();
+        var fixture = fixture();
         UUID user = UUID.randomUUID();
-        memberships.saveAndFlush(new CompanyMembership(f.company, user, CompanyRole.ADMIN));
-        members.remove(f.id(), f.owner, user);
+        memberships.saveAndFlush(new CompanyMembership(fixture.company, user, CompanyRole.ADMIN));
+        members.remove(fixture.id(), fixture.owner, user);
 
-        UUID invitationId = invite(f, "vuelve@example.com", CompanyRole.VIEWER);
+        UUID invitationId = invite(fixture, "vuelve@example.com", CompanyRole.VIEWER);
         var accepted = acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(invitationId, latestToken(invitationId)),
             new CurrentUserIdentity(user, "vuelve@example.com", true));
 
         assertEquals(CompanyRole.VIEWER, accepted.role(), "They come back with the invitation's role, not the previous one");
-        assertEquals(MembershipStatus.ACTIVE, statusOf(f.id(), user));
+        assertEquals(MembershipStatus.ACTIVE, statusOf(fixture.id(), user));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
-            Integer.class, f.id(), user));
-        assertEquals(1, auditCount(f.id(), "MEMBER_REJOINED"));
+            Integer.class, fixture.id(), user));
+        assertEquals(1, auditCount(fixture.id(), "MEMBER_REJOINED"));
     }
 
     // --- Auditing ----------------------------------------------------------------------------------------------
 
     @Test
     void auditTrailIsAppendOnly() {
-        var f = fixture();
-        members.suspend(f.id(), f.owner, member(f.company, CompanyRole.VIEWER));
-        assertTrue(auditCount(f.id(), null) >= 1);
+        var fixture = fixture();
+        members.suspend(fixture.id(), fixture.owner, member(fixture.company, CompanyRole.VIEWER));
+        assertTrue(auditCount(fixture.id(), null) >= 1);
 
         assertThrows(DataAccessException.class, () -> jdbc.update("UPDATE audit_events SET details = 'x'"));
         assertThrows(DataAccessException.class, () -> jdbc.update("DELETE FROM audit_events"));
         assertThrows(DataAccessException.class, () -> jdbc.execute("TRUNCATE audit_events"));
-        assertTrue(auditCount(f.id(), null) >= 1);
+        assertTrue(auditCount(fixture.id(), null) >= 1);
     }
 
     @Test
     void auditIsWrittenInTheSameTransactionSoADeniedOperationLeavesNoTrace() {
-        var f = fixture();
-        UUID viewer = member(f.company, CompanyRole.VIEWER);
-        UUID cashier = member(f.company, CompanyRole.CASHIER);
+        var fixture = fixture();
+        UUID viewer = member(fixture.company, CompanyRole.VIEWER);
+        UUID cashier = member(fixture.company, CompanyRole.CASHIER);
 
-        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(f.id(), viewer, cashier));
-        assertEquals(0, auditCount(f.id(), null));
+        assertCode(ErrorCode.PERMISSION_DENIED, () -> members.suspend(fixture.id(), viewer, cashier));
+        assertEquals(0, auditCount(fixture.id(), null));
     }
 
     // --- Concurrency ------------------------------------------------------------------------------------------
@@ -782,22 +820,24 @@ class CompanyManagementIntegrationTest {
     @Test
     void concurrentRevokeAndAcceptHaveExactlyOneWinner() throws Exception {
         for (int round = 0; round < 5; round++) {
-            var f = fixture();
+            var fixture = fixture();
             String email = "carrera" + round + "@example.com";
-            UUID invitationId = invite(f, email, CompanyRole.VIEWER);
+            UUID invitationId = invite(fixture, email, CompanyRole.VIEWER);
             String token = latestToken(invitationId);
             UUID user = UUID.randomUUID();
 
             var outcomes = race(
-                () -> invitationManagement.revoke(f.id(), f.owner, invitationId),
+                () -> invitationManagement.revoke(fixture.id(), fixture.owner, invitationId),
                 () -> acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(invitationId, token),
                     new CurrentUserIdentity(user, email, true)));
 
             String status = jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
                 invitationId);
             int membershipsOfUser = jdbc.queryForObject(
-                "SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?", Integer.class, f.id(), user);
-            assertEquals(1, outcomes.stream().filter(o -> o == null).count(), "Exactly one operation wins");
+                "SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?", Integer.class,
+                fixture.id(), user);
+            assertEquals(1, outcomes.stream().filter(throwable -> throwable == null).count(),
+                "Exactly one operation wins");
             assertEquals("ACCEPTED".equals(status) ? 1 : 0, membershipsOfUser, status);
             assertTrue(List.of("ACCEPTED", "REVOKED").contains(status));
         }
@@ -806,25 +846,26 @@ class CompanyManagementIntegrationTest {
     @Test
     void everyRoleCanBeInvitedAndAccepted() {
         // Inviting and accepting writes to both tables. A new role missing from the migrations fails here.
-        var f = fixture();
+        var fixture = fixture();
         for (CompanyRole role : CompanyRole.values()) {
             if (role == CompanyRole.OWNER) continue;
             String email = role.name().toLowerCase() + "@example.com";
-            UUID invitationId = invite(f, email, role);
+            UUID invitationId = invite(fixture, email, role);
             UUID user = UUID.randomUUID();
             acceptance.acceptInvitation(new AcceptCompanyInvitationCommand(invitationId, latestToken(invitationId)),
                 new CurrentUserIdentity(user, email, true));
             assertEquals(role.name(), jdbc.queryForObject(
-                "SELECT role FROM company_memberships WHERE company_id = ? AND user_id = ?", String.class, f.id(), user));
+                "SELECT role FROM company_memberships WHERE company_id = ? AND user_id = ?", String.class, fixture.id(),
+                user));
         }
     }
 
     @Test
     void concurrentDeclineAcceptRevokeAndResendHaveExactlyOneTerminalWinner() throws Exception {
         for (int round = 0; round < 5; round++) {
-            var f = fixture();
+            var fixture = fixture();
             String email = "carrera-rechazo" + round + "@example.com";
-            UUID invitationId = invite(f, email, CompanyRole.VIEWER);
+            UUID invitationId = invite(fixture, email, CompanyRole.VIEWER);
             String token = latestToken(invitationId);
             var user = new CurrentUserIdentity(UUID.randomUUID(), email, true);
 
@@ -834,25 +875,28 @@ class CompanyManagementIntegrationTest {
             String status = jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?", String.class,
                 invitationId);
             int memberships = jdbc.queryForObject(
-                "SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?", Integer.class, f.id(),
+                "SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?", Integer.class,
+                fixture.id(),
                 user.userId());
-            assertEquals(1, acceptOrDecline.stream().filter(o -> o == null).count(), acceptOrDecline.toString());
+            assertEquals(1, acceptOrDecline.stream().filter(throwable -> throwable == null).count(),
+                acceptOrDecline.toString());
             assertTrue(List.of("ACCEPTED", "DECLINED").contains(status), status);
             assertEquals("ACCEPTED".equals(status) ? 1 : 0, memberships, "No membership if the rejection won");
             assertEquals(1, closedEvents(invitationId, status), "A single closure event, with the winning reason");
 
-            UUID second = invite(f, "otra-" + email, CompanyRole.VIEWER);
+            UUID second = invite(fixture, "otra-" + email, CompanyRole.VIEWER);
             clock.advance(Duration.ofSeconds(61));
             var revokeOrDecline = race(
                 () -> invitationManagement.decline(second, recipient("otra-" + email)),
-                () -> invitationManagement.revoke(f.id(), f.owner, second));
-            assertEquals(1, revokeOrDecline.stream().filter(o -> o == null).count(), revokeOrDecline.toString());
+                () -> invitationManagement.revoke(fixture.id(), fixture.owner, second));
+            assertEquals(1, revokeOrDecline.stream().filter(throwable -> throwable == null).count(),
+                revokeOrDecline.toString());
 
-            UUID third = invite(f, "tercera-" + email, CompanyRole.VIEWER);
+            UUID third = invite(fixture, "tercera-" + email, CompanyRole.VIEWER);
             clock.advance(Duration.ofSeconds(61));
             var resendOrDecline = race(
                 () -> invitationManagement.decline(third, recipient("tercera-" + email)),
-                () -> invitationManagement.resend(f.id(), f.owner, third));
+                () -> invitationManagement.resend(fixture.id(), fixture.owner, third));
             String thirdStatus = jdbc.queryForObject("SELECT status FROM company_invitations WHERE id = ?",
                 String.class, third);
             // Serialized by FOR UPDATE: either it was resent and then declined (both win), or it was declined first
@@ -864,35 +908,36 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void concurrentTransfersByTheSameOwnerLeaveExactlyOneOwner() throws Exception {
-        var f = fixture();
-        UUID first = member(f.company, CompanyRole.ADMIN);
-        UUID second = member(f.company, CompanyRole.ACCOUNTANT);
+        var fixture = fixture();
+        UUID first = member(fixture.company, CompanyRole.ADMIN);
+        UUID second = member(fixture.company, CompanyRole.ACCOUNTANT);
 
         var outcomes = race(
-            () -> members.transferOwnership(f.id(), f.owner, first),
-            () -> members.transferOwnership(f.id(), f.owner, second));
+            () -> members.transferOwnership(fixture.id(), fixture.owner, first),
+            () -> members.transferOwnership(fixture.id(), fixture.owner, second));
 
-        assertEquals(1, outcomes.stream().filter(o -> o == null).count());
-        assertEquals(1, ownerCount(f.id()));
-        assertEquals(1, auditCount(f.id(), "OWNERSHIP_TRANSFERRED"));
+        assertEquals(1, outcomes.stream().filter(throwable -> throwable == null).count());
+        assertEquals(1, ownerCount(fixture.id()));
+        assertEquals(1, auditCount(fixture.id(), "OWNERSHIP_TRANSFERRED"));
         String owner = jdbc.queryForObject("SELECT user_id::text FROM company_memberships WHERE company_id = ? AND role = 'OWNER'",
-            String.class, f.id());
-        assertEquals(owner, companies.findById(f.id()).orElseThrow().getOwnerId(), "The owner_id projection matches");
+            String.class, fixture.id());
+        assertEquals(owner, companies.findById(fixture.id()).orElseThrow().getOwnerId(),
+            "The owner_id projection matches");
     }
 
     @Test
     void concurrentTransferAndRemovalOfTheSameMemberKeepTheInvariants() throws Exception {
         for (int round = 0; round < 5; round++) {
-            var f = fixture();
-            UUID admin = member(f.company, CompanyRole.ADMIN);
-            UUID target = member(f.company, CompanyRole.CASHIER);
+            var fixture = fixture();
+            UUID admin = member(fixture.company, CompanyRole.ADMIN);
+            UUID target = member(fixture.company, CompanyRole.CASHIER);
 
-            race(() -> members.transferOwnership(f.id(), f.owner, target),
-                () -> members.remove(f.id(), admin, target));
+            race(() -> members.transferOwnership(fixture.id(), fixture.owner, target),
+                () -> members.remove(fixture.id(), admin, target));
 
-            assertEquals(1, ownerCount(f.id()));
+            assertEquals(1, ownerCount(fixture.id()));
             var targetRow = jdbc.queryForMap("SELECT role, status FROM company_memberships WHERE company_id = ? AND user_id = ?",
-                f.id(), target);
+                fixture.id(), target);
             // Either it was transferred (and the removal was denied for being OWNER), or they were removed (and the transfer
             // failed).
             boolean transferred = "OWNER".equals(targetRow.get("role")) && "ACTIVE".equals(targetRow.get("status"));
@@ -903,23 +948,23 @@ class CompanyManagementIntegrationTest {
 
     @Test
     void concurrentRoleChangesAreSerialized() throws Exception {
-        var f = fixture();
-        UUID admin = member(f.company, CompanyRole.ADMIN);
-        UUID target = member(f.company, CompanyRole.VIEWER);
+        var fixture = fixture();
+        UUID admin = member(fixture.company, CompanyRole.ADMIN);
+        UUID target = member(fixture.company, CompanyRole.VIEWER);
 
         var outcomes = race(
-            () -> members.updateRole(f.id(), f.owner, target, CompanyRole.BILLER),
-            () -> members.updateRole(f.id(), admin, target, CompanyRole.CASHIER));
+            () -> members.updateRole(fixture.id(), fixture.owner, target, CompanyRole.BILLER),
+            () -> members.updateRole(fixture.id(), admin, target, CompanyRole.CASHIER));
 
-        assertTrue(outcomes.stream().allMatch(o -> o == null), outcomes.toString());
+        assertTrue(outcomes.stream().allMatch(throwable -> throwable == null), outcomes.toString());
         String finalRole = jdbc.queryForObject("SELECT role FROM company_memberships WHERE company_id = ? AND user_id = ?",
-            String.class, f.id(), target);
+            String.class, fixture.id(), target);
         // Serialized by the row's lock: the second change starts from the role the first one left (no loss).
-        var changes = auditFromRoles(f.id());
+        var changes = auditFromRoles(fixture.id());
         assertEquals(2, changes.size());
-        var first = changes.stream().filter(d -> d.startsWith("fromRole=VIEWER,")).findFirst().orElseThrow();
+        var first = changes.stream().filter(change -> change.startsWith("fromRole=VIEWER,")).findFirst().orElseThrow();
         String middle = first.substring(first.indexOf("toRole=") + "toRole=".length());
-        var second = changes.stream().filter(d -> d != first).findFirst().orElseThrow();
+        var second = changes.stream().filter(change -> change != first).findFirst().orElseThrow();
         assertEquals("fromRole=" + middle + ",toRole=" + finalRole, second);
     }
 
@@ -948,9 +993,9 @@ class CompanyManagementIntegrationTest {
         return user;
     }
 
-    private UUID invite(Fixture f, String email, CompanyRole role) {
-        return invitations.createInvitation(new CreateCompanyInvitationCommand(f.id(), email, role),
-            new CurrentUserIdentity(f.owner, "owner@example.com", true)).invitationId();
+    private UUID invite(Fixture fixture, String email, CompanyRole role) {
+        return invitations.createInvitation(new CreateCompanyInvitationCommand(fixture.id(), email, role),
+            new CurrentUserIdentity(fixture.owner, "owner@example.com", true)).invitationId();
     }
 
     /** Token of the last delivery event, decrypted as Notification Service would. */
@@ -1003,8 +1048,8 @@ class CompanyManagementIntegrationTest {
                     try {
                         call.call();
                         return null;
-                    } catch (ServiceException e) {
-                        return e;
+                    } catch (ServiceException exception) {
+                        return exception;
                     }
                 }));
             }
@@ -1020,8 +1065,8 @@ class CompanyManagementIntegrationTest {
     }
 
     private static ServiceException assertCode(ErrorCode code, Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(code, e.getCode(), e.getMessage());
-        return e;
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(code, exception.getCode(), exception.getMessage());
+        return exception;
     }
 }

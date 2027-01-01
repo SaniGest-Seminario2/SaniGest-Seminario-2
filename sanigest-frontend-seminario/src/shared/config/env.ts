@@ -1,22 +1,22 @@
 const env = import.meta.env
 
-function read(value: string | undefined, fallback: string): string {
+function readText(value: string | undefined, fallback: string): string {
   const trimmed = value?.trim()
   return trimmed ? trimmed : fallback
 }
 
 /** The trailing slash is removed so that the routes (`/companies/...`) do not generate `//`. */
-export const apiBaseUrl: string = read(env.VITE_API_URL, 'http://localhost:8082').replace(/\/+$/, '')
+export const apiBaseUrl: string = readText(env.VITE_API_URL, 'http://localhost:8082').replace(/\/+$/, '')
 
 /** Public client with Authorization Code + PKCE S256 (see the backend's infrastructure/keycloak/realm-sanigest.json). */
 export const keycloakConfig = {
-  url: read(env.VITE_KEYCLOAK_URL, 'http://localhost:8080').replace(/\/+$/, ''),
-  realm: read(env.VITE_KEYCLOAK_REALM, 'sanigest'),
-  clientId: read(env.VITE_KEYCLOAK_CLIENT_ID, 'sanigest-local'),
+  url: readText(env.VITE_KEYCLOAK_URL, 'http://localhost:8080').replace(/\/+$/, ''),
+  realm: readText(env.VITE_KEYCLOAK_REALM, 'sanigest'),
+  clientId: readText(env.VITE_KEYCLOAK_CLIENT_ID, 'sanigest-local'),
 } as const
 
 /** `"true"` activates a flag and `"false"` turns it off; absent (or empty) it is `fallback`. */
-function flag(value: string | undefined, fallback = false): boolean {
+function readFlag(value: string | undefined, fallback = false): boolean {
   const normalized = value?.trim().toLowerCase()
   if (!normalized) return fallback
   return normalized === 'true'
@@ -34,53 +34,53 @@ export const featureFlags = {
    * the interface is always in Spanish.
    */
   get english(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_ENGLISH)
+    return readFlag(import.meta.env.VITE_FEATURE_ENGLISH)
   },
   /** "Configuración" tab in Empresa y equipo. On by default: the backend already implements it. */
   get companySettings(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_COMPANY_SETTINGS, true)
   },
   /**
    * List, record and edit of customers (`/customers/...` routes and their menu). On by default:
    * customer-service implements them (the backend's docs/invoice-api.md, customers section).
    */
   get customers(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_CUSTOMERS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_CUSTOMERS, true)
   },
   /**
    * Suppliers (`/suppliers/...` routes and menu). On by default: purchasing-service implements them
    * (contract in docs/api/suppliers.md).
    */
   get suppliers(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_SUPPLIERS, true)
   },
   /**
    * Products and services (`/products/...` routes and menu). On by default: catalog-service implements them
    * (contract in docs/api/products.md).
    */
   get products(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_PRODUCTS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_PRODUCTS, true)
   },
   /**
    * Purchases and expenses (`/purchases/...` routes and menu). purchasing-service implements them;
    * the contract is in src/apis/purchases/contract.md.
    */
   get purchases(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_PURCHASES, true)
+    return readFlag(import.meta.env.VITE_FEATURE_PURCHASES, true)
   },
   /**
    * Invoicing (`/invoices/...` routes and menu). billing-service implements it (the backend's
    * docs/invoice-api.md).
    */
   get invoices(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_INVOICES, true)
+    return readFlag(import.meta.env.VITE_FEATURE_INVOICES, true)
   },
   /**
    * Sales (`/sales` and `/sales/:invoiceId` routes, and their menu): read-only query of the issued invoices.
    * billing-service implements it (the backend's docs/sale-api.md; notes in src/apis/sales/contract.md).
    */
   get sales(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_SALES, true)
+    return readFlag(import.meta.env.VITE_FEATURE_SALES, true)
   },
   /**
    * MSW handlers for sales (the backend's docs/sale-api.md) in the browser; off by default, the mock stays for the
@@ -88,40 +88,40 @@ export const featureFlags = {
    * detalle" opens the sale's record (those invoices do not exist in billing-service).
    */
   get mockSales(): boolean {
-    return flag(import.meta.env.VITE_MOCK_SALES)
+    return readFlag(import.meta.env.VITE_MOCK_SALES)
   },
   /**
    * Dashboard (`/dashboard` route and its menu): analytics-service's sales and purchases indicators (the backend's
    * docs/analytics-api.md). The data is eventually consistent: it arrives through events.
    */
   get dashboard(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_DASHBOARD, true)
+    return readFlag(import.meta.env.VITE_FEATURE_DASHBOARD, true)
   },
   /** MSW handlers for analytics in the browser; off by default, the mock stays for the tests. */
   get mockDashboard(): boolean {
-    return flag(import.meta.env.VITE_MOCK_DASHBOARD)
+    return readFlag(import.meta.env.VITE_MOCK_DASHBOARD)
   },
   /** Financial reports (`/reports/...` routes and menu): analytics-service and billing-service (the backend's docs/report-api.md). */
   get reports(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_REPORTS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_REPORTS, true)
   },
   /** MSW handlers for the financial reports in the browser; off by default, the mock stays for the tests. */
   get mockReports(): boolean {
-    return flag(import.meta.env.VITE_MOCK_REPORTS)
+    return readFlag(import.meta.env.VITE_MOCK_REPORTS)
   },
   /**
    * Accounts receivable (`/receivables/...` routes and menu), served by billing-service; contract
    * in src/apis/receivables/contract.md.
    */
   get receivables(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_RECEIVABLES, true)
+    return readFlag(import.meta.env.VITE_FEATURE_RECEIVABLES, true)
   },
   /**
    * Accounts payable (`/payables/...` routes and menu). purchasing-service implements them; the
    * contract is in src/apis/payables/contract.md.
    */
   get payables(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_PAYABLES, true)
+    return readFlag(import.meta.env.VITE_FEATURE_PAYABLES, true)
   },
   /**
    * Cash register and collections (`/cash` and `/cash/sessions` routes, and their menu). billing-service
@@ -129,7 +129,7 @@ export const featureFlags = {
    * src/apis/cash/contract.md).
    */
   get cash(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_CASH, true)
+    return readFlag(import.meta.env.VITE_FEATURE_CASH, true)
   },
   /**
    * MSW handlers for the cash register shifts (the backend's docs/cash-api.md) in the browser; off by default, the mock
@@ -137,33 +137,33 @@ export const featureFlags = {
    * each collection is recorded as invoice payments in accounts receivable (real or its mock).
    */
   get mockCash(): boolean {
-    return flag(import.meta.env.VITE_MOCK_CASH)
+    return readFlag(import.meta.env.VITE_MOCK_CASH)
   },
   /**
    * MSW handlers for customers (list, record, summary and edit) in the browser. It also turns on the
    * list's indicators (`GET /customers/summary`), which the backend does not have yet.
    */
   get mockCustomers(): boolean {
-    return flag(import.meta.env.VITE_MOCK_CUSTOMERS)
+    return readFlag(import.meta.env.VITE_MOCK_CUSTOMERS)
   },
   /** MSW handlers for suppliers (docs/api/suppliers.md) in the browser. */
   get mockSuppliers(): boolean {
-    return flag(import.meta.env.VITE_MOCK_SUPPLIERS)
+    return readFlag(import.meta.env.VITE_MOCK_SUPPLIERS)
   },
   /** MSW handlers for products and services (docs/api/products.md) in the browser. */
   get mockProducts(): boolean {
-    return flag(import.meta.env.VITE_MOCK_PRODUCTS)
+    return readFlag(import.meta.env.VITE_MOCK_PRODUCTS)
   },
   /** MSW handlers for purchases and expenses (src/apis/purchases/contract.md) in the browser. */
   get mockPurchases(): boolean {
-    return flag(import.meta.env.VITE_MOCK_PURCHASES)
+    return readFlag(import.meta.env.VITE_MOCK_PURCHASES)
   },
   /**
    * MSW handlers for invoices (src/apis/invoices/contract.md) in the browser, to work without
    * billing-service. It also registers the customer mock: the form chooses the customer from that list.
    */
   get mockInvoices(): boolean {
-    return flag(import.meta.env.VITE_MOCK_INVOICES)
+    return readFlag(import.meta.env.VITE_MOCK_INVOICES)
   },
   /**
    * MSW handlers for accounts receivable and collections (src/apis/receivables/contract.md) in the browser.
@@ -171,7 +171,7 @@ export const featureFlags = {
    * the links to the invoices, which do not exist in billing-service.
    */
   get mockReceivables(): boolean {
-    return flag(import.meta.env.VITE_MOCK_RECEIVABLES)
+    return readFlag(import.meta.env.VITE_MOCK_RECEIVABLES)
   },
   /**
    * MSW handlers for accounts payable and payments (src/apis/payables/contract.md) in the browser. Standalone
@@ -179,31 +179,31 @@ export const featureFlags = {
    * disables the links to the purchases, which do not exist in purchasing-service.
    */
   get mockPayables(): boolean {
-    return flag(import.meta.env.VITE_MOCK_PAYABLES)
+    return readFlag(import.meta.env.VITE_MOCK_PAYABLES)
   },
   /**
    * Income and expenses (`/movements` route and its menu; billing-service, the backend's
    * docs/movement-api.md).
    */
   get movements(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_MOVEMENTS, true)
+    return readFlag(import.meta.env.VITE_FEATURE_MOVEMENTS, true)
   },
   /**
    * MSW handlers for income and expenses in the browser; off by default, the mock stays for the tests. Its collections
    * and payments do not exist in billing-service or in purchasing-service, so "Consultar origen" is disabled.
    */
   get mockMovements(): boolean {
-    return flag(import.meta.env.VITE_MOCK_MOVEMENTS)
+    return readFlag(import.meta.env.VITE_MOCK_MOVEMENTS)
   },
   /**
    * Assistant (button in the top bar): questions about the company's data according to the role.
    * assistant-service implements it (the backend's docs/assistant-api.md).
    */
   get assistant(): boolean {
-    return flag(import.meta.env.VITE_FEATURE_ASSISTANT, true)
+    return readFlag(import.meta.env.VITE_FEATURE_ASSISTANT, true)
   },
   /** MSW handlers for the assistant: fixed answers, to see the panel without an AI key. Off by default. */
   get mockAssistant(): boolean {
-    return flag(import.meta.env.VITE_MOCK_ASSISTANT)
+    return readFlag(import.meta.env.VITE_MOCK_ASSISTANT)
   },
 }

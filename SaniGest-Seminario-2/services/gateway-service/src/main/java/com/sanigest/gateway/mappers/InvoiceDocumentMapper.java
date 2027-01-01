@@ -53,50 +53,57 @@ public final class InvoiceDocumentMapper {
         boolean simulated) {}
 
     /** Drafts and the invoices issued before it was stored do not say who issues them. */
-    public static boolean needsCompany(InvoiceBody i) {
-        return i.issuerName() == null;
+    public static boolean needsCompany(InvoiceBody invoiceBody) {
+        return invoiceBody.issuerName() == null;
     }
 
     /** @param company only if {@link #needsCompany} */
-    public static InvoiceDocument document(InvoiceBody i, @Nullable CompanyResponse company) {
-        var totals = i.totals();
-        var taxes = i.taxes();
-        return new InvoiceDocument(needsCompany(i) ? issuer(company) : issuer(i),
-            new Customer(i.customerName(), i.customerTaxId()), i.number(), i.receiptType(), i.ncf(), i.ncfExpiresOn(),
-            i.issueDate(), i.dueDate(), i.paymentCondition(), i.paymentMethod(), i.paymentReference(),
-            i.lines().stream().map(InvoiceDocumentMapper::line).toList(),
+    public static InvoiceDocument toDocument(InvoiceBody invoiceBody, @Nullable CompanyResponse company) {
+        var totals = invoiceBody.totals();
+        var taxes = invoiceBody.taxes();
+        return new InvoiceDocument(needsCompany(invoiceBody) ? toIssuer(company) : toIssuer(invoiceBody),
+            new Customer(invoiceBody.customerName(), invoiceBody.customerTaxId()), invoiceBody.number(),
+            invoiceBody.receiptType(), invoiceBody.ncf(), invoiceBody.ncfExpiresOn(),
+            invoiceBody.issueDate(), invoiceBody.dueDate(), invoiceBody.paymentCondition(), invoiceBody.paymentMethod(),
+            invoiceBody.paymentReference(),
+            invoiceBody.lines().stream().map(InvoiceDocumentMapper::toLine).toList(),
             new Totals(totals.subtotal(), totals.discount(), totals.itbis(), taxes.selectiveTax(), taxes.otherTaxes(),
                 taxes.legalTip(), totals.total()),
-            i.notes(), i.electronic() == null ? null : electronic(i.electronic()));
+            invoiceBody.notes(), invoiceBody.electronic() == null ? null : toElectronic(invoiceBody.electronic()));
     }
 
-    private static Issuer issuer(InvoiceBody i) {
-        var details = i.issuer();
-        return details == null ? new Issuer(i.issuerName(), null, i.issuerTaxId(), null, null)
-            : new Issuer(i.issuerName(), details.legalName(), i.issuerTaxId(),
-                address(details.address(), details.municipality(), details.province()), details.email());
+    private static Issuer toIssuer(InvoiceBody invoiceBody) {
+        var details = invoiceBody.issuer();
+        return details == null ? new Issuer(invoiceBody.issuerName(), null, invoiceBody.issuerTaxId(), null, null)
+            : new Issuer(invoiceBody.issuerName(), details.legalName(), invoiceBody.issuerTaxId(),
+                joinAddress(details.address(), details.municipality(), details.province()), details.email());
     }
 
-    private static Issuer issuer(CompanyResponse c) {
-        return new Issuer(c.getName(), text(c.getLegalName()), text(c.getTaxId()),
-            address(c.getAddress(), c.getMunicipality(), c.getProvince()), text(c.getEmail()));
+    private static Issuer toIssuer(CompanyResponse response) {
+        return new Issuer(response.getName(), emptyToNull(response.getLegalName()), emptyToNull(response.getTaxId()),
+            joinAddress(response.getAddress(), response.getMunicipality(), response.getProvince()),
+            emptyToNull(response.getEmail()));
     }
 
-    private static @Nullable String address(@Nullable String... parts) {
-        return text(Stream.of(parts).filter(part -> part != null && !part.isBlank()).collect(Collectors.joining(", ")));
+    private static @Nullable String joinAddress(@Nullable String... parts) {
+        return emptyToNull(Stream.of(parts).filter(part -> part != null && !part.isBlank())
+            .collect(Collectors.joining(", ")));
     }
 
-    private static @Nullable String text(@Nullable String value) {
+    private static @Nullable String emptyToNull(@Nullable String value) {
         return InvoiceRestMapper.emptyToNull(value);
     }
 
-    private static Line line(InvoiceLineBody l) {
-        return new Line(l.productName(), l.quantity(), l.unit(), l.unitPrice(), l.discountPercent(), l.itbisRate(),
-            l.itbisExempt(), l.subtotal(), l.discount(), l.itbis(), l.total());
+    private static Line toLine(InvoiceLineBody invoiceLineBody) {
+        return new Line(invoiceLineBody.productName(), invoiceLineBody.quantity(), invoiceLineBody.unit(),
+            invoiceLineBody.unitPrice(), invoiceLineBody.discountPercent(), invoiceLineBody.itbisRate(),
+            invoiceLineBody.itbisExempt(), invoiceLineBody.subtotal(), invoiceLineBody.discount(),
+            invoiceLineBody.itbis(), invoiceLineBody.total());
     }
 
-    private static Electronic electronic(ElectronicInvoiceBody e) {
-        return new Electronic(e.securityCode(), e.qrUrl(), e.signedAt() == null ? null : e.signedAt().toString(),
-            e.simulated());
+    private static Electronic toElectronic(ElectronicInvoiceBody electronicInvoiceBody) {
+        return new Electronic(electronicInvoiceBody.securityCode(), electronicInvoiceBody.qrUrl(),
+            electronicInvoiceBody.signedAt() == null ? null : electronicInvoiceBody.signedAt().toString(),
+            electronicInvoiceBody.simulated());
     }
 }

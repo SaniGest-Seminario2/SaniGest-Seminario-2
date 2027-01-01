@@ -16,8 +16,8 @@ import com.sanigest.gateway.dtos.ImportResultBody;
 import com.sanigest.gateway.dtos.ReconciliationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReconciliationRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.ReconciliationServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -64,7 +64,7 @@ public class ReconciliationGatewayController {
 
     /** Lines of the period with what was reconciled or proposed, and their summary. {@code from} and {@code to} are required. */
     @GetMapping
-    @Returns(ReconciliationBody.class)
+    @ResponseBodyType(ReconciliationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -73,23 +73,24 @@ public class ReconciliationGatewayController {
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetReconciliationRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setAccountId(accountId)
-            .setFrom(text(from)).setTo(text(to))
-            .setStatus(shape.enumParam("status", status, ReconciliationRestMapper::parseStatus,
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetReconciliationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setAccountId(accountId)
+            .setFrom(parseText(from)).setTo(parseText(to))
+            .setStatus(validator.enumParam("status", status, ReconciliationRestMapper::parseStatus,
                 StatementLineStatus.STATEMENT_LINE_STATUS_UNSPECIFIED, ReconciliationRestMapper.STATUSES))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetReconciliation", observer -> client.getReconciliation(request, authorization, observer),
-            HttpStatus.OK, "Reconciliation retrieved", ReconciliationRestMapper::reconciliation);
+            HttpStatus.OK, "Reconciliation retrieved", ReconciliationRestMapper::toReconciliation);
     }
 
     /** The account's unreconciled movements. {@code search} searches number, concept and reference. */
     @GetMapping("/movements")
-    @Returns(ReconciliationBody.MovementPage.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(ReconciliationBody.MovementPage.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listUnreconciledMovements(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -97,124 +98,132 @@ public class ReconciliationGatewayController {
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        if (text(search).length() > MAX_TEXT) shape.add("search: maxCharactersExceeded(max=" + MAX_TEXT + ")");
-        var request = ListUnreconciledMovementsRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setAccountId(accountId).setFrom(text(from)).setTo(text(to)).setQuery(text(search))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        if (parseText(search).length() > MAX_TEXT) validator.add("search: maxCharactersExceeded(max=" + MAX_TEXT + ")");
+        var request = ListUnreconciledMovementsRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setAccountId(accountId).setFrom(parseText(from)).setTo(parseText(to)).setQuery(parseText(search))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListUnreconciledMovements",
             observer -> client.listUnreconciledMovements(request, authorization, observer),
-            HttpStatus.OK, "Movements retrieved", ReconciliationRestMapper::movements);
+            HttpStatus.OK, "Movements retrieved", ReconciliationRestMapper::toMovements);
     }
 
     /** A batch of the bank statement, all or nothing. It skips what already exists; with {@code validateOnly} it only checks. */
     @PostMapping("/statement-lines/import")
-    @Returns(ImportResultBody.class)
+    @ResponseBodyType(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importStatement(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            var request = ImportStatementRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setAccountId(accountId)
-                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
-                .addAllRows(shape.importRows(json, ImportRows.MAX, ROW_PROPERTIES, ReconciliationGatewayController::row))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            var request = ImportStatementRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setAccountId(accountId)
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, ROW_PROPERTIES,
+                    ReconciliationGatewayController::parseRow))
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("ImportStatement", observer -> client.importStatement(request, authorization, observer),
                 HttpStatus.OK, request.getValidateOnly() ? "Bank statement checked" : "Bank statement imported",
-                (ImportStatementResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+                (ImportStatementResponse response) -> new ImportResultBody(response.getNewCount(),
+                    response.getExistingRowsList()));
         });
     }
 
     /** Deletes the period's unreconciled lines. */
     @DeleteMapping("/statement-lines")
-    @Returns(ReconciliationBody.Count.class)
+    @ResponseBodyType(ReconciliationBody.Count.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteLines(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = ReconciliationPeriodRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setAccountId(accountId).setFrom(text(from)).setTo(text(to)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = ReconciliationPeriodRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setAccountId(accountId).setFrom(parseText(from)).setTo(parseText(to)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("DeleteStatementLines", observer -> client.deleteStatementLines(request, authorization, observer),
             HttpStatus.OK, "Lines deleted", ReconciliationRestMapper::count);
     }
 
     /** Reconciles the line with the given movements, which must add up to its amount. 409 if something was already reconciled. */
     @PutMapping("/statement-lines/{lineId}/movements")
-    @Returns(ReconciliationBody.Line.class)
+    @ResponseBodyType(ReconciliationBody.Line.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reconcile(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, RECONCILE_PROPERTIES);
-            var request = ReconcileLineRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setAccountId(accountId)
-                .setLineId(lineId).addAllMovementIds(shape.requiredTextList(json, "movementIds", MAX_MOVEMENTS)).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, RECONCILE_PROPERTIES);
+            var request = ReconcileLineRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setAccountId(accountId)
+                .setLineId(lineId).addAllMovementIds(validator.requiredTextList(json, "movementIds", MAX_MOVEMENTS))
+                .build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("ReconcileLine", observer -> client.reconcileLine(request, authorization, observer),
-                HttpStatus.OK, "Line reconciled", ReconciliationRestMapper::line);
+                HttpStatus.OK, "Line reconciled", ReconciliationRestMapper::toLine);
         });
     }
 
     /** Undoes the line's reconciliation. Repeating it gives the same result. */
     @DeleteMapping("/statement-lines/{lineId}/movements")
-    @Returns(ReconciliationBody.Line.class)
+    @ResponseBodyType(ReconciliationBody.Line.class)
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId, @PathVariable("lineId") String lineId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = UndoReconciliationRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = UndoReconciliationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setAccountId(accountId).setLineId(lineId).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("UndoReconciliation", observer -> client.undoReconciliation(request, authorization, observer),
-            HttpStatus.OK, "Reconciliation undone", ReconciliationRestMapper::line);
+            HttpStatus.OK, "Reconciliation undone", ReconciliationRestMapper::toLine);
     }
 
     /** Reconciles all the matches proposed for the period. */
     @PostMapping("/suggestions")
-    @Returns(ReconciliationBody.Count.class)
+    @ResponseBodyType(ReconciliationBody.Count.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reconcileSuggested(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, PERIOD_PROPERTIES);
-            var request = ReconciliationPeriodRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setAccountId(accountId).setFrom(shape.optionalText(json, "from")).setTo(shape.optionalText(json, "to")).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, PERIOD_PROPERTIES);
+            var request = ReconciliationPeriodRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setAccountId(accountId).setFrom(validator.optionalText(json, "from"))
+                .setTo(validator.optionalText(json, "to")).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("ReconcileSuggested", observer -> client.reconcileSuggested(request, authorization, observer),
                 HttpStatus.OK, "Matches reconciled", ReconciliationRestMapper::count);
         });
     }
 
     /** The service judges what is required: that way a file gets all its errors together. */
-    private static StatementRow row(Map<String, Object> row, RequestShape shape) {
-        return StatementRow.newBuilder().setDate(shape.optionalText(row, "date"))
-            .setDescription(shape.optionalText(row, "description")).setReference(shape.optionalText(row, "reference"))
-            .setAmount(shape.optionalText(row, "amount")).setOccurrence(shape.optionalInt(row, "occurrence")).build();
+    private static StatementRow parseRow(Map<String, Object> row, RequestValidator validator) {
+        return StatementRow.newBuilder().setDate(validator.optionalText(row, "date"))
+            .setDescription(validator.optionalText(row, "description"))
+            .setReference(validator.optionalText(row, "reference"))
+            .setAmount(validator.optionalText(row, "amount")).setOccurrence(validator.optionalInt(row, "occurrence"))
+            .build();
     }
 
-    private static String text(String value) {
+    private static String parseText(String value) {
         return value == null ? "" : value.strip();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

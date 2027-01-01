@@ -4,7 +4,7 @@ import com.sanigest.billing.dtos.OpeningReceivable;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.validation.DominicanTaxId;
-import com.sanigest.validation.Texts;
+import com.sanigest.validation.TextNormalizer;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -34,8 +34,8 @@ public final class OpeningReceivablePolicy {
     public static OpeningReceivable apply(OpeningReceivable row, LocalDate today) {
         var errors = new ValidationErrors();
         String taxId = DominicanTaxId.normalize(row.customerTaxId());
-        String name = Texts.blankToNull(row.customerName());
-        String number = Texts.blankToNull(row.number());
+        String name = TextNormalizer.blankToNull(row.customerName());
+        String number = TextNormalizer.blankToNull(row.number());
         BigDecimal itbis = row.itbis() == null ? InvoiceCalculator.ZERO : row.itbis();
         LocalDate dueDate = row.dueDate() == null ? row.issueDate() : row.dueDate();
         if (taxId == null && name == null) errors.reject("customerName", CUSTOMER_REQUIRED);
@@ -52,18 +52,19 @@ public final class OpeningReceivablePolicy {
         }
         if (row.balance() == null) errors.reject("balance", REQUIRED);
         else if (row.balance().signum() <= 0) errors.reject("balance", POSITIVE);
-        else amount("balance", row.balance(), errors);
+        else validateAmount("balance", row.balance(), errors);
         if (row.balance() != null && itbis.signum() > 0 && itbis.compareTo(row.balance()) > 0) {
             errors.reject("itbis", ITBIS_OVER_BALANCE);
         } else {
-            amount("itbis", itbis, errors);
+            validateAmount("itbis", itbis, errors);
         }
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
-        return new OpeningReceivable(taxId, name, number, row.issueDate(), dueDate, InvoiceCalculator.round2(row.balance()),
-            InvoiceCalculator.round2(itbis));
+        return new OpeningReceivable(taxId, name, number, row.issueDate(), dueDate,
+            InvoiceCalculator.roundToCents(row.balance()),
+            InvoiceCalculator.roundToCents(itbis));
     }
 
-    private static void amount(String field, BigDecimal value, ValidationErrors errors) {
+    private static void validateAmount(String field, BigDecimal value, ValidationErrors errors) {
         if (value.stripTrailingZeros().scale() > 2) errors.reject(field, DECIMALS);
         else if (value.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, TOO_BIG);
     }

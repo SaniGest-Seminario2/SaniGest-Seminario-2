@@ -44,8 +44,8 @@ export type CollectionTotals = {
 const centsOf = (amount: string) => (NORMALIZED_MONEY.test(amount) ? toCents(amount) : 0n)
 
 export function collectionTotals(balance: string, tenders: readonly Pick<TenderDraft, 'method' | 'amount'>[]): CollectionTotals {
-  const received = tenders.reduce((sum, t) => sum + centsOf(t.amount), 0n)
-  const cash = tenders.filter((t) => t.method === 'CASH').reduce((sum, t) => sum + centsOf(t.amount), 0n)
+  const received = tenders.reduce((sum, tender) => sum + centsOf(tender.amount), 0n)
+  const cash = tenders.filter((tender) => tender.method === 'CASH').reduce((sum, tender) => sum + centsOf(tender.amount), 0n)
   const saldo = toCents(balance)
   const applied = received < saldo ? received : saldo
   const change = received > saldo ? received - saldo : 0n
@@ -63,21 +63,21 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
   { valid: boolean; errors: CollectionErrors; totals: CollectionTotals } {
   const totals = collectionTotals(balance, tenders)
   const lines = tenders.map((tender): TenderErrors => {
-    const e: TenderErrors = {}
-    if (tender.account === '') e.account = REQUIRED
-    if (tender.amount === '') e.amount = AMOUNT_REQUIRED
-    else if (!NORMALIZED_MONEY.test(tender.amount)) e.amount = t('amountInvalid')
-    else if (toCents(tender.amount) <= 0n) e.amount = AMOUNT_POSITIVE
+    const tenderErrors: TenderErrors = {}
+    if (tender.account === '') tenderErrors.account = REQUIRED
+    if (tender.amount === '') tenderErrors.amount = AMOUNT_REQUIRED
+    else if (!NORMALIZED_MONEY.test(tender.amount)) tenderErrors.amount = t('amountInvalid')
+    else if (toCents(tender.amount) <= 0n) tenderErrors.amount = AMOUNT_POSITIVE
     const ref = tender.reference.trim()
-    if (TENDERS_WITH_REFERENCE.includes(tender.method) && ref === '') e.reference = REFERENCE_REQUIRED
-    else if (ref.length > REFERENCE_MAX) e.reference = maxLengthMessage(REFERENCE_MAX)
-    return e
+    if (TENDERS_WITH_REFERENCE.includes(tender.method) && ref === '') tenderErrors.reference = REFERENCE_REQUIRED
+    else if (ref.length > REFERENCE_MAX) tenderErrors.reference = maxLengthMessage(REFERENCE_MAX)
+    return tenderErrors
   })
   const errors: CollectionErrors = { lines }
   if (tenders.length < 1 || tenders.length > MAX_TENDERS) errors.tenders = TENDERS_RANGE
   else if (totals.excessOverCash) errors.tenders = EXCESS_OVER_CASH
   if (notes.trim().length > NOTES_MAX) errors.notes = maxLengthMessage(NOTES_MAX)
-  const valid = !errors.tenders && !errors.notes && lines.every((l) => !l.account && !l.amount && !l.reference) && toCents(balance) > 0n
+  const valid = !errors.tenders && !errors.notes && lines.every((line) => !line.account && !line.amount && !line.reference) && toCents(balance) > 0n
   return { valid, errors, totals }
 }
 
@@ -86,7 +86,7 @@ export function validateCollection(balance: string, tenders: readonly TenderDraf
  * the cash ones, starting with the **last**. Each one with an applied amount creates an invoice payment (`REC-…`).
  */
 export function appliedByTender(balance: string, tenders: readonly Pick<TenderDraft, 'method' | 'amount'>[]): string[] {
-  const byTender = tenders.map((t) => centsOf(t.amount))
+  const byTender = tenders.map((tender) => centsOf(tender.amount))
   let pending = toCents(collectionTotals(balance, tenders).change)
   for (let i = tenders.length - 1; i >= 0 && pending > 0n; i--) {
     if (tenders[i].method !== 'CASH') continue
@@ -102,9 +102,9 @@ export function appliedByTender(balance: string, tenders: readonly Pick<TenderDr
  * unknown properties, and an empty reference adds nothing.
  */
 export const toTenders = (tenders: readonly TenderDraft[]): TenderInput[] =>
-  tenders.map((t) => {
-    const reference = t.method === 'CASH' ? '' : t.reference.trim()
-    return { method: t.method, account: t.account, amount: t.amount, ...(reference === '' ? {} : { reference }) }
+  tenders.map((tender) => {
+    const reference = tender.method === 'CASH' ? '' : tender.reference.trim()
+    return { method: tender.method, account: tender.account, amount: tender.amount, ...(reference === '' ? {} : { reference }) }
   })
 
 /** Difference of the count, `counted − expected`; `null` if there is no amount yet. */

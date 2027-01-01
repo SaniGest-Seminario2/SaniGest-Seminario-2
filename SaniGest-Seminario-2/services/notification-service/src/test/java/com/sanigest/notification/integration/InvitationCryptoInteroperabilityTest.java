@@ -58,28 +58,29 @@ class InvitationCryptoInteroperabilityTest {
 
     @Test
     void tc01Tc02ProducerMaterialSurvivesSerializationAndIsRecoveredExactly() {
-        Fixture f = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", NOW.plus(Duration.ofHours(48)));
-        String producerHash = InvitationEventFixtures.sha256Hex(f.rawToken());
-        assertTrue(InvitationTokenFormat.isWellFormed(f.rawToken()));
+        Fixture fixture = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER",
+            NOW.plus(Duration.ofHours(48)));
+        String producerHash = InvitationEventFixtures.sha256Hex(fixture.rawToken());
+        assertTrue(InvitationTokenFormat.isWellFormed(fixture.rawToken()));
 
         // The producer's JSON is the one that travels through Kafka; the consumer parses it again from scratch.
-        Consumed consumed = ConsumedInvitations.consume(f.json(), NOW);
+        Consumed consumed = ConsumedInvitations.consume(fixture.json(), NOW);
         // Compatible AAD: the values persisted to rebuild it are exactly the producer's.
-        var aad = JSON.readTree(consumed.payload().getProtectedData()).get("aad");
-        var produced = InvitationEncryptionContext.forCreatedEvent(f.eventId(), f.event().data());
-        assertEquals(produced.eventId().toString(), aad.get("eventId").stringValue());
-        assertEquals(produced.invitationId().toString(), aad.get("invitationId").stringValue());
-        assertEquals(produced.companyId(), aad.get("companyId").longValue());
-        assertEquals(produced.recipientEmail(), aad.get("recipientEmail").stringValue());
-        assertEquals(produced.role(), aad.get("role").stringValue());
-        assertEquals(produced.eventType(), aad.get("eventType").stringValue());
-        assertEquals(produced.eventVersion(), aad.get("eventVersion").intValue());
+        var authenticatedData = JSON.readTree(consumed.payload().getProtectedData()).get("aad");
+        var produced = InvitationEncryptionContext.forCreatedEvent(fixture.eventId(), fixture.event().data());
+        assertEquals(produced.eventId().toString(), authenticatedData.get("eventId").stringValue());
+        assertEquals(produced.invitationId().toString(), authenticatedData.get("invitationId").stringValue());
+        assertEquals(produced.companyId(), authenticatedData.get("companyId").longValue());
+        assertEquals(produced.recipientEmail(), authenticatedData.get("recipientEmail").stringValue());
+        assertEquals(produced.role(), authenticatedData.get("role").stringValue());
+        assertEquals(produced.eventType(), authenticatedData.get("eventType").stringValue());
+        assertEquals(produced.eventVersion(), authenticatedData.get("eventVersion").intValue());
 
         try (var token = resolve(consumed, keys("invitation-key-v1", V1, ""))) {
-            assertEquals(f.rawToken(), read(token), "token identical to the generated one");
+            assertEquals(fixture.rawToken(), read(token), "token identical to the generated one");
             assertEquals(producerHash, InvitationEventFixtures.sha256Hex(read(token)), "same tokenHash that Company persisted");
         }
-        assertEquals(f.event().protectedToken().ciphertext(), JSON.readTree(consumed.payload().getProtectedData())
+        assertEquals(fixture.event().protectedToken().ciphertext(), JSON.readTree(consumed.payload().getProtectedData())
             .get("token").get("ciphertext").stringValue(), "ciphertext not modified by hand");
     }
 
@@ -95,10 +96,10 @@ class InvitationCryptoInteroperabilityTest {
         assertEquals("invitation-key-v2", after.event().protectedToken().keyId());
 
         var rotated = keys("invitation-key-v2", V2, "invitation-key-v1:" + base64(V1));
-        try (var a = resolve(ConsumedInvitations.consume(before.json(), NOW), rotated);
-             var b = resolve(ConsumedInvitations.consume(after.json(), NOW), rotated)) {
-            assertEquals(before.rawToken(), read(a));
-            assertEquals(after.rawToken(), read(b));
+        try (var firstDecryptedInvitationToken = resolve(ConsumedInvitations.consume(before.json(), NOW), rotated);
+             var secondDecryptedInvitationToken = resolve(ConsumedInvitations.consume(after.json(), NOW), rotated)) {
+            assertEquals(before.rawToken(), read(firstDecryptedInvitationToken));
+            assertEquals(after.rawToken(), read(secondDecryptedInvitationToken));
         }
     }
 
@@ -107,42 +108,50 @@ class InvitationCryptoInteroperabilityTest {
         Fixture old = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", NOW.plus(Duration.ofHours(48)));
         var consumed = ConsumedInvitations.consume(old.json(), NOW);
 
-        var e = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v2", V2, "")));
-        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.failure());
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> resolve(consumed, keys("invitation-key-v2", V2, "")));
+        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, exception.failure());
 
         // Even if another authorized key had exactly the right material, it is not used: only the keyId counts.
-        var e2 = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v2", V1, "")));
-        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e2.failure());
+        var secondException = assertThrows(InvitationDecryptionException.class,
+            () -> resolve(consumed, keys("invitation-key-v2", V1, "")));
+        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, secondException.failure());
 
         // Same key under the right keyId but different material: the tag rejects it.
-        var e3 = assertThrows(InvitationDecryptionException.class, () -> resolve(consumed, keys("invitation-key-v1", V2, "")));
-        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, e3.failure());
+        var thirdException = assertThrows(InvitationDecryptionException.class,
+            () -> resolve(consumed, keys("invitation-key-v1", V2, "")));
+        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, thirdException.failure());
     }
 
     // ---------- TC-06 ----------
 
     @Test
     void tc06SwappedCiphertextsBetweenRecipientsOrCompaniesAreNeverRecovered() {
-        Fixture a = event("invitation-key-v1", V1, 10L, "ana@example.com", "CASHIER", NOW.plus(Duration.ofHours(48)));
-        Fixture b = event("invitation-key-v1", V1, 20L, "luis@example.com", "ADMIN", NOW.plus(Duration.ofHours(24)));
-        var ca = ConsumedInvitations.consume(a.json(), NOW);
-        var cb = ConsumedInvitations.consume(b.json(), NOW);
+        Fixture firstFixture = event("invitation-key-v1", V1, 10L, "ana@example.com", "CASHIER",
+            NOW.plus(Duration.ofHours(48)));
+        Fixture secondFixture = event("invitation-key-v1", V1, 20L, "luis@example.com", "ADMIN",
+            NOW.plus(Duration.ofHours(24)));
+        var firstConsumer = ConsumedInvitations.consume(firstFixture.json(), NOW);
+        var secondConsumer = ConsumedInvitations.consume(secondFixture.json(), NOW);
         var keys = keys("invitation-key-v1", V1, "");
 
         // 1. B's complete protected_data in A's notification: the metadata does not match.
-        var whole = NotificationPayload.create(ca.notification().getId(), ca.payload().getTemplateData(),
-            cb.payload().getProtectedData(), NOW);
+        var whole = NotificationPayload.create(firstConsumer.notification().getId(),
+            firstConsumer.payload().getTemplateData(),
+            secondConsumer.payload().getProtectedData(), NOW);
         assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT,
-            () -> resolve(new Consumed(ca.notification(), whole), keys));
+            () -> resolve(new Consumed(firstConsumer.notification(), whole), keys));
 
         // 2. Only B's token block with A's AAD: consistent with A, but the tag does not verify.
-        String mixed = withToken(ca.payload().getProtectedData(), cb.payload().getProtectedData());
-        var onlyToken = NotificationPayload.create(ca.notification().getId(), ca.payload().getTemplateData(), mixed, NOW);
+        String mixed = withToken(firstConsumer.payload().getProtectedData(),
+            secondConsumer.payload().getProtectedData());
+        var onlyToken = NotificationPayload.create(firstConsumer.notification().getId(),
+            firstConsumer.payload().getTemplateData(), mixed, NOW);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG,
-            () -> resolve(new Consumed(ca.notification(), onlyToken), keys));
+            () -> resolve(new Consumed(firstConsumer.notification(), onlyToken), keys));
 
         // 3. B's event rewritten with A's company and recipient before consuming it.
-        String forged = InvitationEventFixtures.mutate(b.json(), root -> {
+        String forged = InvitationEventFixtures.mutate(secondFixture.json(), root -> {
             InvitationEventFixtures.data(root).put("companyId", 10L);
             InvitationEventFixtures.data(root).put("recipientEmail", "ana@example.com");
         });
@@ -158,13 +167,13 @@ class InvitationCryptoInteroperabilityTest {
         for (String expiresAt : new String[] {"2026-12-15T20:00:00Z", "2026-12-15T20:00:00.100Z",
             "2026-12-15T20:00:00.123456Z", "2026-12-15T20:00:00.123456789Z", "2026-12-15T20:00:00.000000001Z"}) {
             Instant expires = Instant.parse(expiresAt);
-            Fixture f = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", expires);
-            var consumed = ConsumedInvitations.consume(f.json(), NOW);
+            Fixture fixture = event("invitation-key-v1", V1, 42L, "ana@example.com", "CASHIER", expires);
+            var consumed = ConsumedInvitations.consume(fixture.json(), NOW);
             // Notification truncates to µs (PostgreSQL's precision); the AAD keeps the original instant.
             assertEquals(expires.truncatedTo(ChronoUnit.MICROS), consumed.notification().getExpiresAt());
             assertEquals(expiresAt, JSON.readTree(consumed.payload().getProtectedData()).get("aad").get("expiresAt").stringValue());
             try (var token = resolve(consumed, keys)) {
-                assertEquals(f.rawToken(), read(token), expiresAt);
+                assertEquals(fixture.rawToken(), read(token), expiresAt);
             }
         }
     }
@@ -179,12 +188,13 @@ class InvitationCryptoInteroperabilityTest {
         int i = 0;
         for (String role : CompanyInvitationCreatedEvent.INVITABLE_ROLES) {
             String email = emails[i++ % emails.length];
-            Fixture f = event("invitation-key-v1", V1, Long.MAX_VALUE - i, email, role, NOW.plus(Duration.ofHours(1)));
+            Fixture fixture = event("invitation-key-v1", V1, Long.MAX_VALUE - i, email, role,
+                NOW.plus(Duration.ofHours(1)));
             // Company name with non-ASCII characters: it travels in the JSON (it is not part of the AAD).
-            String json = InvitationEventFixtures.mutate(f.json(),
+            String json = InvitationEventFixtures.mutate(fixture.json(),
                 root -> InvitationEventFixtures.data(root).put("companyName", "Panadería Ñandú & Cía. — 🍞"));
             try (var token = resolve(ConsumedInvitations.consume(json, NOW), keys)) {
-                assertEquals(f.rawToken(), read(token), role + " / " + email);
+                assertEquals(fixture.rawToken(), read(token), role + " / " + email);
             }
         }
     }
@@ -197,16 +207,17 @@ class InvitationCryptoInteroperabilityTest {
     }
 
     private ConfiguredDecryptionKeyProvider keys(String keyId, SecretKey key, String previous) {
-        var p = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, keyId, base64(key), previous));
-        assertEquals(ConfiguredDecryptionKeyProvider.State.AVAILABLE, p.state());
-        return p;
+        var keyProvider = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, keyId,
+            base64(key), previous));
+        assertEquals(ConfiguredDecryptionKeyProvider.State.AVAILABLE, keyProvider.state());
+        return keyProvider;
     }
 
-    private DecryptedInvitationToken resolve(Consumed c, ConfiguredDecryptionKeyProvider keys) {
-        var repos = ConsumedInvitations.repositories(c.notification(), c.payload());
+    private DecryptedInvitationToken resolve(Consumed consumed, ConfiguredDecryptionKeyProvider keys) {
+        var repos = ConsumedInvitations.repositories(consumed.notification(), consumed.payload());
         return SecurityTestAccess.resolver(repos.notifications(), repos.payloads(),
             ConsumedInvitations.decryption(keys, registry), ConsumedInvitations.fixed(NOW))
-            .resolveInvitationToken(c.notification().getId(), null);
+            .resolveInvitationToken(consumed.notification().getId(), null);
     }
 
     private static void assertFailure(DecryptionFailure expected, org.junit.jupiter.api.function.Executable call) {
@@ -214,12 +225,12 @@ class InvitationCryptoInteroperabilityTest {
     }
 
     private static String withToken(String target, String source) {
-        ObjectNode t = (ObjectNode) JSON.readTree(target);
-        t.set("token", JSON.readTree(source).get("token"));
-        return JSON.writeValueAsString(t);
+        ObjectNode node = (ObjectNode) JSON.readTree(target);
+        node.set("token", JSON.readTree(source).get("token"));
+        return JSON.writeValueAsString(node);
     }
 
     static String read(DecryptedInvitationToken token) {
-        return token.withToken(c -> new StringBuilder().append(c).toString());
+        return token.withToken(characters -> new StringBuilder().append(characters).toString());
     }
 }

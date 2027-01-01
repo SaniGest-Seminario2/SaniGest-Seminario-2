@@ -42,7 +42,8 @@ public final class MovementRestMapper {
     public static final String ORIGINS = "COLLECTION, SUPPLIER_PAYMENT, MANUAL, CASH_SALE, CASH_PURCHASE, "
         + "CREDIT_NOTE_REFUND, SUPPLIER_NOTE";
     public static final String CATEGORIES = Arrays.stream(MovementCategory.values())
-        .filter(c -> c != MovementCategory.UNRECOGNIZED && c != MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED)
+        .filter(movementCategory -> movementCategory != MovementCategory.UNRECOGNIZED
+            && movementCategory != MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED)
         .map(MovementRestMapper::categoryName).collect(Collectors.joining(", "));
     public static final String ACCOUNT_TYPES = "CASH, BANK, CARD";
 
@@ -82,68 +83,83 @@ public final class MovementRestMapper {
         return parse(value, ACCOUNT, MoneyAccountType.class, MoneyAccountType.MONEY_ACCOUNT_TYPE_UNSPECIFIED);
     }
 
-    public static List<MoneyAccountBody> accounts(ListMoneyAccountsResponse r) {
-        return r.getAccountsList().stream().map(MovementRestMapper::account).toList();
+    public static List<MoneyAccountBody> toAccounts(ListMoneyAccountsResponse response) {
+        return response.getAccountsList().stream().map(MovementRestMapper::toAccount).toList();
     }
 
-    public static MoneyAccountBody account(MoneyAccount a) {
-        return new MoneyAccountBody(a.getId(), a.getName(), domainName(a.getType(), ACCOUNT), a.getActive());
+    public static MoneyAccountBody toAccount(MoneyAccount moneyAccount) {
+        return new MoneyAccountBody(moneyAccount.getId(), moneyAccount.getName(),
+            domainName(moneyAccount.getType(), ACCOUNT), moneyAccount.getActive());
     }
 
-    public static List<AccountBalanceBody> balances(ListAccountBalancesResponse r) {
-        return r.getBalancesList().stream().map(MovementRestMapper::balance).toList();
+    public static List<AccountBalanceBody> toBalances(ListAccountBalancesResponse response) {
+        return response.getBalancesList().stream().map(MovementRestMapper::toBalance).toList();
     }
 
-    public static AccountBalanceBody balance(AccountBalance b) {
-        var a = b.getAccount();
-        return new AccountBalanceBody(a.getId(), a.getName(), domainName(a.getType(), ACCOUNT), a.getActive(),
-            emptyToNull(b.getStartingBalance()), emptyToNull(b.getStartingDate()),
-            emptyToNull(b.getOpeningBalance()), emptyToNull(b.getClosingBalance()));
+    public static AccountBalanceBody toBalance(AccountBalance accountBalance) {
+        var moneyAccount = accountBalance.getAccount();
+        return new AccountBalanceBody(moneyAccount.getId(), moneyAccount.getName(),
+            domainName(moneyAccount.getType(), ACCOUNT), moneyAccount.getActive(),
+            emptyToNull(accountBalance.getStartingBalance()), emptyToNull(accountBalance.getStartingDate()),
+            emptyToNull(accountBalance.getOpeningBalance()), emptyToNull(accountBalance.getClosingBalance()));
     }
 
-    public static MovementPageBody movements(ListMovementsResponse r) {
-        var page = r.getPage();
-        return new MovementPageBody(r.getMovementsList().stream().map(MovementRestMapper::row).toList(),
-            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(), summary(r.getSummary()));
+    public static MovementPageBody toMovements(ListMovementsResponse response) {
+        var page = response.getPage();
+        return new MovementPageBody(response.getMovementsList().stream().map(MovementRestMapper::toRow).toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
+            toSummary(response.getSummary()));
     }
 
-    public static MovementDetailBody detail(MovementDetailResponse r) {
-        var m = row(r.getMovement());
-        return new MovementDetailBody(m.id(), m.number(), m.date(), m.concept(), m.conceptCode(), m.sourceNumber(),
-            m.category(), m.type(), m.origin(),
-            m.method(), m.amount(), m.voided(), r.hasAccount() ? ref(r.getAccount()) : null,
-            r.hasDestinationAccount() ? ref(r.getDestinationAccount()) : null,
-            emptyToNull(r.getParty()), emptyToNull(r.getReference()), emptyToNull(r.getNotes()),
-            emptyToNull(r.getSourceId()), emptyToNull(r.getCreatedBy()), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            emptyToNull(r.getVoidReason()), emptyToNull(r.getVoidedBy()), r.hasVoidedAt() ? instant(r.getVoidedAt()) : null,
-            r.hasSupport() ? support(r.getSupport()) : null);
+    public static MovementDetailBody toDetail(MovementDetailResponse response) {
+        var movementBody = toRow(response.getMovement());
+        return new MovementDetailBody(movementBody.id(), movementBody.number(), movementBody.date(),
+            movementBody.concept(), movementBody.conceptCode(), movementBody.sourceNumber(),
+            movementBody.category(), movementBody.type(), movementBody.origin(),
+            movementBody.method(), movementBody.amount(), movementBody.voided(),
+            response.hasAccount() ? toAccountRef(response.getAccount()) : null,
+            response.hasDestinationAccount() ? toAccountRef(response.getDestinationAccount()) : null,
+            emptyToNull(response.getParty()), emptyToNull(response.getReference()), emptyToNull(response.getNotes()),
+            emptyToNull(response.getSourceId()), emptyToNull(response.getCreatedBy()),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            emptyToNull(response.getVoidReason()), emptyToNull(response.getVoidedBy()),
+            response.hasVoidedAt() ? toInstant(response.getVoidedAt()) : null,
+            response.hasSupport() ? toSupport(response.getSupport()) : null);
     }
 
-    private static MovementBody row(Movement m) {
-        return new MovementBody(m.getId(), m.getNumber(), m.getDate(), emptyToNull(m.getConcept()),
-            conceptName(m.getConceptCode()), emptyToNull(m.getSourceNumber()),
-            m.getCategory() == MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED ? null : categoryName(m.getCategory()),
-            domainName(m.getType(), TYPE), domainName(m.getOrigin(), ORIGIN),
-            m.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(m.getMethod(), METHOD),
-            m.getAmount(), m.getVoided());
+    private static MovementBody toRow(Movement movement) {
+        return new MovementBody(movement.getId(), movement.getNumber(), movement.getDate(),
+            emptyToNull(movement.getConcept()),
+            conceptName(movement.getConceptCode()), emptyToNull(movement.getSourceNumber()),
+            movement.getCategory() == MovementCategory.MOVEMENT_CATEGORY_UNSPECIFIED ? null
+            : categoryName(movement.getCategory()),
+            domainName(movement.getType(), TYPE), domainName(movement.getOrigin(), ORIGIN),
+            movement.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+            : domainName(movement.getMethod(), METHOD),
+            movement.getAmount(), movement.getVoided());
     }
 
-    private static MovementDetailBody.Support support(MovementSupport s) {
-        return new MovementDetailBody.Support(s.getFileName(), s.getContentType(), s.getSize(), s.getUploadedBy(),
-            instant(s.getUploadedAt()));
+    private static MovementDetailBody.Support toSupport(MovementSupport movementSupport) {
+        return new MovementDetailBody.Support(movementSupport.getFileName(), movementSupport.getContentType(),
+            movementSupport.getSize(), movementSupport.getUploadedBy(),
+            toInstant(movementSupport.getUploadedAt()));
     }
 
-    private static MovementSummaryBody summary(MovementSummary s) {
-        return new MovementSummaryBody(s.getIncome(), s.getExpense(), s.getNet(),
-            emptyToNull(s.getOpeningBalance()), emptyToNull(s.getClosingBalance()),
-            s.getByDayList().stream()
-                .map(d -> new MovementSummaryBody.DayFlow(d.getDay(), d.getIncome(), d.getExpense())).toList(),
-            s.getExpensesByCategoryList().stream()
-                .map(c -> new MovementSummaryBody.CategoryTotal(categoryName(c.getCategory()), c.getTotal())).toList(),
-            s.getCategoriesList().stream().map(MovementRestMapper::categoryName).toList());
+    private static MovementSummaryBody toSummary(MovementSummary movementSummary) {
+        return new MovementSummaryBody(movementSummary.getIncome(), movementSummary.getExpense(),
+            movementSummary.getNet(),
+            emptyToNull(movementSummary.getOpeningBalance()), emptyToNull(movementSummary.getClosingBalance()),
+            movementSummary.getByDayList().stream()
+                .map(movementDayFlow -> new MovementSummaryBody.DayFlow(movementDayFlow.getDay(),
+                    movementDayFlow.getIncome(), movementDayFlow.getExpense())).toList(),
+            movementSummary.getExpensesByCategoryList().stream()
+                .map(movementCategoryTotal ->
+                    new MovementSummaryBody.CategoryTotal(categoryName(movementCategoryTotal.getCategory()),
+                        movementCategoryTotal.getTotal())).toList(),
+            movementSummary.getCategoriesList().stream().map(MovementRestMapper::categoryName).toList());
     }
 
-    private static MoneyAccountBody.Ref ref(MoneyAccountRef account) {
+    private static MoneyAccountBody.Ref toAccountRef(MoneyAccountRef account) {
         return new MoneyAccountBody.Ref(account.getId(), account.getName());
     }
 
@@ -152,7 +168,7 @@ public final class MovementRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -169,7 +185,7 @@ public final class MovementRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 }

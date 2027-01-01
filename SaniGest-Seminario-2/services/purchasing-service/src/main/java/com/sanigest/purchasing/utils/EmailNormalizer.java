@@ -7,7 +7,7 @@ public final class EmailNormalizer {
 
     private EmailNormalizer() {}
 
-    public static String canonical(String email) {
+    public static String toCanonical(String email) {
         return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
     }
 }

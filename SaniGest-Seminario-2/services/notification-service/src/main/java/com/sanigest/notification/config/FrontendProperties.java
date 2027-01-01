@@ -59,13 +59,14 @@ public record FrontendProperties(String baseUrl, String invitationAcceptPath) {
         if (value == null || value.isBlank()) {
             throw new IllegalArgumentException(property + " is required");
         }
-        if (!value.equals(value.strip()) || value.chars().anyMatch(c -> c <= 0x20 || c >= 0x7F)) {
+        if (!value.equals(value.strip()) || value.chars()
+            .anyMatch(character -> character <= 0x20 || character >= 0x7F)) {
             throw new IllegalArgumentException(property + " contiene espacios o caracteres no permitidos");
         }
         URI uri;
         try {
             uri = new URI(value);
-        } catch (URISyntaxException e) {
+        } catch (URISyntaxException exception) {
             throw new IllegalArgumentException(property + " is not a valid URI");
         }
         if (!uri.isAbsolute() || uri.isOpaque()) {

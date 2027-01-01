@@ -80,7 +80,8 @@ class NotificationSecretResolverTest {
         try (var token = resolve(consumed, Clock.fixed(NOW, java.time.ZoneOffset.UTC), null)) {
             assertEquals(fixture.rawToken(), InvitationTokenDecryptionServiceTest.read(token));
             assertEquals(InvitationEventFixtures.sha256Hex(fixture.rawToken()),
-                token.withToken(c -> InvitationEventFixtures.sha256Hex(new StringBuilder().append(c).toString())));
+                token.withToken(characters -> InvitationEventFixtures.sha256Hex(new StringBuilder().append(characters)
+                    .toString())));
         }
     }
 
@@ -94,21 +95,26 @@ class NotificationSecretResolverTest {
 
     @Test
     void tc03ToTc06MetadataMismatchesAreIntegrityConflicts() {
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "sourceEventId", UUID.randomUUID()));
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "referenceId", UUID.randomUUID().toString()));
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "companyId", 43L));
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "recipient", "otra@example.com"));
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "expiresAt", n.getExpiresAt().plusSeconds(1)));
-        assertConflictAfter(n -> ReflectionTestUtils.setField(n, "sourceService", "user-service"));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "sourceEventId",
+            UUID.randomUUID()));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "referenceId",
+            UUID.randomUUID().toString()));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "companyId", 43L));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "recipient",
+            "otra@example.com"));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "expiresAt",
+            notification.getExpiresAt().plusSeconds(1)));
+        assertConflictAfter(notification -> ReflectionTestUtils.setField(notification, "sourceService",
+            "user-service"));
     }
 
     @Test
     void recipientIsComparedInItsCanonicalForm() {
         var upper = InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), "Ana.Perez@Example.com",
             NOW.minusSeconds(60), Duration.ofHours(1));
-        var c = ConsumedInvitations.consume(upper.json(), NOW);
-        assertEquals("ana.perez@example.com", c.notification().getRecipient());
-        try (var token = resolve(c, clock(NOW), null)) {
+        var consumed = ConsumedInvitations.consume(upper.json(), NOW);
+        assertEquals("ana.perez@example.com", consumed.notification().getRecipient());
+        try (var token = resolve(consumed, clock(NOW), null)) {
             assertEquals(upper.rawToken(), InvitationTokenDecryptionServiceTest.read(token));
         }
     }
@@ -125,17 +131,18 @@ class NotificationSecretResolverTest {
     @Test
     void tc08Tc09UnsupportedTypeOrChannelIsNotEligible() {
         // Today only COMPANY_INVITATION and EMAIL exist: another type/channel is simulated with a missing value in the snapshot.
-        var n = consumed.notification();
-        var base = snapshot(n, consumed.payload());
+        var notification = consumed.notification();
+        var base = snapshot(notification, consumed.payload());
         var noType = new NotificationSecretResolver.Snapshot(base.notificationId(), base.sourceEventId(), base.sourceService(),
             base.companyId(), base.referenceId(), null, base.channel(), base.recipient(), base.status(), null,
             base.expiresAt(), base.payloadNotificationId(), base.payloadVersion(), base.templateData(), base.protectedData());
         var noChannel = new NotificationSecretResolver.Snapshot(base.notificationId(), base.sourceEventId(), base.sourceService(),
             base.companyId(), base.referenceId(), base.type(), null, base.recipient(), base.status(), null,
             base.expiresAt(), base.payloadNotificationId(), base.payloadVersion(), base.templateData(), base.protectedData());
-        for (var s : new NotificationSecretResolver.Snapshot[] {noType, noChannel}) {
-            var e = assertThrows(InvitationDecryptionException.class, () -> NotificationSecretResolver.verify(s, null, NOW));
-            assertEquals(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, e.failure());
+        for (var snapshot : new NotificationSecretResolver.Snapshot[] {noType, noChannel}) {
+            var exception = assertThrows(InvitationDecryptionException.class,
+                () -> NotificationSecretResolver.verify(snapshot, null, NOW));
+            assertEquals(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, exception.failure());
         }
     }
 
@@ -146,8 +153,8 @@ class NotificationSecretResolverTest {
         Instant expiresAt = consumed.notification().getExpiresAt();
         assertFailure(DecryptionFailure.INVITATION_EXPIRED, consumed.notification(), consumed.payload(), clock(expiresAt), null);
         assertFailure(DecryptionFailure.INVITATION_EXPIRED, consumed.notification(), consumed.payload(), clock(expiresAt.plusSeconds(1)), null);
-        try (var t = resolve(consumed, clock(expiresAt.minusNanos(1000)), null)) {
-            assertFalse(t.closed(), "one microsecond earlier it is still valid");
+        try (var token = resolve(consumed, clock(expiresAt.minusNanos(1000)), null)) {
+            assertFalse(token.closed(), "one microsecond earlier it is still valid");
         }
     }
 
@@ -155,9 +162,10 @@ class NotificationSecretResolverTest {
     void tc12Tc13TerminalStatesNeverDecrypt() {
         for (NotificationStatus status : new NotificationStatus[] {NotificationStatus.SENT, NotificationStatus.CANCELLED,
             NotificationStatus.EXPIRED, NotificationStatus.FAILED}) {
-            var c = ConsumedInvitations.consume(fixture.json(), NOW);
-            ReflectionTestUtils.setField(c.notification(), "status", status);
-            assertFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, c.notification(), c.payload(), clock(NOW), null);
+            var consumed = ConsumedInvitations.consume(fixture.json(), NOW);
+            ReflectionTestUtils.setField(consumed.notification(), "status", status);
+            assertFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, consumed.notification(), consumed.payload(),
+                clock(NOW), null);
         }
         var cancelled = ConsumedInvitations.consume(fixture.json(), NOW);
         cancelled.notification().cancel(NOW);
@@ -173,8 +181,8 @@ class NotificationSecretResolverTest {
         ReflectionTestUtils.setField(consumed.notification(), "claimId", claim);
         assertFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, consumed.notification(), consumed.payload(), clock(NOW), null);
         assertFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE, consumed.notification(), consumed.payload(), clock(NOW), UUID.randomUUID());
-        try (var t = resolve(consumed, clock(NOW), claim)) {
-            assertEquals(fixture.rawToken(), InvitationTokenDecryptionServiceTest.read(t));
+        try (var token = resolve(consumed, clock(NOW), claim)) {
+            assertEquals(fixture.rawToken(), InvitationTokenDecryptionServiceTest.read(token));
         }
     }
 
@@ -183,8 +191,9 @@ class NotificationSecretResolverTest {
         var repos = ConsumedInvitations.repositories(null, null);
         var resolver = SecurityTestAccess.resolver(repos.notifications(), repos.payloads(),
             ConsumedInvitations.decryption(keys, registry), clock(NOW));
-        var e = assertThrows(InvitationDecryptionException.class, () -> resolver.resolveInvitationToken(UUID.randomUUID(), null));
-        assertEquals(DecryptionFailure.NOTIFICATION_NOT_FOUND, e.failure());
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> resolver.resolveInvitationToken(UUID.randomUUID(), null));
+        assertEquals(DecryptionFailure.NOTIFICATION_NOT_FOUND, exception.failure());
     }
 
     // ---------- 14-17: someone else's payload, invalid material, key, authentication ----------
@@ -194,47 +203,52 @@ class NotificationSecretResolverTest {
         var other = InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), "otro@example.com",
             NOW.minusSeconds(60), Duration.ofHours(48));
         var otherConsumed = ConsumedInvitations.consume(other.json(), NOW);
-        var n = consumed.notification();
+        var notification = consumed.notification();
 
         // Another notification's material and template under this one's id.
-        var swapped = NotificationPayload.create(n.getId(), otherConsumed.payload().getTemplateData(),
+        var swapped = NotificationPayload.create(notification.getId(), otherConsumed.payload().getTemplateData(),
             otherConsumed.payload().getProtectedData(), NOW);
-        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, swapped, clock(NOW), null);
+        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, notification, swapped, clock(NOW), null);
 
         // Only another one's encrypted material (own template).
-        var onlyCipher = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(),
+        var onlyCipher = NotificationPayload.create(notification.getId(), consumed.payload().getTemplateData(),
             otherConsumed.payload().getProtectedData(), NOW);
-        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, onlyCipher, clock(NOW), null);
+        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, notification, onlyCipher, clock(NOW), null);
 
         // Payload row that belongs to another notification.
-        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, otherConsumed.payload(), clock(NOW), null);
+        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, notification, otherConsumed.payload(), clock(NOW),
+            null);
 
         // Template that does not correspond to the protected invitation.
-        var template = mutate(consumed.payload().getTemplateData(), t -> t.put("role", "ADMIN"));
-        var badTemplate = NotificationPayload.create(n.getId(), template, consumed.payload().getProtectedData(), NOW);
-        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, n, badTemplate, clock(NOW), null);
+        var template = mutate(consumed.payload().getTemplateData(), node -> node.put("role", "ADMIN"));
+        var badTemplate = NotificationPayload.create(notification.getId(), template,
+            consumed.payload().getProtectedData(), NOW);
+        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, notification, badTemplate, clock(NOW), null);
     }
 
     @Test
     void tc15InvalidOrIncompatibleProtectedMaterial() {
-        assertProtected(DecryptionFailure.INVALID_NONCE, p -> token(p).put("nonce", "%%%"));
-        assertProtected(DecryptionFailure.UNSUPPORTED_ENCRYPTION_ALGORITHM, p -> token(p).put("algorithm", "AES-128-CBC"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> p.put("format", "company-invitation-token.v0"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).put("version", "v2"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).remove("expiresAt"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).remove("eventId"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> p.remove("aad"));
+        assertProtected(DecryptionFailure.INVALID_NONCE, node -> token(node).put("nonce", "%%%"));
+        assertProtected(DecryptionFailure.UNSUPPORTED_ENCRYPTION_ALGORITHM,
+            node -> token(node).put("algorithm", "AES-128-CBC"));
         assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD,
-            p -> aad(p).put("eventId", aad(p).get("eventId").stringValue().toUpperCase()));
+            node -> node.put("format", "company-invitation-token.v0"));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> aad(node).put("version", "v2"));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> aad(node).remove("expiresAt"));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> aad(node).remove("eventId"));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> node.remove("aad"));
         assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD,
-            p -> aad(p).put("expiresAt", aad(p).get("expiresAt").stringValue().replace("Z", "+00:00")));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).put("companyId", "42"));
-        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, p -> aad(p).put("eventVersion", 2));
+            node -> aad(node).put("eventId", aad(node).get("eventId").stringValue().toUpperCase()));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD,
+            node -> aad(node).put("expiresAt", aad(node).get("expiresAt").stringValue().replace("Z", "+00:00")));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> aad(node).put("companyId", "42"));
+        assertProtected(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, node -> aad(node).put("eventVersion", 2));
         // A payload with a version other than the current format.
-        var n = consumed.notification();
-        var payload = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(), consumed.payload().getProtectedData(), NOW);
+        var notification = consumed.notification();
+        var payload = NotificationPayload.create(notification.getId(), consumed.payload().getTemplateData(),
+            consumed.payload().getProtectedData(), NOW);
         ReflectionTestUtils.setField(payload, "payloadVersion", 2);
-        assertFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, n, payload, clock(NOW), null);
+        assertFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD, notification, payload, clock(NOW), null);
     }
 
     @Test
@@ -243,47 +257,49 @@ class NotificationSecretResolverTest {
         assertFailure(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, consumed.notification(), consumed.payload(), clock(NOW), null);
         keys = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, "otra-clave",
             InvitationEventFixtures.TEST_KEY_BASE64, ""));
-        var e = assertFailure(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, consumed.notification(), consumed.payload(), clock(NOW), null);
-        assertTrue(e.retryable());
+        var exception = assertFailure(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, consumed.notification(),
+            consumed.payload(), clock(NOW), null);
+        assertTrue(exception.retryable());
     }
 
     @Test
     void tc17AuthenticatedValueChangedConsistentlyStillFailsTheTag() {
         // role is not in Notification: it is changed in aad and template at once; the consistency passes, GCM does not.
-        var n = consumed.notification();
-        var protectedData = mutate(consumed.payload().getProtectedData(), p -> aad(p).put("role", "ADMIN"));
-        var template = mutate(consumed.payload().getTemplateData(), t -> t.put("role", "ADMIN"));
-        var forged = NotificationPayload.create(n.getId(), template, protectedData, NOW);
-        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, n, forged, clock(NOW), null);
+        var notification = consumed.notification();
+        var protectedData = mutate(consumed.payload().getProtectedData(), node -> aad(node).put("role", "ADMIN"));
+        var template = mutate(consumed.payload().getTemplateData(), node -> node.put("role", "ADMIN"));
+        var forged = NotificationPayload.create(notification.getId(), template, protectedData, NOW);
+        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, notification, forged, clock(NOW), null);
 
-        var tampered = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(),
-            mutate(consumed.payload().getProtectedData(), p -> token(p).put("ciphertext", flip(token(p).get("ciphertext").stringValue()))), NOW);
-        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, n, tampered, clock(NOW), null);
+        var tampered = NotificationPayload.create(notification.getId(), consumed.payload().getTemplateData(),
+            mutate(consumed.payload().getProtectedData(),
+                node -> token(node).put("ciphertext", flip(token(node).get("ciphertext").stringValue()))), NOW);
+        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, notification, tampered, clock(NOW), null);
     }
 
     // ---------- 18-22: without side effects ----------
 
     @Test
     void tc18ToTc22OnlyReadsAndNeverPersistsSendsOrTouchesOtherServices() {
-        var n = consumed.notification();
-        var p = consumed.payload();
-        var repos = ConsumedInvitations.repositories(n, p);
+        var notification = consumed.notification();
+        var payload = consumed.payload();
+        var repos = ConsumedInvitations.repositories(notification, payload);
         var resolver = SecurityTestAccess.resolver(repos.notifications(), repos.payloads(),
             ConsumedInvitations.decryption(keys, registry), clock(NOW));
-        String protectedBefore = p.getProtectedData();
-        NotificationStatus statusBefore = n.getStatus();
+        String protectedBefore = payload.getProtectedData();
+        NotificationStatus statusBefore = notification.getStatus();
 
-        try (var token = resolver.resolveInvitationToken(n.getId(), null)) {
+        try (var token = resolver.resolveInvitationToken(notification.getId(), null)) {
             assertNotNull(token);
         }
 
-        verify(repos.notifications()).findById(n.getId());
-        verify(repos.payloads()).findById(n.getId());
+        verify(repos.notifications()).findById(notification.getId());
+        verify(repos.payloads()).findById(notification.getId());
         verifyNoMoreInteractions(repos.notifications(), repos.payloads());
-        assertEquals(statusBefore, n.getStatus());
-        assertEquals(protectedBefore, p.getProtectedData());
-        assertFalse(p.getTemplateData().contains(fixture.rawToken()));
-        assertFalse(p.getProtectedData().contains(fixture.rawToken()));
+        assertEquals(statusBefore, notification.getStatus());
+        assertEquals(protectedBefore, payload.getProtectedData());
+        assertFalse(payload.getTemplateData().contains(fixture.rawToken()));
+        assertFalse(payload.getProtectedData().contains(fixture.rawToken()));
 
         // Production dependencies: only local repositories, transaction, decryption and clock. Without SMTP,
         // Kafka, Company/User Service clients or access to other databases.
@@ -296,18 +312,20 @@ class NotificationSecretResolverTest {
 
     @Test
     void failureLogsCarryOnlyTechnicalIdentifiers() {
-        var n = consumed.notification();
-        var tampered = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(),
-            mutate(consumed.payload().getProtectedData(), p -> token(p).put("ciphertext", flip(token(p).get("ciphertext").stringValue()))), NOW);
-        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, n, tampered, clock(NOW), null);
+        var notification = consumed.notification();
+        var tampered = NotificationPayload.create(notification.getId(), consumed.payload().getTemplateData(),
+            mutate(consumed.payload().getProtectedData(),
+                node -> token(node).put("ciphertext", flip(token(node).get("ciphertext").stringValue()))), NOW);
+        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, notification, tampered, clock(NOW), null);
 
         assertEquals(1, logs.list.size());
         String line = logs.list.getFirst().getFormattedMessage();
-        assertTrue(line.contains(n.getId().toString()));
+        assertTrue(line.contains(notification.getId().toString()));
         assertTrue(line.contains(fixture.eventId().toString()));
         assertTrue(line.contains("INVALID_AUTHENTICATION_TAG"));
-        var t = fixture.event().protectedToken();
-        for (String sensitive : new String[] {EMAIL, fixture.rawToken(), t.ciphertext(), t.nonce(),
+        var encryptedInvitationToken = fixture.event().protectedToken();
+        for (String sensitive : new String[] {EMAIL, fixture.rawToken(), encryptedInvitationToken.ciphertext(),
+            encryptedInvitationToken.nonce(),
             InvitationEventFixtures.TEST_KEY_BASE64, "Comercial del Caribe"}) {
             assertFalse(line.contains(sensitive), "sensitive data in log");
         }
@@ -316,39 +334,48 @@ class NotificationSecretResolverTest {
 
     // ---------- helpers ----------
 
-    private DecryptedInvitationToken resolve(Consumed c, Clock clock, UUID claimId) {
-        var repos = ConsumedInvitations.repositories(c.notification(), c.payload());
+    private DecryptedInvitationToken resolve(Consumed consumed, Clock clock, UUID claimId) {
+        var repos = ConsumedInvitations.repositories(consumed.notification(), consumed.payload());
         return SecurityTestAccess.resolver(repos.notifications(), repos.payloads(),
-            ConsumedInvitations.decryption(keys, registry), clock).resolveInvitationToken(c.notification().getId(), claimId);
+            ConsumedInvitations.decryption(keys, registry), clock)
+            .resolveInvitationToken(consumed.notification().getId(), claimId);
     }
 
-    private InvitationDecryptionException assertFailure(DecryptionFailure expected, Notification n, NotificationPayload p,
+    private InvitationDecryptionException assertFailure(DecryptionFailure expected, Notification notification,
+        NotificationPayload payload,
                                                         Clock clock, UUID claimId) {
-        var repos = ConsumedInvitations.repositories(n, p);
+        var repos = ConsumedInvitations.repositories(notification, payload);
         var resolver = SecurityTestAccess.resolver(repos.notifications(), repos.payloads(),
             ConsumedInvitations.decryption(keys, registry), clock);
-        var e = assertThrows(InvitationDecryptionException.class, () -> resolver.resolveInvitationToken(n.getId(), claimId));
-        assertEquals(expected, e.failure());
-        return e;
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> resolver.resolveInvitationToken(notification.getId(), claimId));
+        assertEquals(expected, exception.failure());
+        return exception;
     }
 
     private void assertConflictAfter(Consumer<Notification> change) {
-        var c = ConsumedInvitations.consume(fixture.json(), NOW);
-        change.accept(c.notification());
-        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, c.notification(), c.payload(), clock(NOW), null);
+        var consumed = ConsumedInvitations.consume(fixture.json(), NOW);
+        change.accept(consumed.notification());
+        assertFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT, consumed.notification(), consumed.payload(),
+            clock(NOW), null);
     }
 
     private void assertProtected(DecryptionFailure expected, Consumer<ObjectNode> change) {
-        var n = consumed.notification();
-        var payload = NotificationPayload.create(n.getId(), consumed.payload().getTemplateData(),
+        var notification = consumed.notification();
+        var payload = NotificationPayload.create(notification.getId(), consumed.payload().getTemplateData(),
             mutate(consumed.payload().getProtectedData(), change), NOW);
-        assertFailure(expected, n, payload, clock(NOW), null);
+        assertFailure(expected, notification, payload, clock(NOW), null);
     }
 
-    private static NotificationSecretResolver.Snapshot snapshot(Notification n, NotificationPayload p) {
-        return new NotificationSecretResolver.Snapshot(n.getId(), n.getSourceEventId(), n.getSourceService(), n.getCompanyId(),
-            n.getReferenceId(), n.getType(), n.getChannel(), n.getRecipient(), n.getStatus(), n.getClaimId(), n.getExpiresAt(),
-            p.getNotificationId(), p.getPayloadVersion(), p.getTemplateData(), p.getProtectedData());
+    private static NotificationSecretResolver.Snapshot snapshot(Notification notification,
+        NotificationPayload payload) {
+        return new NotificationSecretResolver.Snapshot(notification.getId(), notification.getSourceEventId(),
+            notification.getSourceService(), notification.getCompanyId(),
+            notification.getReferenceId(), notification.getType(), notification.getChannel(),
+            notification.getRecipient(), notification.getStatus(), notification.getClaimId(),
+            notification.getExpiresAt(),
+            payload.getNotificationId(), payload.getPayloadVersion(), payload.getTemplateData(),
+            payload.getProtectedData());
     }
 
     private static String mutate(String json, Consumer<ObjectNode> change) {

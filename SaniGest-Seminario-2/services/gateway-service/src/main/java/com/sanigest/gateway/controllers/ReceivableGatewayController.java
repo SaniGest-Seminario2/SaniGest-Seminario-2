@@ -31,8 +31,8 @@ import com.sanigest.gateway.dtos.ReminderScheduleBody;
 import com.sanigest.gateway.dtos.SentReminderBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.ReceivableServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -104,7 +104,7 @@ public class ReceivableGatewayController {
      * {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/receivables")
-    @Returns(ReceivablePageBody.class)
+    @ResponseBodyType(ReceivablePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -117,36 +117,37 @@ public class ReceivableGatewayController {
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "includePaid", required = false) String includePaid,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListReceivablesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, ReceivableRestMapper::parseStatus,
+            .setStatus(validator.enumParam("status", status, ReceivableRestMapper::parseStatus,
                 ReceivableStatusFilter.RECEIVABLE_STATUS_FILTER_UNSPECIFIED, ReceivableRestMapper.STATUSES))
-            .setAging(shape.enumParam("aging", aging, ReceivableRestMapper::parseAging,
+            .setAging(validator.enumParam("aging", aging, ReceivableRestMapper::parseAging,
                 ReceivableAging.RECEIVABLE_AGING_UNSPECIFIED, ReceivableRestMapper.AGINGS))
-            .setCustomerId(customerId == null || customerId.isBlank() ? "" : shape.uuid("customerId", customerId.strip()))
+            .setCustomerId(customerId == null || customerId.isBlank() ? ""
+                : validator.requireUuid("customerId", customerId.strip()))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setIncludePaid(shape.enumParam("includePaid", includePaid, ReceivableRestMapper::parseBoolean,
+            .setIncludePaid(validator.enumParam("includePaid", includePaid, ReceivableRestMapper::parseBoolean,
                 Boolean.FALSE, ReceivableRestMapper.BOOLEANS))
-            .setSort(shape.enumParam("sort", sort, ReceivableRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, ReceivableRestMapper::parseSort,
                 ReceivableSort.RECEIVABLE_SORT_UNSPECIFIED, ReceivableRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListReceivables", observer -> client.listReceivables(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, ReceivableRestMapper::receivables);
+            HttpStatus.OK, LISTED_MESSAGE, ReceivableRestMapper::toReceivables);
     }
 
     /**
@@ -154,22 +155,22 @@ public class ReceivableGatewayController {
      * {@code summary}; it requires {@code RECEIVABLES_READ}. Safe to retry.
      */
     @GetMapping("/receivables/by-customer")
-    @Returns(value = CustomerAgingBody.class, in = AgingPageBody.class)
+    @ResponseBodyType(value = CustomerAgingBody.class, in = AgingPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> byCustomer(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListReceivablesByCustomerRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListReceivablesByCustomer",
             observer -> client.listReceivablesByCustomer(request, authorization, observer),
@@ -183,26 +184,26 @@ public class ReceivableGatewayController {
      * Safe to retry.
      */
     @GetMapping("/receivables/customer-balances")
-    @Returns(value = CustomerBalanceBody.class, in = List.class)
+    @ResponseBodyType(value = CustomerBalanceBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> customerBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "customerIds", required = false) List<String> customerIds) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetCustomerBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId));
-        if (customerIds == null || customerIds.isEmpty() || customerIds.size() > RequestShape.MAX_SIZE) {
-            shape.add("customerIds: itemsBetween(min=1|max=" + RequestShape.MAX_SIZE + ")");
+        var validator = new RequestValidator();
+        var request = GetCustomerBalancesRequest.newBuilder().setCompanyId(validator.companyId(companyId));
+        if (customerIds == null || customerIds.isEmpty() || customerIds.size() > RequestValidator.MAX_SIZE) {
+            validator.add("customerIds: itemsBetween(min=1|max=" + RequestValidator.MAX_SIZE + ")");
         } else {
-            customerIds.forEach(id -> request.addCustomerIds(shape.uuid("customerIds", id.strip())));
+            customerIds.forEach(id -> request.addCustomerIds(validator.requireUuid("customerIds", id.strip())));
         }
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetCustomerBalances",
             observer -> client.getCustomerBalances(request.build(), authorization, observer),
-            HttpStatus.OK, BALANCES_MESSAGE, ReceivableRestMapper::balances);
+            HttpStatus.OK, BALANCES_MESSAGE, ReceivableRestMapper::toBalances);
     }
 
     /**
@@ -210,23 +211,23 @@ public class ReceivableGatewayController {
      * invoice does not exist, is a draft, is cash or the id is not a UUID. Safe to retry.
      */
     @GetMapping("/receivables/{invoiceId}")
-    @Returns(ReceivableBody.class)
+    @ResponseBodyType(ReceivableBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetReceivableRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setInvoiceId(invoiceId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetReceivable", observer -> client.getReceivable(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, ReceivableRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, ReceivableRestMapper::toDetail);
     }
 
     /**
@@ -237,53 +238,54 @@ public class ReceivableGatewayController {
      * {@code account}.
      */
     @PostMapping("/invoices/{invoiceId}/payments")
-    @Returns(RegisteredPaymentBody.class)
+    @ResponseBodyType(RegisteredPaymentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": required");
+                validator.add(IDEMPOTENCY_KEY + ": required");
             } else {
-                key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+                key = validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
-            shape.onlyAllowed(json, PAYMENT_PROPERTIES);
-            String amount = shape.requiredText(json, "amount");
-            String paymentDate = shape.requiredText(json, "paymentDate");
-            String isrWithheld = shape.optionalText(json, "isrWithheld");
-            String itbisWithheld = shape.optionalText(json, "itbisWithheld");
+            validator.onlyAllowed(json, PAYMENT_PROPERTIES);
+            String amount = validator.requiredText(json, "amount");
+            String paymentDate = validator.requiredText(json, "paymentDate");
+            String isrWithheld = validator.optionalText(json, "isrWithheld");
+            String itbisWithheld = validator.optionalText(json, "itbisWithheld");
             // With a withholding the collection may be only the certificate, without money: Billing judges whether method and
             // account are missing
             boolean withheld = !isrWithheld.isEmpty() || !itbisWithheld.isEmpty();
-            String method = withheld ? shape.optionalText(json, "method") : shape.requiredText(json, "method");
+            String method = withheld ? validator.optionalText(json, "method") : validator.requiredText(json, "method");
             var request = RegisterPaymentRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setInvoiceId(invoiceId)
                 .setAmount(amount == null ? "" : amount)
                 .setPaymentDate(paymentDate == null ? "" : paymentDate)
                 .setMethod(method == null ? PaymentMethod.PAYMENT_METHOD_UNSPECIFIED
-                    : shape.enumParam("method", method, ReceivableRestMapper::parseMethod,
+                    : validator.enumParam("method", method, ReceivableRestMapper::parseMethod,
                         PaymentMethod.PAYMENT_METHOD_UNSPECIFIED, ReceivableRestMapper.METHODS))
-                .setAccountId(withheld ? shape.optionalUuid(json, "account") : shape.requiredUuid(json, "account"))
-                .setReference(shape.optionalText(json, "reference"))
-                .setNotes(shape.optionalText(json, "notes"))
-                .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
+                .setAccountId(withheld ? validator.optionalUuid(json, "account")
+                    : validator.requiredUuid(json, "account"))
+                .setReference(validator.optionalText(json, "reference"))
+                .setNotes(validator.optionalText(json, "notes"))
+                .setInvoiceVersion(validator.requiredLong(json, "invoiceVersion"))
                 .setIdempotencyKey(key)
                 .setIsrWithheld(isrWithheld)
                 .setItbisWithheld(itbisWithheld)
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("RegisterPayment", observer -> client.registerPayment(request, authorization, observer),
-                HttpStatus.CREATED, REGISTERED_MESSAGE, ReceivableRestMapper::registered);
+                HttpStatus.CREATED, REGISTERED_MESSAGE, ReceivableRestMapper::toRegistered);
         });
     }
 
@@ -294,40 +296,41 @@ public class ReceivableGatewayController {
      * It requires {@code RECEIVABLES_MANAGE}.
      */
     @PostMapping("/receivables/opening-balances/import")
-    @Returns(ImportResultBody.class)
+    @ResponseBodyType(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = ImportOpeningReceivablesRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
-                .addAllRows(shape.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
+                .setCompanyId(validator.companyId(companyId))
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
                     ReceivableGatewayController::openingReceivable))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ImportOpeningReceivables", observer -> client.importOpeningReceivables(request, authorization, observer),
                 HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
-                (ImportOpeningReceivablesResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+                (ImportOpeningReceivablesResponse response) -> new ImportResultBody(response.getNewCount(),
+                    response.getExistingRowsList()));
         });
     }
 
     /** The service judges what is required: that way a file gets all its errors together. */
-    private static OpeningReceivable openingReceivable(Map<String, Object> row, RequestShape shape) {
+    private static OpeningReceivable openingReceivable(Map<String, Object> row, RequestValidator validator) {
         return OpeningReceivable.newBuilder()
-            .setCustomerTaxId(shape.optionalText(row, "customerTaxId"))
-            .setCustomerName(shape.optionalText(row, "customerName"))
-            .setNumber(shape.optionalText(row, "number"))
-            .setIssueDate(shape.optionalText(row, "issueDate"))
-            .setDueDate(shape.optionalText(row, "dueDate"))
-            .setBalance(shape.optionalText(row, "balance"))
-            .setItbis(shape.optionalText(row, "itbis"))
+            .setCustomerTaxId(validator.optionalText(row, "customerTaxId"))
+            .setCustomerName(validator.optionalText(row, "customerName"))
+            .setNumber(validator.optionalText(row, "number"))
+            .setIssueDate(validator.optionalText(row, "issueDate"))
+            .setDueDate(validator.optionalText(row, "dueDate"))
+            .setBalance(validator.optionalText(row, "balance"))
+            .setItbis(validator.optionalText(row, "itbis"))
             .build();
     }
 
@@ -336,21 +339,21 @@ public class ReceivableGatewayController {
      * balance; 409 if it already has collections.
      */
     @DeleteMapping("/receivables/opening-balances/{invoiceId}")
-    @Returns(Void.class)
+    @ResponseBodyType(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = DeleteOpeningReceivableRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        var validator = new RequestValidator();
+        var request = DeleteOpeningReceivableRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setInvoiceId(invoiceId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("DeleteOpeningReceivable", observer -> client.deleteOpeningReceivable(request, authorization, observer),
-            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningReceivableResponse r) -> null);
+            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningReceivableResponse response) -> null);
     }
 
     /**
@@ -359,39 +362,39 @@ public class ReceivableGatewayController {
      * repeating it does not send another email.
      */
     @PostMapping("/receivables/{invoiceId}/reminders")
-    @Returns(SentReminderBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> remind(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(SentReminderBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> sendReminder(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("includeOverdue"));
-            var request = SendCollectionReminderRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setInvoiceId(invoiceId).setIncludeOverdue(shape.optionalBoolean(json, "includeOverdue")).build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("includeOverdue"));
+            var request = SendCollectionReminderRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setInvoiceId(invoiceId).setIncludeOverdue(validator.optionalBoolean(json, "includeOverdue")).build();
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("SendCollectionReminder", observer -> client.sendCollectionReminder(request, authorization, observer),
-                HttpStatus.OK, REMINDED_MESSAGE, ReceivableRestMapper::reminded);
+                HttpStatus.OK, REMINDED_MESSAGE, ReceivableRestMapper::toReminded);
         });
     }
 
     /** The company's automatic payment reminders. It requires {@code RECEIVABLES_MANAGE}. */
     @GetMapping("/receivables/reminder-schedule")
-    @Returns(ReminderScheduleBody.class)
+    @ResponseBodyType(ReminderScheduleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetReminderScheduleRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetReminderScheduleRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetReminderSchedule", observer -> client.getReminderSchedule(request, authorization, observer),
             HttpStatus.OK, "Automatic reminders retrieved", ReceivableRestMapper::schedule);
@@ -399,25 +402,25 @@ public class ReceivableGatewayController {
 
     /** Body: {@code days}, the full list (empty turns them off). Turning them on requires the Pro plan. */
     @PutMapping("/receivables/reminder-schedule")
-    @Returns(ReminderScheduleBody.class)
+    @ResponseBodyType(ReminderScheduleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateReminderSchedule(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("days"));
-            var request = UpdateReminderScheduleRequest.newBuilder().setCompanyId(shape.companyId(companyId));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("days"));
+            var request = UpdateReminderScheduleRequest.newBuilder().setCompanyId(validator.companyId(companyId));
             if (json.get("days") instanceof List<?> days && days.size() <= MAX_REMINDER_DAYS
                     && days.stream().allMatch(Integer.class::isInstance)) {
                 days.forEach(day -> request.addDays((Integer) day));
             } else {
-                shape.add("days: integerListUpTo(max=" + MAX_REMINDER_DAYS + ")");
+                validator.add("days: integerListUpTo(max=" + MAX_REMINDER_DAYS + ")");
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateReminderSchedule",
                 observer -> client.updateReminderSchedule(request.build(), authorization, observer), HttpStatus.OK,
@@ -427,7 +430,7 @@ public class ReceivableGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

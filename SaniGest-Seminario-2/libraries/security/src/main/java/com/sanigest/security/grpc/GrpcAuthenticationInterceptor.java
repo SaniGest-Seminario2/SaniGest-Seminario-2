@@ -50,7 +50,7 @@ public final class GrpcAuthenticationInterceptor
                 return reject(call);
             }
 
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException exception) {
             return reject(call);
         }
 

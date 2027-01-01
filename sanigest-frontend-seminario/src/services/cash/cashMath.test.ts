@@ -4,65 +4,65 @@ import {
   toTenders, validateCollection, type TenderDraft,
 } from './cashMath'
 
-const t = (method: TenderDraft['method'], amount: string, reference = ''): TenderDraft => ({ method, account: 'c1', amount, reference })
+const createTender = (method: TenderDraft['method'], amount: string, reference = ''): TenderDraft => ({ method, account: 'c1', amount, reference })
 
 describe('register collection: received, applied, change and new balance', () => {
   it('exact decimals (0.10 + 0.20 = 0.30, no floating point errors)', () => {
-    expect(collectionTotals('0.30', [t('CASH', '0.10'), t('CARD', '0.20')])).toEqual({
+    expect(collectionTotals('0.30', [createTender('CASH', '0.10'), createTender('CARD', '0.20')])).toEqual({
       received: '0.30', cash: '0.10', applied: '0.30', change: '0.00', newBalance: '0.00', excessOverCash: false,
     })
   })
 
   it('a single exact payment method: applied = balance, no change', () => {
-    const r = validateCollection('1475.25', [t('CASH', '1475.25')], '')
-    expect(r.valid).toBe(true)
-    expect(r.totals).toMatchObject({ received: '1475.25', applied: '1475.25', change: '0.00', newBalance: '0.00' })
+    const result = validateCollection('1475.25', [createTender('CASH', '1475.25')], '')
+    expect(result.valid).toBe(true)
+    expect(result.totals).toMatchObject({ received: '1475.25', applied: '1475.25', change: '0.00', newBalance: '0.00' })
   })
 
   it('partial payment: applied = received and a balance remains', () => {
-    expect(collectionTotals('3835.50', [t('TRANSFER', '1000.01')])).toMatchObject({ applied: '1000.01', change: '0.00', newBalance: '2835.49' })
+    expect(collectionTotals('3835.50', [createTender('TRANSFER', '1000.01')])).toMatchObject({ applied: '1000.01', change: '0.00', newBalance: '2835.49' })
   })
 
   it('several payment methods with change: the excess comes out of the cash', () => {
-    const r = validateCollection('826.00', [t('CARD', '500.00'), t('CASH', '400.00')], '')
-    expect(r.valid).toBe(true)
-    expect(r.totals).toMatchObject({ received: '900.00', cash: '400.00', applied: '826.00', change: '74.00', newBalance: '0.00' })
+    const result = validateCollection('826.00', [createTender('CARD', '500.00'), createTender('CASH', '400.00')], '')
+    expect(result.valid).toBe(true)
+    expect(result.totals).toMatchObject({ received: '900.00', cash: '400.00', applied: '826.00', change: '74.00', newBalance: '0.00' })
   })
 
   it("excess without cash: invalid, with the server's text", () => {
-    const r = validateCollection('826.00', [t('CARD', '900.00')], '')
-    expect(r.valid).toBe(false)
-    expect(r.totals.excessOverCash).toBe(true)
-    expect(r.errors.tenders).toBe(EXCESS_OVER_CASH)
+    const result = validateCollection('826.00', [createTender('CARD', '900.00')], '')
+    expect(result.valid).toBe(false)
+    expect(result.totals.excessOverCash).toBe(true)
+    expect(result.errors.tenders).toBe(EXCESS_OVER_CASH)
   })
 
   it('the excess cannot be greater than the cash received (it can be equal)', () => {
-    expect(validateCollection('100.00', [t('CARD', '90.00'), t('CASH', '20.00')], '').valid).toBe(true)
-    expect(validateCollection('100.00', [t('CARD', '110.00'), t('CASH', '5.00')], '').errors.tenders).toBe(EXCESS_OVER_CASH)
+    expect(validateCollection('100.00', [createTender('CARD', '90.00'), createTender('CASH', '20.00')], '').valid).toBe(true)
+    expect(validateCollection('100.00', [createTender('CARD', '110.00'), createTender('CASH', '5.00')], '').errors.tenders).toBe(EXCESS_OVER_CASH)
   })
 
   it('reference required with transfer and check, not with card; amounts > 0; between 1 and 5 payment methods', () => {
-    const r = validateCollection('100.00', [t('TRANSFER', '10.00'), t('CHECK', '10.00', ' '), t('CARD', '10.00'), t('CASH', '0.00')], '')
-    expect(r.errors.lines.map((l) => l.reference)).toEqual([REFERENCE_REQUIRED, REFERENCE_REQUIRED, undefined, undefined])
-    expect(r.errors.lines[3].amount).toBe('Debe ser mayor que 0')
+    const result = validateCollection('100.00', [createTender('TRANSFER', '10.00'), createTender('CHECK', '10.00', ' '), createTender('CARD', '10.00'), createTender('CASH', '0.00')], '')
+    expect(result.errors.lines.map((line) => line.reference)).toEqual([REFERENCE_REQUIRED, REFERENCE_REQUIRED, undefined, undefined])
+    expect(result.errors.lines[3].amount).toBe('Debe ser mayor que 0')
     expect(validateCollection('100.00', [], '').errors.tenders).toBe(TENDERS_RANGE)
-    expect(validateCollection('100.00', Array.from({ length: 6 }, () => t('CASH', '1.00')), '').errors.tenders).toBe(TENDERS_RANGE)
+    expect(validateCollection('100.00', Array.from({ length: 6 }, () => createTender('CASH', '1.00')), '').errors.tenders).toBe(TENDERS_RANGE)
   })
 
   it('each payment method needs its account', () => {
-    const r = validateCollection('100.00', [t('CASH', '10.00'), { ...t('CARD', '10.00'), account: '' }], '')
-    expect(r.errors.lines.map((l) => l.account)).toEqual([undefined, 'Es obligatorio'])
-    expect(r.valid).toBe(false)
+    const result = validateCollection('100.00', [createTender('CASH', '10.00'), { ...createTender('CARD', '10.00'), account: '' }], '')
+    expect(result.errors.lines.map((line) => line.account)).toEqual([undefined, 'Es obligatorio'])
+    expect(result.valid).toBe(false)
   })
 
   it('in the body: trimmed reference, and only if it has a value (never with cash)', () => {
-    const body = toTenders([t('CASH', '1.00', 'x'), t('TRANSFER', '2.00', ' T-1 '), t('CARD', '3.00', '  ')])
+    const body = toTenders([createTender('CASH', '1.00', 'x'), createTender('TRANSFER', '2.00', ' T-1 '), createTender('CARD', '3.00', '  ')])
     expect(body).toEqual([
       { method: 'CASH', account: 'c1', amount: '1.00' },
       { method: 'TRANSFER', account: 'c1', amount: '2.00', reference: 'T-1' },
       { method: 'CARD', account: 'c1', amount: '3.00' },
     ])
-    expect(body.map((b) => Object.keys(b))).toEqual([
+    expect(body.map((tenderInput) => Object.keys(tenderInput))).toEqual([
       ['method', 'account', 'amount'], ['method', 'account', 'amount', 'reference'], ['method', 'account', 'amount'],
     ])
   })
@@ -88,27 +88,27 @@ describe('cash count', () => {
 /** Examples from docs/cash-api.md and cases of the server's `CashPolicy.split`. */
 describe('parity with the server', () => {
   it('example from the docs: 2000 in cash + 1000 by card on 2624 → applied 2624.00, change 376.00', () => {
-    const tenders = [t('CASH', '2000.00'), t('CARD', '1000.00', '4412')]
-    const r = validateCollection('2624.00', tenders, '')
-    expect(r.valid).toBe(true)
-    expect(r.totals).toMatchObject({ received: '3000.00', cash: '2000.00', applied: '2624.00', change: '376.00', newBalance: '0.00' })
+    const tenders = [createTender('CASH', '2000.00'), createTender('CARD', '1000.00', '4412')]
+    const result = validateCollection('2624.00', tenders, '')
+    expect(result.valid).toBe(true)
+    expect(result.totals).toMatchObject({ received: '3000.00', cash: '2000.00', applied: '2624.00', change: '376.00', newBalance: '0.00' })
     // What each payment method applies: the change comes out of the cash.
     expect(appliedByTender('2624.00', tenders)).toEqual(['1624.00', '1000.00'])
   })
 
   it('the change is taken from the last cash entry and, if not enough, from the previous ones', () => {
-    expect(appliedByTender('2950.00', [t('CASH', '2000.00'), t('CARD', '500.00'), t('CASH', '600.00')])).toEqual(['2000.00', '500.00', '450.00'])
+    expect(appliedByTender('2950.00', [createTender('CASH', '2000.00'), createTender('CARD', '500.00'), createTender('CASH', '600.00')])).toEqual(['2000.00', '500.00', '450.00'])
     // Change 500: the last cash (100) is not enough; the rest comes out of the previous one.
-    expect(appliedByTender('2000.00', [t('CASH', '1500.00'), t('CASH', '100.00'), t('CARD', '900.00')])).toEqual(['1100.00', '0.00', '900.00'])
+    expect(appliedByTender('2000.00', [createTender('CASH', '1500.00'), createTender('CASH', '100.00'), createTender('CARD', '900.00')])).toEqual(['1100.00', '0.00', '900.00'])
   })
 
   it('without change, each payment method applies its amount; same for a partial payment', () => {
-    expect(appliedByTender('5000.00', [t('CASH', '100.00'), t('TRANSFER', '200.00', 'T')])).toEqual(['100.00', '200.00'])
+    expect(appliedByTender('5000.00', [createTender('CASH', '100.00'), createTender('TRANSFER', '200.00', 'T')])).toEqual(['100.00', '200.00'])
   })
 
   it('excess ≤ cash: equal is valid, greater is not (400 from the server)', () => {
-    expect(validateCollection('100.00', [t('CASH', '50.00'), t('CARD', '100.00')], '').valid).toBe(true)
-    expect(appliedByTender('100.00', [t('CASH', '50.00'), t('CARD', '100.00')])).toEqual(['0.00', '100.00'])
-    expect(validateCollection('100.00', [t('CASH', '49.99'), t('CARD', '100.01')], '').errors.tenders).toBe(EXCESS_OVER_CASH)
+    expect(validateCollection('100.00', [createTender('CASH', '50.00'), createTender('CARD', '100.00')], '').valid).toBe(true)
+    expect(appliedByTender('100.00', [createTender('CASH', '50.00'), createTender('CARD', '100.00')])).toEqual(['0.00', '100.00'])
+    expect(validateCollection('100.00', [createTender('CASH', '49.99'), createTender('CARD', '100.01')], '').errors.tenders).toBe(EXCESS_OVER_CASH)
   })
 })

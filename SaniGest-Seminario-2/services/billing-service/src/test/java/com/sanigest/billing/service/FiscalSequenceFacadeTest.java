@@ -17,7 +17,7 @@ import com.sanigest.authorization.CurrentUserResolver;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.config.BusinessCalendar;
 import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.config.ElectronicInvoicing;
 import com.sanigest.errors.ErrorCode;
@@ -37,7 +37,7 @@ class FiscalSequenceFacadeTest {
     private final ElectronicInvoicing electronic = mock(ElectronicInvoicing.class);
     private final VoidedRangeService voids = mock(VoidedRangeService.class);
     private final FiscalSequenceFacade facade = new FiscalSequenceFacade(permissions,
-        mock(NcfSequence.class), mock(ElectronicSimulation.class), electronic, mock(BusinessCalendar.class),
+        mock(NcfSequence.class), mock(ElectronicSimulationRepository.class), electronic, mock(BusinessCalendar.class),
         mock(CurrentUserResolver.class, RETURNS_DEEP_STUBS), mock(InvoiceSenderClient.class, RETURNS_DEEP_STUBS), voids);
 
     @BeforeEach

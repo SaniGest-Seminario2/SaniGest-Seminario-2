@@ -25,7 +25,7 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
   const [declined, setDeclined] = useState<string | null>(null)
   const [confirm, { isLoading, error }] = useConfirmCheckoutMutation()
 
-  const pay = async () => {
+  const simulatePayment = async () => {
     setDeclined(null)
     const response = await confirm({ companyId, checkoutId: checkout.checkoutId, result: card })
     if (!response.data) return
@@ -35,7 +35,7 @@ export function SimulatedPaymentDialog({ companyId, checkout, onPaid, onClose }:
 
   return (
     <Modal open title={t('paySubscription')} onClose={onClose} busy={isLoading}>
-      <form onSubmit={(event) => { event.preventDefault(); void pay() }}>
+      <form onSubmit={(event) => { event.preventDefault(); void simulatePayment() }}>
         <p>
           <StrongText>
             {t(checkout.upgrade ? 'payUpgrade' : 'payMonthly', { plan: PLAN_LABELS[checkout.plan], amount: formatMoney(checkout.amount) })}

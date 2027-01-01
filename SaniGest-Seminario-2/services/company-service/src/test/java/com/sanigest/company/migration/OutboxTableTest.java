@@ -56,13 +56,13 @@ class OutboxTableTest {
     private final Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
 
     @Autowired private OutboxWriter writer;
-    @Autowired private TransactionTemplate tx;
+    @Autowired private TransactionTemplate transactions;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
     void theLibraryRecordsAPendingEvent() {
         var id = UUID.randomUUID();
-        tx.executeWithoutResult(status -> writer.append(message(id)));
+        transactions.executeWithoutResult(status -> writer.append(message(id)));
 
         var stored = jdbc.queryForMap("SELECT status, attempts, payload->>'id' AS id FROM outbox_events WHERE id = ?", id);
         assertEquals("PENDING", stored.get("status"));
@@ -99,7 +99,7 @@ class OutboxTableTest {
 
     @Test
     void checkConstraintsRejectInconsistentRows() {
-        Instant t = now;
+        Instant createdAt = now;
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(UUID.randomUUID(), "PENDING", -1, 1, "{}", null, null, null)), "ck_outbox_events_attempts");
         assertViolates(assertThrows(DataIntegrityViolationException.class,
@@ -109,21 +109,24 @@ class OutboxTableTest {
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(UUID.randomUUID(), "PUBLISHED", 1, 1, "{}", null, null, null)), "ck_outbox_events_published");
         assertViolates(assertThrows(DataIntegrityViolationException.class,
-            () -> insertRaw(UUID.randomUUID(), "PENDING", 0, 1, "{}", t, null, null)), "ck_outbox_events_published");
+            () -> insertRaw(UUID.randomUUID(), "PENDING", 0, 1, "{}", createdAt, null, null)),
+            "ck_outbox_events_published");
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(UUID.randomUUID(), "PROCESSING", 1, 1, "{}", null, null, null)), "ck_outbox_events_lease");
         assertViolates(assertThrows(DataIntegrityViolationException.class,
-            () -> insertRaw(UUID.randomUUID(), "PENDING", 0, 1, "{}", null, "publisher-1", t)), "ck_outbox_events_lease");
+            () -> insertRaw(UUID.randomUUID(), "PENDING", 0, 1, "{}", null, "publisher-1", createdAt)),
+            "ck_outbox_events_lease");
 
         var valid = UUID.randomUUID();
-        insertRaw(valid, "PUBLISHED", 1, 1, "{}", t, null, null);
-        insertRaw(UUID.randomUUID(), "PROCESSING", 1, 1, "{}", null, "publisher-1", t.plusSeconds(30));
+        insertRaw(valid, "PUBLISHED", 1, 1, "{}", createdAt, null, null);
+        insertRaw(UUID.randomUUID(), "PROCESSING", 1, 1, "{}", null, "publisher-1", createdAt.plusSeconds(30));
         // claim_id only exists while the event is claimed.
         assertViolates(assertThrows(DataIntegrityViolationException.class,
             () -> jdbc.update("UPDATE outbox_events SET claim_id = gen_random_uuid() WHERE id = ?", valid)), "ck_outbox_events_claim");
         // A claimed event has counted at least one attempt.
         assertViolates(assertThrows(DataIntegrityViolationException.class,
-            () -> insertRaw(UUID.randomUUID(), "PROCESSING", 0, 1, "{}", null, "publisher-1", t.plusSeconds(30))),
+            () -> insertRaw(UUID.randomUUID(), "PROCESSING", 0, 1, "{}", null, "publisher-1",
+                createdAt.plusSeconds(30))),
             "ck_outbox_events_claimed_attempts");
         // last_error has a limited length.
         assertThrows(DataIntegrityViolationException.class,
@@ -143,7 +146,7 @@ class OutboxTableTest {
         assertIndex(indexes, "idx_outbox_processing_lease", "(locked_until) WHERE ((status)::text = 'PROCESSING'::text)");
         assertIndex(indexes, "idx_outbox_aggregate", "(aggregate_type, aggregate_id)");
         assertIndex(indexes, "uk_outbox_invitation_delivery", "UNIQUE INDEX");
-        assertTrue(indexes.stream().noneMatch(i -> i.startsWith("uk_outbox_invitation_created ")),
+        assertTrue(indexes.stream().noneMatch(index -> index.startsWith("uk_outbox_invitation_created ")),
             "The previous index (one per invitation) is dropped: it prevented resending");
         assertEquals("jsonb", jdbc.queryForObject(
             "SELECT data_type FROM information_schema.columns WHERE table_name = 'outbox_events' AND column_name = 'payload'", String.class));
@@ -192,16 +195,16 @@ class OutboxTableTest {
     }
 
     private static void assertIndex(List<String> indexes, String name, String fragment) {
-        assertTrue(indexes.stream().anyMatch(i -> i.startsWith(name + " ") && i.contains(fragment)),
+        assertTrue(indexes.stream().anyMatch(index -> index.startsWith(name + " ") && index.contains(fragment)),
             () -> name + " with " + fragment + " not found in " + indexes);
     }
 
-    private static void assertViolates(Throwable e, String constraint) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(constraint)) {
+    private static void assertViolates(Throwable throwable, String constraint) {
+        for (Throwable createdAt = throwable; createdAt != null; createdAt = createdAt.getCause()) {
+            if (createdAt.getMessage() != null && createdAt.getMessage().contains(constraint)) {
                 return;
             }
         }
-        fail("Expected a violation of " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + throwable);
     }
 }

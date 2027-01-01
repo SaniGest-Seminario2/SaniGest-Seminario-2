@@ -42,13 +42,13 @@ class StockTransferGatewayControllerTest {
     private final List<Object> received = Collections.synchronizedList(new ArrayList<>());
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new StockTransferGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck()).build();
     }
@@ -106,9 +106,10 @@ class StockTransferGatewayControllerTest {
     @Test
     void doesNotCallTheServiceIfSomethingIsMissing() {
         for (String action : List.of("send", "receive", "close", "cancel")) {
-            web.post().uri(TRANSFERS + "/t1/" + action).bodyValue(Map.of("version", 3)).exchange().expectStatus().isUnauthorized();
+            webClient.post().uri(TRANSFERS + "/t1/" + action).bodyValue(Map.of("version", 3)).exchange().expectStatus()
+                .isUnauthorized();
             send("POST", "/t1/" + action, Map.of()).expectStatus().isBadRequest();
-            web.post().uri(TRANSFERS + "/t1/" + action).header("Authorization", TOKEN)
+            webClient.post().uri(TRANSFERS + "/t1/" + action).header("Authorization", TOKEN)
                 .bodyValue(Map.of("version", 3, "reason", "x", "lines", lines())).exchange().expectStatus().isBadRequest();
         }
         send("POST", "/t1/close", Map.of("version", 3)).expectStatus().isBadRequest();
@@ -125,7 +126,7 @@ class StockTransferGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec send(String method, String path, Object body) {
-        var request = web.method(HttpMethod.valueOf(method)).uri(TRANSFERS + path).header("Authorization", TOKEN)
+        var request = webClient.method(HttpMethod.valueOf(method)).uri(TRANSFERS + path).header("Authorization", TOKEN)
             .header("Idempotency-Key", KEY);
         return body == null ? request.exchange() : request.bodyValue(body).exchange();
     }

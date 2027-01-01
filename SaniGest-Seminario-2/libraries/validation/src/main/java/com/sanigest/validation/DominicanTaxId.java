@@ -31,7 +31,7 @@ public final class DominicanTaxId {
         if (!hasDigits(rnc, RNC_LENGTH)) return false;
         int sum = 0;
         for (int i = 0; i < RNC_WEIGHTS.length; i++) {
-            sum += digit(rnc, i) * RNC_WEIGHTS[i];
+            sum += digitAt(rnc, i) * RNC_WEIGHTS[i];
         }
         int remainder = sum % 11;
         int expected = switch (remainder) {
@@ -39,7 +39,7 @@ public final class DominicanTaxId {
             case 1 -> 1;
             default -> 11 - remainder;
         };
-        return digit(rnc, RNC_LENGTH - 1) == expected;
+        return digitAt(rnc, RNC_LENGTH - 1) == expected;
     }
 
     /** 11-digit national ID with a Luhn check digit (alternating weights 1,2 over the first 10 digits). */
@@ -48,11 +48,11 @@ public final class DominicanTaxId {
         if (!hasDigits(cedula, CEDULA_LENGTH)) return false;
         int sum = 0;
         for (int i = 0; i < CEDULA_LENGTH - 1; i++) {
-            int product = digit(cedula, i) * (i % 2 == 0 ? 1 : 2);
+            int product = digitAt(cedula, i) * (i % 2 == 0 ? 1 : 2);
             sum += product > 9 ? product - 9 : product;
         }
         int expected = (10 - sum % 10) % 10;
-        return digit(cedula, CEDULA_LENGTH - 1) == expected;
+        return digitAt(cedula, CEDULA_LENGTH - 1) == expected;
     }
 
     /** Valid RNC or national ID, depending on the length of the normalized value. */
@@ -63,13 +63,13 @@ public final class DominicanTaxId {
     private static boolean hasDigits(String value, int length) {
         if (value == null || value.length() != length) return false;
         for (int i = 0; i < length; i++) {
-            char c = value.charAt(i);
-            if (c < '0' || c > '9') return false;
+            char character = value.charAt(i);
+            if (character < '0' || character > '9') return false;
         }
         return true;
     }
 
-    private static int digit(String value, int index) {
+    private static int digitAt(String value, int index) {
         return value.charAt(index) - '0';
     }
 }

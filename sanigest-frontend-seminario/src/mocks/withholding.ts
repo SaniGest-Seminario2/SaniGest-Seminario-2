@@ -4,7 +4,7 @@ import {
 } from '@/services/shared-ledger/withholding'
 import { ISR_CONCEPTS, ITBIS_CONCEPTS, type WithholdingInput } from '@/types/sharedLedger'
 import { apiBaseUrl } from '@/shared/config/env'
-import { companyOf, respond } from './support'
+import { companyOf, respondWith } from './mockSupport'
 
 /** The rates of the backend's `db/withholdings.sql`. */
 export const MOCK_RATES: readonly WithholdingRate[] = [
@@ -19,18 +19,18 @@ export const MOCK_RATES: readonly WithholdingRate[] = [
 
 export const withholdingRatesHandler = () => http.get(`${apiBaseUrl}/companies/:companyId/withholding-rates`, ({ params, request }) => {
   const companyId = companyOf(request, params.companyId)
-  return typeof companyId === 'number' ? respond(200, true, 'Tasas de retención obtenidas', MOCK_RATES) : companyId
+  return typeof companyId === 'number' ? respondWith(200, true, 'Tasas de retención obtenidas', MOCK_RATES) : companyId
 })
 
 /** The body's `withholding` → form values, to validate them with the same schema. */
 export function withholdingValuesOf(raw: unknown): WithholdingValues {
   if (raw === undefined || raw === null) return withholdingDefaults()
-  const w = raw as WithholdingInput
+  const withholding = raw as WithholdingInput
   return {
     withholds: true,
     withholding: {
-      isrConcept: w.isrConcept && ISR_CONCEPTS.includes(w.isrConcept) ? w.isrConcept : '', isrBase: w.isrBase ?? '',
-      itbisConcept: w.itbisConcept && ITBIS_CONCEPTS.includes(w.itbisConcept) ? w.itbisConcept : '', itbisBase: w.itbisBase ?? '',
+      isrConcept: withholding.isrConcept && ISR_CONCEPTS.includes(withholding.isrConcept) ? withholding.isrConcept : '', isrBase: withholding.isrBase ?? '',
+      itbisConcept: withholding.itbisConcept && ITBIS_CONCEPTS.includes(withholding.itbisConcept) ? withholding.itbisConcept : '', itbisBase: withholding.itbisBase ?? '',
     },
   }
 }

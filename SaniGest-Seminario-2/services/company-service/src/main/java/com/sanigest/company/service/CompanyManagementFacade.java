@@ -74,15 +74,15 @@ public class CompanyManagementFacade {
     private final CompanyOperationMetrics metrics;
     private final MemberProfileClient profiles;
     private final CompanySettingsService settings;
-    private final SubscriptionBilling subscriptions;
-    private final CompanyActivity activity;
+    private final SubscriptionBillingService subscriptions;
+    private final CompanyActivityService activity;
     private final MonthClosingService monthClosing;
     private final TaxFilingService taxFilings;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
-            SubscriptionBilling subscriptions, CompanyActivity activity, MonthClosingService monthClosing,
+            SubscriptionBillingService subscriptions, CompanyActivityService activity, MonthClosingService monthClosing,
             TaxFilingService taxFilings) {
         this.subscriptions = subscriptions;
         this.activity = activity;
@@ -111,14 +111,14 @@ public class CompanyManagementFacade {
 
     public EffectivePermissions getMyPermissions(Long companyId) {
         var permissions = run("get_my_permissions", actor -> queries.getMyPermissions(companyId, actor.userId()));
-        activity.used(companyId);
+        activity.recordUse(companyId);
         return permissions;
     }
 
     public PermissionCheck checkPermissions(Long companyId, List<CompanyPermission> permissions) {
         var check = run("check_permissions", actor -> queries.checkPermissions(companyId, actor.userId(), permissions));
         if (check.role() != null) {
-            activity.used(companyId);
+            activity.recordUse(companyId);
         }
         return check;
     }
@@ -175,9 +175,10 @@ public class CompanyManagementFacade {
     private Map<UUID, MemberProfile> optionalProfiles(List<UUID> userIds) {
         try {
             return profiles.find(userIds, null);
-        } catch (ServiceException e) {
-            if (e.getCode() != ErrorCode.UNAVAILABLE && e.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw e;
-            log.warn("Response without profiles: User Service answered {}", e.getCode());
+        } catch (ServiceException exception) {
+            if (exception.getCode() != ErrorCode.UNAVAILABLE
+                && exception.getCode() != ErrorCode.DEADLINE_EXCEEDED) throw exception;
+            log.warn("Response without profiles: User Service answered {}", exception.getCode());
             return Map.of();
         }
     }
@@ -190,7 +191,8 @@ public class CompanyManagementFacade {
 
     private static PageResult<MemberView> withProfiles(PageResult<MembershipView> page,
             Map<UUID, MemberProfile> found) {
-        return new PageResult<>(page.items().stream().map(m -> new MemberView(m, found.get(m.userId()))).toList(),
+        return new PageResult<>(page.items().stream()
+            .map(membershipView -> new MemberView(membershipView, found.get(membershipView.userId()))).toList(),
             page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
@@ -246,9 +248,10 @@ public class CompanyManagementFacade {
     /** Outside the close's transaction, which was already committed. */
     private MonthClosing withActorNames(MonthClosing closing) {
         var found = optionalProfiles(closing.events().stream().map(MonthClosing.Event::actorId).distinct().toList());
-        return closing.withEvents(closing.events().stream().map(e -> {
-            var profile = found.get(e.actorId());
-            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        return closing.withEvents(closing.events().stream().map(event -> {
+            var profile = found.get(event.actorId());
+            return profile == null ? event
+                : event.withActorName((profile.firstName() + " " + profile.lastName()).strip());
         }).toList());
     }
 
@@ -269,9 +272,10 @@ public class CompanyManagementFacade {
     private TaxFilings withActorNames(TaxFilings filings) {
         var found = optionalProfiles(Stream.concat(filings.filings().stream(), filings.events().stream())
             .map(TaxFilings.Event::actorId).distinct().toList());
-        return filings.map(e -> {
-            var profile = found.get(e.actorId());
-            return profile == null ? e : e.withActorName((profile.firstName() + " " + profile.lastName()).strip());
+        return filings.map(event -> {
+            var profile = found.get(event.actorId());
+            return profile == null ? event
+                : event.withActorName((profile.firstName() + " " + profile.lastName()).strip());
         });
     }
 
@@ -326,18 +330,18 @@ public class CompanyManagementFacade {
         try {
             CurrentUserIdentity actor = requireTokenEmail ? currentUser.resolveWithTokenEmail() : currentUser.resolve();
             T result = action.apply(actor);
-            metrics.succeeded(operation, Duration.ofNanos(System.nanoTime() - started));
+            metrics.recordSuccess(operation, Duration.ofNanos(System.nanoTime() - started));
             return result;
-        } catch (ServiceException e) {
-            metrics.failed(operation, e.getCode(), Duration.ofNanos(System.nanoTime() - started));
-            throw e;
-        } catch (PessimisticLockingFailureException e) {
+        } catch (ServiceException exception) {
+            metrics.recordFailure(operation, exception.getCode(), Duration.ofNanos(System.nanoTime() - started));
+            throw exception;
+        } catch (PessimisticLockingFailureException exception) {
             // It includes CannotAcquireLockException (PostgreSQL deadlock or lock_timeout).
-            metrics.failed(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
+            metrics.recordFailure(operation, ErrorCode.ALREADY_EXISTS, Duration.ofNanos(System.nanoTime() - started));
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CompanyErrors.CONCURRENT_CHANGE);
-        } catch (RuntimeException e) {
-            metrics.failed(operation, ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
-            throw e;
+        } catch (RuntimeException exception) {
+            metrics.recordFailure(operation, ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
+            throw exception;
         }
     }
 }

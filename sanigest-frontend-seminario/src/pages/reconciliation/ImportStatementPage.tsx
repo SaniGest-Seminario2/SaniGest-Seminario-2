@@ -28,7 +28,7 @@ function ImportStatementPage() {
   const { data: accounts, isLoading } = useGetMoneyAccountsQuery({ companyId })
   const [send] = useImportStatementMutation()
   const [imported, setImported] = useState<string[]>([])
-  const account = accounts?.find((a) => a.id === params.get('account') && a.type !== 'CASH')
+  const account = accounts?.find((account) => account.id === params.get('account') && account.type !== 'CASH')
   if (!canCreate) return <NoAccessPage />
   if (isLoading) return <Spinner />
   if (!account) return <NotFoundPage />

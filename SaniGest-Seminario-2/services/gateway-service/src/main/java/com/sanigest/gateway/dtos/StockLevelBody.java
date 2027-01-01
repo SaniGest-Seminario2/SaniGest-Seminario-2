@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,8 +16,8 @@ public record StockLevelBody(
     String productId,
     String productName,
     String sku,
-    @Values(of = ProductUnit.class) String unit,
-    @Values(of = ProductTracking.class) String tracking,
+    @AllowedValues(of = ProductUnit.class) String unit,
+    @AllowedValues(of = ProductTracking.class) String tracking,
     String warehouseId,
     String onHand,
     String reserved,
@@ -26,6 +26,6 @@ public record StockLevelBody(
     @Nullable String minStock,
     @Nullable String maxStock,
     @Nullable String location,
-    @Values(of = StockStatus.class) String stockStatus,
+    @AllowedValues(of = StockStatus.class) String stockStatus,
     long version
 ) {}

@@ -75,8 +75,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     public void createPurchase(CreatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
-            return mapper.toResponse(purchases.create(command, bearer()));
-        }, listener(CREATE, true));
+            return mapper.toResponse(purchases.create(command, currentAuthorization()));
+        }, metricsListener(CREATE, true));
     }
 
     /** The search text is not logged. */
@@ -84,8 +84,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     public void listPurchases(ListPurchasesRequest request, StreamObserver<ListPurchasesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
             var query = mapper.toQuery(request);
-            return mapper.toListResponse(purchases.list(query, bearer(), mapper::toSummary));
-        }, listener(LIST, false));
+            return mapper.toListResponse(purchases.list(query, currentAuthorization(), mapper::toSummary));
+        }, metricsListener(LIST, false));
     }
 
     /** Full record, with the version that editing requires. */
@@ -96,9 +96,9 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
                 throw CommonErrors.invalidCompanyId();
             }
             var purchase = purchases.get(request.getCompanyId(), mapper.toPurchaseId(request.getPurchaseId()),
-                bearer());
+                currentAuthorization());
             return mapper.toResponse(purchase);
-        }, listener(GET, false));
+        }, metricsListener(GET, false));
     }
 
     /** The response is emitted after the commit. */
@@ -106,8 +106,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     public void updatePurchase(UpdatePurchaseRequest request, StreamObserver<PurchaseResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
             var command = mapper.toCommand(request);
-            return mapper.toResponse(purchases.update(command, bearer()));
-        }, listener(UPDATE, true));
+            return mapper.toResponse(purchases.update(command, currentAuthorization()));
+        }, metricsListener(UPDATE, true));
     }
 
     @Override
@@ -117,8 +117,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
                 throw CommonErrors.invalidCompanyId();
             }
             return mapper.toResponse(receptions.list(request.getCompanyId(),
-                mapper.toReceivablePurchaseId(request.getPurchaseId()), bearer()));
-        }, listener(LIST_RECEPTIONS, false));
+                mapper.toReceivablePurchaseId(request.getPurchaseId()), currentAuthorization()));
+        }, metricsListener(LIST_RECEPTIONS, false));
     }
 
     /** The response is emitted after the commit (or it is the receipt of goods already recorded with the same key). */
@@ -126,8 +126,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     public void registerReception(RegisterReceptionRequest request, StreamObserver<RegisterReceptionResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER_RECEPTION, observer, () -> {
             var command = mapper.toCommand(request);
-            return mapper.toResponse(receptions.register(command, bearer()));
-        }, listener(REGISTER_RECEPTION, true));
+            return mapper.toResponse(receptions.register(command, currentAuthorization()));
+        }, metricsListener(REGISTER_RECEPTION, true));
     }
 
     @Override
@@ -137,8 +137,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
                 throw CommonErrors.invalidCompanyId();
             }
             return mapper.toResponse(notes.list(request.getCompanyId(), mapper.toPurchaseId(request.getPurchaseId()),
-                bearer()));
-        }, listener(LIST_NOTES, false));
+                currentAuthorization()));
+        }, metricsListener(LIST_NOTES, false));
     }
 
     /** The response is emitted after the commit (or it is the note already recorded with the same key). */
@@ -146,19 +146,19 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
     public void registerSupplierNote(RegisterSupplierNoteRequest request, StreamObserver<SupplierNote> observer) {
         GrpcUnaryHandler.unary(log, REGISTER_NOTE, observer, () -> {
             var command = mapper.toCommand(request);
-            return mapper.toResponse(notes.register(command, bearer()));
-        }, listener(REGISTER_NOTE, true));
+            return mapper.toResponse(notes.register(command, currentAuthorization()));
+        }, metricsListener(REGISTER_NOTE, true));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation, boolean write) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation, boolean write) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
                 if (write && response instanceof PurchaseResponse purchase) {
                     log.info("{}: companyId={}, purchaseId={}, type={}, status={}", operation,
                         purchase.getCompanyId(), purchase.getId(), purchase.getType(), purchase.getStatus());
@@ -172,8 +172,8 @@ public class PurchaseGrpcService extends PurchaseServiceGrpc.PurchaseServiceImpl
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

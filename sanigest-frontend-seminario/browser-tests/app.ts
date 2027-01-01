@@ -35,11 +35,11 @@ const TEXTS = { es, en }
 type Texts = typeof en
 
 /** A text with values that the test does not know (`Venta {{number}} registrada`), as a pattern. */
-export function pattern(text: string, values: Record<string, string> = {}): RegExp {
+export function textPattern(text: string, values: Record<string, string> = {}): RegExp {
   const parts = text.split(/\{\{(\w+)\}\}/)
-  return new RegExp(parts.map((part, i) => (i % 2 === 0 ? escape(part) : values[part] === undefined ? '(.+?)' : escape(values[part]))).join(''))
+  return new RegExp(parts.map((part, index) => (index % 2 === 0 ? escapeRegExp(part) : values[part] === undefined ? '(.+?)' : escapeRegExp(values[part]))).join(''))
 }
-const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 export type AppOptions = { language: keyof typeof TEXTS }
 

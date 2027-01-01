@@ -182,7 +182,8 @@ class CompanyRolePermissionsTest {
         for (var permission : granted) {
             var name = permission.name();
             var module = name.substring(0, name.indexOf('_'));
-            if (Arrays.stream(CompanyPermission.values()).noneMatch(p -> p.name().equals(module + "_READ"))) continue;
+            if (Arrays.stream(CompanyPermission.values())
+                .noneMatch(companyPermission -> companyPermission.name().equals(module + "_READ"))) continue;
             assertTrue(granted.contains(CompanyPermission.valueOf(module + "_READ")), role + " " + name);
         }
     }

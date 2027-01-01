@@ -79,51 +79,51 @@ function NotAPayable({ purchaseId, listPath }: { purchaseId: string; listPath: s
   )
 }
 
-function PayableCard({ payable: p, listPath }: { payable: PayableDetail; listPath: string }) {
+function PayableCard({ payable, listPath }: { payable: PayableDetail; listPath: string }) {
   const companyId = useActiveCompanyId() as number
   const { canPay } = usePayablesAccess()
   const [paying, setPaying] = useState(false)
   const [toast, showToast] = useToast()
   const [remove] = useDeleteOpeningPayableMutation()
-  const canDelete = p.openingBalance && !hasBalance(p.paid)
-  const from: FromList = { from: `/payables/${p.purchaseId}` }
+  const canDelete = payable.openingBalance && !hasBalance(payable.paid)
+  const from: FromList = { from: `/payables/${payable.purchaseId}` }
   return (
     <Panel as="article" className={styles.panel}>
       <BackLink to={listPath} />
       <div className={styles.header}>
-        <h2>{p.purchaseNumber} · {p.supplierName}</h2>
+        <h2>{payable.purchaseNumber} · {payable.supplierName}</h2>
       </div>
-      <div className={styles.status}><LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /></div>
+      <div className={styles.status}><LedgerStatusBadge paymentStatus={payable.paymentStatus} daysOverdue={payable.daysOverdue} /></div>
       <Indicators items={[
-        { label: doc('total'), value: formatMoney(p.total) },
-        ...noteIndicators(p),
-        { label: doc('paid'), value: formatMoney(p.paid) },
-        ...withheldIndicators(p),
-        { label: doc('balance'), value: formatMoney(p.balance) },
+        { label: doc('total'), value: formatMoney(payable.total) },
+        ...noteIndicators(payable),
+        { label: doc('paid'), value: formatMoney(payable.paid) },
+        ...withheldIndicators(payable),
+        { label: doc('balance'), value: formatMoney(payable.balance) },
       ]} />
       <DetailList items={[
-        { label: common('type'), value: PURCHASE_TYPE_LABELS[p.type] },
-        ...(p.openingBalance ? [{ label: doc('origin'), value: OPENING_BALANCE }] : [
-          { label: doc('supplierInvoice'), value: p.supplierInvoiceNumber ?? '—' }, { label: 'NCF', value: p.ncf ?? '—' },
+        { label: common('type'), value: PURCHASE_TYPE_LABELS[payable.type] },
+        ...(payable.openingBalance ? [{ label: doc('origin'), value: OPENING_BALANCE }] : [
+          { label: doc('supplierInvoice'), value: payable.supplierInvoiceNumber ?? '—' }, { label: 'NCF', value: payable.ncf ?? '—' },
         ]),
-        { label: doc('documentDate'), value: formatBusinessDate(p.documentDate) },
-        { label: doc('dueDate'), value: formatBusinessDate(p.dueDate) },
-        { label: doc('daysOverdue'), value: String(p.daysOverdue) },
-        ...(p.openingBalance ? [] : [{ label: t('purchase'), value: <ViewPurchaseButton purchaseId={p.purchaseId} type={p.type} state={from} /> }]),
+        { label: doc('documentDate'), value: formatBusinessDate(payable.documentDate) },
+        { label: doc('dueDate'), value: formatBusinessDate(payable.dueDate) },
+        { label: doc('daysOverdue'), value: String(payable.daysOverdue) },
+        ...(payable.openingBalance ? [] : [{ label: t('purchase'), value: <ViewPurchaseButton purchaseId={payable.purchaseId} type={payable.type} state={from} /> }]),
       ]} />
       {/* PAYABLES_READ also covers the history: there is no separate permission. */}
-      <PaymentHistory title={doc('paymentHistory')} numberHeader={doc('paymentNumber')} payments={p.payments} canRead emptyText={NO_PAYMENTS} />
-      {canPay && (hasBalance(p.balance) || canDelete) && (
+      <PaymentHistory title={doc('paymentHistory')} numberHeader={doc('paymentNumber')} payments={payable.payments} canRead emptyText={NO_PAYMENTS} />
+      {canPay && (hasBalance(payable.balance) || canDelete) && (
         <div className={styles.actions}>
           {canDelete && (
-            <DeleteOpeningBalance number={p.purchaseNumber} party={p.supplierName} conflict={HAS_PAYMENTS} listPath={listPath}
-              onDelete={() => remove({ companyId, purchaseId: p.purchaseId }).unwrap()} />
+            <DeleteOpeningBalance number={payable.purchaseNumber} party={payable.supplierName} conflict={HAS_PAYMENTS} listPath={listPath}
+              onDelete={() => remove({ companyId, purchaseId: payable.purchaseId }).unwrap()} />
           )}
-          {hasBalance(p.balance) && <Button onClick={() => setPaying(true)}>{PAY_TITLE}</Button>}
+          {hasBalance(payable.balance) && <Button onClick={() => setPaying(true)}>{PAY_TITLE}</Button>}
         </div>
       )}
-      <RegisterSupplierPaymentModal purchaseId={paying ? p.purchaseId : null} onClose={() => setPaying(false)}
-        onRegistered={(n) => showToast(registeredToast(n))}
+      <RegisterSupplierPaymentModal purchaseId={paying ? payable.purchaseId : null} onClose={() => setPaying(false)}
+        onRegistered={(count) => showToast(registeredToast(count))}
         onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       <Toast {...toast} />
     </Panel>

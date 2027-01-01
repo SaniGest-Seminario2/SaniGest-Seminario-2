@@ -31,11 +31,11 @@ public final class InvoiceCalculator {
         }
     }
 
-    public static Amounts line(BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent,
+    public static Amounts calculateLine(BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent,
             BigDecimal itbisRate) {
-        BigDecimal subtotal = round2(quantity.multiply(unitPrice));
-        BigDecimal discount = round2(percent(subtotal, discountPercent));
-        BigDecimal itbis = round2(percent(subtotal.subtract(discount), itbisRate));
+        BigDecimal subtotal = roundToCents(quantity.multiply(unitPrice));
+        BigDecimal discount = roundToCents(percentOf(subtotal, discountPercent));
+        BigDecimal itbis = roundToCents(percentOf(subtotal.subtract(discount), itbisRate));
         return new Amounts(subtotal, discount, itbis, subtotal.subtract(discount).add(itbis));
     }
 
@@ -44,11 +44,11 @@ public final class InvoiceCalculator {
     }
 
     /** Exact division by 100: moving the decimal point does not round. */
-    private static BigDecimal percent(BigDecimal value, BigDecimal rate) {
+    private static BigDecimal percentOf(BigDecimal value, BigDecimal rate) {
         return value.multiply(rate).movePointLeft(2);
     }
 
-    public static BigDecimal round2(BigDecimal value) {
+    public static BigDecimal roundToCents(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP);
     }
 }

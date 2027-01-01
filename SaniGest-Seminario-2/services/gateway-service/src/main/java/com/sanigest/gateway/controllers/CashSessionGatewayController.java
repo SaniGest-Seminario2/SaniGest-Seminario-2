@@ -20,8 +20,8 @@ import com.sanigest.gateway.dtos.RegisteredCollectionBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CashRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.CashSessionServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -81,15 +81,15 @@ public class CashSessionGatewayController {
 
     /** The user's open shift; 404 if they have none. It requires {@code PAYMENTS_CREATE}. Safe to retry. */
     @GetMapping("/current")
-    @Returns(value = CashSessionBody.class, nullable = true)
-    public Mono<ResponseEntity<ApiResponse<?>>> current(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(value = CashSessionBody.class, nullable = true)
+    public Mono<ResponseEntity<ApiResponse<?>>> getCurrent(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetCurrentSessionRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetCurrentSessionRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetCurrentSession", observer -> client.getCurrentSession(request, authorization, observer),
-            HttpStatus.OK, CURRENT_MESSAGE, (CashSessionResponse response) -> CashRestMapper.session(response));
+            HttpStatus.OK, CURRENT_MESSAGE, (CashSessionResponse response) -> CashRestMapper.toSession(response));
     }
 
     /**
@@ -98,7 +98,7 @@ public class CashSessionGatewayController {
      * own.
      */
     @GetMapping
-    @Returns(value = CashSessionBody.class, in = PageBody.class)
+    @ResponseBodyType(value = CashSessionBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -107,59 +107,62 @@ public class CashSessionGatewayController {
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "cashierId", required = false) String cashierId) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
         var request = ListSessionsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
-            .setStatus(shape.enumParam("status", status, CashRestMapper::parseStatus,
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
+            .setStatus(validator.enumParam("status", status, CashRestMapper::parseStatus,
                 CashSessionStatus.CASH_SESSION_STATUS_UNSPECIFIED, CashRestMapper.STATUSES))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setCashierId(cashierId == null || cashierId.isBlank() ? "" : shape.uuid("cashierId", cashierId.strip()))
+            .setCashierId(cashierId == null || cashierId.isBlank() ? ""
+                : validator.requireUuid("cashierId", cashierId.strip()))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListSessions", observer -> client.listSessions(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, CashRestMapper::sessions);
+            HttpStatus.OK, LISTED_MESSAGE, CashRestMapper::toSessions);
     }
 
     /** Record with {@code collections}; 404 if it does not exist or belongs to another cashier without {@code CASH_SESSIONS_READ}. */
     @GetMapping("/{sessionId}")
-    @Returns(CashSessionDetailBody.class)
+    @ResponseBodyType(CashSessionDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetSessionRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setSessionId(sessionId).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetSessionRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setSessionId(sessionId).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetSession", observer -> client.getSession(request, authorization, observer),
-            HttpStatus.OK, CURRENT_MESSAGE, CashRestMapper::detail);
+            HttpStatus.OK, CURRENT_MESSAGE, CashRestMapper::toDetail);
     }
 
     /** Opens the user's shift with {@code openingFloat} (≥ 0) and {@code durationHours} (1 to 12). 201; 409 if they already have one open. */
     @PostMapping
-    @Returns(CashSessionBody.class)
+    @ResponseBodyType(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = key(shape, idempotencyKey);
-            shape.onlyAllowed(json, OPEN_PROPERTIES);
-            String openingFloat = shape.requiredText(json, "openingFloat");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = requireIdempotencyKey(validator, idempotencyKey);
+            validator.onlyAllowed(json, OPEN_PROPERTIES);
+            String openingFloat = validator.requiredText(json, "openingFloat");
             var request = OpenSessionRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setOpeningFloat(openingFloat == null ? "" : openingFloat)
-                .setDurationHours(hours(shape, json, "durationHours"))
+                .setDurationHours(parseHours(validator, json, "durationHours"))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("OpenSession", observer -> client.openSession(request, authorization, observer),
-                HttpStatus.CREATED, OPENED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.session(response));
+                HttpStatus.CREATED, OPENED_MESSAGE,
+                (CashSessionResponse response) -> CashRestMapper.toSession(response));
         });
     }
 
@@ -169,27 +172,27 @@ public class CashSessionGatewayController {
      * current one.
      */
     @PostMapping("/{sessionId}/extend")
-    @Returns(CashSessionBody.class)
+    @ResponseBodyType(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> extend(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, EXTEND_PROPERTIES);
-            var request = ExtendSessionRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setSessionId(sessionId).setHours(hours(shape, json, "hours"))
-                .setVersion(shape.requiredLong(json, "version")).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, EXTEND_PROPERTIES);
+            var request = ExtendSessionRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setSessionId(sessionId).setHours(parseHours(validator, json, "hours"))
+                .setVersion(validator.requiredLong(json, "version")).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("ExtendSession", observer -> client.extendSession(request, authorization, observer),
-                HttpStatus.OK, EXTENDED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.session(response));
+                HttpStatus.OK, EXTENDED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.toSession(response));
         });
     }
 
     /** The service validates the range; here, that it is an integer that fits in the contract. */
-    private static int hours(RequestShape shape, Map<String, Object> json, String field) {
-        return (int) Math.clamp(shape.requiredLong(json, field), Integer.MIN_VALUE, Integer.MAX_VALUE);
+    private static int parseHours(RequestValidator validator, Map<String, Object> json, String field) {
+        return (int) Math.clamp(validator.requiredLong(json, field), Integer.MIN_VALUE, Integer.MAX_VALUE);
     }
 
     /**
@@ -197,29 +200,29 @@ public class CashSessionGatewayController {
      * is not zero) and {@code version}. 200 with the closed shift; 409 if it is already closed or the version is not the current one.
      */
     @PostMapping("/{sessionId}/close")
-    @Returns(CashSessionBody.class)
+    @ResponseBodyType(CashSessionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> close(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = key(shape, idempotencyKey);
-            shape.onlyAllowed(json, CLOSE_PROPERTIES);
-            String counted = shape.requiredText(json, "countedCash");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = requireIdempotencyKey(validator, idempotencyKey);
+            validator.onlyAllowed(json, CLOSE_PROPERTIES);
+            String counted = validator.requiredText(json, "countedCash");
             var request = CloseSessionRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setSessionId(sessionId)
                 .setCountedCash(counted == null ? "" : counted)
-                .setNotes(shape.optionalText(json, "notes"))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setNotes(validator.optionalText(json, "notes"))
+                .setVersion(validator.requiredLong(json, "version"))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("CloseSession", observer -> client.closeSession(request, authorization, observer),
-                HttpStatus.OK, CLOSED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.session(response));
+                HttpStatus.OK, CLOSED_MESSAGE, (CashSessionResponse response) -> CashRestMapper.toSession(response));
         });
     }
 
@@ -229,32 +232,33 @@ public class CashSessionGatewayController {
      * if the shift is closed.
      */
     @PostMapping("/{sessionId}/collections")
-    @Returns(RegisteredCollectionBody.class)
+    @ResponseBodyType(RegisteredCollectionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> collect(@PathVariable("companyId") String companyId,
             @PathVariable("sessionId") String sessionId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = key(shape, idempotencyKey);
-            shape.onlyAllowed(json, COLLECTION_PROPERTIES);
-            String invoiceId = shape.requiredText(json, "invoiceId");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = requireIdempotencyKey(validator, idempotencyKey);
+            validator.onlyAllowed(json, COLLECTION_PROPERTIES);
+            String invoiceId = validator.requiredText(json, "invoiceId");
             var request = RegisterCollectionRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setSessionId(sessionId)
-                .setInvoiceId(invoiceId == null ? "" : shape.uuid("invoiceId", invoiceId))
-                .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
-                .setNotes(shape.optionalText(json, "notes"))
-                .setSessionVersion(shape.requiredLong(json, "sessionVersion"))
+                .setInvoiceId(invoiceId == null ? "" : validator.requireUuid("invoiceId", invoiceId))
+                .setInvoiceVersion(validator.requiredLong(json, "invoiceVersion"))
+                .setNotes(validator.optionalText(json, "notes"))
+                .setSessionVersion(validator.requiredLong(json, "sessionVersion"))
                 .setIdempotencyKey(key);
-            var tenders = shape.objectList(json, "tenders", MAX_TENDERS);
-            if (tenders.isEmpty() && !shape.hasProblems()) shape.add("tenders: tendersCount(min=1|max=" + MAX_TENDERS + ")");
+            var tenders = validator.objectList(json, "tenders", MAX_TENDERS);
+            if (tenders.isEmpty() && !validator.hasProblems()) validator.add("tenders: tendersCount(min=1|max="
+                + MAX_TENDERS + ")");
             for (int i = 0; i < tenders.size(); i++) {
                 var tender = tenders.get(i);
                 if (tender == null) continue;
-                var nested = shape.nested("tenders[" + i + "]");
+                var nested = validator.atPath("tenders[" + i + "]");
                 nested.onlyAllowed(tender, TENDER_PROPERTIES);
                 String method = nested.requiredText(tender, "method");
                 String amount = nested.requiredText(tender, "amount");
@@ -266,24 +270,24 @@ public class CashSessionGatewayController {
                     .setAccountId(nested.requiredUuid(tender, "account"))
                     .setReference(nested.optionalText(tender, "reference")));
             }
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var built = request.build();
             return unary("RegisterCollection", observer -> client.registerCollection(built, authorization, observer),
-                HttpStatus.CREATED, COLLECTED_MESSAGE, CashRestMapper::registered);
+                HttpStatus.CREATED, COLLECTED_MESSAGE, CashRestMapper::toRegistered);
         });
     }
 
-    private static String key(RequestShape shape, String idempotencyKey) {
+    private static String requireIdempotencyKey(RequestValidator validator, String idempotencyKey) {
         if (idempotencyKey == null || idempotencyKey.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": required");
+            validator.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
-        return shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+        return validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

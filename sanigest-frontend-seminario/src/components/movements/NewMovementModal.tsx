@@ -86,7 +86,7 @@ function MovementForm({ initial, onCancel, onSaved, onBusy, onDirty }: FormProps
   const accounts = useGetMoneyAccountsQuery({ companyId })
   const accountOptions = [
     { value: '', label: accounts.isLoading ? common('loadingAccounts') : common('selectAccount') },
-    ...(accounts.data ?? []).filter((a) => a.active).map((a) => ({ value: a.id, label: a.name })),
+    ...(accounts.data ?? []).filter((account) => account.active).map((account) => ({ value: account.id, label: account.name })),
   ]
   /** With `retry` it is not known whether it was recorded: only that same body can be repeated. */
   const [notice, setNotice] = useState<{ text: string; retry?: CreateMovementRequest } | null>(null)

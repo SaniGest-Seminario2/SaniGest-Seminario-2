@@ -52,7 +52,7 @@ class InvoiceGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -67,7 +67,7 @@ class InvoiceGatewayControllerTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new InvoiceGatewayController(new InvoiceServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -103,7 +103,7 @@ class InvoiceGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec post(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/invoices").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/invoices").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -111,7 +111,7 @@ class InvoiceGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/invoices").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/invoices").exchange().expectStatus().isUnauthorized();
         assertTrue(listed.isEmpty());
     }
 
@@ -161,7 +161,9 @@ class InvoiceGatewayControllerTest {
         line.put("lot", "MAY");
         body.put("lines", List.of(line, line()));
         post(body, KEY).expectStatus().isCreated().expectBody().jsonPath("$.data.lines[0].lot").doesNotExist();
-        assertEquals(List.of("MAY", ""), created.getFirst().getInvoice().getLinesList().stream().map(l -> l.getLot()).toList());
+        assertEquals(List.of("MAY", ""),
+            created.getFirst().getInvoice().getLinesList().stream().map(invoiceLineInput -> invoiceLineInput.getLot())
+            .toList());
     }
 
     @Test
@@ -266,7 +268,8 @@ class InvoiceGatewayControllerTest {
 
     @Test
     void listsWithFiltersAndSummary() {
-        web.get().uri("/companies/10/invoices?status=PENDING&paymentCondition=CREDIT&from=2026-12-01&to=2026-12-31"
+        webClient.get()
+            .uri("/companies/10/invoices?status=PENDING&paymentCondition=CREDIT&from=2026-12-01&to=2026-12-31"
                 + "&sort=issueDate&search=duarte&page=1&size=5")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
@@ -288,7 +291,7 @@ class InvoiceGatewayControllerTest {
 
     @Test
     void rejectsAnUnknownSortOrStatus() {
-        web.get().uri("/companies/10/invoices?sort=total&status=ISSUED").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/invoices?sort=total&status=ISSUED").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(listed.isEmpty());
     }
@@ -297,7 +300,7 @@ class InvoiceGatewayControllerTest {
     void updatesADraftWithItsVersion() {
         var body = invoiceBody();
         body.put("version", 3);
-        web.put().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isOk()
             .expectBody().jsonPath("$.data.version").isEqualTo(4);
@@ -316,7 +319,7 @@ class InvoiceGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec postCreditNote(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -362,10 +365,10 @@ class InvoiceGatewayControllerTest {
 
     @Test
     void listsAndResendsCreditNotes() {
-        web.get().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].id").isEqualTo(ID).jsonPath("$.data[0].refundMethod").isEmpty();
-        web.post().uri("/companies/10/invoices/credit-notes/" + ID + "/electronic/resend")
+        webClient.post().uri("/companies/10/invoices/credit-notes/" + ID + "/electronic/resend")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk();
     }
 
@@ -374,16 +377,16 @@ class InvoiceGatewayControllerTest {
         var body = invoiceBody();
         body.put("version", 3);
         failWith.set(Status.ALREADY_EXISTS.withDescription("The invoice is already issued and cannot be edited"));
-        web.put().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isEqualTo(409);
 
         failWith.set(Status.NOT_FOUND.withDescription("The invoice does not exist in the company"));
-        web.get().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/invoices/" + ID).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
 
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permisos"));
-        web.get().uri("/companies/10/invoices").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/invoices").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
     }
 

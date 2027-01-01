@@ -46,7 +46,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
   }
 
   /** An incomplete suggestion is left typed, with the cursor at the end, so that the user adds the missing data. */
-  function choose({ prompt, complete }: Suggestion) {
+  function chooseSuggestion({ prompt, complete }: Suggestion) {
     if (complete) {
       submit(prompt)
       return
@@ -73,7 +73,7 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
     <section id={id} role="dialog" aria-labelledby={titleId} className={styles.panel} onKeyDown={onPanelKeyDown}>
       <header className={styles.header}>
         <h2 id={titleId}>{t('title')}</h2>
-        <button type="button" className={styles.iconButton} aria-pressed={showTopics} onClick={() => setShowTopics((v) => !v)}>
+        <button type="button" className={styles.iconButton} aria-pressed={showTopics} onClick={() => setShowTopics((previous) => !previous)}>
           <FontAwesomeIcon icon={faCircleQuestion} aria-hidden="true" /> {t('whatToAsk')}
         </button>
         {!empty && (
@@ -96,16 +96,16 @@ export function AssistantPanel({ id, companyId, exchanges, busy, onAsk, onClear,
         )}
         {data && !available && <Alert>{t('unavailable')}</Alert>}
         {data && (showTopics
-          ? <Topics topics={data.topics} disabled={busy || !available} onChoose={choose} />
+          ? <TopicList topics={data.topics} disabled={busy || !available} onChoose={chooseSuggestion} />
           : empty && (
             <div className={styles.welcome}>
               <p>{t('welcome')}</p>
-              <Suggestions items={data.starters} disabled={busy || !available} onChoose={choose} />
+              <SuggestionList items={data.starters} disabled={busy || !available} onChoose={chooseSuggestion} />
             </div>
           ))}
         <div role="log" aria-label={t('conversation')} hidden={showTopics || empty}>
           {exchanges.map((exchange) => (
-            <Message key={exchange.id} exchange={exchange} busy={busy} onChoose={choose} onNavigate={closeOnSmallScreen(onClose)}
+            <ExchangeMessage key={exchange.id} exchange={exchange} busy={busy} onChoose={chooseSuggestion} onNavigate={closeOnSmallScreen(onClose)}
               onRetry={() => onAsk(exchange.question, exchange.id)} />
           ))}
           <div ref={endRef} />
@@ -133,24 +133,24 @@ const closeOnSmallScreen = (close: () => void) => () => {
 
 type ChooseProps = { disabled: boolean; onChoose: (suggestion: Suggestion) => void }
 
-function Suggestions({ items, disabled, onChoose }: ChooseProps & { items: readonly Suggestion[] }) {
+function SuggestionList({ items, disabled, onChoose }: ChooseProps & { items: readonly Suggestion[] }) {
   return (
     <ul className={styles.suggestions}>
-      {items.map((s) => (
-        <li key={s.label}><button type="button" disabled={disabled} onClick={() => onChoose(s)}>{s.label}</button></li>
+      {items.map((text) => (
+        <li key={text.label}><button type="button" disabled={disabled} onClick={() => onChoose(text)}>{text.label}</button></li>
       ))}
     </ul>
   )
 }
 
-function Topics({ topics, ...choose }: ChooseProps & { topics: readonly Topic[] }) {
+function TopicList({ topics, ...choose }: ChooseProps & { topics: readonly Topic[] }) {
   return (
     <div className={styles.topics}>
       <p>{t('topics')}</p>
       {topics.map((topic) => (
         <section key={topic.id} aria-label={topic.name}>
           <h3>{topic.name}</h3>
-          <Suggestions items={topic.suggestions} {...choose} />
+          <SuggestionList items={topic.suggestions} {...choose} />
         </section>
       ))}
     </div>
@@ -165,7 +165,7 @@ type MessageProps = {
   onRetry: () => void
 }
 
-function Message({ exchange: { question, answer, error }, busy, onChoose, onNavigate, onRetry }: MessageProps) {
+function ExchangeMessage({ exchange: { question, answer, error }, busy, onChoose, onNavigate, onRetry }: MessageProps) {
   return (
     <>
       <p className={styles.question}><span className="visually-hidden">{t('you')} </span>{question}</p>
@@ -179,13 +179,13 @@ function Message({ exchange: { question, answer, error }, busy, onChoose, onNavi
           <p>{answer.answer}</p>
           {answer.links.length > 0 && (
             <ul className={styles.links}>
-              {answer.links.map((l) => <li key={l.path}><Link to={l.path} onClick={onNavigate}>{l.label}</Link></li>)}
+              {answer.links.map((link) => <li key={link.path}><Link to={link.path} onClick={onNavigate}>{link.label}</Link></li>)}
             </ul>
           )}
           {answer.suggestions.length > 0 && (
             <>
               <p className={styles.hint}>{t('youCanAsk')}</p>
-              <Suggestions items={answer.suggestions} disabled={busy} onChoose={onChoose} />
+              <SuggestionList items={answer.suggestions} disabled={busy} onChoose={onChoose} />
             </>
           )}
         </div>

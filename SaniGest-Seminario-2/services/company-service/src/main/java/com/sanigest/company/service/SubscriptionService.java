@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Transactional part of the subscriptions; it never calls the gateway ({@link SubscriptionBilling} does that,
+ * Transactional part of the subscriptions; it never calls the gateway ({@link SubscriptionBillingService} does that,
  * without an open transaction). Every charge is applied with the subscription's row locked and only once per
  * reference.
  */
@@ -60,16 +60,17 @@ public class SubscriptionService {
     private final SubscriptionPaymentRepository payments;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
-    private final SubscriptionAccess access;
+    private final SubscriptionAccessService access;
     private final SubscriptionProperties properties;
-    private final SubscriptionNotices notices;
-    private final AuditTrail audit;
+    private final SubscriptionNoticeOutbox notices;
+    private final AuditService audit;
     private final Clock clock;
 
     public SubscriptionService(CompanySubscriptionRepository subscriptions, SubscriptionCheckoutRepository checkouts,
             SubscriptionPaymentRepository payments, CompanyRepository companies,
-            CompanyAuthorizationService authorization, SubscriptionAccess access, SubscriptionProperties properties,
-            SubscriptionNotices notices, AuditTrail audit, Clock clock) {
+            CompanyAuthorizationService authorization, SubscriptionAccessService access,
+            SubscriptionProperties properties,
+            SubscriptionNoticeOutbox notices, AuditService audit, Clock clock) {
         this.subscriptions = subscriptions;
         this.checkouts = checkouts;
         this.payments = payments;
@@ -88,7 +89,7 @@ public class SubscriptionService {
         Instant now = clock.instant();
         boolean firstTrial = subscriptions.claimTrial(company.getTaxId(), company.getId()) == 1;
         subscriptions.save(firstTrial
-            ? CompanySubscription.trial(company.getId(), now, properties.trial(), properties.grace())
+            ? CompanySubscription.startTrial(company.getId(), now, properties.trial(), properties.grace())
             : CompanySubscription.withoutTrial(company.getId(), now));
     }
 
@@ -100,23 +101,25 @@ public class SubscriptionService {
     /** Companies that already existed always get their trial, even if they share an RNC. */
     @Transactional
     public void backfillTrial(Long companyId) {
-        companies.findByIdForUpdate(companyId).filter(c -> !subscriptions.existsById(companyId)).ifPresent(company -> {
+        companies.findByIdForUpdate(companyId).filter(company -> !subscriptions.existsById(companyId))
+            .ifPresent(company -> {
             subscriptions.claimTrial(company.getTaxId(), companyId);
-            subscriptions.save(CompanySubscription.trial(companyId, clock.instant(), properties.trial(), properties.grace()));
+            subscriptions.save(CompanySubscription.startTrial(companyId, clock.instant(), properties.trial(),
+                properties.grace()));
         });
     }
 
     @Transactional(readOnly = true)
     public SubscriptionView get(Long companyId, UUID actorId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.SUBSCRIPTION_READ);
-        return view(subscriptions.findById(companyId).orElseThrow(SubscriptionErrors::notFound));
+        return toView(subscriptions.findById(companyId).orElseThrow(SubscriptionErrors::notFound));
     }
 
     @Transactional
     public SubscriptionCheckout startCheckout(Long companyId, UUID actorId, SubscriptionPlan plan, String provider) {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
         Instant now = clock.instant();
-        var subscription = locked(companyId);
+        var subscription = lockSubscription(companyId);
         requireNotSuspended(subscription);
         if (canUpgrade(subscription, now) && plan == SubscriptionPlan.PRO) {
             // It expires, at the latest, with the period: the price is for the part left of this one, not of the next.
@@ -155,7 +158,7 @@ public class SubscriptionService {
 
     @Transactional
     public SubscriptionView applyCheckout(UUID checkoutId, Long companyId, UUID actorId, PaymentResult result) {
-        var subscription = locked(companyId);
+        var subscription = lockSubscription(companyId);
         // With the subscription locked: two confirmations at once are applied one after the other.
         var checkout = checkouts.findByIdAndCompanyId(checkoutId, companyId).orElseThrow(SubscriptionErrors::notFound);
         if (record(subscription, checkout.getPlan(), checkout.getAmount(), result)) {
@@ -172,13 +175,13 @@ public class SubscriptionService {
             log.info("Subscription paid: companyId={}, plan={}", companyId, checkout.getPlan());
         }
         subscriptions.flush();
-        return view(subscription);
+        return toView(subscription);
     }
 
     @Transactional
     public SubscriptionView updateRenewal(Long companyId, UUID actorId, boolean autoRenew, SubscriptionPlan nextPlan) {
         authorization.requirePermissionLocked(companyId, actorId, CompanyPermission.SUBSCRIPTION_MANAGE);
-        var subscription = locked(companyId);
+        var subscription = lockSubscription(companyId);
         var status = subscription.status(clock.instant());
         if (subscription.isComplimentary() || !subscription.isPaid() || status.blocksWrites()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SubscriptionErrors.NOT_RENEWABLE);
@@ -188,22 +191,24 @@ public class SubscriptionService {
             audit.record(AuditAction.SUBSCRIPTION_RENEWAL_CHANGED, actorId, companyId, null, "SUBSCRIPTION", companyId,
                 "autoRenew=" + autoRenew + ",nextPlan=" + nextPlan);
         }
-        return view(subscription);
+        return toView(subscription);
     }
 
     @Transactional(readOnly = true)
     public List<RenewalCharge> dueRenewals(int limit) {
         return subscriptions.findByComplimentaryFalseAndSuspendedFalseAndNextChargeAtLessThanEqualOrderByNextChargeAt(
                 clock.instant(), Limit.of(limit)).stream()
-            .map(s -> new RenewalCharge(s.getCompanyId(), s.getNextPlan(), properties.priceOf(s.getNextPlan()),
-                s.getCardToken(), s.getFailedRenewals(), "renewal:" + s.getCompanyId() + ":"
-                    + s.getPeriodEnd().toEpochMilli() + ":" + s.getFailedRenewals()))
+            .map(subscription -> new RenewalCharge(subscription.getCompanyId(), subscription.getNextPlan(),
+                properties.priceOf(subscription.getNextPlan()),
+                subscription.getCardToken(), subscription.getFailedRenewals(),
+                "renewal:" + subscription.getCompanyId() + ":"
+                    + subscription.getPeriodEnd().toEpochMilli() + ":" + subscription.getFailedRenewals()))
             .toList();
     }
 
     @Transactional
     public void applyRenewal(RenewalCharge charge, PaymentResult result) {
-        var subscription = locked(charge.companyId());
+        var subscription = lockSubscription(charge.companyId());
         Instant now = clock.instant();
         boolean stillDue = !subscription.isSuspended() && subscription.getNextChargeAt() != null && !subscription.getNextChargeAt().isAfter(now)
             && subscription.getFailedRenewals() == charge.failedRenewals();
@@ -235,12 +240,12 @@ public class SubscriptionService {
     /** With the row locked: two instances at once send a single notice, and none if they have just paid. */
     @Transactional
     public void sendDueNotice(Long companyId) {
-        var subscription = locked(companyId);
+        var subscription = lockSubscription(companyId);
         Instant now = clock.instant();
         Kind kind = subscription.dueNotice(now, properties.reminder(), NOTICE_TOLERANCE);
         if (kind != null) {
-            subscription.noticed(kind);
-            notices.expiry(subscription, kind, now);
+            subscription.markNoticed(kind);
+            notices.appendExpiryNotice(subscription, kind, now);
         }
     }
 
@@ -252,7 +257,7 @@ public class SubscriptionService {
         if (text.length() < MIN_MESSAGE || text.length() > MAX_MESSAGE) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SubscriptionErrors.MESSAGE_LENGTH);
         }
-        var subscription = locked(companyId);
+        var subscription = lockSubscription(companyId);
         Instant now = clock.instant();
         if (!subscription.requestSupport(now, SUPPORT_INTERVAL)) {
             throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, SubscriptionErrors.SUPPORT_COOLDOWN);
@@ -290,8 +295,9 @@ public class SubscriptionService {
     }
 
     /** Only within a paid period: during the grace period or without paying, the plan is chosen with a normal payment. */
-    private static boolean canUpgrade(CompanySubscription s, Instant now) {
-        return !s.isSuspended() && s.isPaid() && s.getPlan() == SubscriptionPlan.BASIC && now.isBefore(s.getPeriodEnd());
+    private static boolean canUpgrade(CompanySubscription subscription, Instant now) {
+        return !subscription.isSuspended() && subscription.isPaid() && subscription.getPlan() == SubscriptionPlan.BASIC
+            && now.isBefore(subscription.getPeriodEnd());
     }
 
     /** Records the attempt. {@code true} if it was approved and had not been applied already. */
@@ -314,23 +320,26 @@ public class SubscriptionService {
         subscription.activate(plan, end, properties.grace(), result.card());
     }
 
-    private CompanySubscription locked(Long companyId) {
+    private CompanySubscription lockSubscription(Long companyId) {
         return subscriptions.findByCompanyIdForUpdate(companyId).orElseThrow(SubscriptionErrors::notFound);
     }
 
-    private SubscriptionView view(CompanySubscription s) {
+    private SubscriptionView toView(CompanySubscription subscription) {
         Instant now = clock.instant();
         var prices = new EnumMap<SubscriptionPlan, BigDecimal>(SubscriptionPlan.class);
         for (var plan : SubscriptionPlan.values()) {
             prices.put(plan, properties.priceOf(plan));
         }
-        return new SubscriptionView(s.getCompanyId(), s.getPlan(), s.getNextPlan(), s.status(now),
-            s.getPeriodEnd(), s.getGraceUntil(), s.isAutoRenew(), s.getCardBrand(), s.getCardLast4(),
+        return new SubscriptionView(subscription.getCompanyId(), subscription.getPlan(), subscription.getNextPlan(),
+            subscription.status(now),
+            subscription.getPeriodEnd(), subscription.getGraceUntil(), subscription.isAutoRenew(),
+            subscription.getCardBrand(), subscription.getCardLast4(),
             access.paymentsAvailable(), SubscriptionProperties.CURRENCY, prices,
-            payments.findTop12ByCompanyIdOrderByCreatedAtDesc(s.getCompanyId()),
-            access.activeUsers(s.getCompanyId()),
-            subscriptions.assistantQuestions(s.getCompanyId(), SubscriptionProperties.month(now)),
-            canUpgrade(s, now) ? properties.upgradePrice(now, s.getPeriodEnd()) : null, s.isComplimentary(),
-            s.getSuspensionReason());
+            payments.findTop12ByCompanyIdOrderByCreatedAtDesc(subscription.getCompanyId()),
+            access.activeUsers(subscription.getCompanyId()),
+            subscriptions.assistantQuestions(subscription.getCompanyId(), SubscriptionProperties.month(now)),
+            canUpgrade(subscription, now) ? properties.upgradePrice(now, subscription.getPeriodEnd()) : null,
+            subscription.isComplimentary(),
+            subscription.getSuspensionReason());
     }
 }

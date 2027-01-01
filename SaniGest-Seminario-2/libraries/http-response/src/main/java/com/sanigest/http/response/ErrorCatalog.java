@@ -46,16 +46,16 @@ public final class ErrorCatalog {
                 message.append("; ").append(part);
                 continue;
             }
-            if (message != null) items.add(item(field, message.toString()));
+            if (message != null) items.add(toItem(field, message.toString()));
             field = named ? part.substring(0, separator) : null;
             message = new StringBuilder(named ? part.substring(separator + 2).strip() : part);
         }
-        if (message != null) items.add(item(field, message.toString()));
+        if (message != null) items.add(toItem(field, message.toString()));
         return List.copyOf(items);
     }
 
     /** Without a code if it is not in the catalog, or if its data is not exactly what the text needs. */
-    static ErrorItem item(String field, String message) {
+    static ErrorItem toItem(String field, String message) {
         var matcher = CODE.matcher(message);
         String text = matcher.matches() ? TEXTS.getProperty(matcher.group(1)) : null;
         if (text == null) return new ErrorItem(field, null, Map.of(), message);
@@ -66,24 +66,26 @@ public final class ErrorCatalog {
                 params.put(param.substring(0, equals), param.substring(equals + 1));
             }
         }
-        var expected = PLACEHOLDER.matcher(text).results().map(m -> m.group(1)).collect(Collectors.toSet());
+        var expected = PLACEHOLDER.matcher(text).results().map(matchResult -> matchResult.group(1))
+            .collect(Collectors.toSet());
         if (!params.keySet().equals(expected)) return new ErrorItem(field, null, Map.of(), message);
         for (var param : params.entrySet()) text = text.replace("{" + param.getKey() + "}", param.getValue());
         return new ErrorItem(field, matcher.group(1), params, text);
     }
 
     /** The same errors, to be read: {@code "name: Must be at most 150 characters"}. */
-    static String text(List<ErrorItem> items) {
-        return items.stream().map(i -> i.field() == null ? i.message() : i.field() + ": " + i.message())
+    static String joinMessages(List<ErrorItem> items) {
+        return items.stream().map(errorItem -> errorItem.field() == null ? errorItem.message() : errorItem.field()
+            + ": " + errorItem.message())
             .collect(Collectors.joining("; "));
     }
 
     static Properties load() {
         var properties = new Properties();
-        try (var in = ErrorCatalog.class.getResourceAsStream("/error-messages.properties")) {
-            properties.load(new InputStreamReader(in, StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        try (var input = ErrorCatalog.class.getResourceAsStream("/error-messages.properties")) {
+            properties.load(new InputStreamReader(input, StandardCharsets.UTF_8));
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
         return properties;
     }

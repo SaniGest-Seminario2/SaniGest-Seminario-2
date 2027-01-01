@@ -89,8 +89,8 @@ ARTICLES: tuple[Article, ...] = (
         En "Empresa y equipo", en la lista de usuarios de la empresa, abre las acciones de la persona y elige
         "Cambiar rol"."""),
 )
-BY_ID = {a.id: a for a in ARTICLES}
+BY_ID = {article.id: article for article in ARTICLES}
 
 
-def allowed(access: Access) -> list[Article]:
-    return [a for a in ARTICLES if access.allows(a.permissions)]
+def allowed_articles(access: Access) -> list[Article]:
+    return [article for article in ARTICLES if access.allows(article.permissions)]

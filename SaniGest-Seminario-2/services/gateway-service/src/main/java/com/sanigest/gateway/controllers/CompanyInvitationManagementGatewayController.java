@@ -13,8 +13,8 @@ import com.sanigest.gateway.dtos.InvitationDetailBody;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -54,7 +54,7 @@ public class CompanyInvitationManagementGatewayController {
 
     /** {@code ?page=0&size=20&status=PENDING&role=CASHIER&email=a@b.com&sort=createdAt,desc}. */
     @GetMapping
-    @Returns(value = InvitationDetailBody.class, in = PageBody.class)
+    @ResponseBodyType(value = InvitationDetailBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -63,88 +63,89 @@ public class CompanyInvitationManagementGatewayController {
             @RequestParam(value = "role", required = false) String role,
             @RequestParam(value = "email", required = false) String email,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var builder = ListInvitationsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
-            .setStatus(shape.enumParam("status", status, CompanyRestMapper::parseInvitationStatus,
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
+            .setStatus(validator.enumParam("status", status, CompanyRestMapper::parseInvitationStatus,
                 InvitationStatus.INVITATION_STATUS_UNSPECIFIED, STATUSES))
-            .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED,
+            .setRole(validator.enumParam("role", role, CompanyRestMapper::parseRole,
+                CompanyRole.COMPANY_ROLE_UNSPECIFIED,
                 CompanyRestMapper.ROLES))
-            .setSort(shape.enumParam("sort", sort, CompanyInvitationManagementGatewayController::parseSort,
+            .setSort(validator.enumParam("sort", sort, CompanyInvitationManagementGatewayController::parseSort,
                 InvitationSort.INVITATION_SORT_UNSPECIFIED, SORTS));
         if (email != null && !email.isBlank()) {
             if (email.length() > MAX_EMAIL) {
-                shape.add("email: maxCharacters(max=" + MAX_EMAIL + ")");
+                validator.add("email: maxCharacters(max=" + MAX_EMAIL + ")");
             } else {
                 builder.setEmail(email.strip());
             }
         }
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = builder.build();
         return unary("ListInvitations", observer -> client.listInvitations(request, authorization, observer),
-            HttpStatus.OK, "Invitations retrieved", CompanyRestMapper::invitations);
+            HttpStatus.OK, "Invitations retrieved", CompanyRestMapper::toInvitations);
     }
 
     @GetMapping("/{invitationId}")
-    @Returns(InvitationDetailBody.class)
+    @ResponseBodyType(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetInvitationRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setInvitationId(shape.uuid("invitationId", invitationId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetInvitationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setInvitationId(validator.requireUuid("invitationId", invitationId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetInvitation", observer -> client.getInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitation retrieved", CompanyRestMapper::invitation);
+            HttpStatus.OK, "Invitation retrieved", CompanyRestMapper::toInvitation);
     }
 
     @PostMapping("/{invitationId}/revoke")
-    @Returns(InvitationDetailBody.class)
+    @ResponseBodyType(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> revoke(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = RevokeInvitationRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setInvitationId(shape.uuid("invitationId", invitationId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = RevokeInvitationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setInvitationId(validator.requireUuid("invitationId", invitationId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("RevokeInvitation", observer -> client.revokeInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitation revoked", CompanyRestMapper::invitation);
+            HttpStatus.OK, "Invitation revoked", CompanyRestMapper::toInvitation);
     }
 
     /** 202: the resend and its event were committed; the email goes out later, asynchronously. */
     @PostMapping("/{invitationId}/resend")
-    @Returns(InvitationDetailBody.class)
+    @ResponseBodyType(InvitationDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
             @PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ResendInvitationRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setInvitationId(shape.uuid("invitationId", invitationId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = ResendInvitationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setInvitationId(validator.requireUuid("invitationId", invitationId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ResendInvitation", observer -> client.resendInvitation(request, authorization, observer),
-            HttpStatus.ACCEPTED, "Invitation resent", CompanyRestMapper::invitation);
+            HttpStatus.ACCEPTED, "Invitation resent", CompanyRestMapper::toInvitation);
     }
 
     static InvitationSort parseSort(String value) {

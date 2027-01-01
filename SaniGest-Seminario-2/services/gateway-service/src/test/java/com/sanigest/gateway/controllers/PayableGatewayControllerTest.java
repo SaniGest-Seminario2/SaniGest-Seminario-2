@@ -44,13 +44,13 @@ class PayableGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new PayableGatewayController(new PayableServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -74,14 +74,15 @@ class PayableGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec pay(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/purchases/" + PURCHASE + "/payments").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/purchases/" + PURCHASE + "/payments")
+            .header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec importOpenings(Object body) {
-        return web.post().uri("/companies/10/payables/opening-balances/import").header("Authorization", TOKEN)
+        return webClient.post().uri("/companies/10/payables/opening-balances/import").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
@@ -107,33 +108,34 @@ class PayableGatewayControllerTest {
         importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("rows[0].paid: Field not allowed");
         importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
-        web.post().uri("/companies/10/payables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/payables/opening-balances/import").exchange().expectStatus()
+            .isUnauthorized();
     }
 
     @Test
     void deletesAnOpeningBalance() {
         String uri = "/companies/10/payables/opening-balances/" + PURCHASE;
-        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        webClient.delete().uri(uri).exchange().expectStatus().isUnauthorized();
         assertNull(deleted.get());
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
             .expectBody().jsonPath("$.message").isEqualTo("Opening balance deleted");
         assertEquals(PURCHASE, deleted.get().getPurchaseId());
         failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
         failWith.set(Status.NOT_FOUND);
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/payables").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/payables").exchange().expectStatus().isUnauthorized();
         pay(paymentBody(), KEY);
         assertTrue(listed.isEmpty());
     }
 
     @Test
     void listsTranslatingFiltersAndSummary() {
-        web.get().uri("/companies/10/payables?status=OVERDUE&aging=D1_30&type=EXPENSE&supplierId=" + SUPPLIER
+        webClient.get().uri("/companies/10/payables?status=OVERDUE&aging=D1_30&type=EXPENSE&supplierId=" + SUPPLIER
                 + "&includePaid=true&sort=-balance&page=1&size=5&search=luz&from=2027-01-01&to=2027-01-31")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
@@ -161,7 +163,8 @@ class PayableGatewayControllerTest {
 
     @Test
     void agingBySupplierDoesNotCollideWithTheDetail() {
-        web.get().uri("/companies/10/payables/by-supplier?page=1&size=5").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/payables/by-supplier?page=1&size=5").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Aging retrieved")
@@ -173,14 +176,14 @@ class PayableGatewayControllerTest {
             .jsonPath("$.data.size").isEqualTo(5)
             .jsonPath("$.data.asOf").isEqualTo("2027-01-25");
 
-        web.get().uri("/companies/10/payables/by-supplier?size=101").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/payables/by-supplier?size=101").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
-        web.get().uri("/companies/10/payables/by-supplier").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/payables/by-supplier").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
     void rejectsUnknownFilterValues() {
-        web.get().uri("/companies/10/payables?status=overdue&type=SERVICE&sort=balance&supplierId=x")
+        webClient.get().uri("/companies/10/payables?status=overdue&type=SERVICE&sort=balance&supplierId=x")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(listed.isEmpty());
@@ -188,7 +191,7 @@ class PayableGatewayControllerTest {
 
     @Test
     void readsTheDetailWithVersionAndPayments() {
-        web.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.purchaseVersion").isEqualTo(4)
@@ -251,7 +254,7 @@ class PayableGatewayControllerTest {
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso"));
         pay(paymentBody(), KEY).expectStatus().isForbidden();
         failWith.set(Status.NOT_FOUND.withDescription("The payable does not exist in the company"));
-        web.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/payables/" + PURCHASE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
     }
 
@@ -289,12 +292,12 @@ class PayableGatewayControllerTest {
 
     @Test
     void listsTheWithholdingRates() {
-        web.get().uri("/companies/10/withholding-rates").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/withholding-rates").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].concept").isEqualTo("ISR_FEES")
             .jsonPath("$.data[0].validFrom").isEqualTo("2026-07-01")
             .jsonPath("$.data[0].rate").isEqualTo("15.00");
-        web.get().uri("/companies/10/withholding-rates").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/withholding-rates").exchange().expectStatus().isUnauthorized();
     }
 
     private static PayableSummary summary() {

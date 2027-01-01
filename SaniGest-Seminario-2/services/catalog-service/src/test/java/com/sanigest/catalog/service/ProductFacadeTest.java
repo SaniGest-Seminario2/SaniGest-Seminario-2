@@ -72,8 +72,8 @@ class ProductFacadeTest {
         verify(service).importAll(10, rows, ACTOR, false);
 
         var invalid = List.of(rows.get(0), tracked(10, "C", null, "1", null));
-        var e = assertThrows(ServiceException.class, () -> facade.importAll(10, invalid, false, TOKEN));
-        assertEquals("rows[1].minStock: required", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> facade.importAll(10, invalid, false, TOKEN));
+        assertEquals("rows[1].minStock: required", exception.getMessage());
         var withSupplier = List.of(withSupplier(rows.get(0), SUPPLIER));
         assertThrows(ServiceException.class, () -> facade.importAll(10, withSupplier, false, TOKEN));
         verifyNoMoreInteractions(service);
@@ -92,8 +92,8 @@ class ProductFacadeTest {
     @Test
     void readsRequireProductsReadWithoutResolvingTheActor() {
         when(service.get(10, ID)).thenReturn(stored(null));
-        facade.list(QUERY, TOKEN, (p, cost) -> p);
-        facade.summary(10, TOKEN);
+        facade.list(QUERY, TOKEN, (product, cost) -> product);
+        facade.getSummary(10, TOKEN);
         facade.get(10, ID, TOKEN);
         verify(permissions, times(2)).grantedPermissions(10, Set.of("PRODUCTS_READ", "PRODUCTS_COST_READ"), TOKEN);
         verify(permissions).requirePermission(10, "PRODUCTS_READ", TOKEN);
@@ -105,7 +105,7 @@ class ProductFacadeTest {
         var query = new ProductQuery(10, 0, 20, "", "", null, null, null, ProductSort.NAME_ASC, true);
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
             .when(permissions).requirePermission(10, "PRODUCTS_COST_READ", TOKEN);
-        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (p, cost) -> p));
+        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (product, cost) -> product));
         verifyNoInteractions(service);
     }
 
@@ -117,18 +117,18 @@ class ProductFacadeTest {
             return new PageResult<>(List.of(mapper.apply(stored(null))), 0, 20, 1, 1);
         });
         assertTrue(facade.get(10, ID, TOKEN).costVisible());
-        assertEquals(List.of(true), facade.list(QUERY, TOKEN, (p, cost) -> cost).items());
+        assertEquals(List.of(true), facade.list(QUERY, TOKEN, (product, cost) -> cost).items());
 
         grant("PRODUCTS_READ");
         assertFalse(facade.get(10, ID, TOKEN).costVisible());
-        assertEquals(List.of(false), facade.list(QUERY, TOKEN, (p, cost) -> cost).items());
+        assertEquals(List.of(false), facade.list(QUERY, TOKEN, (product, cost) -> cost).items());
     }
 
     @Test
     void costPermissionAloneDoesNotGrantReading() {
         grant("PRODUCTS_COST_READ");
         assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
-        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (p, cost) -> p));
+        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (product, cost) -> product));
         verifyNoInteractions(service);
     }
 
@@ -140,8 +140,8 @@ class ProductFacadeTest {
         var command = withSupplier(service(10, "X", null), SUPPLIER);
 
         assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
-        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (p, cost) -> p));
-        assertThrows(ServiceException.class, () -> facade.summary(10, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, (product, cost) -> product));
+        assertThrows(ServiceException.class, () -> facade.getSummary(10, TOKEN));
         assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
         assertThrows(ServiceException.class, () -> facade.update(new UpdateProductCommand(ID, 0, command), TOKEN));
         verifyNoInteractions(service, suppliers);

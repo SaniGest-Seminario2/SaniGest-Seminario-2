@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from app.config.settings import Settings
 from app.db.pool import migrate
-from app.messaging.consumer import handlers, process
+from app.messaging.consumer import build_handlers, process_message
 from tests.fixtures import PRODUCT, credit, encode, purchase, sale, supplier_note
 
 SETTINGS = Settings()
@@ -12,13 +12,13 @@ PURCHASES = SETTINGS.purchases_topic
 
 async def _send(pool, topic: str, payload: dict | bytes) -> None:
     raw = payload if isinstance(payload, bytes) else encode(payload)
-    await process(pool, handlers(SETTINGS)[topic], topic, raw)
+    await process_message(pool, build_handlers(SETTINGS)[topic], topic, raw)
 
 
 async def _one(pool, sql: str, *params):
-    async with pool.connection() as conn:
-        cur = await conn.execute(sql, params)
-        return await cur.fetchone()
+    async with pool.connection() as connection:
+        cursor = await connection.execute(sql, params)
+        return await cursor.fetchone()
 
 
 async def test_sale_is_projected_once_even_if_redelivered(db):
@@ -124,5 +124,5 @@ async def test_supplier_notes_change_the_purchase_once_and_in_any_order(db):
 
 
 async def test_migrations_are_applied_only_once(db):
-    async with db.connection() as conn:
-        assert await migrate(conn) == []
+    async with db.connection() as connection:
+        assert await migrate(connection) == []

@@ -19,26 +19,26 @@ export const formatUsage = ({ used, max }: PlatformUsage) =>
 export const formatActivity = (company: PlatformCompany) =>
   company.lastActivity === null ? t('noActivity') : formatDateTime(company.lastActivity)
 
-const usage = (key: 'users' | 'invoices' | 'assistantQuestions', header: string): Column<PlatformCompany> => ({
+const usageColumn = (key: 'users' | 'invoices' | 'assistantQuestions', header: string): Column<PlatformCompany> => ({
   key,
   header,
-  render: (c) => {
-    const full = c[key].used !== null && c[key].used >= c[key].max
-    return <span className={full ? styles.danger : undefined}>{formatUsage(c[key])}</span>
+  render: (company) => {
+    const full = company[key].used !== null && company[key].used >= company[key].max
+    return <span className={full ? styles.danger : undefined}>{formatUsage(company[key])}</span>
   },
 })
 
 export const NAME: Column<PlatformCompany> = {
-  key: 'name', header: t('company'), render: (c) => <>{c.name}<span className={styles.sub}>{formatTaxId(c.taxId)}</span></>,
+  key: 'name', header: t('company'), render: (company) => <>{company.name}<span className={styles.sub}>{formatTaxId(company.taxId)}</span></>,
 }
 export const PLAN: Column<PlatformCompany> = {
   key: 'plan', header: common('plan'),
-  render: (c) => <>{PLAN_LABELS[c.plan]}{c.complimentary && <span className={styles.sub}>{t('free')}</span>}</>,
+  render: (company) => <>{PLAN_LABELS[company.plan]}{company.complimentary && <span className={styles.sub}>{t('free')}</span>}</>,
 }
 export const STATUS: Column<PlatformCompany> = {
-  key: 'status', header: doc('status'), render: (c) => <PlatformStatusBadge status={c.status} />,
+  key: 'status', header: doc('status'), render: (company) => <PlatformStatusBadge status={company.status} />,
 }
 export const USAGE: readonly Column<PlatformCompany>[] = [
-  usage('users', t('users')), usage('invoices', t('monthInvoices')), usage('assistantQuestions', t('monthQuestions')),
+  usageColumn('users', t('users')), usageColumn('invoices', t('monthInvoices')), usageColumn('assistantQuestions', t('monthQuestions')),
 ]
 export const ACTIVITY: Column<PlatformCompany> = { key: 'activity', header: t('lastActivity'), render: formatActivity }

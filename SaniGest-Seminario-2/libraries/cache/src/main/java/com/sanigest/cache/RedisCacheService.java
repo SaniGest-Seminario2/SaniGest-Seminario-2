@@ -50,12 +50,12 @@ public class RedisCacheService implements CacheService {
 
     @Override
     public <T> Optional<T> get(String key, Class<T> type) {
-        if (paused()) return Optional.empty();
+        if (isPaused()) return Optional.empty();
         String raw;
         try {
             raw = redis.opsForValue().get(prefix + key);
-        } catch (RuntimeException e) {
-            unavailable("get", e);
+        } catch (RuntimeException exception) {
+            pauseAfterFailure("get", exception);
             return Optional.empty();
         }
         if (raw == null) {
@@ -66,8 +66,8 @@ public class RedisCacheService implements CacheService {
             T value = json.readValue(raw, type);
             hits.increment();
             return Optional.of(value);
-        } catch (RuntimeException e) {
-            failure("deserialize", e);
+        } catch (RuntimeException exception) {
+            logFailure("deserialize", exception);
             evict(key);
             return Optional.empty();
         }
@@ -78,18 +78,18 @@ public class RedisCacheService implements CacheService {
         if (ttl == null || ttl.isNegative() || ttl.isZero()) {
             throw new IllegalArgumentException("ttl must be positive");
         }
-        if (paused()) return;
+        if (isPaused()) return;
         String raw;
         try {
             raw = json.writeValueAsString(value);
-        } catch (RuntimeException e) {
-            failure("serialize", e);
+        } catch (RuntimeException exception) {
+            logFailure("serialize", exception);
             return;
         }
         try {
             redis.opsForValue().set(prefix + key, raw, ttl);
-        } catch (RuntimeException e) {
-            unavailable("put", e);
+        } catch (RuntimeException exception) {
+            pauseAfterFailure("put", exception);
         }
     }
 
@@ -98,37 +98,37 @@ public class RedisCacheService implements CacheService {
         try {
             redis.delete(prefix + key);
             return true;
-        } catch (RuntimeException e) {
-            unavailable("evict", e);
+        } catch (RuntimeException exception) {
+            pauseAfterFailure("evict", exception);
             return false;
         }
     }
 
     @Override
     public boolean exists(String key) {
-        if (paused()) return false;
+        if (isPaused()) return false;
         try {
             return Boolean.TRUE.equals(redis.hasKey(prefix + key));
-        } catch (RuntimeException e) {
-            unavailable("exists", e);
+        } catch (RuntimeException exception) {
+            pauseAfterFailure("exists", exception);
             return false;
         }
     }
 
-    private boolean paused() {
+    private boolean isPaused() {
         var until = pausedUntil;
         return until.isPresent() && System.nanoTime() - until.getAsLong() < 0;
     }
 
-    private void unavailable(String operation, RuntimeException e) {
+    private void pauseAfterFailure(String operation, RuntimeException exception) {
         pausedUntil = OptionalLong.of(System.nanoTime() + PAUSE.toNanos());
-        failure(operation, e);
+        logFailure(operation, exception);
     }
 
     /** Only the exception type: the message may include the key or the value. */
-    private void failure(String operation, RuntimeException e) {
+    private void logFailure(String operation, RuntimeException exception) {
         meters.counter("sanigest.cache.error", "operation", operation).increment();
         log.warn("Cache operation failed (continuing without cache): operation={}, error={}",
-            operation, e.getClass().getSimpleName());
+            operation, exception.getClass().getSimpleName());
     }
 }

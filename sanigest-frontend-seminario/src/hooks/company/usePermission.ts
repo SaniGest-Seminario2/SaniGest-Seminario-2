@@ -33,7 +33,7 @@ export function usePermission(permission: Permission | readonly Permission[]): b
     return false
   }
   const granted = new Set(permissions.permissions)
-  return required.every((p) => granted.has(p))
+  return required.every((part) => granted.has(part))
 }
 
 /** True if it has **any** of the permissions (e.g. a module with several tabs). Empty list ⇒ false. */
@@ -41,7 +41,7 @@ export function useAnyPermission(permissions: readonly Permission[]): boolean {
   const { permissions: effective } = useActivePermissions()
   if (effective === null) return false
   const granted = new Set(effective.permissions)
-  return permissions.some((p) => granted.has(p))
+  return permissions.some((permission) => granted.has(permission))
 }
 
 export function useRole(): Role | null {

@@ -45,13 +45,13 @@ class TaxReportGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Reports()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new TaxReportGatewayController(
+        webClient = WebTestClient.bindToController(new TaxReportGatewayController(
                 new PurchaseTaxReportServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).build();
     }
@@ -63,7 +63,7 @@ class TaxReportGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec get(String path) {
-        return web.get().uri("/companies/10/reports/606" + path).header("Authorization", "Bearer t").exchange();
+        return webClient.get().uri("/companies/10/reports/606" + path).header("Authorization", "Bearer t").exchange();
     }
 
     @Test
@@ -97,7 +97,7 @@ class TaxReportGatewayControllerTest {
     @Test
     void theMonthAndTheTokenAreRequired() {
         get("").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Required");
-        web.get().uri("/companies/10/reports/606/file?month=2026-11").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/reports/606/file?month=2026-11").exchange().expectStatus().isUnauthorized();
         assertTrue(requests.isEmpty());
     }
 

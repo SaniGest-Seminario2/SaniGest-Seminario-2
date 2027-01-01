@@ -40,22 +40,24 @@ public class SalesIt1Service {
     }
 
     @Transactional(readOnly = true)
-    public SalesIt1 sales(long companyId, YearMonth month) {
+    public SalesIt1 getSales(long companyId, YearMonth month) {
         var from = month.atDay(1);
         var to = month.atEndOfMonth();
-        var sales = query.sales(companyId, from, to);
-        var notes = query.notes(companyId, from, to);
-        return new SalesIt1(month, SalesIt1Policy.counted(sales, InvoiceReceiptType.CREDITO_FISCAL),
-            SalesIt1Policy.counted(sales, InvoiceReceiptType.CONSUMIDOR_FINAL),
-            SalesIt1Policy.counted(sales, InvoiceReceiptType.REGIMEN_ESPECIAL),
-            SalesIt1Policy.counted(sales, InvoiceReceiptType.GUBERNAMENTAL), SalesIt1Policy.counted(notes, n -> true),
-            SalesIt1Policy.counted(notes, SalesIt1Policy::isLate), SalesIt1Policy.paymentForms(sales),
-            SalesIt1Policy.income(sales, notes),
-            SalesIt1Policy.bases(query.soldLines(companyId, from, to), query.creditedLines(companyId, from, to)),
+        var sales = query.findSales(companyId, from, to);
+        var notes = query.findNotes(companyId, from, to);
+        return new SalesIt1(month, SalesIt1Policy.countAndSum(sales, InvoiceReceiptType.CREDITO_FISCAL),
+            SalesIt1Policy.countAndSum(sales, InvoiceReceiptType.CONSUMIDOR_FINAL),
+            SalesIt1Policy.countAndSum(sales, InvoiceReceiptType.REGIMEN_ESPECIAL),
+            SalesIt1Policy.countAndSum(sales, InvoiceReceiptType.GUBERNAMENTAL),
+            SalesIt1Policy.countAndSum(notes, notesTotal -> true),
+            SalesIt1Policy.countAndSum(notes, SalesIt1Policy::isLate), SalesIt1Policy.paymentForms(sales),
+            SalesIt1Policy.incomeByType(sales, notes),
+            SalesIt1Policy.calculateBases(query.soldLines(companyId, from, to),
+                query.creditedLines(companyId, from, to)),
             payments.findWithheld(companyId, from, to).stream().map(Payment::getItbisWithheld)
                 .reduce(BigDecimal.ZERO, BigDecimal::add),
             invoices.countByCompanyIdAndStatusAndIssueDateBetween(companyId, InvoiceStatus.DRAFT, from, to),
-            draft(companyId, month), previousCredit(companyId, month));
+            getDraft(companyId, month), previousCredit(companyId, month));
     }
 
     /** @param entries already validated; they replace the previous ones */
@@ -67,11 +69,11 @@ public class SalesIt1Service {
     }
 
     private BigDecimal previousCredit(long companyId, YearMonth month) {
-        var previous = draft(companyId, month.minusMonths(1));
+        var previous = getDraft(companyId, month.minusMonths(1));
         return previous == null ? null : previous.getEntries().newCredit();
     }
 
-    private It1Draft draft(long companyId, YearMonth month) {
+    private It1Draft getDraft(long companyId, YearMonth month) {
         return drafts.findByCompanyIdAndMonth(companyId, month.toString()).orElse(null);
     }
 }

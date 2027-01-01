@@ -12,7 +12,7 @@ export type SerializedProduct = Pick<StockSerial, 'productId' | 'productName' | 
 export const resetSerialsMock = () => rows.clear()
 export const serialsOf = (companyId: number) => rows.get(companyId) ?? []
 export const serialOf = (companyId: number, productId: string, serial: string) =>
-  serialsOf(companyId).find((s) => s.productId === productId && s.serial === serial)
+  serialsOf(companyId).find((knownSerial) => knownSerial.productId === productId && knownSerial.serial === serial)
 export const isInStock = (companyId: number, productId: string, serial: string, warehouseId?: string) => {
   const found = serialOf(companyId, productId, serial)
   return found?.status === 'IN_STOCK' && (warehouseId === undefined || found.warehouseId === warehouseId)
@@ -28,7 +28,7 @@ export function saveSerials(companyId: number, product: SerializedProduct, seria
     const { purchaseId, purchaseNumber } = serialOf(companyId, product.productId, serial) ?? NOWHERE
     return { ...NOWHERE, ...product, serial, purchaseId, purchaseNumber, ...changes }
   })
-  rows.set(companyId, [...serialsOf(companyId).filter((s) => s.productId !== product.productId || !serials.includes(s.serial)), ...saved])
+  rows.set(companyId, [...serialsOf(companyId).filter((serial) => serial.productId !== product.productId || !serials.includes(serial.serial)), ...saved])
 }
 
 /** Error of the serial numbers of a line, or null. `unusable`: that of one that cannot be used there. */
@@ -36,7 +36,7 @@ export function serialsError(serials: readonly string[] | undefined, quantity: s
   if (!serialized) return serials?.length ? server('serialNotTracked') : null
   const list = serials ?? []
   if (list.some((serial) => !isSerial(serial))) return server('invalidSerial')
-  const repeated = list.find((serial, i) => list.indexOf(serial) !== i)
+  const repeated = list.find((serial, index) => list.indexOf(serial) !== index)
   if (repeated) return server('serialRepeated', { serial: repeated })
   return serialsProblem(list, quantity) ?? list.map(unusable).find((problem) => problem !== null) ?? null
 }

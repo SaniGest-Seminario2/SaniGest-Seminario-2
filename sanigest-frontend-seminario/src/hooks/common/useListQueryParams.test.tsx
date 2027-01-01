@@ -7,11 +7,11 @@ import { useListQueryParams } from './useListQueryParams'
 
 const STATUSES = ['ACTIVE', 'INACTIVE'] as const
 
-function Harness() {
+function QueryParamsHarness() {
   const list = useListQueryParams({ statuses: STATUSES, debounceMs: 50 })
   return (
     <>
-      <input aria-label="buscar" value={list.searchText} onChange={(e) => list.setSearchText(e.target.value)} />
+      <input aria-label="buscar" value={list.searchText} onChange={(event) => list.setSearchText(event.target.value)} />
       <output aria-label="estado">{JSON.stringify({ q: list.q, status: list.status ?? null, page: list.page, hasFilters: list.hasFilters })}</output>
       <button onClick={() => list.setStatus('INACTIVE')}>inactivos</button>
       <button onClick={() => list.setPage(list.page + 1)}>siguiente</button>
@@ -20,10 +20,10 @@ function Harness() {
 }
 
 function setup(url: string) {
-  const router = createMemoryRouter([{ path: '/list', element: <Harness /> }], { initialEntries: [url] })
+  const router = createMemoryRouter([{ path: '/list', element: <QueryParamsHarness /> }], { initialEntries: [url] })
   render(<RouterProvider router={router} />)
-  const state = () => JSON.parse(screen.getByLabelText('estado').textContent ?? '{}') as Record<string, unknown>
-  return { router, state }
+  const readState = () => JSON.parse(screen.getByLabelText('estado').textContent ?? '{}') as Record<string, unknown>
+  return { router, state: readState }
 }
 
 describe('useListQueryParams', () => {

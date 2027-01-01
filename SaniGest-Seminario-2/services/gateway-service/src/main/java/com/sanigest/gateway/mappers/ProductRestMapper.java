@@ -93,9 +93,10 @@ public final class ProductRestMapper {
         return parse(value, ADJUSTMENT_REASON, StockAdjustmentReason.class);
     }
 
-    public static StockAdjustmentBody adjustment(StockAdjustmentResponse r) {
-        return new StockAdjustmentBody(r.getId(), r.getNumber(), r.getCountedProducts(), r.getChangedProducts(),
-            instant(r.getCreatedAt()));
+    public static StockAdjustmentBody toAdjustment(StockAdjustmentResponse response) {
+        return new StockAdjustmentBody(response.getId(), response.getNumber(), response.getCountedProducts(),
+            response.getChangedProducts(),
+            toInstant(response.getCreatedAt()));
     }
 
     /** REST order ({@code field,direction}) → contract. */
@@ -107,39 +108,42 @@ public final class ProductRestMapper {
         };
     }
 
-    public static PageBody<ProductListItemBody> products(ListProductsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getProductsList().stream().map(ProductRestMapper::listItem).toList(),
+    public static PageBody<ProductListItemBody> toProducts(ListProductsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getProductsList().stream().map(ProductRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static ProductListItemBody listItem(ProductListItem p) {
+    private static ProductListItemBody listItem(ProductListItem productListItem) {
         return new ProductListItemBody(
-            p.getId(),
-            p.getSku(),
-            p.getName(),
-            domainName(p.getType(), TYPE),
-            optionalName(p.getCategory(), CATEGORY),
-            emptyToNull(p.getCost()),
-            p.getPrice(),
-            emptyToNull(p.getMinStock()),
-            emptyToNull(p.getCurrentStock()),
-            optionalName(p.getStockStatus(), STOCK_STATUS),
-            domainName(p.getStatus(), STATUS));
+            productListItem.getId(),
+            productListItem.getSku(),
+            productListItem.getName(),
+            domainName(productListItem.getType(), TYPE),
+            optionalName(productListItem.getCategory(), CATEGORY),
+            emptyToNull(productListItem.getCost()),
+            productListItem.getPrice(),
+            emptyToNull(productListItem.getMinStock()),
+            emptyToNull(productListItem.getCurrentStock()),
+            optionalName(productListItem.getStockStatus(), STOCK_STATUS),
+            domainName(productListItem.getStatus(), STATUS));
     }
 
-    public static PageBody<StockMovementBody> movements(ListStockMovementsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getMovementsList().stream().map(ProductRestMapper::movement).toList(),
+    public static PageBody<StockMovementBody> toMovements(ListStockMovementsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getMovementsList().stream().map(ProductRestMapper::toMovement).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static StockMovementBody movement(StockMovement m) {
-        return new StockMovementBody(m.getId(), domainName(m.getKind(), MOVEMENT_KIND), m.getQuantity(),
-            m.getStockAfter(), emptyToNull(m.getDocumentId()), emptyToNull(m.getDocumentNumber()),
-            instant(m.getOccurredAt()), optionalName(m.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(m.getNotes()),
-            m.getWarehouseId(), emptyToNull(m.getMissing()),
-            m.getLotsList().stream().map(lot -> new StockMovementLotBody(emptyToNull(lot.getLot()),
+    private static StockMovementBody toMovement(StockMovement stockMovement) {
+        return new StockMovementBody(stockMovement.getId(), domainName(stockMovement.getKind(), MOVEMENT_KIND),
+            stockMovement.getQuantity(),
+            stockMovement.getStockAfter(), emptyToNull(stockMovement.getDocumentId()),
+            emptyToNull(stockMovement.getDocumentNumber()),
+            toInstant(stockMovement.getOccurredAt()),
+            optionalName(stockMovement.getAdjustmentReason(), ADJUSTMENT_REASON), emptyToNull(stockMovement.getNotes()),
+            stockMovement.getWarehouseId(), emptyToNull(stockMovement.getMissing()),
+            stockMovement.getLotsList().stream().map(lot -> new StockMovementLotBody(emptyToNull(lot.getLot()),
                 emptyToNull(lot.getExpiresOn()), lot.getQuantity())).toList());
     }
 
@@ -159,11 +163,11 @@ public final class ProductRestMapper {
         return domainName(status, SERIAL_STATUS);
     }
 
-    static String tracking(ProductTracking tracking) {
+    static String toTracking(ProductTracking tracking) {
         return domainName(tracking, TRACKING);
     }
 
-    static String unit(ProductUnit unit) {
+    static String toUnit(ProductUnit unit) {
         return domainName(unit, UNIT);
     }
 
@@ -171,47 +175,48 @@ public final class ProductRestMapper {
         return domainName(status, STOCK_STATUS);
     }
 
-    public static ProductSummaryBody summary(ProductSummaryResponse r) {
-        return new ProductSummaryBody(r.getTotal(), r.getProducts(), r.getServices(), r.getLowOrOutOfStock());
+    public static ProductSummaryBody toSummary(ProductSummaryResponse response) {
+        return new ProductSummaryBody(response.getTotal(), response.getProducts(), response.getServices(),
+            response.getLowOrOutOfStock());
     }
 
-    public static ProductDetailBody detail(ProductResponse r) {
+    public static ProductDetailBody toDetail(ProductResponse response) {
         return new ProductDetailBody(
-            r.getId(),
-            r.getCompanyId(),
-            domainName(r.getType(), TYPE),
-            r.getName(),
-            r.getSku(),
-            optionalName(r.getCategory(), CATEGORY),
-            emptyToNull(r.getBarcode()),
-            domainName(r.getUnit(), UNIT),
-            emptyToNull(r.getDescription()),
-            emptyToNull(r.getCost()),
-            r.getPrice(),
-            r.getTaxRate(),
-            r.getTaxExempt(),
-            r.getTrackInventory(),
-            tracking(r.getTracking()),
-            r.hasWarrantyMonths() ? r.getWarrantyMonths() : null,
-            emptyToNull(r.getMinStock()),
-            emptyToNull(r.getMaxStock()),
-            emptyToNull(r.getLocation()),
-            emptyToNull(r.getMainSupplierId()),
-            emptyToNull(r.getMainSupplierName()),
-            domainName(r.getStatus(), STATUS),
-            r.getAvailableForSale(),
-            r.getAvailableForPurchase(),
-            r.getFinalPrice(),
-            emptyToNull(r.getGrossProfit()),
-            emptyToNull(r.getGrossMargin()),
-            emptyToNull(r.getCurrentStock()),
-            emptyToNull(r.getInTransit()),
-            optionalName(r.getStockStatus(), STOCK_STATUS),
-            emptyToNull(r.getStockValue()),
-            r.getCreatedBy(),
-            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.getVersion());
+            response.getId(),
+            response.getCompanyId(),
+            domainName(response.getType(), TYPE),
+            response.getName(),
+            response.getSku(),
+            optionalName(response.getCategory(), CATEGORY),
+            emptyToNull(response.getBarcode()),
+            domainName(response.getUnit(), UNIT),
+            emptyToNull(response.getDescription()),
+            emptyToNull(response.getCost()),
+            response.getPrice(),
+            response.getTaxRate(),
+            response.getTaxExempt(),
+            response.getTrackInventory(),
+            toTracking(response.getTracking()),
+            response.hasWarrantyMonths() ? response.getWarrantyMonths() : null,
+            emptyToNull(response.getMinStock()),
+            emptyToNull(response.getMaxStock()),
+            emptyToNull(response.getLocation()),
+            emptyToNull(response.getMainSupplierId()),
+            emptyToNull(response.getMainSupplierName()),
+            domainName(response.getStatus(), STATUS),
+            response.getAvailableForSale(),
+            response.getAvailableForPurchase(),
+            response.getFinalPrice(),
+            emptyToNull(response.getGrossProfit()),
+            emptyToNull(response.getGrossMargin()),
+            emptyToNull(response.getCurrentStock()),
+            emptyToNull(response.getInTransit()),
+            optionalName(response.getStockStatus(), STOCK_STATUS),
+            emptyToNull(response.getStockValue()),
+            response.getCreatedBy(),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
+            response.getVersion());
     }
 
     static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type) {
@@ -221,7 +226,7 @@ public final class ProductRestMapper {
         }
         try {
             return Enum.valueOf(type, prefix + value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -234,7 +239,7 @@ public final class ProductRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + UNSPECIFIED)) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
@@ -243,11 +248,11 @@ public final class ProductRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Catalog Service").asRuntimeException();
     }
 }

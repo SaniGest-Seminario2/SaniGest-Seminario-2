@@ -1,14 +1,14 @@
 package com.sanigest.purchasing.mappers;
 
-import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.money;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.formatMoney;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.orEmpty;
-import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.proto;
-import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.quantity;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toProto;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.formatQuantity;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.throwIfInvalid;
-import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.timestamp;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toTimestamp;
 import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.toDomain;
-import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.uuid;
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.purchasing.mappers.PurchaseGrpcMapper.parseUuid;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 import com.sanigest.contract.purchasing.v1.ListReceivedInvoicesRequest;
 import com.sanigest.contract.purchasing.v1.ListReceivedInvoicesResponse;
@@ -63,7 +63,7 @@ public class ReceivedInvoiceGrpcMapper {
     public UUID toId(long companyId, String value) {
         requireCompany(companyId);
         var errors = new ValidationErrors();
-        UUID id = uuid(value, "id", errors);
+        UUID id = parseUuid(value, "id", errors);
         if (id == null) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivedInvoiceErrors.NOT_FOUND);
         return id;
     }
@@ -92,7 +92,7 @@ public class ReceivedInvoiceGrpcMapper {
     public UUID toSupplierId(SimulateReceivedInvoiceRequest request) {
         requireCompany(request.getCompanyId());
         var errors = new ValidationErrors();
-        UUID id = uuid(request.getSupplierId(), "supplierId", errors);
+        UUID id = parseUuid(request.getSupplierId(), "supplierId", errors);
         throwIfInvalid(errors);
         return id;
     }
@@ -107,12 +107,12 @@ public class ReceivedInvoiceGrpcMapper {
 
     /** Without lines: they are lazy and the list does not show them. */
     public ReceivedInvoiceResponse toSummary(ReceivedInvoiceView view) {
-        return builder(view).build();
+        return toResponseBuilder(view).build();
     }
 
     public ReceivedInvoiceResponse toResponse(ReceivedInvoiceView view) {
-        var builder = builder(view);
-        view.invoice().getLines().forEach(l -> builder.addLines(line(l)));
+        var builder = toResponseBuilder(view);
+        view.invoice().getLines().forEach(receivedInvoiceLine -> builder.addLines(toLine(receivedInvoiceLine)));
         return builder.build();
     }
 
@@ -126,43 +126,45 @@ public class ReceivedInvoiceGrpcMapper {
             .build();
     }
 
-    private static ReceivedInvoiceResponse.Builder builder(ReceivedInvoiceView view) {
-        var r = view.invoice();
+    private static ReceivedInvoiceResponse.Builder toResponseBuilder(ReceivedInvoiceView view) {
+        var receivedInvoice = view.invoice();
         var builder = ReceivedInvoiceResponse.newBuilder()
-            .setId(r.getId().toString())
-            .setIssuerTaxId(r.getIssuerTaxId())
-            .setIssuerName(r.getIssuerName())
-            .setNcf(r.getNcf())
-            .setIssueDate(r.getIssueDate().toString())
-            .setPaymentCondition(proto(com.sanigest.contract.purchasing.v1.PaymentCondition.class, "PAYMENT_CONDITION_",
-                r.getPaymentCondition()))
-            .setDueDate(r.getDueDate() == null ? "" : r.getDueDate().toString())
-            .setSubtotal(money(r.getSubtotal()))
-            .setDiscount(money(r.getDiscount()))
-            .setItbis(money(r.getItbis()))
-            .setTaxes(PurchaseGrpcMapper.toProto(r.getTaxes()))
-            .setTotal(money(r.getTotal()))
-            .setReceivedAt(timestamp(r.getReceivedAt()))
-            .setStatus(proto(com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus.class, STATUS, r.getStatus()))
-            .setReason(orEmpty(r.getReason()))
-            .setRespondedBy(orEmpty(r.getRespondedByName()))
-            .setResponseSent(r.getResponseSentAt() != null)
+            .setId(receivedInvoice.getId().toString())
+            .setIssuerTaxId(receivedInvoice.getIssuerTaxId())
+            .setIssuerName(receivedInvoice.getIssuerName())
+            .setNcf(receivedInvoice.getNcf())
+            .setIssueDate(receivedInvoice.getIssueDate().toString())
+            .setPaymentCondition(toProto(com.sanigest.contract.purchasing.v1.PaymentCondition.class,
+                "PAYMENT_CONDITION_",
+                receivedInvoice.getPaymentCondition()))
+            .setDueDate(receivedInvoice.getDueDate() == null ? "" : receivedInvoice.getDueDate().toString())
+            .setSubtotal(formatMoney(receivedInvoice.getSubtotal()))
+            .setDiscount(formatMoney(receivedInvoice.getDiscount()))
+            .setItbis(formatMoney(receivedInvoice.getItbis()))
+            .setTaxes(PurchaseGrpcMapper.toProto(receivedInvoice.getTaxes()))
+            .setTotal(formatMoney(receivedInvoice.getTotal()))
+            .setReceivedAt(toTimestamp(receivedInvoice.getReceivedAt()))
+            .setStatus(toProto(com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus.class, STATUS,
+                receivedInvoice.getStatus()))
+            .setReason(orEmpty(receivedInvoice.getReason()))
+            .setRespondedBy(orEmpty(receivedInvoice.getRespondedByName()))
+            .setResponseSent(receivedInvoice.getResponseSentAt() != null)
             .setSupplierId(view.supplierId() == null ? "" : view.supplierId().toString());
-        if (r.getRespondedAt() != null) builder.setRespondedAt(timestamp(r.getRespondedAt()));
+        if (receivedInvoice.getRespondedAt() != null) builder.setRespondedAt(toTimestamp(receivedInvoice.getRespondedAt()));
         if (view.purchase() != null) {
             builder.setPurchaseId(view.purchase().id().toString()).setPurchaseNumber(view.purchase().number());
         }
         return builder;
     }
 
-    private static com.sanigest.contract.purchasing.v1.ReceivedInvoiceLine line(ReceivedInvoiceLine l) {
+    private static com.sanigest.contract.purchasing.v1.ReceivedInvoiceLine toLine(ReceivedInvoiceLine receivedInvoiceLine) {
         return com.sanigest.contract.purchasing.v1.ReceivedInvoiceLine.newBuilder()
-            .setDescription(l.getDescription())
-            .setQuantity(quantity(l.getQuantity()))
-            .setUnitPrice(money(l.getUnitPrice()))
-            .setDiscountPercent(money(l.getDiscountPercent()))
-            .setItbisRate(money(l.getItbisRate()))
-            .setTotal(money(l.getTotal()))
+            .setDescription(receivedInvoiceLine.getDescription())
+            .setQuantity(formatQuantity(receivedInvoiceLine.getQuantity()))
+            .setUnitPrice(formatMoney(receivedInvoiceLine.getUnitPrice()))
+            .setDiscountPercent(formatMoney(receivedInvoiceLine.getDiscountPercent()))
+            .setItbisRate(formatMoney(receivedInvoiceLine.getItbisRate()))
+            .setTotal(formatMoney(receivedInvoiceLine.getTotal()))
             .build();
     }
 

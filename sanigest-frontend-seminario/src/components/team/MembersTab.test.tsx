@@ -5,7 +5,7 @@ import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { MembersTab } from './MembersTab'
-import { ANA, LUIS, ME, member, page, renderAt, mockActorBackend } from '@/test/renderTeam'
+import { ANA, LUIS, ME, createMember, createPage, renderAt, mockActorBackend } from '@/test/renderTeam'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => server.resetHandlers())
@@ -14,13 +14,13 @@ afterAll(() => server.close())
 const MANAGER_PERMISSIONS = ['MEMBERS_READ', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE']
 
 function useMembers(handler?: (url: URL) => void) {
-  const state = { list: [member(ME, 'ADMIN'), member(ANA, 'BILLER'), member(LUIS, 'CASHIER', 'SUSPENDED')], gets: 0 }
+  const state = { list: [createMember(ME, 'ADMIN'), createMember(ANA, 'BILLER'), createMember(LUIS, 'CASHIER', 'SUSPENDED')], gets: 0 }
   server.use(http.get(apiUrl('/companies/:id/members'), ({ request }) => {
     state.gets++
     handler?.(new URL(request.url))
-    return ok(page(state.list))
+    return ok(createPage(state.list))
   }), http.get(apiUrl('/companies/:id/members/:userId'), ({ params }) => {
-    const found = state.list.find((m) => m.userId === params.userId)
+    const found = state.list.find((member) => member.userId === params.userId)
     return found ? ok(found) : fail(404)
   }))
   return state
@@ -67,7 +67,7 @@ describe('MembersTab', () => {
   it('shows the name, email, role, status and joining date the backend sends', async () => {
     mockActorBackend('ADMIN', MANAGER_PERMISSIONS)
     const state = useMembers()
-    state.list[1] = { ...member(ANA, 'BILLER'), firstName: 'Ana', lastName: 'Martínez', email: 'ana@pyme.do' }
+    state.list[1] = { ...createMember(ANA, 'BILLER'), firstName: 'Ana', lastName: 'Martínez', email: 'ana@pyme.do' }
     renderMembers()
     const row = await rowOf(/^Ana Martínez$/)
     expect(within(row).getByText('ana@pyme.do')).toBeTruthy()
@@ -87,7 +87,7 @@ describe('MembersTab', () => {
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('q')).toBe('ana'))
     expect(urls.at(-1)?.searchParams.get('page')).toBe('0')
     // A single query with the final text, not one per keystroke.
-    expect(urls.filter((u) => u.searchParams.has('q'))).toHaveLength(1)
+    expect(urls.filter((url) => url.searchParams.has('q'))).toHaveLength(1)
 
     await userEvent.clear(screen.getByRole('searchbox', { name: 'Buscar usuario' }))
     await waitFor(() => expect(router.state.location.search).toBe(''))
@@ -121,8 +121,8 @@ describe('MembersTab', () => {
     let body: unknown
     server.use(http.patch(apiUrl('/companies/1/members/:userId/role'), async ({ request, params }) => {
       body = await request.json()
-      state.list = state.list.map((m) => (m.userId === params.userId ? { ...m, role: 'VIEWER' } : m))
-      return ok(member(ANA, 'VIEWER'))
+      state.list = state.list.map((member) => (member.userId === params.userId ? { ...member, role: 'VIEWER' } : member))
+      return ok(createMember(ANA, 'VIEWER'))
     }))
     renderMembers()
     // An ADMIN can neither assign ADMIN nor manage themselves.
@@ -145,7 +145,7 @@ describe('MembersTab', () => {
     let calls = 0
     server.use(http.post(apiUrl('/companies/1/members/:userId/suspend'), () => {
       calls++
-      return ok(member(ANA, 'BILLER', 'SUSPENDED'))
+      return ok(createMember(ANA, 'BILLER', 'SUSPENDED'))
     }))
     renderMembers()
     await openAction(/Miembro · 22222222/, 'Suspender')

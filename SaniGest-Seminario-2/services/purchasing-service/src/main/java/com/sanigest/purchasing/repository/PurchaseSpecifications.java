@@ -26,40 +26,40 @@ public final class PurchaseSpecifications {
     private PurchaseSpecifications() {}
 
     public static Specification<Purchase> matching(PurchaseQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            predicates.add(cb.notEqual(root.get("status"), PurchaseStatus.OPENING_BALANCE));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
+            predicates.add(criteriaBuilder.notEqual(root.get("status"), PurchaseStatus.OPENING_BALANCE));
             predicates.add(root.get("type").in(query.visibleTypes()));
             if (query.type() != null) {
-                predicates.add(cb.equal(root.get("type"), query.type()));
+                predicates.add(criteriaBuilder.equal(root.get("type"), query.type()));
             }
             if (query.status() != null) {
                 predicates.add(switch (query.status()) {
-                    case DRAFT -> cb.equal(root.get("status"), PurchaseStatus.DRAFT);
-                    case PAID -> registeredWith(PaymentStatus.PAID, root, cb);
-                    case PENDING -> registeredWith(PaymentStatus.PENDING, root, cb);
-                    case PARTIAL -> registeredWith(PaymentStatus.PARTIAL, root, cb);
+                    case DRAFT -> criteriaBuilder.equal(root.get("status"), PurchaseStatus.DRAFT);
+                    case PAID -> registeredWith(PaymentStatus.PAID, root, criteriaBuilder);
+                    case PENDING -> registeredWith(PaymentStatus.PENDING, root, criteriaBuilder);
+                    case PARTIAL -> registeredWith(PaymentStatus.PARTIAL, root, criteriaBuilder);
                 });
             }
             if (query.from() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("documentDate"), query.from()));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("documentDate"), query.from()));
             }
             if (query.to() != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("documentDate"), query.to()));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("documentDate"), query.to()));
             }
-            String text = SearchText.key(query.text());
+            String text = SearchText.toSearchKey(query.text());
             if (!text.isEmpty()) {
-                predicates.add(cb.like(root.get("searchText"), "%" + escape(text) + "%", ESCAPE));
+                predicates.add(criteriaBuilder.like(root.get("searchText"), "%" + escape(text) + "%", ESCAPE));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 
     private static Predicate registeredWith(PaymentStatus status, jakarta.persistence.criteria.Root<Purchase> root,
-            jakarta.persistence.criteria.CriteriaBuilder cb) {
-        return cb.and(cb.equal(root.get("status"), PurchaseStatus.REGISTERED),
-            cb.equal(root.get("paymentStatus"), status));
+            jakarta.persistence.criteria.CriteriaBuilder criteriaBuilder) {
+        return criteriaBuilder.and(criteriaBuilder.equal(root.get("status"), PurchaseStatus.REGISTERED),
+            criteriaBuilder.equal(root.get("paymentStatus"), status));
     }
 
     static String escape(String value) {

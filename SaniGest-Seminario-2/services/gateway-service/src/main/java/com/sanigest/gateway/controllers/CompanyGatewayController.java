@@ -6,7 +6,7 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.CompanyBody;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
+import com.sanigest.gateway.openapi.ResponseBodyType;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -33,17 +33,20 @@ public class CompanyGatewayController {
 
     public record CreateBody(String name, String legalName, String taxId, String companyType, String economicActivity,
                              String email, String country, String province, String municipality, String currency, String address) {}
-    private static String value(String value) { return value == null ? "" : value; }
+    private static String textValue(String value) { return value == null ? "" : value; }
 
     @PostMapping
-    @Returns(CompanyBody.class)
+    @ResponseBodyType(CompanyBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@RequestBody CreateBody body,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         if (authorization == null || authorization.isBlank()) return Mono.just(ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error(CommonErrors.AUTHENTICATION_REQUIRED, null)));
-        var request = CreateCompanyRequest.newBuilder().setName(value(body.name())).setLegalName(value(body.legalName()))
-            .setTaxId(value(body.taxId())).setCompanyType(value(body.companyType())).setEconomicActivity(value(body.economicActivity()))
-            .setEmail(value(body.email())).setCountry(value(body.country())).setProvince(value(body.province())).setMunicipality(value(body.municipality()))
-            .setCurrency(value(body.currency())).setAddress(value(body.address())).build();
+        var request = CreateCompanyRequest.newBuilder().setName(textValue(body.name()))
+            .setLegalName(textValue(body.legalName()))
+            .setTaxId(textValue(body.taxId())).setCompanyType(textValue(body.companyType()))
+            .setEconomicActivity(textValue(body.economicActivity()))
+            .setEmail(textValue(body.email())).setCountry(textValue(body.country()))
+            .setProvince(textValue(body.province())).setMunicipality(textValue(body.municipality()))
+            .setCurrency(textValue(body.currency())).setAddress(textValue(body.address())).build();
         return Mono.<CompanyResponse>create(sink -> {
             Context.CancellableContext context = Context.current().withCancellation();
             sink.onCancel(() -> context.cancel(null));
@@ -52,8 +55,9 @@ public class CompanyGatewayController {
                 @Override public void onError(Throwable error) { sink.error(error); }
                 @Override public void onCompleted() { }
             }));
-        }).<ResponseEntity<ApiResponse<?>>>map(c -> ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success("Company created",
-            CompanyRestMapper.company(c))))
+        }).<ResponseEntity<ApiResponse<?>>>map(response -> ResponseEntity.status(HttpStatus.CREATED)
+            .body(ApiResponse.success("Company created",
+            CompanyRestMapper.toCompany(response))))
           .onErrorResume(StatusRuntimeException.class, error -> {
               var mapped = ErrorMapper.toHttp(error.getStatus());
               return Mono.just(ResponseEntity.status(mapped.status()).body(ApiResponse.error(mapped.message(), mapped.details())));

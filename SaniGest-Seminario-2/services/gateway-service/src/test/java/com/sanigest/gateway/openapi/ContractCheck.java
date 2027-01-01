@@ -26,7 +26,7 @@ import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
 /**
- * Checks every response of the controller tests against the OpenAPI document: that {@link Returns}, {@link Values} and
+ * Checks every response of the controller tests against the OpenAPI document: that {@link ResponseBodyType}, {@link AllowedValues} and
  * {@code @Nullable} say what the endpoint really sends. If they do not, the test gets a 500 and the log has the
  * problems.
  */
@@ -83,7 +83,7 @@ public final class ContractCheck implements WebFilter {
                 try {
                     check(operation.at("/responses/" + (success ? "2XX" : "default") + "/content/application~1json/schema"),
                         JSON.readTree(body), "", problems);
-                } catch (IOException e) {
+                } catch (IOException exception) {
                     problems.add("it is not JSON");
                 }
                 return problems;

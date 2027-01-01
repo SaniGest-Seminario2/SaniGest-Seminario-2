@@ -26,9 +26,9 @@ public record SaleTaxes(
     public static final SaleTaxes NONE = new SaleTaxes(null, null, null);
 
     public SaleTaxes {
-        selectiveTax = money(selectiveTax);
-        otherTaxes = money(otherTaxes);
-        legalTip = money(legalTip);
+        selectiveTax = roundToCents(selectiveTax);
+        otherTaxes = roundToCents(otherTaxes);
+        legalTip = roundToCents(legalTip);
     }
 
     /** What is added to the total. */
@@ -54,8 +54,9 @@ public record SaleTaxes(
             share(legalTip, credited, invoiced));
     }
 
-    public SaleTaxes plus(SaleTaxes o) {
-        return new SaleTaxes(selectiveTax.add(o.selectiveTax), otherTaxes.add(o.otherTaxes), legalTip.add(o.legalTip));
+    public SaleTaxes plus(SaleTaxes other) {
+        return new SaleTaxes(selectiveTax.add(other.selectiveTax), otherTaxes.add(other.otherTaxes),
+            legalTip.add(other.legalTip));
     }
 
     public SaleTaxes negate() {
@@ -66,7 +67,7 @@ public record SaleTaxes(
         return tax.multiply(credited).divide(invoiced, 2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal money(BigDecimal value) {
+    private static BigDecimal roundToCents(BigDecimal value) {
         return value == null ? InvoiceCalculator.ZERO : value;
     }
 

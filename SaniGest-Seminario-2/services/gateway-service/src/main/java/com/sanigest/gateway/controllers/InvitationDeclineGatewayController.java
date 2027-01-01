@@ -6,8 +6,8 @@ import com.sanigest.contract.company.v1.DeclineInvitationRequest;
 import com.sanigest.gateway.dtos.DeclinedInvitationBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -39,19 +39,19 @@ public class InvitationDeclineGatewayController {
     }
 
     @PostMapping("/{invitationId}/decline")
-    @Returns(DeclinedInvitationBody.class)
+    @ResponseBodyType(DeclinedInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> decline(@PathVariable("invitationId") String invitationId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = DeclineInvitationRequest.newBuilder()
-            .setInvitationId(shape.uuid("invitationId", invitationId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+            .setInvitationId(validator.requireUuid("invitationId", invitationId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("DeclineInvitation", observer -> client.declineInvitation(request, authorization, observer),
-            HttpStatus.OK, "Invitation declined", CompanyRestMapper::declined);
+            HttpStatus.OK, "Invitation declined", CompanyRestMapper::toDeclined);
     }
 }

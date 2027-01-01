@@ -82,11 +82,11 @@ public record NotificationKafkaProperties(
             if (maxMessageBytes < 1024 || maxMessageBytes > 1024 * 1024) {
                 throw new IllegalArgumentException("notification.kafka.consumer.max-message-bytes must be between 1024 and 1048576");
             }
-            positive(pollTimeout, "notification.kafka.consumer.poll-timeout");
-            positive(maxPollInterval, "notification.kafka.consumer.max-poll-interval");
-            positive(sessionTimeout, "notification.kafka.consumer.session-timeout");
-            positive(defaultApiTimeout, "notification.kafka.consumer.default-api-timeout");
-            positive(closeTimeout, "notification.kafka.consumer.close-timeout");
+            requirePositive(pollTimeout, "notification.kafka.consumer.poll-timeout");
+            requirePositive(maxPollInterval, "notification.kafka.consumer.max-poll-interval");
+            requirePositive(sessionTimeout, "notification.kafka.consumer.session-timeout");
+            requirePositive(defaultApiTimeout, "notification.kafka.consumer.default-api-timeout");
+            requirePositive(closeTimeout, "notification.kafka.consumer.close-timeout");
         }
     }
 
@@ -103,8 +103,8 @@ public record NotificationKafkaProperties(
             if (maxImmediateAttempts < 1 || maxImmediateAttempts > 100) {
                 throw new IllegalArgumentException("notification.kafka.retry.max-immediate-attempts must be between 1 and 100");
             }
-            positive(initialBackoff, "notification.kafka.retry.initial-backoff");
-            positive(maxBackoff, "notification.kafka.retry.max-backoff");
+            requirePositive(initialBackoff, "notification.kafka.retry.initial-backoff");
+            requirePositive(maxBackoff, "notification.kafka.retry.max-backoff");
             if (maxBackoff.compareTo(initialBackoff) < 0) {
                 throw new IllegalArgumentException("notification.kafka.retry.max-backoff must be >= initial-backoff");
             }
@@ -129,18 +129,18 @@ public record NotificationKafkaProperties(
 
     /** Client properties; kafka-messaging sets {@code enable.auto.commit=false} and the deserializers. */
     public Properties clientProperties() {
-        var p = new Properties();
-        p.putAll(properties);
-        p.put("client.id", clientId);
-        p.put("auto.offset.reset", consumer.autoOffsetReset());
-        p.put("max.poll.records", Integer.toString(consumer.maxPollRecords()));
-        p.put("max.poll.interval.ms", Long.toString(consumer.maxPollInterval().toMillis()));
-        p.put("session.timeout.ms", Long.toString(consumer.sessionTimeout().toMillis()));
-        p.put("default.api.timeout.ms", Long.toString(consumer.defaultApiTimeout().toMillis()));
+        var clientProperties = new Properties();
+        clientProperties.putAll(properties);
+        clientProperties.put("client.id", clientId);
+        clientProperties.put("auto.offset.reset", consumer.autoOffsetReset());
+        clientProperties.put("max.poll.records", Integer.toString(consumer.maxPollRecords()));
+        clientProperties.put("max.poll.interval.ms", Long.toString(consumer.maxPollInterval().toMillis()));
+        clientProperties.put("session.timeout.ms", Long.toString(consumer.sessionTimeout().toMillis()));
+        clientProperties.put("default.api.timeout.ms", Long.toString(consumer.defaultApiTimeout().toMillis()));
         // The infrastructure (kafka-init) creates the topic with its retention; the consumer never creates it.
-        p.put("allow.auto.create.topics", "false");
-        p.put("enable.auto.commit", "false");
-        return p;
+        clientProperties.put("allow.auto.create.topics", "false");
+        clientProperties.put("enable.auto.commit", "false");
+        return clientProperties;
     }
 
     public ConsumerOptions consumerOptions() {
@@ -161,7 +161,7 @@ public record NotificationKafkaProperties(
         }
     }
 
-    private static void positive(Duration value, String name) {
+    private static void requirePositive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException(name + " must be positive");
         }

@@ -12,7 +12,7 @@ class ImportRowsTest {
     private static Integer parse(String value) {
         try {
             return Integer.valueOf(value);
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException exception) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "a: Mal; b: Peor");
         }
     }
@@ -24,17 +24,17 @@ class ImportRowsTest {
 
     @Test
     void reportsEveryFieldOfEveryInvalidRowWithItsPosition() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> ImportRows.map(List.of("x", "1", "y"), ImportRowsTest::parse));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("rows[0].a: Mal; rows[0].b: Peor; rows[2].a: Mal; rows[2].b: Peor", e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("rows[0].a: Mal; rows[0].b: Peor; rows[2].a: Mal; rows[2].b: Peor", exception.getMessage());
     }
 
     @Test
     void detailsStayWithinTheMetadataLimit() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> ImportRows.map(Collections.nCopies(ImportRows.MAX, "x"), ImportRowsTest::parse));
-        assertTrue(e.getMessage().length() < 1100);
+        assertTrue(exception.getMessage().length() < 1100);
     }
 
     @Test

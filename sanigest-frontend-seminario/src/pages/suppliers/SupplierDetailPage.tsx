@@ -51,26 +51,26 @@ function SupplierDetailPage({ id }: { id: string }) {
   )
 }
 
-function contactItems(s: SupplierDetail): DetailItem[] {
+function contactItems(supplierDetail: SupplierDetail): DetailItem[] {
   return [
-    { label: t('contact'), value: s.contactName || EMPTY },
-    { label: common('phone'), value: s.phone ? <a href={`tel:${s.phone.replace(/[^\d+]/g, '')}`}>{s.phone}</a> : EMPTY },
-    { label: common('emailShort'), value: s.email ? <a href={`mailto:${s.email}`}>{s.email}</a> : EMPTY },
-    { label: common('address'), value: s.address || EMPTY },
+    { label: t('contact'), value: supplierDetail.contactName || EMPTY },
+    { label: common('phone'), value: supplierDetail.phone ? <a href={`tel:${supplierDetail.phone.replace(/[^\d+]/g, '')}`}>{supplierDetail.phone}</a> : EMPTY },
+    { label: common('emailShort'), value: supplierDetail.email ? <a href={`mailto:${supplierDetail.email}`}>{supplierDetail.email}</a> : EMPTY },
+    { label: common('address'), value: supplierDetail.address || EMPTY },
   ]
 }
 
-function commercialItems(s: SupplierDetail): DetailItem[] {
+function commercialItems(supplierDetail: SupplierDetail): DetailItem[] {
   const items: DetailItem[] = [
-    { label: common('category'), value: s.category ? SUPPLIER_CATEGORY_LABELS[s.category] : EMPTY },
-    { label: t('supplyType'), value: s.supplyType ? SUPPLY_TYPE_LABELS[s.supplyType] : EMPTY },
-    { label: doc('paymentCondition'), value: s.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[s.paymentTerm] : EMPTY },
+    { label: common('category'), value: supplierDetail.category ? SUPPLIER_CATEGORY_LABELS[supplierDetail.category] : EMPTY },
+    { label: t('supplyType'), value: supplierDetail.supplyType ? SUPPLY_TYPE_LABELS[supplierDetail.supplyType] : EMPTY },
+    { label: doc('paymentCondition'), value: supplierDetail.paymentTerm ? SUPPLIER_PAYMENT_TERM_LABELS[supplierDetail.paymentTerm] : EMPTY },
   ]
   // With Contado there is no term to show.
-  if (s.paymentTerm && s.paymentTerm !== 'CASH') {
-    items.push({ label: t('creditTerm'), value: s.creditTermDays ? creditTermLabel(s.creditTermDays) : EMPTY })
+  if (supplierDetail.paymentTerm && supplierDetail.paymentTerm !== 'CASH') {
+    items.push({ label: t('creditTerm'), value: supplierDetail.creditTermDays ? creditTermLabel(supplierDetail.creditTermDays) : EMPTY })
   }
-  items.push({ label: common('outstandingBalance'), value: s.outstandingBalance ? formatMoney(s.outstandingBalance) : EMPTY })
+  items.push({ label: common('outstandingBalance'), value: supplierDetail.outstandingBalance ? formatMoney(supplierDetail.outstandingBalance) : EMPTY })
   return items
 }
 
@@ -97,9 +97,9 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
           {canUpdate && <LinkButton variant="primary" to={`/suppliers/${supplier.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         </div>
       </div>
-      <Section title={t('contactAndLocation')}><DetailList items={contactItems(supplier)} /></Section>
-      <Section title={t('businessTerms')}><DetailList items={commercialItems(supplier)} /></Section>
-      <Section title={doc('remarks')}><p className={styles.notes}>{supplier.notes || EMPTY}</p></Section>
+      <SupplierSection title={t('contactAndLocation')}><DetailList items={contactItems(supplier)} /></SupplierSection>
+      <SupplierSection title={t('businessTerms')}><DetailList items={commercialItems(supplier)} /></SupplierSection>
+      <SupplierSection title={doc('remarks')}><p className={styles.notes}>{supplier.notes || EMPTY}</p></SupplierSection>
       <footer className={styles.dates}>
         {t('recordDates', { created: formatDateTime(supplier.createdAt), updated: formatDateTime(supplier.updatedAt) })}
       </footer>
@@ -107,6 +107,6 @@ function SupplierCard({ supplier, listPath }: { supplier: SupplierDetail; listPa
   )
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function SupplierSection({ title, children }: { title: string; children: ReactNode }) {
   return <section className={styles.section}><h3>{title}</h3>{children}</section>
 }

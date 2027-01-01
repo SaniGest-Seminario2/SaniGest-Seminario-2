@@ -64,11 +64,11 @@ export function StockLimitsModal({ companyId, level, warehouse, onClose, onSaved
         <p><strong>{level.productName}</strong>{warehouse && ` · ${warehouse}`} · {t('onHandNow', { quantity: formatQuantity(level.onHand) })}</p>
         {error && Object.keys(fromServer).length === 0 && <Alert variant="error">{getErrorMessage(error, { 409: t('limitsChanged') })}</Alert>}
         <TextField label={products('minStock')} inputMode="decimal" autoComplete="off" placeholder="0" hint={t('minimumHint')} value={minStock}
-          error={(checked ? minProblem : undefined) ?? fromServer.minStock} onChange={(e) => setMinStock(e.target.value)} />
+          error={(checked ? minProblem : undefined) ?? fromServer.minStock} onChange={(event) => setMinStock(event.target.value)} />
         <TextField label={products('maxStockOptional')} inputMode="decimal" autoComplete="off" value={maxStock}
-          error={(checked ? maxProblem : undefined) ?? fromServer.maxStock} onChange={(e) => setMaxStock(e.target.value)} />
+          error={(checked ? maxProblem : undefined) ?? fromServer.maxStock} onChange={(event) => setMaxStock(event.target.value)} />
         <TextField label={products('location')} autoComplete="off" maxLength={LOCATION_MAX} placeholder={products('locationExample')} value={location}
-          error={fromServer.location} onChange={(e) => setLocation(e.target.value)} />
+          error={fromServer.location} onChange={(event) => setLocation(event.target.value)} />
         <Actions>
           <Button variant="secondary" onClick={onClose} disabled={isLoading}>{common('cancel')}</Button>
           <Button type="submit" loading={isLoading} loadingText={common('saving')}>{t('save')}</Button>

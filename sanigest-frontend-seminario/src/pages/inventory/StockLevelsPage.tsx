@@ -13,7 +13,7 @@ import { Alert, Button, LinkButton, PageHeader, type Column } from '@/components
 import { useGetStockLevelsQuery } from '@/apis/inventory/inventoryApi'
 import type { StockLevel } from '@/types/inventory'
 import type { Warehouse } from '@/types/warehouses'
-import { quantityColumns, warehouseColumn } from '@/components/inventory/columns'
+import { quantityColumns, warehouseColumn } from '@/components/inventory/stockColumns'
 import { useWarehouses, warehouseName } from '@/hooks/warehouses/useWarehouses'
 import { StockLimitsModal } from '@/components/inventory/StockLimitsModal'
 
@@ -25,7 +25,7 @@ const PAGE_SIZE = 20
 const STOCK_OPTIONS = [
   { value: '', label: products('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
-const rowKey = (l: StockLevel) => `${l.productId}:${l.warehouseId}`
+const rowKey = (stockLevel: StockLevel) => `${stockLevel.productId}:${stockLevel.warehouseId}`
 
 export function StockLevelsRoute() {
   return <ProductsGuard need="inventory"><StockLevelsPage /></ProductsGuard>
@@ -62,7 +62,7 @@ export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const choosing = several && !warehouse
   const list = useListQueryParams<never, { warehouse: string; stockStatus: StockStatus }>({
-    filters: { warehouse: warehouses.map((w) => w.id), stockStatus: STOCK_STATUSES },
+    filters: { warehouse: warehouses.map((warehouse) => warehouse.id), stockStatus: STOCK_STATUSES },
   })
   // The warehouse in the URL is only known to be valid once they have loaded.
   const { data, error, isFetching, refetch } = useGetStockLevelsQuery(isLoading ? skipToken : {
@@ -72,8 +72,8 @@ export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
   const [saved, setSaved] = useState(false)
 
   const columns: readonly Column<StockLevel>[] = [
-    { key: 'sku', header: 'SKU', render: (l) => l.sku },
-    { key: 'name', header: products('product'), render: (l) => <RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink> },
+    { key: 'sku', header: 'SKU', render: (level) => level.sku },
+    { key: 'name', header: products('product'), render: (level) => <RecordLink to={`/products/${level.productId}`}>{level.productName}</RecordLink> },
     ...(choosing ? [warehouseColumn(nameOf)] : []),
     ...quantityColumns(data?.items),
   ]
@@ -83,7 +83,7 @@ export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
   }
   const warehouseFilter = {
     label: t('warehouse'), value: list.filters.warehouse ?? '',
-    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((w) => ({ value: w.id, label: warehouseName(w) }))],
+    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((warehouse) => ({ value: warehouse.id, label: warehouseName(warehouse) }))],
     onChange: (value: string) => list.setFilter('warehouse', value || undefined),
   }
 
@@ -95,9 +95,9 @@ export function StockLevelsList({ warehouse }: { warehouse?: Warehouse }) {
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: t('searchPlaceholder'), label: products('searchProduct') }}
         filter={choosing ? [warehouseFilter, stockFilter] : [stockFilter]}
         columns={columns} rowKey={rowKey}
-        actions={canAdjustStock ? (l) => (
-          <Button variant="link" onClick={() => { setSaved(false); setEditing(l) }}
-            aria-label={t('editLimitsOf', { name: l.productName })}>{t('editLimits')}</Button>
+        actions={canAdjustStock ? (level) => (
+          <Button variant="link" onClick={() => { setSaved(false); setEditing(level) }}
+            aria-label={t('editLimitsOf', { name: level.productName })}>{t('editLimits')}</Button>
         ) : undefined}
         data={data} loading={isFetching || isLoading} errorMessage={error ? getErrorMessage(error) : null}
         onRetry={() => void refetch()} onPageChange={list.setPage}

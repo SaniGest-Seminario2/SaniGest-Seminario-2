@@ -6,7 +6,7 @@ const t = translator('dashboard')
 /** Quick periods of the dashboard, in the company's calendar days (`todayIso`). */
 export const DASHBOARD_PERIODS = ['last7', 'last30', 'month', 'lastMonth', 'year'] as const
 export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number]
-export type Range = { from: string; to: string }
+export type DateRange = { from: string; to: string }
 
 export const DASHBOARD_PERIOD_LABELS: Readonly<Record<DashboardPeriod, string>> = {
   last7: t('period_last7'), last30: t('period_last30'), month: t('period_month'), lastMonth: t('period_lastMonth'),
@@ -17,10 +17,10 @@ export const DEFAULT_DASHBOARD_PERIOD: DashboardPeriod = 'last30'
 export const MAX_RANGE_DAYS = 366
 export const MIN_DATE = '2000-01-01'
 
-const pad = (n: number) => String(n).padStart(2, '0')
+const padTwoDigits = (count: number) => String(count).padStart(2, '0')
 const lastDayOf = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
 
-export function dashboardRange(period: DashboardPeriod, now: Date = new Date()): Range {
+export function dashboardRange(period: DashboardPeriod, now: Date = new Date()): DateRange {
   const today = todayIso(now)
   const [year, month] = today.split('-').map(Number)
   switch (period) {
@@ -29,10 +29,10 @@ export function dashboardRange(period: DashboardPeriod, now: Date = new Date()):
     case 'last30':
       return { from: addDays(today, -29), to: today }
     case 'month':
-      return { from: `${year}-${pad(month)}-01`, to: today }
+      return { from: `${year}-${padTwoDigits(month)}-01`, to: today }
     case 'lastMonth': {
-      const [y, m] = month === 1 ? [year - 1, 12] : [year, month - 1]
-      return { from: `${y}-${pad(m)}-01`, to: `${y}-${pad(m)}-${pad(lastDayOf(y, m))}` }
+      const [fullYear, monthNumber] = month === 1 ? [year - 1, 12] : [year, month - 1]
+      return { from: `${fullYear}-${padTwoDigits(monthNumber)}-01`, to: `${fullYear}-${padTwoDigits(monthNumber)}-${padTwoDigits(lastDayOf(fullYear, monthNumber))}` }
     }
     case 'year':
       return { from: `${year}-01-01`, to: today }
@@ -40,16 +40,16 @@ export function dashboardRange(period: DashboardPeriod, now: Date = new Date()):
 }
 
 /** From the start of the current fiscal year to today. */
-export function fiscalYearRange(startMonth: number, now: Date = new Date()): Range {
+export function fiscalYearRange(startMonth: number, now: Date = new Date()): DateRange {
   const today = todayIso(now)
   const [year, month] = today.split('-').map(Number)
-  return { from: `${month >= startMonth ? year : year - 1}-${pad(startMonth)}-01`, to: today }
+  return { from: `${month >= startMonth ? year : year - 1}-${padTwoDigits(startMonth)}-01`, to: today }
 }
 
-export function dashboardPeriodOf(range: Range, now: Date = new Date()): DashboardPeriod | null {
-  return DASHBOARD_PERIODS.find((p) => {
-    const r = dashboardRange(p, now)
-    return r.from === range.from && r.to === range.to
+export function dashboardPeriodOf(range: DateRange, now: Date = new Date()): DashboardPeriod | null {
+  return DASHBOARD_PERIODS.find((part) => {
+    const row = dashboardRange(part, now)
+    return row.from === range.from && row.to === range.to
   }) ?? null
 }
 
@@ -59,7 +59,7 @@ export function daysBetween(from: string, to: string): number {
 }
 
 /** Same length, right before: what the indicators are compared with. */
-export function previousRange({ from, to }: Range): Range {
+export function previousRange({ from, to }: DateRange): DateRange {
   const span = daysBetween(from, to)
   return { from: addDays(from, -span), to: addDays(from, -1) }
 }

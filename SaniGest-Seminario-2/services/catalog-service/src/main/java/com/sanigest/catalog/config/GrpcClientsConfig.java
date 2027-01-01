@@ -36,7 +36,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean
@@ -55,7 +55,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean
@@ -74,7 +74,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     /** Short deadline: the supplier's name is supplementary and must not use up the gateway's. */

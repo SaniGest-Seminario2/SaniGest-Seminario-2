@@ -85,7 +85,7 @@ public class CurrentUserResolver {
             if (cached.isPresent()) return cached.get();
         }
         CurrentUserIdentity identity = resolve(jwt);
-        key.ifPresent(k -> cache.put(k, identity, cacheTtl));
+        key.ifPresent(cacheKey -> cache.put(cacheKey, identity, cacheTtl));
         return identity;
     }
 
@@ -112,7 +112,7 @@ public class CurrentUserResolver {
         String tokenEmail = jwt.getClaimAsString("email");
         boolean tokenEmailVerified = Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified"));
         if (tokenEmail == null || tokenEmail.isBlank() || !tokenEmailVerified
-            || !EmailNormalizer.canonical(tokenEmail).equals(EmailNormalizer.canonical(identity.email()))) {
+            || !EmailNormalizer.toCanonical(tokenEmail).equals(EmailNormalizer.toCanonical(identity.email()))) {
             // Without the emails in the log: only the fact.
             log.warn("The JWT email does not match the User Service profile: userId={}", identity.userId());
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, EMAIL_MISMATCH);
@@ -124,8 +124,8 @@ public class CurrentUserResolver {
         UserResponse user;
         try {
             user = client.getCurrentUser("Bearer " + jwt.getTokenValue());
-        } catch (StatusRuntimeException e) {
-            throw translate(e.getStatus());
+        } catch (StatusRuntimeException exception) {
+            throw translate(exception.getStatus());
         }
         return toIdentity(user);
     }
@@ -134,11 +134,11 @@ public class CurrentUserResolver {
         Jwt jwt;
         try {
             jwt = authenticatedJwt.get();
-        } catch (StatusRuntimeException e) {
-            throw unauthenticated();
+        } catch (StatusRuntimeException exception) {
+            throw unauthenticatedError();
         }
         if (jwt == null || jwt.getTokenValue() == null || jwt.getTokenValue().isBlank()) {
-            throw unauthenticated();
+            throw unauthenticatedError();
         }
         return jwt;
     }
@@ -150,7 +150,7 @@ public class CurrentUserResolver {
             || user.getStatus() == UserStatus.USER_STATUS_UNSPECIFIED
             || user.getStatus() == UserStatus.UNRECOGNIZED) {
             log.warn("User Service returned an incomplete profile");
-            throw internal();
+            throw internalError();
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw CommonErrors.accountInactive();
@@ -170,13 +170,13 @@ public class CurrentUserResolver {
             // Handled below.
         }
         log.warn("User Service returned an invalid user identifier");
-        throw internal();
+        throw internalError();
     }
 
     /** Keeps the remote error's semantics without exposing infrastructure details. */
     private static ServiceException translate(Status status) {
         return switch (status.getCode()) {
-            case UNAUTHENTICATED -> unauthenticated();
+            case UNAUTHENTICATED -> unauthenticatedError();
             case PERMISSION_DENIED -> new ServiceException(ErrorCode.PERMISSION_DENIED,
                 safeDescription(status, "No permission for this operation"));
             case NOT_FOUND -> new ServiceException(ErrorCode.NOT_FOUND,
@@ -187,7 +187,7 @@ public class CurrentUserResolver {
                 "The users service did not answer in time");
             default -> {
                 log.warn("Unexpected error from User Service: {}", status.getCode());
-                yield internal();
+                yield internalError();
             }
         };
     }
@@ -198,11 +198,11 @@ public class CurrentUserResolver {
         return description == null || description.isBlank() ? fallback : description;
     }
 
-    private static ServiceException unauthenticated() {
+    private static ServiceException unauthenticatedError() {
         return CommonErrors.authenticationRequired();
     }
 
-    private static ServiceException internal() {
+    private static ServiceException internalError() {
         return CommonErrors.internal();
     }
 }

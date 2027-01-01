@@ -22,15 +22,15 @@ import {
   Alert, Button, ConfirmDialog, MoneyInput, Panel, SelectField, TextAreaField, TextField,
 } from '@/components/ui'
 import { defaultCostType, NATURE_LABELS, NATURES } from '@/services/purchases/costType'
-import { addDays, todayIso, toPurchaseFormValues, trimPercent } from '@/services/purchases/mappers'
+import { addDays, todayIso, toPurchaseFormValues, trimPercent } from '@/services/purchases/purchaseMappers'
 import {
   CONCEPT_MAX, emptyLine, INVOICE_MAX, lineHasData, MAX_LINES, NOTES_MAX, purchaseFormDefaults, purchaseSchema, registrationIssues, typeDefaults, TYPE_FIELDS,
   withholdableOf, type PurchaseFormOutput, type PurchaseFormValues,
 } from '@/schemas/purchases'
 import { ADDED_TAXES, withTaxes } from '@/services/shared-ledger/addedTaxes'
 import { translator } from '@/shared/i18n'
-import { taxesOf } from '@/services/purchases/taxes'
-import { calculateExpense, calculateLine, subtractMoney, sumAmounts } from '@/services/purchases/totals'
+import { taxesOf } from '@/services/purchases/purchaseTaxes'
+import { calculateExpense, calculateLine, subtractMoney, sumAmounts } from '@/services/purchases/purchaseTotals'
 import {
   ASSET_CATEGORIES, ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, COST_TYPES, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_LABELS,
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, PURCHASE_TYPE_OPTION_LABELS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, RECEPTION_STATUS_LABELS,
@@ -118,7 +118,7 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
   const supplier = useGetSupplierQuery({ companyId, id: supplierId }, { skip: !withholds || isCredit || !canReadSuppliers || supplierId === '' }).currentData
 
   // Rates: the general one from the settings, 16% and exempt; and the one of a draft saved with other settings.
-  const rates = [...new Set([itbisRate, '16.00', '0.00', ...initialValues.lines.map((l) => l.itbisRate), initialValues.expense.itbisRate])]
+  const rates = [...new Set([itbisRate, '16.00', '0.00', ...initialValues.lines.map((line) => line.itbisRate), initialValues.expense.itbisRate])]
   const rateOptions = rates.map((rate) => ({ value: rate, label: /^0+(?:\.0+)?$/.test(rate) ? t('noItbis') : `${trimPercent(rate)}%` }))
 
   function applyType(next: PurchaseType) {
@@ -166,9 +166,9 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
   }
 
   /** A draft can be left incomplete; a registered document cannot. */
-  function review(values: PurchaseFormOutput) {
+  function reviewPurchase(values: PurchaseFormOutput) {
     const issues = registrationIssues(values, todayIso())
-    issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
+    issues.forEach(({ path, message }, index) => setError(path, { message }, { shouldFocus: index === 0 }))
     if (issues.length === 0) setToRegister(values)
   }
 
@@ -189,7 +189,7 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
     <Panel className={styles.panel}>
       <FormNotice>{notice}</FormNotice>
       {/* Enter or "Registrar operación" ask for confirmation; "Guardar borrador" saves directly. */}
-      <form onSubmit={(event) => void handleSubmit(review)(event)} noValidate>
+      <form onSubmit={(event) => void handleSubmit(reviewPurchase)(event)} noValidate>
         <h2>{draft ? t('editDraft', { number: draft.number }) : t('newOperation')}</h2>
 
         <h3>{doc('generalInfo')}</h3>

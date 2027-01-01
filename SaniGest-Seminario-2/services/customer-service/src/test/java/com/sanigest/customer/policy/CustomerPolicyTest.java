@@ -33,23 +33,23 @@ class CustomerPolicyTest {
     void legalEntityOnlyAcceptsRnc() {
         assertEquals(RNC, CustomerPolicy.apply(
             command(1, CustomerType.LEGAL_ENTITY, RNC, FiscalReceiptType.TAX_CREDIT)).taxId());
-        var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(
+        var exception = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(
             command(1, CustomerType.LEGAL_ENTITY, CEDULA, FiscalReceiptType.FINAL_CONSUMER)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("taxId: invalidRnc", e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("taxId: invalidRnc", exception.getMessage());
     }
 
     @Test
     void rejectsWrongCheckDigit() {
-        var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(individual(1, "00113918206")));
-        assertEquals("taxId: invalidTaxId", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(individual(1, "00113918206")));
+        assertEquals("taxId: invalidTaxId", exception.getMessage());
     }
 
     @Test
     void creditRequiresAPhoneOrAnEmailAndCashDoesNot() {
         for (var term : new PaymentTerm[] {PaymentTerm.CREDIT, PaymentTerm.BOTH}) {
-            var e = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(contact(term, null, null)));
-            assertEquals("primaryPhone: contactRequiredForCredit", e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> CustomerPolicy.apply(contact(term, null, null)));
+            assertEquals("primaryPhone: contactRequiredForCredit", exception.getMessage());
             assertDoesNotThrow(() -> CustomerPolicy.apply(contact(term, "809-555-1234", null)));
             assertDoesNotThrow(() -> CustomerPolicy.apply(contact(term, null, "juan@example.com")));
         }
@@ -70,9 +70,9 @@ class CustomerPolicyTest {
     @ParameterizedTest
     @EnumSource(value = FiscalReceiptType.class, names = {"TAX_CREDIT", "SPECIAL_REGIME", "GOVERNMENTAL"})
     void identifiedReceiptsRequireTaxId(FiscalReceiptType receipt) {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> CustomerPolicy.apply(command(1, CustomerType.LEGAL_ENTITY, null, receipt)));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("taxId: requiredForSeries(series=" + receipt.series() + ")", e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("taxId: requiredForSeries(series=" + receipt.series() + ")", exception.getMessage());
     }
 }

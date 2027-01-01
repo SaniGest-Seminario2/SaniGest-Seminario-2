@@ -89,10 +89,10 @@ class InvoiceFacadeTest {
     }
 
     private ServiceException invalid(InvoiceReceiptType receiptType) {
-        var e = assertThrows(ServiceException.class, () -> facade.create(create(receiptType), TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.create(create(receiptType), TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         verify(service, never()).create(any(), any(), any(), any(), any());
-        return e;
+        return exception;
     }
 
     @Test
@@ -101,7 +101,7 @@ class InvoiceFacadeTest {
         when(draft.getStatus()).thenReturn(InvoiceStatus.DRAFT);
         when(draft.getQuoteId()).thenReturn(KEY);
         when(service.get(10, ID)).thenReturn(draft);
-        when(quotes.prices(10, KEY)).thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("900.00")));
+        when(quotes.getQuotedPrices(10, KEY)).thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("900.00")));
 
         facade.update(new UpdateInvoiceCommand(ID, 0, invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CASH)), TOKEN);
@@ -201,9 +201,9 @@ class InvoiceFacadeTest {
         verify(service, org.mockito.Mockito.times(2)).create(captor.capture(), any(), any(), any(), any());
         assertEquals(java.util.Arrays.asList(null, "131000009"),
             captor.getAllValues().stream().map(CreateInvoiceCommand::electronicIssuer).toList());
-        captor.getAllValues().forEach(c -> {
-            assertEquals("Ferretería Central", c.issuer().name());
-            assertEquals("131000009", c.issuer().taxId());
+        captor.getAllValues().forEach(command -> {
+            assertEquals("Ferretería Central", command.issuer().name());
+            assertEquals("131000009", command.issuer().taxId());
         });
     }
 
@@ -229,8 +229,9 @@ class InvoiceFacadeTest {
     void itemWithoutCatalogPriceIsNotSaved() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(
             new CatalogItem("Resma papel carta", ProductType.PRODUCT, true)));
-        var e = assertThrows(ServiceException.class, () -> facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
-        assertEquals(ErrorCode.INTERNAL, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN));
+        assertEquals(ErrorCode.INTERNAL, exception.getCode());
         verify(service, never()).create(any(), any(), any(), any(), any());
     }
 
@@ -275,8 +276,8 @@ class InvoiceFacadeTest {
     void taxCreditRequiresTheCustomerTaxId() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.of(WITHOUT_TAX_ID));
 
-        var e = invalid(InvoiceReceiptType.CREDITO_FISCAL);
-        assertEquals("receiptType: " + InvoiceErrors.TAX_ID_REQUIRED, e.getMessage());
+        var exception = invalid(InvoiceReceiptType.CREDITO_FISCAL);
+        assertEquals("receiptType: " + InvoiceErrors.TAX_ID_REQUIRED, exception.getMessage());
     }
 
     @Test
@@ -305,9 +306,11 @@ class InvoiceFacadeTest {
         when(products.find(10, SERVICE, TOKEN))
             .thenReturn(Optional.of(new CatalogItem("Viejo", ProductType.SERVICE, false)));
 
-        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertTrue(e.getMessage().contains("lines[0].productId: " + SaleReferenceErrors.PRODUCT_NOT_FOUND), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[1].productId: " + SaleReferenceErrors.PRODUCT_INACTIVE), e.getMessage());
+        var exception = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertTrue(exception.getMessage().contains("lines[0].productId: " + SaleReferenceErrors.PRODUCT_NOT_FOUND),
+            exception.getMessage());
+        assertTrue(exception.getMessage().contains("lines[1].productId: " + SaleReferenceErrors.PRODUCT_INACTIVE),
+            exception.getMessage());
     }
 
     // === Stock when issuing ===
@@ -317,16 +320,16 @@ class InvoiceFacadeTest {
         // The line asks for 2 units.
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("1.5")));
 
-        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1.5"), e.getMessage());
+        var exception = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1.5"), exception.getMessage());
     }
 
     @Test
     void outOfStockProductCannotBeIssued() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("0")));
 
-        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("0"), e.getMessage());
+        var exception = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("0"), exception.getMessage());
     }
 
     @Test
@@ -350,9 +353,10 @@ class InvoiceFacadeTest {
             PaymentCondition.CASH, ISSUE_DATE, null, null, InvoiceStatus.ISSUED, lines,
             com.sanigest.billing.support.Invoices.paid(10), null, null, null);
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
-        assertTrue(e.getMessage().contains("lines[0].quantity"), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[2].quantity"), e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.create(new CreateInvoiceCommand(values, KEY), TOKEN));
+        assertTrue(exception.getMessage().contains("lines[0].quantity"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("lines[2].quantity"), exception.getMessage());
     }
 
     // === Stock reservation when issuing ===
@@ -369,15 +373,17 @@ class InvoiceFacadeTest {
 
     @Test
     void issuingReservesTheStockBeforeWritingAndKeepsIt() {
-        when(products.warehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
+        when(products.requireWarehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
         facade.create(create(InvoiceReceiptType.CONSUMIDOR_FINAL), TOKEN);
 
         var order = inOrder(products, service);
         order.verify(products).reserve(eq(10L), eq(RESERVATION), eq(WAREHOUSE),
-            argThat(q -> q.size() == 1 && q.get(PRODUCT).quantity().compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
+            argThat(demands -> demands.size() == 1 && demands.get(PRODUCT).quantity()
+                .compareTo(new java.math.BigDecimal("2")) == 0), eq(TOKEN));
         // The default warehouse is stored too: it may change before a credit note.
-        order.verify(service).create(argThat(c -> WAREHOUSE.equals(c.values().warehouseId())), any(), any(), any(), any());
+        order.verify(service).create(argThat(command -> WAREHOUSE.equals(command.values().warehouseId())), any(), any(),
+            any(), any());
         verify(products, never()).release(anyLong(), any(), any());
     }
 
@@ -387,8 +393,8 @@ class InvoiceFacadeTest {
         when(products.reserve(anyLong(), any(), any(), any(), any()))
             .thenReturn(List.of(new StockShortage(PRODUCT, null, new java.math.BigDecimal("1.0000"), false)));
 
-        var e = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
-        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1"), e.getMessage());
+        var exception = invalid(InvoiceReceiptType.CONSUMIDOR_FINAL);
+        assertEquals("lines[0].quantity: " + InvoiceErrors.INSUFFICIENT_STOCK.formatted("1"), exception.getMessage());
     }
 
     /** Two lines of a lot, one of another, and one that leaves it to the catalog. */
@@ -400,25 +406,29 @@ class InvoiceFacadeTest {
             new StockShortage(PRODUCT, "MAY", new java.math.BigDecimal("3.0000"), false),
             new StockShortage(PRODUCT, "JUN", java.math.BigDecimal.ZERO, true)));
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        var exception = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
         assertEquals("lines[0].quantity: insufficientStock(available=3); lines[1].lot: lotExpired;"
-            + " lines[2].quantity: insufficientStock(available=3)", e.getMessage());
-        verify(products).reserve(anyLong(), any(), any(), argThat(q -> q.get(PRODUCT).quantity().intValueExact() == 8
-            && q.get(PRODUCT).lots().get("MAY").intValueExact() == 4 && q.get(PRODUCT).lots().get("JUN").intValueExact() == 2), any());
+            + " lines[2].quantity: insufficientStock(available=3)", exception.getMessage());
+        verify(products).reserve(anyLong(), any(), any(),
+            argThat(demands -> demands.get(PRODUCT).quantity().intValueExact() == 8
+            && demands.get(PRODUCT).lots().get("MAY").intValueExact() == 4 && demands.get(PRODUCT).lots().get("JUN")
+            .intValueExact() == 2), any());
         verify(service, never()).create(any(), any(), any(), any(), any());
     }
 
     @Test
     void onlyAProductByLotCanChooseOneAndItIsNeverSoldWithoutHavingIt() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("20")));
-        var e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.DRAFT, null, "MAY"), TOKEN));
-        assertEquals("lines[1].lot: lotNotTracked", e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.create(withLots(InvoiceStatus.DRAFT, null, "MAY"), TOKEN));
+        assertEquals("lines[1].lot: lotNotTracked", exception.getMessage());
 
         when(permissions.requireGrant(anyLong(), any(), any()))
             .thenReturn(new CompanyPermissionClient.Grant(java.util.Set.of(), new com.sanigest.grpc.company.ClosedMonths(null), 0, true));
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(byLot("1")));
-        e = assertThrows(ServiceException.class, () -> facade.create(withLots(InvoiceStatus.ISSUED, "MAY"), TOKEN));
-        assertEquals("lines[0].quantity: insufficientStock(available=1)", e.getMessage());
+        exception = assertThrows(ServiceException.class,
+            () -> facade.create(withLots(InvoiceStatus.ISSUED, "MAY"), TOKEN));
+        assertEquals("lines[0].quantity: insufficientStock(available=1)", exception.getMessage());
     }
 
     /** A line of 2 units for each lot. */
@@ -454,9 +464,10 @@ class InvoiceFacadeTest {
 
         assertEquals("lines[1].serials: serialNotAvailable(serial=S3)",
             rejected(withSerials(InvoiceStatus.ISSUED, List.of("S1", "S2"), List.of("S3", "S4"))));
-        verify(products).reserve(anyLong(), any(), any(), argThat(q -> q.get(PRODUCT).quantity().intValueExact() == 4
-            && q.get(PRODUCT).lots().keySet().equals(java.util.Set.of("S1", "S2", "S3", "S4"))
-            && q.get(PRODUCT).lots().values().stream().allMatch(java.math.BigDecimal.ONE::equals)), any());
+        verify(products).reserve(anyLong(), any(), any(),
+            argThat(demands -> demands.get(PRODUCT).quantity().intValueExact() == 4
+            && demands.get(PRODUCT).lots().keySet().equals(java.util.Set.of("S1", "S2", "S3", "S4"))
+            && demands.get(PRODUCT).lots().values().stream().allMatch(java.math.BigDecimal.ONE::equals)), any());
         verify(service, never()).create(any(), any(), any(), any(), any());
     }
 
@@ -540,19 +551,19 @@ class InvoiceFacadeTest {
     @Test
     void listIncludesTheCompanyTotalsOnlyWithSalesRead() {
         grant("INVOICES_READ", "SALES_READ");
-        facade.list(QUERY, TOKEN, i -> i);
+        facade.list(QUERY, TOKEN, invoice -> invoice);
         verify(service).list(eq(QUERY), eq(true), any());
 
         grant("INVOICES_READ");
-        facade.list(QUERY, TOKEN, i -> i);
+        facade.list(QUERY, TOKEN, invoice -> invoice);
         verify(service).list(eq(QUERY), eq(false), any());
     }
 
     @Test
     void salesReadAloneDoesNotListInvoices() {
         grant("SALES_READ");
-        var e = assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, i -> i));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.list(QUERY, TOKEN, invoice -> invoice));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         verifyNoInteractions(service);
     }
 
@@ -563,9 +574,9 @@ class InvoiceFacadeTest {
         when(service.get(10, ID)).thenReturn(issued);
         var command = new UpdateInvoiceCommand(ID, 3, cash(10, InvoiceStatus.ISSUED));
 
-        var e = assertThrows(ServiceException.class, () -> facade.update(command, TOKEN));
+        var exception = assertThrows(ServiceException.class, () -> facade.update(command, TOKEN));
 
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         verify(permissions).requireGrant(10, "INVOICES_CREATE", TOKEN);
         verifyNoInteractions(customers, products);
     }
@@ -573,7 +584,7 @@ class InvoiceFacadeTest {
     @Test
     void aWarehouseTheCompanyCannotUseRejectsTheInvoiceAndReservesNothing() {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(tracked("5")));
-        when(products.warehouse(10, WAREHOUSE, TOKEN))
+        when(products.requireWarehouse(10, WAREHOUSE, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
         var command = create(InvoiceReceiptType.CONSUMIDOR_FINAL);
         var values = command.values().withWarehouse(WAREHOUSE);

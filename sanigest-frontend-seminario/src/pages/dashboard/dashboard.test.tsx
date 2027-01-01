@@ -13,10 +13,10 @@ import { initialCompanySettings } from '@/test/companySettingsBackend'
 import { createAnalyticsHandlers } from '@/mocks/analytics'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createReceivablesHandlers, resetReceivablesMock } from '@/mocks/receivables'
-import { respond } from '@/mocks/support'
+import { respondWith } from '@/mocks/mockSupport'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { monthlyBalance, monthsRange } from '@/services/dashboard/months'
-import { bucketize, changeOf, granularityOf, niceMax } from '@/services/dashboard/days'
+import { groupByPeriod, changeOf, granularityOf, niceMax } from '@/services/dashboard/salesByPeriod'
 import { dashboardRange, previousRange, rangeError } from '@/services/dashboard/period'
 
 /** Dashboard on the real routes, with the analytics mock. Today: Wednesday 23/12/2026. */
@@ -51,7 +51,7 @@ function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'I
     ])),
     http.get(apiUrl('/companies/1/analytics/summary'), ({ request }) => { urls.push(new URL(request.url)) }),
     http.get(apiUrl('/companies/1/customers/:id'), ({ params }) => (
-      String(params.id).endsWith('0') ? ok({ id: params.id, fullName: 'Sarai Rodríguez' }) : respond(404, false, 'No encontrado', null)
+      String(params.id).endsWith('0') ? ok({ id: params.id, fullName: 'Sarai Rodríguez' }) : respondWith(404, false, 'No encontrado', null)
     )),
     ...createAnalyticsHandlers({ latencyMs: 0, now: () => NOW }),
     ...createReceivablesHandlers({ latencyMs: 0, now: () => NOW }),
@@ -65,14 +65,14 @@ function setup(entry = '/dashboard', permissions: string[] = ['REPORTS_READ', 'I
   return { urls, user: userEvent.setup() }
 }
 
-const indicator = (label: string) => screen.getByText(label).nextElementSibling?.textContent
+const indicatorValue = (label: string) => screen.getByText(label).nextElementSibling?.textContent
 
 describe('dashboard', () => {
   it('menu first, last 30 days by default, indicators with comparison and chart with legend', async () => {
     const { urls } = setup()
     expect(await screen.findByRole('heading', { name: 'Dashboard', level: 1 })).toBeTruthy()
-    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
-    const ranges = urls.map((u) => `${u.searchParams.get('from')}..${u.searchParams.get('to')}`)
+    await waitFor(() => expect(indicatorValue('Total vendido')).toMatch(/RD\$/))
+    const ranges = urls.map((url) => `${url.searchParams.get('from')}..${url.searchParams.get('to')}`)
     expect(ranges).toContain('2026-11-24..2026-12-23')
     expect(ranges).toContain('2026-10-25..2026-11-23')
     expect(screen.getByRole('button', { name: '30 días' }).getAttribute('aria-pressed')).toBe('true')
@@ -104,8 +104,8 @@ describe('dashboard', () => {
     const { urls, user } = setup()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     await user.click(screen.getByRole('button', { name: 'Mes anterior' }))
-    await waitFor(() => expect(urls.some((u) => u.searchParams.get('from') === '2026-11-01'
-      && u.searchParams.get('to') === '2026-11-30')).toBe(true))
+    await waitFor(() => expect(urls.some((url) => url.searchParams.get('from') === '2026-11-01'
+      && url.searchParams.get('to') === '2026-11-30')).toBe(true))
     expect(screen.getByRole('button', { name: 'Mes anterior' }).getAttribute('aria-pressed')).toBe('true')
   })
 
@@ -124,12 +124,12 @@ describe('dashboard', () => {
     const list = await screen.findByRole('list', { name: 'Facturas por cobrar' })
     const rows = within(list).getAllByRole('listitem')
     expect(rows).toHaveLength(5)
-    const delays = rows.map((r) => Number(/\.\d{2}(\d+) días? de atraso/.exec(r.textContent ?? '')?.[1] ?? 0))
+    const delays = rows.map((row) => Number(/\.\d{2}(\d+) días? de atraso/.exec(row.textContent ?? '')?.[1] ?? 0))
     expect(delays[0]).toBeGreaterThan(0)
-    expect(delays).toEqual([...delays].sort((a, b) => b - a))
+    expect(delays).toEqual([...delays].sort((left, right) => right - left))
     expect(within(rows[0]).getByRole('link').getAttribute('href')).toMatch(/^\/receivables\/.+/)
-    expect(indicator('Vencido')).toMatch(/RD\$/)
-    expect(indicator('Vence en 7 días')).toMatch(/RD\$/)
+    expect(indicatorValue('Vencido')).toMatch(/RD\$/)
+    expect(indicatorValue('Vence en 7 días')).toMatch(/RD\$/)
     expect(screen.queryByRole('heading', { name: 'Stock bajo' })).toBeNull()
   })
 
@@ -147,27 +147,27 @@ describe('dashboard', () => {
     const ranges: string[] = []
     setup('/dashboard', ['REPORTS_READ', 'RECEIVABLES_READ'])
     server.use(http.get(apiUrl('/companies/1/receivables'), ({ request }) => {
-      const p = new URL(request.url).searchParams
-      ranges.push(`${p.get('from')}..${p.get('to')}`)
+      const urlSearchParams = new URL(request.url).searchParams
+      ranges.push(`${urlSearchParams.get('from')}..${urlSearchParams.get('to')}`)
     }))
     await waitFor(() => expect(ranges).toContain('2026-12-23..2026-12-29'))
   })
 
   it('low stock: out-of-stock first, active products only', async () => {
-    const product = (stockStatus: string, i: number) => ({
-      id: `${stockStatus}-${i}`, sku: 's', name: `${stockStatus} ${i}`, type: 'PRODUCT', category: 'OTHER', cost: null, price: '1.00',
+    const createProduct = (stockStatus: string, index: number) => ({
+      id: `${stockStatus}-${index}`, sku: 's', name: `${stockStatus} ${index}`, type: 'PRODUCT', category: 'OTHER', cost: null, price: '1.00',
       minStock: '5', currentStock: stockStatus === 'OUT_OF_STOCK' ? '0' : '2.5', stockStatus, status: 'ACTIVE',
     })
     const totals: Record<string, number> = { OUT_OF_STOCK: 2, LOW: 4, AT_MINIMUM: 1 }
     setup('/dashboard', ['REPORTS_READ', 'PRODUCTS_READ'])
     server.use(http.get(apiUrl('/companies/1/products'), ({ request }) => {
-      const p = new URL(request.url).searchParams
-      const status = p.get('stockStatus') ?? ''
-      if (p.get('status') !== 'ACTIVE') return respond(400, false, 'Falta el estado', null)
-      return ok({ items: Array.from({ length: totals[status] }, (_, i) => product(status, i)), page: 0, size: 5, totalElements: totals[status], totalPages: 1 })
+      const urlSearchParams = new URL(request.url).searchParams
+      const status = urlSearchParams.get('stockStatus') ?? ''
+      if (urlSearchParams.get('status') !== 'ACTIVE') return respondWith(400, false, 'Falta el estado', null)
+      return ok({ items: Array.from({ length: totals[status] }, (_, index) => createProduct(status, index)), page: 0, size: 5, totalElements: totals[status], totalPages: 1 })
     }))
     const list = await screen.findByRole('list', { name: 'Productos con stock bajo' })
-    expect(within(list).getAllByRole('link').map((a) => a.textContent)).toEqual(['OUT_OF_STOCK 0', 'OUT_OF_STOCK 1', 'LOW 0', 'LOW 1', 'LOW 2'])
+    expect(within(list).getAllByRole('link').map((element) => element.textContent)).toEqual(['OUT_OF_STOCK 0', 'OUT_OF_STOCK 1', 'LOW 0', 'LOW 1', 'LOW 2'])
     expect(within(list).getAllByText('Quedan 2.5 · mínimo 5')).toHaveLength(3)
     expect(screen.getByText('7 productos por reponer · 2 sin existencias')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Cuentas por cobrar' })).toBeNull()
@@ -176,7 +176,7 @@ describe('dashboard', () => {
   describe('expiring lots', () => {
     const CARD = 'Lotes por vencer'
     const permissions = ['REPORTS_READ', 'PRODUCTS_READ', 'INVENTORY_READ', 'COMPANY_READ']
-    const lot = (name: string, expiresOn: string) => ({
+    const createLot = (name: string, expiresOn: string) => ({
       productId: 'p1', productName: 'Yogur', sku: 's', unit: 'UNIT', warehouseId: 'w1', lot: name, expiresOn,
       onHand: '12', reserved: '0', available: '12', expired: expiresOn < '2026-12-23',
     })
@@ -197,14 +197,14 @@ describe('dashboard', () => {
     it('warns 30, 15 and 7 days before, and of the expired ones', async () => {
       setup('/dashboard', permissions)
       const asked = lotsAnswer([
-        lot('A', '2026-12-20'), lot('B', '2026-12-30'), lot('C', '2027-01-07'), lot('D', '2027-01-22'),
+        createLot('A', '2026-12-20'), createLot('B', '2026-12-30'), createLot('C', '2027-01-07'), createLot('D', '2027-01-22'),
       ], 9)
       const rows = within(await screen.findByRole('list', { name: CARD })).getAllByRole('listitem')
-      expect(rows.map((r) => r.textContent)).toEqual([
+      expect(rows.map((row) => row.textContent)).toEqual([
         'YogurA · 12 en existenciaVencido', 'YogurB · 12 en existenciaVence en 7 días',
         'YogurC · 12 en existenciaVence en 15 días', 'YogurD · 12 en existenciaVence en 30 días',
       ])
-      const tones = rows.map((r) => r.lastElementChild!.className)
+      const tones = rows.map((row) => row.lastElementChild!.className)
       expect(tones[0]).toBe(tones[1])
       expect(new Set(tones).size).toBe(3)
       expect(screen.getByText('9 lotes vencidos o que vencen en 30 días o menos')).toBeTruthy()
@@ -215,7 +215,7 @@ describe('dashboard', () => {
     it('uses the days of the company', async () => {
       setup('/dashboard', permissions)
       withAlertDays([60])
-      const asked = lotsAnswer([lot('A', '2027-02-10')])
+      const asked = lotsAnswer([createLot('A', '2027-02-10')])
       expect(await screen.findByText('Vence en 49 días')).toBeTruthy()
       expect(await screen.findByText('1 lote vencido o que vence en 60 días o menos')).toBeTruthy()
       expect(asked.at(-1)).toBe('2027-02-21')
@@ -231,20 +231,20 @@ describe('dashboard', () => {
 
       setup('/dashboard', permissions)
       withAlertDays([])
-      lotsAnswer([lot('A', '2026-12-20')])
+      lotsAnswer([createLot('A', '2026-12-20')])
       expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
       await waitFor(() => expect(screen.queryByText(CARD)).toBeNull())
       cleanup()
 
-      setup('/dashboard', permissions.filter((p) => p !== 'INVENTORY_READ'))
-      const denied = lotsAnswer([lot('A', '2026-12-20')])
+      setup('/dashboard', permissions.filter((permission) => permission !== 'INVENTORY_READ'))
+      const denied = lotsAnswer([createLot('A', '2026-12-20')])
       expect(await screen.findByRole('heading', { name: 'Stock bajo' })).toBeTruthy()
       expect(denied).toHaveLength(0)
     })
 
     it('says so if it fails', async () => {
       setup('/dashboard', permissions)
-      server.use(http.get(apiUrl('/companies/1/inventory/lots'), () => respond(503, false, 'Servicio no disponible', null)))
+      server.use(http.get(apiUrl('/companies/1/inventory/lots'), () => respondWith(503, false, 'Servicio no disponible', null)))
       expect(await screen.findByText(/No se pudieron cargar los lotes por vencer/)).toBeTruthy()
     })
   })
@@ -262,15 +262,15 @@ describe('dashboard', () => {
 
   it("if today's cards fail, each one says so inside and the rest stays visible", async () => {
     setup('/dashboard', ['REPORTS_READ', 'RECEIVABLES_READ', 'PRODUCTS_READ'])
-    const down = () => respond(503, false, 'Servicio no disponible', null)
+    const unavailableResponse = () => respondWith(503, false, 'Servicio no disponible', null)
     server.use(
-      http.get(apiUrl('/companies/1/receivables'), down), http.get(apiUrl('/companies/1/products'), down),
-      http.get(apiUrl('/companies/1/analytics/purchases/daily'), down),
+      http.get(apiUrl('/companies/1/receivables'), unavailableResponse), http.get(apiUrl('/companies/1/products'), unavailableResponse),
+      http.get(apiUrl('/companies/1/analytics/purchases/daily'), unavailableResponse),
     )
     expect(await screen.findByText(/No se pudieron cargar las cuentas por cobrar/)).toBeTruthy()
     expect(await screen.findByText(/No se pudo cargar el stock bajo/)).toBeTruthy()
     expect(await screen.findByText(/No se pudieron cargar las ventas y gastos por mes/)).toBeTruthy()
-    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    await waitFor(() => expect(indicatorValue('Total vendido')).toMatch(/RD\$/))
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
@@ -291,8 +291,8 @@ describe('dashboard', () => {
     const { user } = setup()
     server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => ok({
       asOf: '2026-12-23', salesEvaluated: true, salesDrop: null, inactiveCustomerCount: 12,
-      inactiveCustomers: Array.from({ length: 10 }, (_, i) => ({
-        customerId: `c${i}`, lastPurchase: '2026-11-01', daysSince: 52, usualIntervalDays: 1, total: '100.00',
+      inactiveCustomers: Array.from({ length: 10 }, (_, index) => ({
+        customerId: `c${index}`, lastPurchase: '2026-11-01', daysSince: 52, usualIntervalDays: 1, total: '100.00',
       })),
     })))
     const list = await screen.findByRole('list', { name: 'Alertas' })
@@ -316,9 +316,9 @@ describe('dashboard', () => {
 
   it('if the alerts fail, the rest of the dashboard stays visible', async () => {
     setup()
-    server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => respond(503, false, 'Servicio no disponible', null)))
+    server.use(http.get(apiUrl('/companies/1/analytics/alerts'), () => respondWith(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText(/No se pudieron cargar las alertas/)).toBeTruthy()
-    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    await waitFor(() => expect(indicatorValue('Total vendido')).toMatch(/RD\$/))
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
@@ -343,9 +343,9 @@ describe('dashboard', () => {
 
   it('if the projection fails, the rest of the dashboard stays visible', async () => {
     setup()
-    server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => respond(503, false, 'Servicio no disponible', null)))
+    server.use(http.get(apiUrl('/companies/1/analytics/sales/projection'), () => respondWith(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText(/No se pudo cargar la proyección/)).toBeTruthy()
-    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    await waitFor(() => expect(indicatorValue('Total vendido')).toMatch(/RD\$/))
     expect(screen.queryByText('No se pudo cargar el dashboard')).toBeNull()
   })
 
@@ -355,14 +355,14 @@ describe('dashboard', () => {
     setup('/dashboard', ['REPORTS_READ', 'SUBSCRIPTION_READ'])
     expect(await screen.findByText('Incluido en el plan Pro')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Ver planes' }).getAttribute('href')).toBe('/team/subscription')
-    await waitFor(() => expect(indicator('Total vendido')).toMatch(/RD\$/))
+    await waitFor(() => expect(indicatorValue('Total vendido')).toMatch(/RD\$/))
     server.events.removeAllListeners()
     expect(asked).toBe(0)
   })
 
   it('shows the server error with retry', async () => {
     setup()
-    server.use(http.get(apiUrl('/companies/1/analytics/summary'), () => respond(503, false, 'Servicio no disponible', null)))
+    server.use(http.get(apiUrl('/companies/1/analytics/summary'), () => respondWith(503, false, 'Servicio no disponible', null)))
     expect(await screen.findByText('No se pudo cargar el dashboard')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Reintentar' })).toBeTruthy()
   })
@@ -388,9 +388,9 @@ describe('model', () => {
   })
   it('bucketize fills gaps with zero and trims the first week to the range', () => {
     const sale = { day: '2026-12-02', count: 2, total: '5.50', cash: '5.00', credit: '0.50' }
-    expect(bucketize('2026-12-01', '2026-12-03', [sale]).map((b) => b.total)).toEqual(['0.00', '5.50', '0.00'])
-    const weeks = bucketize('2026-12-02', '2026-12-14', [sale], 'week')
-    expect(weeks.map((b) => [b.from, b.to])).toEqual([['2026-12-02', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-14']])
+    expect(groupByPeriod('2026-12-01', '2026-12-03', [sale]).map((bucket) => bucket.total)).toEqual(['0.00', '5.50', '0.00'])
+    const weeks = groupByPeriod('2026-12-02', '2026-12-14', [sale], 'week')
+    expect(weeks.map((week) => [week.from, week.to])).toEqual([['2026-12-02', '2026-12-06'], ['2026-12-07', '2026-12-13'], ['2026-12-14', '2026-12-14']])
     expect(weeks[0]).toMatchObject({ count: 2, cash: '5.00', credit: '0.50' })
   })
   it('ranges: previous period and validation', () => {
@@ -402,11 +402,11 @@ describe('model', () => {
   it('balance by month: adds goods and expenses, without assets or empty leading months', () => {
     expect(monthsRange(NOW)).toEqual({ from: '2026-07-01', to: '2026-12-23' })
     expect(monthsRange(new Date('2027-02-10T15:00:00Z')).from).toBe('2026-09-01')
-    const sale = (day: string, total: string) => ({ day, count: 1, total, cash: total, credit: '0.00' })
-    const buy = (day: string, type: 'PURCHASE' | 'EXPENSE' | 'ASSET', total: string) => ({ day, type, count: 1, total })
-    const months = monthlyBalance(monthsRange(NOW), [sale('2026-10-31', '100.00'), sale('2026-12-01', '50.10')],
-      [buy('2026-10-01', 'PURCHASE', '60.00'), buy('2026-10-02', 'EXPENSE', '70.50'), buy('2026-09-03', 'ASSET', '999.00')])
-    expect(months.map((m) => [m.key, m.sales, m.costs, m.difference])).toEqual([
+    const createSale = (day: string, total: string) => ({ day, count: 1, total, cash: total, credit: '0.00' })
+    const createPurchase = (day: string, type: 'PURCHASE' | 'EXPENSE' | 'ASSET', total: string) => ({ day, type, count: 1, total })
+    const months = monthlyBalance(monthsRange(NOW), [createSale('2026-10-31', '100.00'), createSale('2026-12-01', '50.10')],
+      [createPurchase('2026-10-01', 'PURCHASE', '60.00'), createPurchase('2026-10-02', 'EXPENSE', '70.50'), createPurchase('2026-09-03', 'ASSET', '999.00')])
+    expect(months.map((month) => [month.key, month.sales, month.costs, month.difference])).toEqual([
       ['2026-10-01', '100.00', '130.50', '-30.50'], ['2026-11-01', '0.00', '0.00', '0.00'], ['2026-12-01', '50.10', '0.00', '50.10'],
     ])
     expect(monthlyBalance(monthsRange(NOW), [], [])).toEqual([])

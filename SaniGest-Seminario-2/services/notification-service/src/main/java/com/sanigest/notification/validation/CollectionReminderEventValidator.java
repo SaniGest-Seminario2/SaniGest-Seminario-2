@@ -51,36 +51,38 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         if (eventIdHeader != null && !eventIdHeader.strip().equalsIgnoreCase(eventId.toString())) {
             throw new InvalidEventException("EVENT_ID_HEADER_MISMATCH", eventId);
         }
-        String eventType = EventValidator.string(root, "eventType", "eventType", 150, eventId);
+        String eventType = EventValidator.requireString(root, "eventType", "eventType", 150, eventId);
         if (!CollectionReminderEvent.EVENT_TYPE.equals(eventType)) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_TYPE", eventId);
         }
-        int eventVersion = EventValidator.integer(root, "eventVersion", eventId);
+        int eventVersion = EventValidator.requireInteger(root, "eventVersion", eventId);
         if (eventVersion != CollectionReminderEvent.EVENT_VERSION) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
         }
-        Instant occurredAt = EventValidator.instant(root, "occurredAt", "occurredAt", eventId);
-        String aggregateType = EventValidator.string(root, "aggregateType", "aggregateType", 100, eventId);
-        String aggregateId = EventValidator.string(root, "aggregateId", "aggregateId", 100, eventId);
+        Instant occurredAt = EventValidator.requireInstant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = EventValidator.requireString(root, "aggregateType", "aggregateType", 100, eventId);
+        String aggregateId = EventValidator.requireString(root, "aggregateId", "aggregateId", 100, eventId);
 
-        JsonNode data = EventValidator.object(root, "data", "data", eventId);
-        UUID invoiceId = EventValidator.uuid(data, "invoiceId", "data.invoiceId", eventId);
+        JsonNode data = EventValidator.requireObject(root, "data", "data", eventId);
+        UUID invoiceId = EventValidator.requireUuid(data, "invoiceId", "data.invoiceId", eventId);
         long companyId = EventValidator.longValue(data, "companyId", "data.companyId", eventId);
-        String sentOn = text(data, "sentOn", 10, eventId);
-        String customerName = text(data, "customerName", 1000, eventId);
-        String recipientEmail = text(data, "recipientEmail", 1000, eventId);
-        String companyName = text(data, "companyName", 1000, eventId);
-        String companyEmail = optional(data, "companyEmail", 1000, eventId);
-        String companyTaxId = optional(data, "companyTaxId", 11, eventId);
-        String total = text(data, "total", 20, eventId);
-        String language = EventValidator.language(data, eventId);
-        var documents = documents(data, eventId);
+        String sentOn = requireText(data, "sentOn", 10, eventId);
+        String customerName = requireText(data, "customerName", 1000, eventId);
+        String recipientEmail = requireText(data, "recipientEmail", 1000, eventId);
+        String companyName = requireText(data, "companyName", 1000, eventId);
+        String companyEmail = optionalText(data, "companyEmail", 1000, eventId);
+        String companyTaxId = optionalText(data, "companyTaxId", 11, eventId);
+        String total = requireText(data, "total", 20, eventId);
+        String language = EventValidator.requireLanguage(data, eventId);
+        var documents = requireDocuments(data, eventId);
 
         var canonical = new ArrayList<>(List.of(eventId.toString(), eventType, Integer.toString(eventVersion),
-            EventValidator.iso(occurredAt), aggregateType, aggregateId, invoiceId.toString(), Long.toString(companyId), sentOn,
+            EventValidator.toIsoText(occurredAt), aggregateType, aggregateId, invoiceId.toString(),
+            Long.toString(companyId), sentOn,
             customerName, recipientEmail, companyName, companyEmail == null ? "" : companyEmail,
             companyTaxId == null ? "" : companyTaxId, total));
-        documents.forEach(d -> canonical.addAll(List.of(d.number(), d.dueDate(), d.balance())));
+        documents.forEach(document -> canonical.addAll(List.of(document.number(), document.dueDate(),
+            document.balance())));
         if (language != null) canonical.add("language=" + language);
         String fingerprint = EventFingerprint.of(FINGERPRINT_LABEL, canonical);
         var identified = new InvalidEventException.Identified(eventId, eventType, eventVersion, occurredAt, SOURCE_SERVICE,
@@ -107,7 +109,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
             fingerprint, event);
     }
 
-    private static List<CollectionReminderEvent.Document> documents(JsonNode data, UUID eventId) {
+    private static List<CollectionReminderEvent.Document> requireDocuments(JsonNode data, UUID eventId) {
         JsonNode node = data.get("documents");
         if (node == null || !node.isArray() || node.isEmpty() || node.size() > CollectionReminderEvent.MAX_DOCUMENTS) {
             throw new InvalidEventException("INVALID_DOCUMENTS", eventId);
@@ -115,8 +117,8 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         var documents = new ArrayList<CollectionReminderEvent.Document>();
         for (JsonNode item : node) {
             if (!item.isObject()) throw new InvalidEventException("INVALID_DOCUMENTS", eventId);
-            documents.add(new CollectionReminderEvent.Document(text(item, "number", 100, eventId),
-                text(item, "dueDate", 10, eventId), text(item, "balance", 20, eventId)));
+            documents.add(new CollectionReminderEvent.Document(requireText(item, "number", 100, eventId),
+                requireText(item, "dueDate", 10, eventId), requireText(item, "balance", 20, eventId)));
         }
         return documents;
     }
@@ -125,16 +127,16 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         if (!valid) throw new InvalidEventException(code, identified);
     }
 
-    private static String text(JsonNode data, String name, int max, UUID eventId) {
-        return EventValidator.string(data, name, "data." + name, max, eventId);
+    private static String requireText(JsonNode data, String name, int max, UUID eventId) {
+        return EventValidator.requireString(data, name, "data." + name, max, eventId);
     }
 
-    private static String optional(JsonNode data, String name, int max, UUID eventId) {
+    private static String optionalText(JsonNode data, String name, int max, UUID eventId) {
         JsonNode node = data.get(name);
         if (node == null || node.isNull()) {
             return null;
         }
-        String value = text(data, name, max, eventId);
+        String value = requireText(data, name, max, eventId);
         return value.isBlank() ? null : value;
     }
 
@@ -142,7 +144,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         try {
             LocalDate.parse(text);
             return true;
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             return false;
         }
     }
@@ -155,7 +157,7 @@ public class CollectionReminderEventValidator implements IncomingEventValidator 
         try {
             RecipientPolicy.normalize(NotificationChannel.EMAIL, value);
             return true;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }

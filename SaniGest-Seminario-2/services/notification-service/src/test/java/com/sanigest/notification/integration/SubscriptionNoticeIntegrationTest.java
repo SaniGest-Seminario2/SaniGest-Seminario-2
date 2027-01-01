@@ -75,10 +75,11 @@ class SubscriptionNoticeIntegrationTest {
         assertEquals(InboxProcessingResult.DUPLICATE, deliver(json));
         var all = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId());
         assertEquals(1, all.size());
-        var n = all.getFirst();
-        assertEquals(NotificationType.SUBSCRIPTION_NOTICE, n.getType());
-        assertEquals("dueno@central.example", n.getRecipient());
-        return renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var notification = all.getFirst();
+        assertEquals(NotificationType.SUBSCRIPTION_NOTICE, notification.getType());
+        assertEquals("dueno@central.example", notification.getRecipient());
+        return renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
     }
 
     @ParameterizedTest

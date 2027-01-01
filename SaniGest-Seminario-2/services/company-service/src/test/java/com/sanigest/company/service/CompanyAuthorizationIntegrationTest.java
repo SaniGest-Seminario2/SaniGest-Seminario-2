@@ -4,7 +4,7 @@ import static com.sanigest.company.enums.CompanyPermission.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CreateCompanyCommand;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyPermission;
 import com.sanigest.company.enums.CompanyRole;
@@ -45,7 +45,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class})
+@Import({CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
+    CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.service.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    com.sanigest.company.service.AuditService.class, com.sanigest.company.config.ClockConfig.class})
 @DirtiesContext
 class CompanyAuthorizationIntegrationTest {
 
@@ -57,9 +60,9 @@ class CompanyAuthorizationIntegrationTest {
     @AutoConfigurationPackage(basePackageClasses = CompanyServiceApplication.class)
     static class JpaTestConfiguration {}
 
-    private static final UUID A = UUID.randomUUID();
-    private static final UUID B = UUID.randomUUID();
-    private static final UUID C = UUID.randomUUID();
+    private static final UUID USER_A = UUID.randomUUID();
+    private static final UUID USER_B = UUID.randomUUID();
+    private static final UUID USER_C = UUID.randomUUID();
 
     @Autowired private CompanyAuthorizationService authorization;
     @Autowired private CompanyService companies;
@@ -75,78 +78,78 @@ class CompanyAuthorizationIntegrationTest {
         jdbc.execute("DELETE FROM company_memberships");
         jdbc.execute("DELETE FROM companies");
 
-        var first = companies.create(request("Empresa 1"), A);              // A: OWNER
+        var first = companies.create(request("Empresa 1"), USER_A);              // A: OWNER
         var second = companies.create(request("Empresa 2"), UUID.randomUUID());
         var third = companies.create(request("Empresa 3"), UUID.randomUUID());
-        memberships.save(new CompanyMembership(first, B, CompanyRole.ADMIN));
-        memberships.save(new CompanyMembership(second, A, CompanyRole.CASHIER));
-        memberships.save(new CompanyMembership(third, A, CompanyRole.VIEWER));
+        memberships.save(new CompanyMembership(first, USER_B, CompanyRole.ADMIN));
+        memberships.save(new CompanyMembership(second, USER_A, CompanyRole.CASHIER));
+        memberships.save(new CompanyMembership(third, USER_A, CompanyRole.VIEWER));
         company1 = first.getId();
         company2 = second.getId();
         company3 = third.getId();
-        setStatus(company3, A, MembershipStatus.SUSPENDED);
+        setStatus(company3, USER_A, MembershipStatus.SUSPENDED);
     }
 
     @Test
     void ownerAndAdminCanInviteInCompanyOne() {
-        assertTrue(authorization.hasPermission(company1, A, MEMBERS_INVITE));
-        assertTrue(authorization.hasPermission(company1, B, MEMBERS_INVITE));
-        assertTrue(authorization.hasPermission(company1, A, COMPANY_OWNERSHIP_TRANSFER));
-        assertFalse(authorization.hasPermission(company1, B, COMPANY_OWNERSHIP_TRANSFER));
-        assertDenied(() -> authorization.requirePermission(company1, B, COMPANY_OWNERSHIP_TRANSFER));
+        assertTrue(authorization.hasPermission(company1, USER_A, MEMBERS_INVITE));
+        assertTrue(authorization.hasPermission(company1, USER_B, MEMBERS_INVITE));
+        assertTrue(authorization.hasPermission(company1, USER_A, COMPANY_OWNERSHIP_TRANSFER));
+        assertFalse(authorization.hasPermission(company1, USER_B, COMPANY_OWNERSHIP_TRANSFER));
+        assertDenied(() -> authorization.requirePermission(company1, USER_B, COMPANY_OWNERSHIP_TRANSFER));
     }
 
     @Test
     void permissionsInCompanyOneDoNotApplyToCompanyTwo() {
-        assertFalse(authorization.hasPermission(company2, A, MEMBERS_INVITE));
-        assertTrue(authorization.hasPermission(company2, A, PAYMENTS_CREATE));
-        assertFalse(authorization.hasPermission(company2, B, COMPANY_READ));
-        assertEquals(CompanyRole.CASHIER, authorization.requireActiveMembership(company2, A).role());
+        assertFalse(authorization.hasPermission(company2, USER_A, MEMBERS_INVITE));
+        assertTrue(authorization.hasPermission(company2, USER_A, PAYMENTS_CREATE));
+        assertFalse(authorization.hasPermission(company2, USER_B, COMPANY_READ));
+        assertEquals(CompanyRole.CASHIER, authorization.requireActiveMembership(company2, USER_A).role());
     }
 
     @Test
     void suspendedMembershipGrantsNothing() {
         for (CompanyPermission permission : CompanyPermission.values()) {
-            assertFalse(authorization.hasPermission(company3, A, permission), permission.name());
+            assertFalse(authorization.hasPermission(company3, USER_A, permission), permission.name());
         }
-        assertDenied(() -> authorization.requireActiveMembership(company3, A));
+        assertDenied(() -> authorization.requireActiveMembership(company3, USER_A));
     }
 
     @Test
     void userWithoutMembershipsHasNoPermissions() {
         for (long company : new long[] {company1, company2, company3, company3 + 1000}) {
-            assertFalse(authorization.hasPermission(company, C, COMPANY_READ));
-            assertDenied(() -> authorization.requireActiveMembership(company, C));
+            assertFalse(authorization.hasPermission(company, USER_C, COMPANY_READ));
+            assertDenied(() -> authorization.requireActiveMembership(company, USER_C));
         }
     }
 
     @Test
     void statusChangesApplyToTheNextEvaluation() {
-        assertTrue(authorization.hasPermission(company2, A, PAYMENTS_CREATE));
+        assertTrue(authorization.hasPermission(company2, USER_A, PAYMENTS_CREATE));
 
-        setStatus(company2, A, MembershipStatus.SUSPENDED);
-        assertFalse(authorization.hasPermission(company2, A, PAYMENTS_CREATE));
+        setStatus(company2, USER_A, MembershipStatus.SUSPENDED);
+        assertFalse(authorization.hasPermission(company2, USER_A, PAYMENTS_CREATE));
 
-        setStatus(company2, A, MembershipStatus.INACTIVE);
-        assertDenied(() -> authorization.requirePermission(company2, A, PAYMENTS_CREATE));
+        setStatus(company2, USER_A, MembershipStatus.INACTIVE);
+        assertDenied(() -> authorization.requirePermission(company2, USER_A, PAYMENTS_CREATE));
 
-        setStatus(company3, A, MembershipStatus.ACTIVE);
-        assertTrue(authorization.hasPermission(company3, A, PRODUCTS_READ));
-        assertFalse(authorization.hasPermission(company3, A, PRODUCTS_UPDATE));
+        setStatus(company3, USER_A, MembershipStatus.ACTIVE);
+        assertTrue(authorization.hasPermission(company3, USER_A, PRODUCTS_READ));
+        assertFalse(authorization.hasPermission(company3, USER_A, PRODUCTS_UPDATE));
     }
 
     @Test
     void companyCreationStillRequiresNoPriorRole() {
         // C has no memberships; A has a suspended membership in company 3.
-        var ofC = companies.create(request("Empresa de C"), C).getId();
-        var ofA = companies.create(request("Otra de A"), A).getId();
+        var companyOfC = companies.create(request("Empresa de C"), USER_C).getId();
+        var companyOfA = companies.create(request("Otra de A"), USER_A).getId();
 
-        assertTrue(authorization.hasPermission(ofC, C, COMPANY_OWNERSHIP_TRANSFER));
-        assertTrue(authorization.hasPermission(ofA, A, COMPANY_OWNERSHIP_TRANSFER));
+        assertTrue(authorization.hasPermission(companyOfC, USER_C, COMPANY_OWNERSHIP_TRANSFER));
+        assertTrue(authorization.hasPermission(companyOfA, USER_A, COMPANY_OWNERSHIP_TRANSFER));
         // Being OWNER of their new company extends nothing in the others.
-        assertFalse(authorization.hasPermission(company1, C, COMPANY_READ));
-        assertFalse(authorization.hasPermission(company3, A, COMPANY_READ));
-        assertFalse(authorization.hasPermission(company2, A, MEMBERS_INVITE));
+        assertFalse(authorization.hasPermission(company1, USER_C, COMPANY_READ));
+        assertFalse(authorization.hasPermission(company3, USER_A, COMPANY_READ));
+        assertFalse(authorization.hasPermission(company2, USER_A, MEMBERS_INVITE));
     }
 
     private void setStatus(long companyId, UUID userId, MembershipStatus status) {
@@ -159,8 +162,8 @@ class CompanyAuthorizationIntegrationTest {
         assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, call).getCode());
     }
 
-    private static CompanyRequest request(String name) {
-        return new CompanyRequest(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
+    private static CreateCompanyCommand request(String name) {
+        return new CreateCompanyCommand(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1");
     }

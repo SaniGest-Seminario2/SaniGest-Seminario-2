@@ -12,11 +12,11 @@ import { companySelected } from '@/store/slices/activeCompanySlice'
 import { initialCompanySettings } from '@/test/companySettingsBackend'
 import { fiscalYearRange } from '@/services/dashboard/period'
 import { createReportsHandlers } from '@/mocks/reports'
-import { respond } from '@/mocks/support'
+import { respondWith } from '@/mocks/mockSupport'
 import { BOM } from '@/shared/lib/csv'
 import { signedCents } from '@/shared/lib/decimal'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from '@/services/reports/statement'
+import { balancesMatch, cashFlowRows, incomeRows, statementCsv, type StatementRow } from '@/services/reports/financialStatements'
 import type { CashFlow, IncomeStatement } from '@/types/reports'
 import { BALANCES_DIFFER, NO_BALANCES } from '@/constants/reports'
 
@@ -114,14 +114,14 @@ describe('financial reports', () => {
 
   it('warns if there are no starting balances', async () => {
     setup('/reports/cash-flow')
-    server.use(http.get(apiUrl('/companies/1/reports/cash-flow'), () => ok(flow({ openingBalance: null, closingBalance: null }))))
+    server.use(http.get(apiUrl('/companies/1/reports/cash-flow'), () => ok(createCashFlow({ openingBalance: null, closingBalance: null }))))
     expect(await screen.findByText(NO_BALANCES)).toBeTruthy()
     expect(screen.queryByRole('rowheader', { name: 'Saldo inicial de las cuentas' })).toBeNull()
   })
 
   it('an error can be retried', async () => {
     const { user } = setup()
-    server.use(http.get(apiUrl('/companies/1/reports/income-statement'), () => respond(503, false, 'Servicio no disponible', null), { once: true }))
+    server.use(http.get(apiUrl('/companies/1/reports/income-statement'), () => respondWith(503, false, 'Servicio no disponible', null), { once: true }))
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }))
     expect(await amountOf('Ventas netas')).toBe('RD$ 115,000.00')
   })
@@ -146,7 +146,7 @@ describe('financial reports', () => {
 })
 
 const EMPTY = { income: [], expense: [], totalIncome: '0.00', totalExpense: '0.00', net: '0.00' }
-const flow = (over: Partial<CashFlow> = {}): CashFlow => ({
+const createCashFlow = (over: Partial<CashFlow> = {}): CashFlow => ({
   range: { from: '2026-12-01', to: '2026-12-31' },
   operating: { ...EMPTY, income: [{ category: 'CUSTOMER_PAYMENT', total: '100.00' }], totalIncome: '100.00', net: '100.00' },
   investing: EMPTY, financing: EMPTY, net: '100.00', openingBalance: '10.00', closingBalance: '110.00', ...over,
@@ -158,16 +158,16 @@ const statement: IncomeStatement = {
   totalOtherExpenses: '1.50', profitBeforeTax: '-76.50', uncosted: { sales: '0.00', products: 0 },
 }
 const linesTotal = (rows: readonly StatementRow[]) =>
-  rows.filter((r) => r.kind === 'line' && !r.label.startsWith('Saldo')).reduce((n, r) => n + signedCents(r.amount!), 0n)
+  rows.filter((row) => row.kind === 'line' && !row.label.startsWith('Saldo')).reduce((total, row) => total + signedCents(row.amount!), 0n)
 
 describe('report rows', () => {
   it('the lines add up to the total, also with a loss and unknown categories', () => {
     const rows = incomeRows(statement)
     expect(linesTotal(rows)).toBe(-7650n)
-    expect(rows.find((r) => r.label === 'Descuentos')?.amount).toBe('0.00')
-    expect(rows.map((r) => r.label)).toEqual(expect.arrayContaining(['Alquiler', 'NEW_ONE', 'Otros ingresos y egresos']))
-    expect(incomeRows({ ...statement, otherExpenses: [] }).some((r) => r.label === 'Otros ingresos y egresos')).toBe(false)
-    expect(linesTotal(cashFlowRows(flow()))).toBe(10000n)
+    expect(rows.find((row) => row.label === 'Descuentos')?.amount).toBe('0.00')
+    expect(rows.map((row) => row.label)).toEqual(expect.arrayContaining(['Alquiler', 'NEW_ONE', 'Otros ingresos y egresos']))
+    expect(incomeRows({ ...statement, otherExpenses: [] }).some((incomeRow) => incomeRow.label === 'Otros ingresos y egresos')).toBe(false)
+    expect(linesTotal(cashFlowRows(createCashFlow()))).toBe(10000n)
   })
 
   it('the CSV carries the amounts as numbers and the sections without an amount', () => {
@@ -178,10 +178,10 @@ describe('report rows', () => {
   })
 
   it('detects when the balances do not explain the variation', () => {
-    expect(balancesMatch(flow())).toBe(true)
-    expect(balancesMatch(flow({ closingBalance: '90.00' }))).toBe(false)
+    expect(balancesMatch(createCashFlow())).toBe(true)
+    expect(balancesMatch(createCashFlow({ closingBalance: '90.00' }))).toBe(false)
     // Overdrawn: from -30 to -80 is -50.
-    expect(balancesMatch(flow({ net: '-50.00', openingBalance: '-30.00', closingBalance: '-80.00' }))).toBe(true)
-    expect(balancesMatch(flow({ openingBalance: null, closingBalance: null }))).toBe(true)
+    expect(balancesMatch(createCashFlow({ net: '-50.00', openingBalance: '-30.00', closingBalance: '-80.00' }))).toBe(true)
+    expect(balancesMatch(createCashFlow({ openingBalance: null, closingBalance: null }))).toBe(true)
   })
 })

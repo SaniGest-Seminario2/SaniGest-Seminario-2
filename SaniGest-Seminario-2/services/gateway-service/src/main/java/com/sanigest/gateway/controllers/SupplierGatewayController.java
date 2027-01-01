@@ -21,8 +21,8 @@ import com.sanigest.gateway.dtos.SupplierDetailBody;
 import com.sanigest.gateway.dtos.SupplierListItemBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SupplierRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -85,37 +85,37 @@ public class SupplierGatewayController {
      * accepts {@code name,asc} (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
-    @Returns(value = SupplierListItemBody.class, in = PageBody.class)
+    @ResponseBodyType(value = SupplierListItemBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
-            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "q", required = false) String searchText,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        String text = q == null ? "" : q.strip();
+        var validator = new RequestValidator();
+        String text = searchText == null ? "" : searchText.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListSuppliersRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, SupplierRestMapper::parseStatus,
+            .setStatus(validator.enumParam("status", status, SupplierRestMapper::parseStatus,
                 SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED, SupplierRestMapper.STATUSES))
-            .setSort(shape.enumParam("sort", sort, SupplierRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, SupplierRestMapper::parseSort,
                 SupplierSort.SUPPLIER_SORT_UNSPECIFIED, SupplierRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListSuppliers", observer -> client.listSuppliers(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, SupplierRestMapper::suppliers);
+            HttpStatus.OK, LISTED_MESSAGE, SupplierRestMapper::toSuppliers);
     }
 
     /**
@@ -124,23 +124,23 @@ public class SupplierGatewayController {
      * not accepted with {@code CASH}.
      */
     @PostMapping
-    @Returns(SupplierBody.class)
+    @ResponseBodyType(SupplierBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            var request = supplierRequest(id, json, shape);
-            shape.onlyAllowed(json, CREATE_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
+            var request = supplierRequest(id, json, validator);
+            validator.onlyAllowed(json, CREATE_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateSupplier", observer -> client.createSupplier(request, authorization, observer),
-                HttpStatus.CREATED, CREATED_MESSAGE, SupplierRestMapper::supplier);
+                HttpStatus.CREATED, CREATED_MESSAGE, SupplierRestMapper::toSupplier);
         });
     }
 
@@ -150,28 +150,29 @@ public class SupplierGatewayController {
      * only checks. It requires {@code SUPPLIERS_CREATE}.
      */
     @PostMapping("/import")
-    @Returns(ImportResultBody.class)
+    @ResponseBodyType(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
             var request = ImportSuppliersRequest.newBuilder()
                 .setCompanyId(id)
-                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
-                .addAllRows(shape.importRows(json, ImportRows.MAX, CREATE_PROPERTIES,
-                    (row, rowShape) -> supplierRequest(id, row, rowShape)))
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, CREATE_PROPERTIES,
+                    (row, rowValidator) -> supplierRequest(id, row, rowValidator)))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ImportSuppliers", observer -> client.importSuppliers(request, authorization, observer),
                 HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
-                (ImportSuppliersResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+                (ImportSuppliersResponse response) -> new ImportResultBody(response.getNewCount(),
+                    response.getExistingRowsList()));
         });
     }
 
@@ -180,23 +181,23 @@ public class SupplierGatewayController {
      * that does not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{supplierId}")
-    @Returns(SupplierDetailBody.class)
+    @ResponseBodyType(SupplierDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("supplierId") String supplierId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetSupplierRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setSupplierId(supplierId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetSupplier", observer -> client.getSupplier(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, SupplierRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, SupplierRestMapper::toDetail);
     }
 
     /**
@@ -206,61 +207,62 @@ public class SupplierGatewayController {
      * value. 409 if the version is not the current one or if the document belongs to another supplier of the company.
      */
     @PutMapping("/{supplierId}")
-    @Returns(SupplierDetailBody.class)
+    @ResponseBodyType(SupplierDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("supplierId") String supplierId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdateSupplierRequest.newBuilder()
                 .setSupplierId(supplierId)
-                .setSupplier(supplierRequest(shape.companyId(companyId), json, shape))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setSupplier(supplierRequest(validator.companyId(companyId), json, validator))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            shape.onlyAllowed(json, UPDATE_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            validator.onlyAllowed(json, UPDATE_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateSupplier", observer -> client.updateSupplier(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, SupplierRestMapper::detail);
+                HttpStatus.OK, UPDATED_MESSAGE, SupplierRestMapper::toDetail);
         });
     }
 
     /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
-    private static CreateSupplierRequest supplierRequest(long companyId, Map<String, Object> json, RequestShape shape) {
-        String name = shape.requiredText(json, "name");
+    private static CreateSupplierRequest supplierRequest(long companyId, Map<String, Object> json,
+        RequestValidator validator) {
+        String name = validator.requiredText(json, "name");
         return CreateSupplierRequest.newBuilder()
             .setCompanyId(companyId)
             .setName(name == null ? "" : name)
-            .setTaxId(shape.optionalText(json, "taxId"))
-            .setContactName(shape.optionalText(json, "contactName"))
-            .setPhone(shape.optionalText(json, "phone"))
-            .setEmail(shape.optionalText(json, "email"))
-            .setAddress(shape.optionalText(json, "address"))
-            .setSupplyType(shape.enumParam("supplyType", shape.optionalText(json, "supplyType"),
+            .setTaxId(validator.optionalText(json, "taxId"))
+            .setContactName(validator.optionalText(json, "contactName"))
+            .setPhone(validator.optionalText(json, "phone"))
+            .setEmail(validator.optionalText(json, "email"))
+            .setAddress(validator.optionalText(json, "address"))
+            .setSupplyType(validator.enumParam("supplyType", validator.optionalText(json, "supplyType"),
                 SupplierRestMapper::parseSupplyType, SupplyType.SUPPLY_TYPE_UNSPECIFIED,
                 SupplierRestMapper.SUPPLY_TYPES))
-            .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+            .setCategory(validator.enumParam("category", validator.optionalText(json, "category"),
                 SupplierRestMapper::parseCategory, SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED,
                 SupplierRestMapper.CATEGORIES))
-            .setPaymentTerm(shape.enumParam("paymentTerm", shape.optionalText(json, "paymentTerm"),
+            .setPaymentTerm(validator.enumParam("paymentTerm", validator.optionalText(json, "paymentTerm"),
                 SupplierRestMapper::parsePaymentTerm, SupplierPaymentTerm.SUPPLIER_PAYMENT_TERM_UNSPECIFIED,
                 SupplierRestMapper.PAYMENT_TERMS))
-            .setCreditTermDays(shape.optionalInt(json, "creditTermDays"))
-            .setStatus(shape.enumParam("status", shape.optionalText(json, "status"),
+            .setCreditTermDays(validator.optionalInt(json, "creditTermDays"))
+            .setStatus(validator.enumParam("status", validator.optionalText(json, "status"),
                 SupplierRestMapper::parseStatus, SupplierStatus.SUPPLIER_STATUS_UNSPECIFIED,
                 SupplierRestMapper.STATUSES))
-            .setNotes(shape.optionalText(json, "notes"))
+            .setNotes(validator.optionalText(json, "notes"))
             .build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

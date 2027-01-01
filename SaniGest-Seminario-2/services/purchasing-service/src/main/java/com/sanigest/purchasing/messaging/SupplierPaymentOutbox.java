@@ -37,15 +37,15 @@ public class SupplierPaymentOutbox {
     }
 
     /** Call within the transaction that records {@code payment}, after the flush. */
-    public void registered(SupplierPayment payment, Purchase purchase) {
+    public void appendPayment(SupplierPayment payment, Purchase purchase) {
         if (!payment.getPurchaseId().equals(purchase.getId())) {
             throw new IllegalArgumentException("The payment does not belong to that record");
         }
         append(new SupplierPaymentRegisteredEvent.Data(payment.getId(), payment.getCompanyId(),
             payment.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
-            name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
-            payment.getPaymentDate().toString(), method(payment.getMethod()), money(payment.getPaidOut()),
+            nameOf(purchase.getExpenseCategory()), nameOf(purchase.getAssetCategory()), purchase.getSupplierName(),
+            payment.getPaymentDate().toString(), toMethod(payment.getMethod()), formatMoney(payment.getPaidOut()),
             payment.getReference(), payment.getNotes(), payment.getCreatedByName(), payment.getCreatedAt(),
             payment.getAccountId(), null));
     }
@@ -59,19 +59,19 @@ public class SupplierPaymentOutbox {
         append(new SupplierPaymentRegisteredEvent.Data(purchase.getId(), purchase.getCompanyId(),
             purchase.getNumber(), purchase.getId(), purchase.getNumber(),
             PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()), purchase.getConcept(),
-            name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()), purchase.getSupplierName(),
-            purchase.getDocumentDate().toString(), method(purchase.getPaymentMethod()),
-            money(purchase.getTotal().subtract(purchase.getCashWithholding().getTotal())),
+            nameOf(purchase.getExpenseCategory()), nameOf(purchase.getAssetCategory()), purchase.getSupplierName(),
+            purchase.getDocumentDate().toString(), toMethod(purchase.getPaymentMethod()),
+            formatMoney(purchase.getTotal().subtract(purchase.getCashWithholding().getTotal())),
             purchase.getPaymentReference(), null, null, purchase.getCreatedAt(), purchase.getPaymentAccountId(), null));
     }
 
     /** Money a supplier note moved. Call within the transaction that records it. */
-    public void settled(SupplierNote note, Purchase purchase) {
+    public void appendSettlement(SupplierNote note, Purchase purchase) {
         append(new SupplierPaymentRegisteredEvent.Data(note.getId(), note.getCompanyId(), note.getNumber(),
             purchase.getId(), purchase.getNumber(), PurchaseRecordedEvent.Type.valueOf(purchase.getType().name()),
-            purchase.getConcept(), name(purchase.getExpenseCategory()), name(purchase.getAssetCategory()),
-            purchase.getSupplierName(), note.getNoteDate().toString(), method(note.getPaymentMethod()),
-            money(note.getSettled()), note.getPaymentReference(), note.getReason(), note.getCreatedByName(),
+            purchase.getConcept(), nameOf(purchase.getExpenseCategory()), nameOf(purchase.getAssetCategory()),
+            purchase.getSupplierName(), note.getNoteDate().toString(), toMethod(note.getPaymentMethod()),
+            formatMoney(note.getSettled()), note.getPaymentReference(), note.getReason(), note.getCreatedByName(),
             note.getCreatedAt(), note.getPaymentAccountId(),
             SupplierPaymentRegisteredEvent.NoteKind.valueOf(note.getKind().name())));
     }
@@ -82,15 +82,15 @@ public class SupplierPaymentOutbox {
             event.aggregateType(), event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    private static SupplierPaymentRegisteredEvent.Method method(SupplierPaymentMethod value) {
+    private static SupplierPaymentRegisteredEvent.Method toMethod(SupplierPaymentMethod value) {
         return value == null ? null : SupplierPaymentRegisteredEvent.Method.valueOf(value.name());
     }
 
-    private static String money(BigDecimal value) {
+    private static String formatMoney(BigDecimal value) {
         return value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
-    private static String name(Enum<?> value) {
+    private static String nameOf(Enum<?> value) {
         return value == null ? null : value.name();
     }
 }

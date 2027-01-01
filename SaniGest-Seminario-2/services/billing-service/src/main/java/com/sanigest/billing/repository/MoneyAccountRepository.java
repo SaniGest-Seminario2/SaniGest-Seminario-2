@@ -36,7 +36,7 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
              AND m.voidedAt IS NULL
         WHERE a.companyId = :companyId
         GROUP BY a.id""")
-    List<AccountFlow> flows(long companyId, LocalDate from, LocalDate to);
+    List<AccountFlow> findFlows(long companyId, LocalDate from, LocalDate to);
 
     interface AccountFlow {
         UUID getAccountId();

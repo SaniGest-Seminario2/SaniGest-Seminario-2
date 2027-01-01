@@ -4,12 +4,12 @@ import type { InvitationDetailBody } from '@/types/team'
 
 const NOW = new Date('2026-12-16T12:00:00Z')
 const ALL = ['INVITATIONS_REVOKE', 'INVITATIONS_RESEND']
-const ago = (seconds: number) => new Date(NOW.getTime() - seconds * 1000).toISOString()
+const secondsAgo = (seconds: number) => new Date(NOW.getTime() - seconds * 1000).toISOString()
 
-function invitation(overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
+function createInvitation(overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
   return {
     id: 'i1', companyId: 1, email: 'a@b.do', role: 'CASHIER', status: 'PENDING', invitedBy: 'u1',
-    createdAt: ago(3600), expiresAt: '2026-12-17T12:00:00Z', updatedAt: ago(3600), resendCount: 0, lastSentAt: ago(120),
+    createdAt: secondsAgo(3600), expiresAt: '2026-12-17T12:00:00Z', updatedAt: secondsAgo(3600), resendCount: 0, lastSentAt: secondsAgo(120),
     acceptedAt: null, acceptedBy: null, revokedAt: null, revokedBy: null, declinedAt: null, declinedBy: null, ...overrides,
   }
 }
@@ -19,7 +19,7 @@ describe('getInvitationActions', () => {
     ['pending and valid, with permissions', 'OWNER', ALL, {}, { canRevoke: true, canResend: true }],
     ['accepted', 'OWNER', ALL, { status: 'ACCEPTED' }, { canRevoke: false, canResend: false }],
     ['revoked', 'OWNER', ALL, { status: 'REVOKED' }, { canRevoke: false, canResend: false }],
-    ['expired by date even if still PENDING', 'OWNER', ALL, { expiresAt: ago(1) }, { canRevoke: false, canResend: false }],
+    ['expired by date even if still PENDING', 'OWNER', ALL, { expiresAt: secondsAgo(1) }, { canRevoke: false, canResend: false }],
     ['without permissions', 'OWNER', [], {}, { canRevoke: false, canResend: false }],
     ['only revoke', 'OWNER', ['INVITATIONS_REVOKE'], {}, { canRevoke: true, canResend: false }],
     ['only resend', 'OWNER', ['INVITATIONS_RESEND'], {}, { canRevoke: false, canResend: true }],
@@ -28,13 +28,13 @@ describe('getInvitationActions', () => {
     ['role without delegation (VIEWER)', 'VIEWER', ALL, {}, { canRevoke: false, canResend: false }],
     ['resendCount 4', 'OWNER', ALL, { resendCount: 4 }, { canRevoke: true, canResend: true }],
     ['resendCount 5', 'OWNER', ALL, { resendCount: 5 }, { canRevoke: true, canResend: false, resendBlockedReason: 'max' }],
-    ['59 s wait', 'OWNER', ALL, { lastSentAt: ago(59) }, { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 1 }],
-    ['60 s wait', 'OWNER', ALL, { lastSentAt: ago(60) }, { canRevoke: true, canResend: true }],
-    ['lastSentAt null: counts from createdAt (30 s)', 'OWNER', ALL, { lastSentAt: null, createdAt: ago(30) },
+    ['59 s wait', 'OWNER', ALL, { lastSentAt: secondsAgo(59) }, { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 1 }],
+    ['60 s wait', 'OWNER', ALL, { lastSentAt: secondsAgo(60) }, { canRevoke: true, canResend: true }],
+    ['lastSentAt null: counts from createdAt (30 s)', 'OWNER', ALL, { lastSentAt: null, createdAt: secondsAgo(30) },
       { canRevoke: true, canResend: false, resendBlockedReason: 'cooldown', cooldownSeconds: 30 }],
     ['lastSentAt null and created 1 h ago', 'OWNER', ALL, { lastSentAt: null }, { canRevoke: true, canResend: true }],
   ] as const)('%s', (_name, role, permissions, overrides, expected) => {
-    expect(getInvitationActions({ role, permissions }, invitation(overrides as Partial<InvitationDetailBody>), NOW)).toEqual(expected)
+    expect(getInvitationActions({ role, permissions }, createInvitation(overrides as Partial<InvitationDetailBody>), NOW)).toEqual(expected)
   })
 })
 

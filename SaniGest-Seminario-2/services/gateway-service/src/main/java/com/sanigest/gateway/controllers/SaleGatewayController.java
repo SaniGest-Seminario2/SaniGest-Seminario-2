@@ -11,8 +11,8 @@ import com.sanigest.gateway.dtos.SaleBody;
 import com.sanigest.gateway.dtos.SalePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SaleRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.SaleServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -56,7 +56,7 @@ public class SaleGatewayController {
      * Read without effects: safe to retry.
      */
     @GetMapping("/sales")
-    @Returns(SalePageBody.class)
+    @ResponseBodyType(SalePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -68,54 +68,56 @@ public class SaleGatewayController {
             @RequestParam(value = "paymentStatus", required = false) String paymentStatus,
             @RequestParam(value = "customerId", required = false) String customerId,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListSalesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setPaymentCondition(shape.enumParam("paymentCondition", paymentCondition, SaleRestMapper::parseCondition,
+            .setPaymentCondition(validator.enumParam("paymentCondition", paymentCondition,
+                SaleRestMapper::parseCondition,
                 InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED, SaleRestMapper.CONDITIONS))
-            .setPaymentStatus(shape.enumParam("paymentStatus", paymentStatus, SaleRestMapper::parsePaymentStatus,
+            .setPaymentStatus(validator.enumParam("paymentStatus", paymentStatus, SaleRestMapper::parsePaymentStatus,
                 InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED, SaleRestMapper.PAYMENT_STATUSES))
-            .setCustomerId(customerId == null || customerId.isBlank() ? "" : shape.uuid("customerId", customerId.strip()))
-            .setSort(shape.enumParam("sort", sort, SaleRestMapper::parseSort, SaleSort.SALE_SORT_UNSPECIFIED,
+            .setCustomerId(customerId == null || customerId.isBlank() ? ""
+                : validator.requireUuid("customerId", customerId.strip()))
+            .setSort(validator.enumParam("sort", sort, SaleRestMapper::parseSort, SaleSort.SALE_SORT_UNSPECIFIED,
                 SaleRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListSales", observer -> client.listSales(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, SaleRestMapper::sales);
+            HttpStatus.OK, LISTED_MESSAGE, SaleRestMapper::toSales);
     }
 
     /** One sale. 404 if it does not exist, is a draft, belongs to another company or the id is not a UUID. Safe to retry. */
     @GetMapping("/sales/{invoiceId}")
-    @Returns(SaleBody.class)
+    @ResponseBodyType(SaleBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetSaleRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setInvoiceId(invoiceId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetSale", observer -> client.getSale(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, SaleRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, SaleRestMapper::toDetail);
     }
 }

@@ -27,7 +27,7 @@ public final class ContractValues {
     private ContractValues() {}
 
     /** Optional. Trailing zeros do not count as decimals: {@code 2.50000} is valid. */
-    public static BigDecimal quantity(String value, String field, ValidationErrors errors) {
+    public static BigDecimal parseQuantity(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) return null;
         if (!QUANTITY.matcher(value.strip()).matches()) {
             errors.reject(field, INVALID_QUANTITY);
@@ -43,11 +43,11 @@ public final class ContractValues {
 
     public static BigDecimal requiredQuantity(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) errors.reject(field, REQUIRED);
-        return quantity(value, field, errors);
+        return parseQuantity(value, field, errors);
     }
 
     /** Required, never negative, with 2 decimals. */
-    public static BigDecimal money(String value, String field, ValidationErrors errors) {
+    public static BigDecimal parseMoney(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) {
             errors.reject(field, REQUIRED);
             return null;
@@ -60,11 +60,11 @@ public final class ContractValues {
     }
 
     /** Optional, {@code YYYY-MM-DD}. */
-    public static LocalDate date(String value, String field, ValidationErrors errors) {
+    public static LocalDate parseDate(String value, String field, ValidationErrors errors) {
         if (value.isBlank()) return null;
         try {
             return LocalDate.parse(value.strip());
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             errors.reject(field, "invalidDate");
             return null;
         }
@@ -83,7 +83,7 @@ public final class ContractValues {
         try {
             UUID id = UUID.fromString(value);
             return id.toString().equals(value.toLowerCase(Locale.ROOT)) ? id : null;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -102,12 +102,12 @@ public final class ContractValues {
     }
 
     /** Without trailing zeros or scientific notation: {@code 120}, {@code 2.5}. */
-    public static String quantity(BigDecimal value) {
+    public static String formatQuantity(BigDecimal value) {
         return value == null ? "" : value.stripTrailingZeros().toPlainString();
     }
 
     /** With its 2 decimals; {@code ""} if there is none. */
-    public static String amount(BigDecimal value) {
+    public static String formatAmount(BigDecimal value) {
         return value == null ? "" : value.setScale(2, RoundingMode.UNNECESSARY).toPlainString();
     }
 
@@ -122,7 +122,7 @@ public final class ContractValues {
         return value == null ? "" : value;
     }
 
-    public static Timestamp timestamp(Instant instant) {
+    public static Timestamp toTimestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

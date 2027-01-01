@@ -63,8 +63,9 @@ public final class InvoiceRestMapper {
 
     private InvoiceRestMapper() {}
 
-    public static com.sanigest.gateway.dtos.InvoiceUsageBody usage(com.sanigest.contract.billing.v1.InvoiceUsageResponse u) {
-        return new com.sanigest.gateway.dtos.InvoiceUsageBody(u.getUsed(), u.getMax() == 0 ? null : u.getMax());
+    public static com.sanigest.gateway.dtos.InvoiceUsageBody toUsage(com.sanigest.contract.billing.v1.InvoiceUsageResponse response) {
+        return new com.sanigest.gateway.dtos.InvoiceUsageBody(response.getUsed(),
+            response.getMax() == 0 ? null : response.getMax());
     }
 
     public static InvoiceStatus parseStatus(String value) {
@@ -93,8 +94,8 @@ public final class InvoiceRestMapper {
         return domainName(value, INCOME_TYPE);
     }
 
-    static SaleTaxesBody taxes(SaleTaxes t) {
-        return new SaleTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
+    static SaleTaxesBody toTaxes(SaleTaxes saleTaxes) {
+        return new SaleTaxesBody(saleTaxes.getSelectiveTax(), saleTaxes.getOtherTaxes(), saleTaxes.getLegalTip());
     }
 
     /** {@code -issueDate} (most recent first, default) or {@code issueDate}. */
@@ -106,104 +107,118 @@ public final class InvoiceRestMapper {
         };
     }
 
-    public static InvoicePageBody invoices(ListInvoicesResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new InvoicePageBody(r.getInvoicesList().stream().map(InvoiceRestMapper::listItem).toList(),
+    public static InvoicePageBody toInvoices(ListInvoicesResponse response) {
+        var page = response.getPage();
+        var invoiceTotals = response.getSummary();
+        return new InvoicePageBody(response.getInvoicesList().stream().map(InvoiceRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            r.hasSummary() ? new InvoiceTotalsBody(s.getInvoiced(), s.getCollected(), s.getOutstanding(), s.getCount()) : null);
+            response.hasSummary() ? new InvoiceTotalsBody(invoiceTotals.getInvoiced(), invoiceTotals.getCollected(),
+                invoiceTotals.getOutstanding(), invoiceTotals.getCount()) : null);
     }
 
-    private static InvoiceListItemBody listItem(InvoiceSummary s) {
+    private static InvoiceListItemBody listItem(InvoiceSummary invoiceSummary) {
         return new InvoiceListItemBody(
-            s.getId(),
-            s.getNumber(),
-            s.getCustomerId(),
-            s.getCustomerName(),
-            s.getIssueDate(),
-            emptyToNull(s.getDueDate()),
-            domainName(s.getPaymentCondition(), PAYMENT_CONDITION),
-            s.getTotal(),
-            s.getBalance(),
-            paymentStatus(s.getPaymentStatus()),
-            domainName(s.getStatus(), STATUS),
-            electronicStatus(s.getElectronicStatus()),
-            s.getCredited());
+            invoiceSummary.getId(),
+            invoiceSummary.getNumber(),
+            invoiceSummary.getCustomerId(),
+            invoiceSummary.getCustomerName(),
+            invoiceSummary.getIssueDate(),
+            emptyToNull(invoiceSummary.getDueDate()),
+            domainName(invoiceSummary.getPaymentCondition(), PAYMENT_CONDITION),
+            invoiceSummary.getTotal(),
+            invoiceSummary.getBalance(),
+            paymentStatus(invoiceSummary.getPaymentStatus()),
+            domainName(invoiceSummary.getStatus(), STATUS),
+            electronicStatus(invoiceSummary.getElectronicStatus()),
+            invoiceSummary.getCredited());
     }
 
-    public static InvoiceBody detail(InvoiceResponse r) {
+    public static InvoiceBody toDetail(InvoiceResponse response) {
         return new InvoiceBody(
-            r.getId(),
-            r.getCompanyId(),
-            r.getNumber(),
-            domainName(r.getStatus(), STATUS),
-            domainName(r.getReceiptType(), RECEIPT_TYPE),
-            emptyToNull(r.getNcf()),
-            r.getCustomerId(),
-            r.getCustomerName(),
-            emptyToNull(r.getCustomerTaxId()),
-            domainName(r.getPaymentCondition(), PAYMENT_CONDITION),
-            r.getIssueDate(),
-            emptyToNull(r.getDueDate()),
-            emptyToNull(r.getNotes()),
-            r.getPaymentMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
-                : domainName(r.getPaymentMethod(), "PAYMENT_METHOD_"),
-            emptyToNull(r.getPaymentAccountId()),
-            emptyToNull(r.getPaymentReference()),
-            r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
-            new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
-            r.getBalance(),
-            paymentStatus(r.getPaymentStatus()),
-            r.getVersion(),
-            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.hasElectronic() ? electronic(r.getElectronic()) : null,
-            emptyToNull(r.getIssuerName()),
-            emptyToNull(r.getIssuerTaxId()),
-            r.getCredited(),
-            r.hasIssuer() ? issuer(r.getIssuer()) : null,
-            emptyToNull(r.getNcfExpiresOn()),
-            r.getIsrWithheld(),
-            r.getItbisWithheld(),
-            reference(r.getQuoteId(), r.getQuoteNumber()),
-            emptyToNull(r.getRecurringInvoiceId()),
-            incomeType(r.getIncomeType()),
-            taxes(r.getTaxes()),
-            emptyToNull(r.getWarehouseId()));
+            response.getId(),
+            response.getCompanyId(),
+            response.getNumber(),
+            domainName(response.getStatus(), STATUS),
+            domainName(response.getReceiptType(), RECEIPT_TYPE),
+            emptyToNull(response.getNcf()),
+            response.getCustomerId(),
+            response.getCustomerName(),
+            emptyToNull(response.getCustomerTaxId()),
+            domainName(response.getPaymentCondition(), PAYMENT_CONDITION),
+            response.getIssueDate(),
+            emptyToNull(response.getDueDate()),
+            emptyToNull(response.getNotes()),
+            response.getPaymentMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(response.getPaymentMethod(), "PAYMENT_METHOD_"),
+            emptyToNull(response.getPaymentAccountId()),
+            emptyToNull(response.getPaymentReference()),
+            response.getLinesList().stream().map(InvoiceRestMapper::toLine).toList(),
+            new InvoiceAmountsBody(response.getSubtotal(), response.getDiscount(), response.getItbis(),
+                response.getTotal()),
+            response.getBalance(),
+            paymentStatus(response.getPaymentStatus()),
+            response.getVersion(),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
+            response.hasElectronic() ? toElectronic(response.getElectronic()) : null,
+            emptyToNull(response.getIssuerName()),
+            emptyToNull(response.getIssuerTaxId()),
+            response.getCredited(),
+            response.hasIssuer() ? toIssuer(response.getIssuer()) : null,
+            emptyToNull(response.getNcfExpiresOn()),
+            response.getIsrWithheld(),
+            response.getItbisWithheld(),
+            toDocumentRef(response.getQuoteId(), response.getQuoteNumber()),
+            emptyToNull(response.getRecurringInvoiceId()),
+            incomeType(response.getIncomeType()),
+            toTaxes(response.getTaxes()),
+            emptyToNull(response.getWarehouseId()));
     }
 
-    public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse r) {
-        return r.getCreditNotesList().stream().map(InvoiceRestMapper::creditNote).toList();
+    public static List<CreditNoteBody> creditNotes(ListCreditNotesResponse response) {
+        return response.getCreditNotesList().stream().map(InvoiceRestMapper::creditNote).toList();
     }
 
-    public static CreditNoteBody creditNote(CreditNote n) {
-        return new CreditNoteBody(n.getId(), n.getNumber(), n.getNcf(), n.getInvoiceId(), n.getInvoiceNumber(),
-            n.getInvoiceNcf(), n.getCustomerName(), emptyToNull(n.getCustomerTaxId()), n.getIssuerName(),
-            n.getIssuerTaxId(), n.getIssueDate(), n.getReason(), n.getRestocked(),
-            n.getLinesList().stream().map(l -> {
-                var c = l.getCredited();
-                return new CreditNoteBody.Line(l.getLine(), c.getProductName(), domainName(c.getProductType(), PRODUCT_TYPE),
-                    c.getQuantity(), c.getUnitPrice(), c.getDiscountPercent(), c.getItbisRate(), c.getItbisExempt(),
-                    c.getSubtotal(), c.getDiscount(), c.getItbis(), c.getTotal(), emptyToNull(c.getUnit()),
-                    emptyToNull(c.getLot()), c.getSerialsList());
+    public static CreditNoteBody creditNote(CreditNote creditNote) {
+        return new CreditNoteBody(creditNote.getId(), creditNote.getNumber(), creditNote.getNcf(),
+            creditNote.getInvoiceId(), creditNote.getInvoiceNumber(),
+            creditNote.getInvoiceNcf(), creditNote.getCustomerName(), emptyToNull(creditNote.getCustomerTaxId()),
+            creditNote.getIssuerName(),
+            creditNote.getIssuerTaxId(), creditNote.getIssueDate(), creditNote.getReason(), creditNote.getRestocked(),
+            creditNote.getLinesList().stream().map(creditNoteLine -> {
+                var invoiceLine = creditNoteLine.getCredited();
+                return new CreditNoteBody.Line(creditNoteLine.getLine(), invoiceLine.getProductName(),
+                    domainName(invoiceLine.getProductType(), PRODUCT_TYPE),
+                    invoiceLine.getQuantity(), invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(),
+                    invoiceLine.getItbisRate(), invoiceLine.getItbisExempt(),
+                    invoiceLine.getSubtotal(), invoiceLine.getDiscount(), invoiceLine.getItbis(),
+                    invoiceLine.getTotal(), emptyToNull(invoiceLine.getUnit()),
+                    emptyToNull(invoiceLine.getLot()), invoiceLine.getSerialsList());
             }).toList(),
-            new InvoiceAmountsBody(n.getSubtotal(), n.getDiscount(), n.getItbis(), n.getTotal()), n.getRefunded(),
-            n.getRefundMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
-                : domainName(n.getRefundMethod(), "PAYMENT_METHOD_"),
-            emptyToNull(n.getRefundAccountId()), emptyToNull(n.getRefundReference()), n.getCreatedBy(),
-            instant(n.getCreatedAt()), n.hasElectronic() ? electronic(n.getElectronic()) : null,
-            n.hasIssuer() ? issuer(n.getIssuer()) : null, n.getItbisExcluded(), taxes(n.getTaxes()));
+            new InvoiceAmountsBody(creditNote.getSubtotal(), creditNote.getDiscount(), creditNote.getItbis(),
+                creditNote.getTotal()), creditNote.getRefunded(),
+            creditNote.getRefundMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+                : domainName(creditNote.getRefundMethod(), "PAYMENT_METHOD_"),
+            emptyToNull(creditNote.getRefundAccountId()), emptyToNull(creditNote.getRefundReference()),
+            creditNote.getCreatedBy(),
+            toInstant(creditNote.getCreatedAt()),
+            creditNote.hasElectronic() ? toElectronic(creditNote.getElectronic()) : null,
+            creditNote.hasIssuer() ? toIssuer(creditNote.getIssuer()) : null, creditNote.getItbisExcluded(),
+            toTaxes(creditNote.getTaxes()));
     }
 
-    private static IssuerDetailsBody issuer(IssuerDetails i) {
-        return new IssuerDetailsBody(emptyToNull(i.getLegalName()), emptyToNull(i.getAddress()),
-            emptyToNull(i.getMunicipality()), emptyToNull(i.getProvince()), emptyToNull(i.getEmail()));
+    private static IssuerDetailsBody toIssuer(IssuerDetails issuerDetails) {
+        return new IssuerDetailsBody(emptyToNull(issuerDetails.getLegalName()), emptyToNull(issuerDetails.getAddress()),
+            emptyToNull(issuerDetails.getMunicipality()), emptyToNull(issuerDetails.getProvince()),
+            emptyToNull(issuerDetails.getEmail()));
     }
 
-    private static ElectronicInvoiceBody electronic(ElectronicInvoice e) {
-        return new ElectronicInvoiceBody(electronicStatus(e.getStatus()), emptyToNull(e.getMessage()),
-            emptyToNull(e.getSecurityCode()), emptyToNull(e.getQrUrl()),
-            e.hasSignedAt() ? instant(e.getSignedAt()) : null, e.getSimulated());
+    private static ElectronicInvoiceBody toElectronic(ElectronicInvoice electronicInvoice) {
+        return new ElectronicInvoiceBody(electronicStatus(electronicInvoice.getStatus()),
+            emptyToNull(electronicInvoice.getMessage()),
+            emptyToNull(electronicInvoice.getSecurityCode()), emptyToNull(electronicInvoice.getQrUrl()),
+            electronicInvoice.hasSignedAt() ? toInstant(electronicInvoice.getSignedAt()) : null,
+            electronicInvoice.getSimulated());
     }
 
     private static String electronicStatus(ElectronicInvoiceStatus value) {
@@ -211,21 +226,30 @@ public final class InvoiceRestMapper {
             : domainName(value, "ELECTRONIC_INVOICE_STATUS_");
     }
 
-    public static FiscalSequencesBody sequences(FiscalSequencesResponse r) {
-        return new FiscalSequencesBody(r.getSequencesList().stream()
-            .map(s -> new FiscalSequencesBody.Sequence(s.getSeries(), s.getNext(),
-                s.getRangeEnd() == 0 ? null : s.getRangeEnd(), emptyToNull(s.getExpiresOn()))).toList(),
-            r.getElectronicAvailable(), emptyToNull(r.getSimulatedResult()),
-            r.getVoidsList().stream().map(v -> new FiscalSequencesBody.Voided(v.getId(), v.getSeries(), v.getFrom(), v.getTo(),
-                v.getReason(), v.getCreatedBy(), instant(v.getCreatedAt()), electronicStatus(v.getStatus()), emptyToNull(v.getMessage()),
-                emptyToNull(v.getDgiiType()))).toList());
+    public static FiscalSequencesBody toSequences(FiscalSequencesResponse response) {
+        return new FiscalSequencesBody(response.getSequencesList().stream()
+            .map(fiscalSequence -> new FiscalSequencesBody.Sequence(fiscalSequence.getSeries(),
+                fiscalSequence.getNext(),
+                fiscalSequence.getRangeEnd() == 0 ? null : fiscalSequence.getRangeEnd(),
+                emptyToNull(fiscalSequence.getExpiresOn()))).toList(),
+            response.getElectronicAvailable(), emptyToNull(response.getSimulatedResult()),
+            response.getVoidsList().stream()
+            .map(voidedFiscalRange -> new FiscalSequencesBody.Voided(voidedFiscalRange.getId(),
+                voidedFiscalRange.getSeries(), voidedFiscalRange.getFrom(), voidedFiscalRange.getTo(),
+                voidedFiscalRange.getReason(), voidedFiscalRange.getCreatedBy(),
+                toInstant(voidedFiscalRange.getCreatedAt()), electronicStatus(voidedFiscalRange.getStatus()),
+                emptyToNull(voidedFiscalRange.getMessage()),
+                emptyToNull(voidedFiscalRange.getDgiiType()))).toList());
     }
 
-    static InvoiceLineBody line(InvoiceLine l) {
-        return new InvoiceLineBody(l.getProductId(), l.getProductName(), domainName(l.getProductType(), PRODUCT_TYPE),
-            l.getQuantity(), l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getItbisExempt(),
-            l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal(), emptyToNull(l.getUnit()), emptyToNull(l.getLot()),
-            l.getSerialsList());
+    static InvoiceLineBody toLine(InvoiceLine invoiceLine) {
+        return new InvoiceLineBody(invoiceLine.getProductId(), invoiceLine.getProductName(),
+            domainName(invoiceLine.getProductType(), PRODUCT_TYPE),
+            invoiceLine.getQuantity(), invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(),
+            invoiceLine.getItbisRate(), invoiceLine.getItbisExempt(),
+            invoiceLine.getSubtotal(), invoiceLine.getDiscount(), invoiceLine.getItbis(), invoiceLine.getTotal(),
+            emptyToNull(invoiceLine.getUnit()), emptyToNull(invoiceLine.getLot()),
+            invoiceLine.getSerialsList());
     }
 
     /** Drafts have no collection status. */
@@ -241,7 +265,7 @@ public final class InvoiceRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -249,7 +273,7 @@ public final class InvoiceRestMapper {
     static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
@@ -258,15 +282,15 @@ public final class InvoiceRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    static DocumentRefBody reference(String id, String number) {
+    static DocumentRefBody toDocumentRef(String id, String number) {
         return id.isEmpty() ? null : new DocumentRefBody(id, number);
     }
 
-    static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Billing Service").asRuntimeException();
     }
 }

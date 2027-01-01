@@ -114,83 +114,85 @@ public class NotificationSecretResolver {
             log.debug("Invitation token recovered: notificationId={}, eventId={}, invitationId={}",
                 notificationId, snapshot.sourceEventId(), snapshot.referenceId());
             return token;
-        } catch (InvitationDecryptionException e) {
+        } catch (InvitationDecryptionException exception) {
             log.warn("Invitation token not recovered: notificationId={}, eventId={}, invitationId={}, reason={}, retryable={}",
                 notificationId, snapshot == null ? null : snapshot.sourceEventId(),
-                snapshot == null ? null : snapshot.referenceId(), e.failure(), e.retryable());
-            throw e;
+                snapshot == null ? null : snapshot.referenceId(), exception.failure(), exception.retryable());
+            throw exception;
         }
     }
 
     // ---------- loading (within the read-only transaction) ----------
 
     private Snapshot load(UUID notificationId) {
-        Notification n = notifications.findById(notificationId)
+        Notification notification = notifications.findById(notificationId)
             .orElseThrow(() -> new InvitationDecryptionException(DecryptionFailure.NOTIFICATION_NOT_FOUND));
-        NotificationPayload p = payloads.findById(notificationId).orElse(null);
-        return new Snapshot(n.getId(), n.getSourceEventId(), n.getSourceService(), n.getCompanyId(), n.getReferenceId(),
-            n.getType(), n.getChannel(), n.getRecipient(), n.getStatus(), n.getClaimId(), n.getExpiresAt(),
-            p == null ? null : p.getNotificationId(), p == null ? null : p.getPayloadVersion(),
-            p == null ? null : p.getTemplateData(), p == null ? null : p.getProtectedData());
+        NotificationPayload payload = payloads.findById(notificationId).orElse(null);
+        return new Snapshot(notification.getId(), notification.getSourceEventId(), notification.getSourceService(),
+            notification.getCompanyId(), notification.getReferenceId(),
+            notification.getType(), notification.getChannel(), notification.getRecipient(), notification.getStatus(),
+            notification.getClaimId(), notification.getExpiresAt(),
+            payload == null ? null : payload.getNotificationId(), payload == null ? null : payload.getPayloadVersion(),
+            payload == null ? null : payload.getTemplateData(), payload == null ? null : payload.getProtectedData());
     }
 
     // ---------- validation (without a transaction) ----------
 
-    static ProtectedInvitation verify(Snapshot s, UUID claimId, Instant now) {
-        requireEligible(s, claimId, now);
+    static ProtectedInvitation verify(Snapshot snapshot, UUID claimId, Instant now) {
+        requireEligible(snapshot, claimId, now);
 
-        if (s.payloadNotificationId() == null || s.protectedData() == null) {
-            throw failure(DecryptionFailure.PROTECTED_DATA_MISSING);
+        if (snapshot.payloadNotificationId() == null || snapshot.protectedData() == null) {
+            throw decryptionFailure(DecryptionFailure.PROTECTED_DATA_MISSING);
         }
-        if (!s.payloadNotificationId().equals(s.notificationId())) {
-            throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
+        if (!snapshot.payloadNotificationId().equals(snapshot.notificationId())) {
+            throw decryptionFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
-        if (!Objects.equals(s.payloadVersion(), NotificationPayload.CURRENT_VERSION)) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+        if (!Objects.equals(snapshot.payloadVersion(), NotificationPayload.CURRENT_VERSION)) {
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
 
-        ProtectedInvitation material = parseProtectedData(s.protectedData());
-        InvitationEncryptionContext c = material.context();
+        ProtectedInvitation material = parseProtectedData(snapshot.protectedData());
+        InvitationEncryptionContext context = material.context();
 
         // The notification's metadata and the authenticated ones must describe the same invitation.
-        boolean consistent = c.eventId().equals(s.sourceEventId())
-            && c.invitationId().toString().equals(s.referenceId())
-            && Objects.equals(s.companyId(), c.companyId())
-            && recipientMatches(s.recipient(), c.recipientEmail())
-            && c.expiresAt().truncatedTo(ChronoUnit.MICROS).equals(s.expiresAt());
+        boolean consistent = context.eventId().equals(snapshot.sourceEventId())
+            && context.invitationId().toString().equals(snapshot.referenceId())
+            && Objects.equals(snapshot.companyId(), context.companyId())
+            && recipientMatches(snapshot.recipient(), context.recipientEmail())
+            && context.expiresAt().truncatedTo(ChronoUnit.MICROS).equals(snapshot.expiresAt());
         if (!consistent) {
-            throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
+            throw decryptionFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
         // The future template is rendered with template_data: it must speak of the same invitation as the token.
-        requireTemplateConsistent(s.templateData(), c);
+        requireTemplateConsistent(snapshot.templateData(), context);
         return material;
     }
 
-    private static void requireEligible(Snapshot s, UUID claimId, Instant now) {
-        if (s.type() != NotificationType.COMPANY_INVITATION || s.channel() != NotificationChannel.EMAIL) {
-            throw failure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE);
+    private static void requireEligible(Snapshot snapshot, UUID claimId, Instant now) {
+        if (snapshot.type() != NotificationType.COMPANY_INVITATION || snapshot.channel() != NotificationChannel.EMAIL) {
+            throw decryptionFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE);
         }
-        boolean stateAllows = switch (s.status()) {
+        boolean stateAllows = switch (snapshot.status()) {
             case PENDING -> claimId == null;
-            case PROCESSING -> claimId != null && claimId.equals(s.claimId());
+            case PROCESSING -> claimId != null && claimId.equals(snapshot.claimId());
             case SENT, FAILED, CANCELLED, EXPIRED, DELIVERY_UNKNOWN -> false;
         };
         if (!stateAllows) {
-            throw failure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE);
+            throw decryptionFailure(DecryptionFailure.NOTIFICATION_NOT_ELIGIBLE);
         }
-        if (!EventValidator.SOURCE_SERVICE.equals(s.sourceService()) || s.expiresAt() == null) {
-            throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
+        if (!EventValidator.SOURCE_SERVICE.equals(snapshot.sourceService()) || snapshot.expiresAt() == null) {
+            throw decryptionFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
         // It expires exactly at expiresAt: now >= expiresAt.
-        if (!now.isBefore(s.expiresAt())) {
-            throw failure(DecryptionFailure.INVITATION_EXPIRED);
+        if (!now.isBefore(snapshot.expiresAt())) {
+            throw decryptionFailure(DecryptionFailure.INVITATION_EXPIRED);
         }
     }
 
     private static boolean recipientMatches(String notificationRecipient, String authenticatedRecipient) {
         try {
             return RecipientPolicy.normalize(NotificationChannel.EMAIL, authenticatedRecipient).equals(notificationRecipient);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }
@@ -203,43 +205,47 @@ public class NotificationSecretResolver {
      */
     static ProtectedInvitation parseProtectedData(String json) {
         JsonNode root = readObject(json);
-        if (!CompanyInvitationEventHandler.PROTECTED_FORMAT.equals(text(root, "format"))) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+        if (!CompanyInvitationEventHandler.PROTECTED_FORMAT.equals(requireText(root, "format"))) {
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
-        JsonNode t = object(root, "token");
-        var token = new EncryptedInvitationToken(text(t, "algorithm"), text(t, "keyId"), text(t, "nonce"), text(t, "ciphertext"));
+        JsonNode recipient = requireObject(root, "token");
+        var token = new EncryptedInvitationToken(requireText(recipient, "algorithm"), requireText(recipient, "keyId"),
+            requireText(recipient, "nonce"), requireText(recipient, "ciphertext"));
 
-        JsonNode aad = object(root, "aad");
-        if (!AAD_VERSION.equals(text(aad, "version"))) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+        JsonNode authenticatedData = requireObject(root, "aad");
+        if (!AAD_VERSION.equals(requireText(authenticatedData, "version"))) {
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
-        String eventType = text(aad, "eventType");
-        int eventVersion = (int) integral(aad, "eventVersion", Integer.MIN_VALUE, Integer.MAX_VALUE);
+        String eventType = requireText(authenticatedData, "eventType");
+        int eventVersion = (int) requireIntegral(authenticatedData, "eventVersion", Integer.MIN_VALUE,
+            Integer.MAX_VALUE);
         if (!CompanyInvitationCreatedEvent.EVENT_TYPE.equals(eventType)
             || eventVersion != CompanyInvitationCreatedEvent.EVENT_VERSION) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
-        var context = new InvitationEncryptionContext(uuid(aad, "eventId"), uuid(aad, "invitationId"),
-            integral(aad, "companyId", Long.MIN_VALUE, Long.MAX_VALUE), text(aad, "recipientEmail"), eventType,
-            eventVersion, text(aad, "role"), instant(aad, "expiresAt"));
+        var context = new InvitationEncryptionContext(requireUuid(authenticatedData, "eventId"),
+            requireUuid(authenticatedData, "invitationId"),
+            requireIntegral(authenticatedData, "companyId", Long.MIN_VALUE, Long.MAX_VALUE),
+            requireText(authenticatedData, "recipientEmail"), eventType,
+            eventVersion, requireText(authenticatedData, "role"), requireInstant(authenticatedData, "expiresAt"));
         return new ProtectedInvitation(token, context);
     }
 
-    private static void requireTemplateConsistent(String templateData, InvitationEncryptionContext c) {
-        JsonNode t;
+    private static void requireTemplateConsistent(String templateData, InvitationEncryptionContext context) {
+        JsonNode recipient;
         try {
-            t = readObject(templateData);
-        } catch (InvitationDecryptionException e) {
-            throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
+            recipient = readObject(templateData);
+        } catch (InvitationDecryptionException exception) {
+            throw decryptionFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
-        boolean consistent = c.invitationId().toString().equals(optionalText(t, "invitationId"))
-            && t.path("companyId").isIntegralNumber() && t.path("companyId").canConvertToLong()
-            && t.path("companyId").longValue() == c.companyId()
-            && c.recipientEmail().equals(optionalText(t, "recipientEmail"))
-            && c.role().equals(optionalText(t, "role"))
-            && DateTimeFormatter.ISO_INSTANT.format(c.expiresAt()).equals(optionalText(t, "expiresAt"));
+        boolean consistent = context.invitationId().toString().equals(optionalText(recipient, "invitationId"))
+            && recipient.path("companyId").isIntegralNumber() && recipient.path("companyId").canConvertToLong()
+            && recipient.path("companyId").longValue() == context.companyId()
+            && context.recipientEmail().equals(optionalText(recipient, "recipientEmail"))
+            && context.role().equals(optionalText(recipient, "role"))
+            && DateTimeFormatter.ISO_INSTANT.format(context.expiresAt()).equals(optionalText(recipient, "expiresAt"));
         if (!consistent) {
-            throw failure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
+            throw decryptionFailure(DecryptionFailure.PAYLOAD_INTEGRITY_CONFLICT);
         }
     }
 
@@ -247,32 +253,32 @@ public class NotificationSecretResolver {
 
     private static JsonNode readObject(String json) {
         if (json == null) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
         try {
             JsonNode node = JSON.readTree(json);
             if (node == null || !node.isObject()) {
-                throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+                throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
             }
             return node;
-        } catch (JacksonException e) {
+        } catch (JacksonException exception) {
             // Without Jackson's message: it may quote fragments of the content.
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
     }
 
-    private static JsonNode object(JsonNode parent, String name) {
+    private static JsonNode requireObject(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         if (node == null || !node.isObject()) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
         return node;
     }
 
-    private static String text(JsonNode parent, String name) {
+    private static String requireText(JsonNode parent, String name) {
         String value = optionalText(parent, name);
         if (value == null || value.isEmpty()) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
         return value;
     }
@@ -282,42 +288,42 @@ public class NotificationSecretResolver {
         return node != null && node.isString() ? node.stringValue() : null;
     }
 
-    private static long integral(JsonNode parent, String name, long min, long max) {
+    private static long requireIntegral(JsonNode parent, String name, long min, long max) {
         JsonNode node = parent.get(name);
         if (node == null || !node.isIntegralNumber() || !node.canConvertToLong()
             || node.longValue() < min || node.longValue() > max) {
-            throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+            throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
         }
         return node.longValue();
     }
 
-    private static UUID uuid(JsonNode parent, String name) {
-        String text = text(parent, name);
+    private static UUID requireUuid(JsonNode parent, String name) {
+        String text = requireText(parent, name);
         try {
             UUID value = UUID.fromString(text);
             if (value.toString().equals(text)) {
                 return value;
             }
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // falls through to the common failure
         }
-        throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+        throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
     }
 
-    private static Instant instant(JsonNode parent, String name) {
-        String text = text(parent, name);
+    private static Instant requireInstant(JsonNode parent, String name) {
+        String text = requireText(parent, name);
         try {
             Instant value = Instant.parse(text);
             if (DateTimeFormatter.ISO_INSTANT.format(value).equals(text)) {
                 return value;
             }
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             // falls through to the common failure
         }
-        throw failure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
+        throw decryptionFailure(DecryptionFailure.INCOMPATIBLE_PROTECTED_PAYLOAD);
     }
 
-    private static InvitationDecryptionException failure(DecryptionFailure failure) {
+    private static InvitationDecryptionException decryptionFailure(DecryptionFailure failure) {
         return new InvitationDecryptionException(failure);
     }
 

@@ -40,8 +40,8 @@ public record ServiceAuthenticationProperties(String audience, String requiredSc
         if (clientId == null || fullMethodName == null) {
             return false;
         }
-        return callers.stream().filter(c -> c.clientId().equals(clientId))
-            .anyMatch(c -> c.allows(fullMethodName));
+        return callers.stream().filter(caller -> caller.clientId().equals(clientId))
+            .anyMatch(caller -> caller.allows(fullMethodName));
     }
 
     /** A calling service and the methods it can call. */

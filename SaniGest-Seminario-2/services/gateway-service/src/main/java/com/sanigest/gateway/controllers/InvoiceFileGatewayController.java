@@ -1,6 +1,6 @@
 package com.sanigest.gateway.controllers;
 
-import static com.sanigest.gateway.grpc.GatewayGrpcCalls.fetch;
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.fetchResponse;
 
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
@@ -14,8 +14,8 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceDocumentMapper;
 import com.sanigest.gateway.mappers.InvoiceDocumentMapper.InvoiceDocument;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.document.DocumentServiceClient;
@@ -60,41 +60,42 @@ public class InvoiceFileGatewayController {
 
     /** {@code format}: {@code PDF} (letter, by default), {@code TICKET} (PDF on 80 mm paper) or {@code XLSX}. */
     @GetMapping
-    @Returns(byte[].class)
-    public Mono<? extends ResponseEntity<?>> file(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(byte[].class)
+    public Mono<? extends ResponseEntity<?>> downloadFile(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "format", required = false) String format) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long company = shape.companyId(companyId);
-        var output = shape.enumParam("format", format, InvoiceFileGatewayController::parse,
+        var validator = new RequestValidator();
+        long company = validator.companyId(companyId);
+        var output = validator.enumParam("format", format, InvoiceFileGatewayController::parse,
             DocumentFormat.DOCUMENT_FORMAT_PDF, FORMATS);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetInvoiceRequest.newBuilder().setCompanyId(company).setInvoiceId(invoiceId).build();
-        Mono<RenderedDocument> file = GatewayGrpcCalls.<InvoiceResponse>fetch(
+        Mono<RenderedDocument> file = GatewayGrpcCalls.<InvoiceResponse>fetchResponse(
                 observer -> invoices.getInvoice(request, authorization, observer))
-            .map(InvoiceRestMapper::detail)
-            .flatMap(invoice -> document(invoice, company, authorization))
-            .flatMap(document -> fetch(observer -> documents.render(RenderDocumentRequest.newBuilder()
+            .map(InvoiceRestMapper::toDetail)
+            .flatMap(invoice -> buildDocument(invoice, company, authorization))
+            .flatMap(document -> fetchResponse(observer -> documents.render(RenderDocumentRequest.newBuilder()
                 .setCompanyId(company).setTemplate(DocumentTemplate.DOCUMENT_TEMPLATE_INVOICE).setLanguage(LANGUAGE)
                 .setFormat(output).setDataJson(json.writeValueAsString(document)).build(), observer)));
-        return GatewayGrpcCalls.file("RenderInvoice", file,
-            f -> new GatewayGrpcCalls.FileBody(f.fileName(), f.contentType(), f.content()));
+        return GatewayGrpcCalls.fileResponse("RenderInvoice", file,
+            renderedDocument -> new GatewayGrpcCalls.FileBody(renderedDocument.fileName(),
+                renderedDocument.contentType(), renderedDocument.content()));
     }
 
-    private Mono<InvoiceDocument> document(InvoiceBody invoice, long companyId, String authorization) {
+    private Mono<InvoiceDocument> buildDocument(InvoiceBody invoice, long companyId, String authorization) {
         if (!InvoiceDocumentMapper.needsCompany(invoice)) {
-            return Mono.just(InvoiceDocumentMapper.document(invoice, null));
+            return Mono.just(InvoiceDocumentMapper.toDocument(invoice, null));
         }
         var request = GetCompanyRequest.newBuilder().setCompanyId(companyId).build();
-        return GatewayGrpcCalls.<CompanyResponse>fetch(
+        return GatewayGrpcCalls.<CompanyResponse>fetchResponse(
                 observer -> companies.getCompany(request, authorization, observer))
-            .map(company -> InvoiceDocumentMapper.document(invoice, company));
+            .map(company -> InvoiceDocumentMapper.toDocument(invoice, company));
     }
 
     private static DocumentFormat parse(String value) {

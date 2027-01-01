@@ -31,10 +31,10 @@ export function RangeToolbar({ from, to, error, range, period, setRange, fiscalY
           : <p className={styles.fieldError} role="alert">{error}</p>}
       </div>
       <div className={styles.periods} role="group" aria-label={t('period')}>
-        {DASHBOARD_PERIODS.map((p) => (
-          <button key={p} type="button" className={styles.period} aria-pressed={period === p}
-            onClick={() => setRange(dashboardRange(p, new Date()))}>
-            {DASHBOARD_PERIOD_LABELS[p]}
+        {DASHBOARD_PERIODS.map((part) => (
+          <button key={part} type="button" className={styles.period} aria-pressed={period === part}
+            onClick={() => setRange(dashboardRange(part, new Date()))}>
+            {DASHBOARD_PERIOD_LABELS[part]}
           </button>
         ))}
         {fiscalYearStartMonth !== 1 && (
@@ -47,11 +47,11 @@ export function RangeToolbar({ from, to, error, range, period, setRange, fiscalY
       <div className={styles.dates}>
         <label>{common('from')}
           <input type="date" value={from ?? ''} min={MIN_DATE} max={to} aria-invalid={error !== null || undefined}
-            onChange={(e) => setRange({ from: e.target.value || undefined, to })} />
+            onChange={(event) => setRange({ from: event.target.value || undefined, to })} />
         </label>
         <label>{common('to')}
           <input type="date" value={to ?? ''} min={from ?? MIN_DATE} aria-invalid={error !== null || undefined}
-            onChange={(e) => setRange({ from, to: e.target.value || undefined })} />
+            onChange={(event) => setRange({ from, to: event.target.value || undefined })} />
         </label>
       </div>
     </Panel>

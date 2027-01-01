@@ -27,7 +27,7 @@ export function WelcomePage() {
   const [notice, setNotice] = useState<InvitationNotice | null>(null)
   const platform = usePlatformAccess() !== 'none'
   const pending = invitations?.length ?? 0
-  const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
+  const companies = (data ?? []).filter((company) => company.membershipStatus === 'ACTIVE')
   const hasCompanies = companies.length > 0
 
   // A SaniGest account does not register companies: if it has not been invited to any, there is nothing to choose here.

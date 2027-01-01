@@ -47,32 +47,33 @@ public class RecurringInvoiceGrpcService extends RecurringInvoiceServiceGrpc.Rec
     @Override
     public void listRecurringInvoices(ListRecurringInvoicesRequest request, StreamObserver<ListRecurringInvoicesResponse> observer) {
         unary("ListRecurringInvoices", observer,
-            () -> mapper.toListResponse(recurring.list(mapper.toQuery(request), bearer(), mapper::toSummary)));
+            () -> mapper.toListResponse(recurring.list(mapper.toQuery(request), currentAuthorization(),
+                mapper::toSummary)));
     }
 
     @Override
     public void getRecurringInvoice(GetRecurringInvoiceRequest request, StreamObserver<RecurringInvoiceResponse> observer) {
         unary("GetRecurringInvoice", observer, () -> mapper.toResponse(recurring.get(companyId(request.getCompanyId()),
-            mapper.toId(request.getRecurringInvoiceId()), bearer())));
+            mapper.toId(request.getRecurringInvoiceId()), currentAuthorization())));
     }
 
     @Override
     public void createRecurringInvoice(CreateRecurringInvoiceRequest request, StreamObserver<RecurringInvoiceResponse> observer) {
         unary("CreateRecurringInvoice", observer, () -> mapper.toResponse(recurring.create(mapper.toCommand(request.getRecurringInvoice()),
-            mapper.toIdempotencyKey(request.getIdempotencyKey()), bearer())));
+            mapper.toIdempotencyKey(request.getIdempotencyKey()), currentAuthorization())));
     }
 
     @Override
     public void updateRecurringInvoice(UpdateRecurringInvoiceRequest request, StreamObserver<RecurringInvoiceResponse> observer) {
         unary("UpdateRecurringInvoice", observer, () -> mapper.toResponse(recurring.update(mapper.toId(request.getRecurringInvoiceId()),
-            request.getVersion(), mapper.toCommand(request.getRecurringInvoice()), bearer())));
+            request.getVersion(), mapper.toCommand(request.getRecurringInvoice()), currentAuthorization())));
     }
 
     @Override
     public void changeRecurringInvoiceStatus(ChangeRecurringInvoiceStatusRequest request, StreamObserver<RecurringInvoiceResponse> observer) {
         unary("ChangeRecurringInvoiceStatus", observer, () -> mapper.toResponse(recurring.changeStatus(
             companyId(request.getCompanyId()), mapper.toId(request.getRecurringInvoiceId()), request.getVersion(),
-            mapper.toPaused(request), bearer())));
+            mapper.toPaused(request), currentAuthorization())));
     }
 
     private static long companyId(long value) {
@@ -80,20 +81,20 @@ public class RecurringInvoiceGrpcService extends RecurringInvoiceServiceGrpc.Rec
         return value;
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
     private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call) {
         GrpcUnaryHandler.unary(log, operation, observer, call::get, new GrpcUnaryHandler.Listener<T>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         });
     }

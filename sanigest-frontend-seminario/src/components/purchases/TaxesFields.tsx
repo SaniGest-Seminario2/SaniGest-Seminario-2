@@ -4,7 +4,7 @@ import type { AddedTaxesFormValues } from '@/services/shared-ledger/addedTaxes'
 import { translator } from '@/shared/i18n'
 import { MoneyInput, SelectField } from '@/components/ui'
 import type { PurchaseFormValues } from '@/schemas/purchases'
-import { ITBIS_PARTS, ITBIS_USE_LABELS, ITBIS_USES } from '@/services/purchases/taxes'
+import { ITBIS_PARTS, ITBIS_USE_LABELS, ITBIS_USES } from '@/services/purchases/purchaseTaxes'
 import styles from './PurchaseForm.module.css'
 import { ADDED_TAXES_LABEL, ITBIS_USE_HINT } from '@/constants/purchases'
 

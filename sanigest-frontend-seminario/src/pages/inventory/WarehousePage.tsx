@@ -23,7 +23,7 @@ function WarehousePage() {
   const { canAdjustStock } = useProductsAccess()
   const canBuy = usePurchasesAccess().creatableTypes.includes('PURCHASE')
   const { warehouses, several, isLoading, error, refetch } = useWarehouses(companyId)
-  const warehouse = warehouses.find((w) => w.id === id)
+  const warehouse = warehouses.find((warehouse) => warehouse.id === id)
   if (!warehouse) {
     return (
       <>

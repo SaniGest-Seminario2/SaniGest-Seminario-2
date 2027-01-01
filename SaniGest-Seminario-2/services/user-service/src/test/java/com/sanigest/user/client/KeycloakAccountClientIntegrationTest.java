@@ -58,7 +58,8 @@ class KeycloakAccountClientIntegrationTest {
         try (var provisioner = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.2")) {
             // The same functions as the real script, only for this client: the full script takes several minutes.
             provisioner.withNetwork(NETWORK)
-                .withCreateContainerCmdModifier(c -> c.withEntrypoint("/bin/bash", "-c",
+                .withCreateContainerCmdModifier(createContainerCmd -> createContainerCmd.withEntrypoint("/bin/bash",
+                    "-c",
                     "source <(sed '$d' /opt/sanigest/provision-realm.sh); wait_for_keycloak; ensure_user_service_client"))
                 .withEnv("KEYCLOAK_ADMIN_USERNAME", "tc-admin")
                 .withEnv("KEYCLOAK_ADMIN_PASSWORD", ADMIN_PASSWORD)
@@ -99,9 +100,9 @@ class KeycloakAccountClientIntegrationTest {
 
     private static void assertRejected(String id, String current, String next, ErrorCode code, String message) {
         assertThatThrownBy(() -> client.changePassword(id, current, next))
-            .isInstanceOfSatisfying(ServiceException.class, e -> {
-                assertThat(e.getCode()).isEqualTo(code);
-                assertThat(e.getMessage()).isEqualTo(message);
+            .isInstanceOfSatisfying(ServiceException.class, exception -> {
+                assertThat(exception.getCode()).isEqualTo(code);
+                assertThat(exception.getMessage()).isEqualTo(message);
             });
     }
 

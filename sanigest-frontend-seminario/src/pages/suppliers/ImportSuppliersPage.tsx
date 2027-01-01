@@ -2,7 +2,7 @@ import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { ImportPage } from '@/components/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportSuppliersMutation } from '@/apis/suppliers/suppliersApi'
-import { supplierImport } from '@/services/suppliers/importSpec'
+import { supplierImport } from '@/services/suppliers/supplierImport'
 import { useSuppliersAccess } from '@/hooks/access/suppliersAccess'
 import { SuppliersGuard } from '@/components/suppliers/SuppliersGuard'
 

@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.authorization.CurrentUserResolver;
-import com.sanigest.billing.repository.InvoiceQuota;
+import com.sanigest.billing.repository.InvoiceQuotaRepository;
 import com.sanigest.billing.service.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
@@ -37,7 +37,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 class PlatformUsageGrpcServiceTest {
 
-    private final InvoiceQuota quota = mock(InvoiceQuota.class);
+    private final InvoiceQuotaRepository quota = mock(InvoiceQuotaRepository.class);
     private final CurrentUserResolver currentUser = mock(CurrentUserResolver.class);
     private GrpcServer server;
     private GrpcClient channel;

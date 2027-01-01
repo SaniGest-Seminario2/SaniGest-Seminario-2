@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.gateway.dtos.SubscriptionBodies.Payment;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 import java.util.Map;
@@ -31,8 +31,8 @@ public final class PlatformBodies {
         long companyId,
         String name,
         String taxId,
-        @Values({"BASIC", "PRO"}) String plan,
-        @Values({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
+        @AllowedValues({"BASIC", "PRO"}) String plan,
+        @AllowedValues({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
         String periodEnd,
         String blockedAt,
         boolean autoRenew,
@@ -55,7 +55,7 @@ public final class PlatformBodies {
         String id,
         String occurredAt,
         String actorEmail,
-        @Values({
+        @AllowedValues({
             "SUMMARY_VIEWED", "COMPANIES_VIEWED", "COMPANY_OPENED", "PAYMENTS_VIEWED", "ACCESSES_VIEWED",
             "COMPLIMENTARY_GRANTED", "COMPLIMENTARY_REVOKED", "TRIAL_EXTENDED", "COMPANY_SUSPENDED",
             "COMPANY_REACTIVATED"}) String action,

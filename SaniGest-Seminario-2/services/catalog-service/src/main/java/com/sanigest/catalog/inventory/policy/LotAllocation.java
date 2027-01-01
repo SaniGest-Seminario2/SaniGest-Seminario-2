@@ -20,11 +20,11 @@ public final class LotAllocation {
     private LotAllocation() {}
 
     /** In the lots of {@code wanted}, in its order; what exceeds them, without a lot. */
-    public static List<LotQuantity> in(BigDecimal units, List<LotQuantity> wanted) {
+    public static List<LotQuantity> allocateIncoming(BigDecimal units, List<LotQuantity> wanted) {
         var taking = new Taking(units);
         wanted.forEach(lot -> taking.take(lot.lot(), lot.quantity()));
         taking.take(LotQuantity.NONE, taking.left);
-        return taking.result();
+        return taking.toQuantities();
     }
 
     /**
@@ -33,34 +33,40 @@ public final class LotAllocation {
      *
      * @throws IllegalStateException if there are not so many units
      */
-    public static List<LotQuantity> out(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock, LocalDate today) {
+    public static List<LotQuantity> allocateOutgoing(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock,
+        LocalDate today) {
         var taking = new Taking(units);
         for (var lot : wanted) {
-            stock.stream().filter(s -> s.lot().equals(lot.lot())).findFirst()
-                .ifPresent(s -> taking.take(s.lot(), lot.quantity().min(taking.leftIn(s, LotStock::onHand))));
+            stock.stream().filter(lotStock -> lotStock.lot().equals(lot.lot())).findFirst()
+                .ifPresent(lotStock -> taking.take(lotStock.lot(),
+                    lot.quantity().min(taking.leftIn(lotStock, LotStock::onHand))));
         }
-        stock.stream().filter(s -> !s.expired(today)).forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
-        stock.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
-        stock.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::onHand)));
+        stock.stream().filter(lotStock -> !lotStock.expired(today))
+            .forEach(lotStock -> taking.take(lotStock.lot(), taking.leftIn(lotStock, LotStock::free)));
+        stock.forEach(lotStock -> taking.take(lotStock.lot(), taking.leftIn(lotStock, LotStock::free)));
+        stock.forEach(lotStock -> taking.take(lotStock.lot(), taking.leftIn(lotStock, LotStock::onHand)));
         if (taking.left.signum() > 0) {
             throw new IllegalStateException("The lots of the product do not add up to its stock");
         }
-        return taking.result();
+        return taking.toQuantities();
     }
 
     /** From the lots of {@code wanted} first, and only from what can be sold: it may be less than {@code units}. */
-    public static List<LotQuantity> sellable(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock, LocalDate today) {
+    public static List<LotQuantity> allocateSellable(BigDecimal units, List<LotQuantity> wanted, List<LotStock> stock,
+        LocalDate today) {
         var taking = new Taking(units);
-        var sellable = stock.stream().filter(s -> !s.expired(today)).toList();
-        wanted.forEach(lot -> sellable.stream().filter(s -> s.lot().equals(lot.lot())).findFirst()
-            .ifPresent(s -> taking.take(s.lot(), lot.quantity().min(taking.leftIn(s, LotStock::free)))));
-        sellable.forEach(s -> taking.take(s.lot(), taking.leftIn(s, LotStock::free)));
-        return taking.result();
+        var sellable = stock.stream().filter(lotStock -> !lotStock.expired(today)).toList();
+        wanted.forEach(lot -> sellable.stream().filter(lotStock -> lotStock.lot().equals(lot.lot())).findFirst()
+            .ifPresent(lotStock -> taking.take(lotStock.lot(),
+                lot.quantity().min(taking.leftIn(lotStock, LotStock::free)))));
+        sellable.forEach(lotStock -> taking.take(lotStock.lot(), taking.leftIn(lotStock, LotStock::free)));
+        return taking.toQuantities();
     }
 
     /** What can be sold: neither expired nor set aside. */
-    public static BigDecimal available(List<LotStock> stock, LocalDate today) {
-        return stock.stream().filter(s -> !s.expired(today)).map(LotStock::free).reduce(BigDecimal.ZERO, BigDecimal::add);
+    public static BigDecimal availableQuantity(List<LotStock> stock, LocalDate today) {
+        return stock.stream().filter(lotStock -> !lotStock.expired(today)).map(LotStock::free)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static final class Taking {
@@ -84,8 +90,8 @@ public final class LotAllocation {
             left = left.subtract(units);
         }
 
-        List<LotQuantity> result() {
-            return taken.entrySet().stream().map(e -> new LotQuantity(e.getKey(), e.getValue())).toList();
+        List<LotQuantity> toQuantities() {
+            return taken.entrySet().stream().map(entry -> new LotQuantity(entry.getKey(), entry.getValue())).toList();
         }
     }
 }

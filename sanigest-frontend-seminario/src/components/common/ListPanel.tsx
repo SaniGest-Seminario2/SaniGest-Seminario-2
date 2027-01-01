@@ -89,11 +89,11 @@ export function ListPanel<T>({ caption, search, filter, note, extraFilters, filt
       <div className={styles.filters}>
         {search && (
           <input type="search" placeholder={search.placeholder ?? t('searchRecordsPlaceholder')} aria-label={search.label ?? t('searchRecords')}
-            maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(e) => search.onChange(e.target.value)} />
+            maxLength={LIST_SEARCH_MAX} value={search.value} onChange={(event) => search.onChange(event.target.value)} />
         )}
-        {filters.map((f, i) => (
-          <select key={f.label ?? i} aria-label={f.label ?? t('filterRecords')} value={f.value} onChange={(e) => f.onChange(e.target.value)}>
-            {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        {filters.map((filter, index) => (
+          <select key={filter.label ?? index} aria-label={filter.label ?? t('filterRecords')} value={filter.value} onChange={(event) => filter.onChange(event.target.value)}>
+            {filter.options.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
           </select>
         ))}
         {extraFilters}

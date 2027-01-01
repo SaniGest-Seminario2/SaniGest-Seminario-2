@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -24,16 +24,16 @@ public record CompanySettingsBody(
     @Nullable String updatedBy
 ) {
     public record General(
-        @Values({"es-DO", "en-US"}) String language,
-        @Values("America/Santo_Domingo") String timezone,
-        @Values({"1", "4", "7", "10"}) int fiscalYearStartMonth,
-        @Values({"0", "1", "2", "3", "4"}) int quantityDecimals
+        @AllowedValues({"es-DO", "en-US"}) String language,
+        @AllowedValues("America/Santo_Domingo") String timezone,
+        @AllowedValues({"1", "4", "7", "10"}) int fiscalYearStartMonth,
+        @AllowedValues({"0", "1", "2", "3", "4"}) int quantityDecimals
     ) {}
 
     public record Fiscal(
-        @Values({"18.00", "16.00", "0.00"}) String itbisRate,
-        @Values({"UNSET", "ELECTRONIC", "TRADITIONAL"}) String invoicingMode,
-        @Values({"B01", "B02", "B14", "B15"}) List<String> enabledReceiptTypes
+        @AllowedValues({"18.00", "16.00", "0.00"}) String itbisRate,
+        @AllowedValues({"UNSET", "ELECTRONIC", "TRADITIONAL"}) String invoicingMode,
+        @AllowedValues({"B01", "B02", "B14", "B15"}) List<String> enabledReceiptTypes
     ) {}
 
     public record Finance(int defaultCreditTermDays) {}

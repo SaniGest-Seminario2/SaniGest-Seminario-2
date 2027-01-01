@@ -28,12 +28,12 @@ export function endOfMonth(month: string): string {
   return new Date(Date.UTC(year, number, 0)).toISOString().slice(0, 10)
 }
 
-const monthsBack = (from: string, count: number) => Array.from({ length: count }, (_, i) => addMonths(from, -i))
+const monthsBack = (from: string, count: number) => Array.from({ length: count }, (_, index) => addMonths(from, -index))
 
 /** Finished months that are still open, from most recent to oldest. */
 export function closableMonths({ closedThrough, lastClosableMonth }: MonthClosing): string[] {
   const closed = closedThrough?.slice(0, 7) ?? ''
-  return monthsBack(lastClosableMonth, OFFERED).filter((m) => m > closed)
+  return monthsBack(lastClosableMonth, OFFERED).filter((month) => month > closed)
 }
 
 /** Closed months, from most recent to oldest. */

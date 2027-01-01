@@ -38,7 +38,7 @@ const PAGE_SIZE = 20
 const LIST = '/inventory/transfers'
 
 /** What will be sent of a product. `available`: what there was in the source on typing it, if it is known. */
-type Entry = { id: string; sku: string; name: string; text: string; available?: string; serverError?: string }
+type TransferEntry = { id: string; sku: string; name: string; text: string; available?: string; serverError?: string }
 
 export function NewTransferRoute() {
   return <ProductsGuard need="adjust"><TransferForm /></ProductsGuard>
@@ -73,16 +73,16 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   const [arrival] = useState(useSearchParams()[0].get('to') ?? '')
   const [to, setTo] = useState(transfer?.toWarehouseId ?? arrival)
   // Opened from the main warehouse, the goods come from another one.
-  const proposed = arrival !== '' && arrival === warehouses.defaultId ? warehouses.active.find((w) => w.id !== arrival)?.id : undefined
+  const proposed = arrival !== '' && arrival === warehouses.defaultId ? warehouses.active.find((warehouse) => warehouse.id !== arrival)?.id : undefined
   const from = chosenFrom || (proposed ?? warehouses.defaultId)
   const [notes, setNotes] = useState(transfer?.notes ?? '')
-  const [entries, setEntries] = useState<readonly Entry[]>(
-    () => transfer?.lines.map((l) => ({ id: l.productId, sku: l.sku, name: l.productName, text: l.quantity })) ?? [])
+  const [entries, setEntries] = useState<readonly TransferEntry[]>(
+    () => transfer?.lines.map((line) => ({ id: line.productId, sku: line.sku, name: line.productName, text: line.quantity })) ?? [])
   /** By product, apart from the quantities: correcting one does not lose the lot. */
   const [lots, setLots] = useState<Readonly<Record<string, string>>>(
-    () => Object.fromEntries(transfer?.lines.map((l) => [l.productId, l.lot ?? '']) ?? []))
+    () => Object.fromEntries(transfer?.lines.map((line) => [line.productId, line.lot ?? '']) ?? []))
   const [serials, setSerials] = useState<Readonly<Record<string, readonly string[]>>>(
-    () => Object.fromEntries(transfer?.lines.map((l) => [l.productId, l.serials]) ?? []))
+    () => Object.fromEntries(transfer?.lines.map((line) => [line.productId, line.serials]) ?? []))
   const [touched, setTouched] = useState(false)
   const [checked, setChecked] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -93,36 +93,36 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   const [update] = useUpdateTransferMutation()
   const idempotency = useIdempotencyKey()
 
-  const problemOf = (entry: Entry) => entry.serverError ?? quantityProblem(entry.text, decimals)
-  const change = () => { setTouched(true); setNotice(null) }
-  const remove = (id: string) => { change(); setEntries((all) => all.filter((e) => e.id !== id)) }
+  const problemOf = (entry: TransferEntry) => entry.serverError ?? quantityProblem(entry.text, decimals)
+  const markChanged = () => { setTouched(true); setNotice(null) }
+  const removeEntry = (id: string) => { markChanged(); setEntries((all) => all.filter((entry) => entry.id !== id)) }
 
-  function write(level: StockLevel, text: string) {
-    if (text.trim() === '') return remove(level.productId)
-    change()
-    const entry: Entry = { id: level.productId, sku: level.sku, name: level.productName, text, available: level.available }
-    setEntries((all) => (all.some((e) => e.id === entry.id) ? all.map((e) => (e.id === entry.id ? entry : e)) : [...all, entry]))
+  function writeQuantity(level: StockLevel, text: string) {
+    if (text.trim() === '') return removeEntry(level.productId)
+    markChanged()
+    const entry: TransferEntry = { id: level.productId, sku: level.sku, name: level.productName, text, available: level.available }
+    setEntries((all) => (all.some((existing) => existing.id === entry.id) ? all.map((existing) => (existing.id === entry.id ? entry : existing)) : [...all, entry]))
   }
 
   const chooseLot = (id: string, lot: string) => {
-    change()
+    markChanged()
     setLots((all) => ({ ...all, [id]: lot }))
-    setEntries((all) => all.map((e) => (e.id === id ? { ...e, serverError: undefined } : e)))
+    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, serverError: undefined } : entry)))
   }
 
   const chooseSerials = (id: string, next: string[]) => {
-    change()
+    markChanged()
     setSerials((all) => ({ ...all, [id]: next }))
-    setEntries((all) => all.map((e) => (e.id === id ? { ...e, text: quantityWith(e.text, serials[id] ?? [], next), serverError: undefined } : e)))
+    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, text: quantityWith(entry.text, serials[id] ?? [], next), serverError: undefined } : entry)))
   }
 
   function chooseSource(id: string) {
-    change()
+    markChanged()
     setChosenFrom(id)
     setFields({})
     list.setPage(0)
     // What was available was in the other one.
-    setEntries((all) => all.map((e) => ({ ...e, available: undefined, serverError: undefined })))
+    setEntries((all) => all.map((entry) => ({ ...entry, available: undefined, serverError: undefined })))
   }
 
   async function send(body: TransferDraft) {
@@ -144,7 +144,7 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
       const line = /^lines\.(\d+)\./.exec(field)
       if (line) lineErrors.set(body.lines[Number(line[1])].productId, message)
     }
-    setEntries((all) => all.map((e) => ({ ...e, serverError: lineErrors.get(e.id) })))
+    setEntries((all) => all.map((entry) => ({ ...entry, serverError: lineErrors.get(entry.id) })))
     setNotice(lineErrors.size > 0 ? t('rejectedLines') : rejected.status ?? getErrorMessage(failure, { 409: t('changed') }))
   }
   const [submit, saving] = useSingleSubmit(send)
@@ -153,52 +153,52 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   const tooMany = entries.length > TRANSFER_MAX_LINES
   function save() {
     setChecked(true)
-    if (to === '' || to === from || entries.length === 0 || tooMany || entries.some((e) => problemOf(e) !== null)) return
+    if (to === '' || to === from || entries.length === 0 || tooMany || entries.some((entry) => problemOf(entry) !== null)) return
     void submit({
       fromWarehouseId: from, toWarehouseId: to, ...(notes.trim() && { notes: notes.trim() }),
-      lines: entries.map((e) => ({ productId: e.id, quantity: normalizeQuantity(e.text) as string, ...(lots[e.id] && { lot: lots[e.id] }),
-        ...(serials[e.id]?.length && { serials: [...serials[e.id]] }) })),
+      lines: entries.map((entry) => ({ productId: entry.id, quantity: normalizeQuantity(entry.text) as string, ...(lots[entry.id] && { lot: lots[entry.id] }),
+        ...(serials[entry.id]?.length && { serials: [...serials[entry.id]] }) })),
     })
   }
 
   const columns: readonly Column<StockLevel>[] = [
-    { key: 'sku', header: 'SKU', render: (l) => l.sku },
-    { key: 'name', header: products('product'), render: (l) => l.productName },
-    { key: 'available', header: t('available'), align: 'end', render: (l) => formatQuantity(l.available) },
+    { key: 'sku', header: 'SKU', render: (level) => level.sku },
+    { key: 'name', header: products('product'), render: (level) => level.productName },
+    { key: 'available', header: t('available'), align: 'end', render: (level) => formatQuantity(level.available) },
     {
       key: 'quantity', header: t('toSend'), align: 'end',
-      render: (l) => {
-        const entry = entries.find((e) => e.id === l.productId)
+      render: (level) => {
+        const entry = entries.find((entry) => entry.id === level.productId)
         return (
-          <input className={counting.counted} inputMode="decimal" autoComplete="off" aria-label={t('toSendOf', { name: l.productName })}
+          <input className={counting.counted} inputMode="decimal" autoComplete="off" aria-label={t('toSendOf', { name: level.productName })}
             disabled={saving} aria-invalid={entry && problemOf(entry) ? true : undefined} value={entry?.text ?? ''}
-            onChange={(e) => write(l, e.target.value)} />
+            onChange={(event) => writeQuantity(level, event.target.value)} />
         )
       },
     },
   ]
-  const chosenColumns: readonly Column<Entry>[] = [
+  const chosenColumns: readonly Column<TransferEntry>[] = [
     {
       key: 'name', header: products('product'),
-      render: (e) => {
-        const quantity = normalizeQuantity(e.text)
+      render: (entry) => {
+        const quantity = normalizeQuantity(entry.text)
         // It does not prevent saving: the goods may be about to arrive.
-        const warning = quantity !== null && e.available !== undefined && compareQuantities(quantity, e.available) > 0
-          ? t('onlyAvailable', { quantity: formatQuantity(e.available) }) : null
-        const problem = problemOf(e) ?? warning
+        const warning = quantity !== null && entry.available !== undefined && compareQuantities(quantity, entry.available) > 0
+          ? t('onlyAvailable', { quantity: formatQuantity(entry.available) }) : null
+        const problem = problemOf(entry) ?? warning
         return (
           <>
-            {e.sku} · {e.name}
-            <LotSelect companyId={companyId} productId={e.id} warehouseId={from} label={t('lotOf', { name: e.name })} value={lots[e.id] ?? ''} disabled={saving}
-              onChange={(lot) => chooseLot(e.id, lot)} />
-            <StockSerialsField companyId={companyId} productId={e.id} warehouseId={from} label={inventory('serialsOf', { name: e.name })} value={serials[e.id] ?? []}
-              quantity={e.text} hint={t('serialsLater')} disabled={saving} onChange={(next) => chooseSerials(e.id, next)} />
+            {entry.sku} · {entry.name}
+            <LotSelect companyId={companyId} productId={entry.id} warehouseId={from} label={t('lotOf', { name: entry.name })} value={lots[entry.id] ?? ''} disabled={saving}
+              onChange={(lot) => chooseLot(entry.id, lot)} />
+            <StockSerialsField companyId={companyId} productId={entry.id} warehouseId={from} label={inventory('serialsOf', { name: entry.name })} value={serials[entry.id] ?? []}
+              quantity={entry.text} hint={t('serialsLater')} disabled={saving} onChange={(next) => chooseSerials(entry.id, next)} />
             {problem && <p className={counting.error}>{problem}</p>}
           </>
         )
       },
     },
-    { key: 'quantity', header: t('toSend'), align: 'end', render: (e) => formatQuantity(e.text) },
+    { key: 'quantity', header: t('toSend'), align: 'end', render: (entry) => formatQuantity(entry.text) },
   ]
   const title = transfer ? t('editNumber', { number: transfer.number }) : t('new')
 
@@ -214,13 +214,13 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
       <div className={styles.pair}>
         <WarehouseField companyId={companyId} value={from} onChange={chooseSource} label={inventory('goodsFrom')} disabled={saving} required
           error={fields.fromWarehouseId} />
-        <WarehouseField companyId={companyId} value={to} onChange={(id) => { change(); setFields({}); setTo(id) }} label={inventory('goodsTo')}
+        <WarehouseField companyId={companyId} value={to} onChange={(id) => { markChanged(); setFields({}); setTo(id) }} label={inventory('goodsTo')}
           emptyLabel={t('chooseWarehouse')} disabled={saving} required error={toError ?? fields.toWarehouseId} />
       </div>
       <ListPanel
         caption={t('inSource')}
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: inventory('searchPlaceholder'), label: products('searchProduct') }}
-        filter={[]} showTotal noun={products('nounProducts')} columns={columns} rowKey={(l) => l.productId} data={data}
+        filter={[]} showTotal noun={products('nounProducts')} columns={columns} rowKey={(level) => level.productId} data={data}
         loading={isFetching || warehouses.isLoading} errorMessage={loadError ? getErrorMessage(loadError) : null}
         onRetry={() => void (warehouses.error ? warehouses.refetch() : refetch())} onPageChange={list.setPage}
         emptyText={t('nothingInSource')} noResultsText={common('nothingFound')} filtered={list.hasFilters} />
@@ -229,15 +229,15 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
         {entries.length === 0
           ? <p className={checked ? counting.error : undefined}>{t('noLines')}</p>
           : (
-            <DataTable bare caption={t('summary')} columns={chosenColumns} rows={entries} rowKey={(e) => e.id}
-              actions={(e) => (
-                <Button variant="link" disabled={saving} onClick={() => remove(e.id)} aria-label={products('removeItem', { name: e.name })}>
+            <DataTable bare caption={t('summary')} columns={chosenColumns} rows={entries} rowKey={(entry) => entry.id}
+              actions={(entry) => (
+                <Button variant="link" disabled={saving} onClick={() => removeEntry(entry.id)} aria-label={products('removeItem', { name: entry.name })}>
                   {products('remove')}
                 </Button>
               )} />
           )}
         <TextAreaField label={doc('remarks')} rows={2} maxLength={TRANSFER_NOTES_MAX} placeholder={t('notesExample')} value={notes} disabled={saving}
-          error={fields.notes} onChange={(e) => { change(); setNotes(e.target.value) }} />
+          error={fields.notes} onChange={(event) => { markChanged(); setNotes(event.target.value) }} />
         {tooMany && <Alert variant="error">{t('tooMany', { max: TRANSFER_MAX_LINES })}</Alert>}
         <Actions>
           <Button loading={saving} loadingText={common('saving')} onClick={save}>{t('saveDraft')}</Button>

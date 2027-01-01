@@ -11,8 +11,8 @@ import com.sanigest.contract.company.v1.UpdateSubscriptionRenewalRequest;
 import com.sanigest.gateway.dtos.SubscriptionBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.SubscriptionRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -50,102 +50,102 @@ public class SubscriptionGatewayController {
     }
 
     @GetMapping
-    @Returns(SubscriptionBodies.Subscription.class)
+    @ResponseBodyType(SubscriptionBodies.Subscription.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetSubscriptionRequest.newBuilder().setCompanyId(id).build();
         return unary("GetSubscription", observer -> client.getSubscription(request, authorization, observer),
-            HttpStatus.OK, "Subscription retrieved", SubscriptionRestMapper::subscription);
+            HttpStatus.OK, "Subscription retrieved", SubscriptionRestMapper::toSubscription);
     }
 
     /** Body: {@code {plan}}. */
     @PostMapping("/checkouts")
-    @Returns(SubscriptionBodies.Checkout.class)
+    @ResponseBodyType(SubscriptionBodies.Checkout.class)
     public Mono<ResponseEntity<ApiResponse<?>>> startCheckout(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(companyId, authorization, body, Set.of("plan"), (shape, json) -> {
-            String plan = shape.requiredText(json, "plan");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return write(companyId, authorization, body, Set.of("plan"), (validator, json) -> {
+            String plan = validator.requiredText(json, "plan");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = StartSubscriptionCheckoutRequest.newBuilder().setCompanyId(Long.parseLong(companyId))
                 .setPlan(plan).build();
             return unary("StartSubscriptionCheckout",
                 observer -> client.startSubscriptionCheckout(request, authorization, observer), HttpStatus.CREATED,
-                "Payment started", SubscriptionRestMapper::checkout);
+                "Payment started", SubscriptionRestMapper::toCheckout);
         });
     }
 
     /** Body: {@code {result}}. A declined payment is 200 with {@code approved: false}. */
     @PostMapping("/checkouts/{checkoutId}/confirm")
-    @Returns(SubscriptionBodies.Confirmation.class)
+    @ResponseBodyType(SubscriptionBodies.Confirmation.class)
     public Mono<ResponseEntity<ApiResponse<?>>> confirmCheckout(@PathVariable("companyId") String companyId,
             @PathVariable("checkoutId") String checkoutId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(companyId, authorization, body, Set.of("result"), (shape, json) -> {
-            String checkout = shape.uuid("checkoutId", checkoutId);
-            String result = shape.requiredText(json, "result");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return write(companyId, authorization, body, Set.of("result"), (validator, json) -> {
+            String checkout = validator.requireUuid("checkoutId", checkoutId);
+            String result = validator.requiredText(json, "result");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = ConfirmSubscriptionCheckoutRequest.newBuilder().setCompanyId(Long.parseLong(companyId))
                 .setCheckoutId(checkout).setPaymentResult(result).build();
             return unary("ConfirmSubscriptionCheckout",
                 observer -> client.confirmSubscriptionCheckout(request, authorization, observer), HttpStatus.OK,
-                "Payment processed", SubscriptionRestMapper::confirmation);
+                "Payment processed", SubscriptionRestMapper::toConfirmation);
         });
     }
 
     /** Body: {@code {autoRenew, plan}}. */
     @PutMapping("/renewal")
-    @Returns(SubscriptionBodies.Subscription.class)
+    @ResponseBodyType(SubscriptionBodies.Subscription.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateRenewal(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(companyId, authorization, body, Set.of("autoRenew", "plan"), (shape, json) -> {
-            boolean autoRenew = shape.requiredBoolean(json, "autoRenew");
-            String plan = shape.requiredText(json, "plan");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return write(companyId, authorization, body, Set.of("autoRenew", "plan"), (validator, json) -> {
+            boolean autoRenew = validator.requiredBoolean(json, "autoRenew");
+            String plan = validator.requiredText(json, "plan");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = UpdateSubscriptionRenewalRequest.newBuilder().setCompanyId(Long.parseLong(companyId))
                 .setAutoRenew(autoRenew).setPlan(plan).build();
             return unary("UpdateSubscriptionRenewal",
                 observer -> client.updateSubscriptionRenewal(request, authorization, observer), HttpStatus.OK,
-                "Renewal updated", SubscriptionRestMapper::subscription);
+                "Renewal updated", SubscriptionRestMapper::toSubscription);
         });
     }
 
     /** Message to SaniGest, which receives it by email. Body: {@code {message}}. */
     @PostMapping("/support")
-    @Returns(Void.class)
+    @ResponseBodyType(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> contactSupport(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(companyId, authorization, body, Set.of("message"), (shape, json) -> {
-            String message = shape.requiredText(json, "message");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        return write(companyId, authorization, body, Set.of("message"), (validator, json) -> {
+            String message = validator.requiredText(json, "message");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = ContactSupportRequest.newBuilder().setCompanyId(Long.parseLong(companyId)).setMessage(message).build();
             return unary("ContactSupport", observer -> client.contactSupport(request, authorization, observer),
-                HttpStatus.ACCEPTED, "Message sent", (ContactSupportResponse r) -> null);
+                HttpStatus.ACCEPTED, "Message sent", (ContactSupportResponse response) -> null);
         });
     }
 
     private static Mono<ResponseEntity<ApiResponse<?>>> write(String companyId, String authorization,
             Mono<Map<String, Object>> body, Set<String> allowed,
-            BiFunction<RequestShape, Map<String, Object>, Mono<ResponseEntity<ApiResponse<?>>>> handler) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+            BiFunction<RequestValidator, Map<String, Object>, Mono<ResponseEntity<ApiResponse<?>>>> handler) {
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.companyId(companyId);
-            shape.onlyAllowed(json, allowed);
-            return handler.apply(shape, json);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.companyId(companyId);
+            validator.onlyAllowed(json, allowed);
+            return handler.apply(validator, json);
         });
     }
 }

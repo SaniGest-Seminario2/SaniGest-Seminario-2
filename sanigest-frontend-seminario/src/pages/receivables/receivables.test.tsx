@@ -40,7 +40,7 @@ const CASHIER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'PAYMENTS_CREATE', 'INVOIC
 const BILLER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'CUSTOMERS_READ', 'PRODUCTS_READ']
 const VIEWER = ['RECEIVABLES_READ', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
 const ACCOUNTANT = ['RECEIVABLES_READ', 'RECEIVABLES_MANAGE', 'PAYMENTS_READ', 'INVOICES_READ', 'CUSTOMERS_READ']
-const idOf = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
+const idOf = (index: number) => `00000000-0000-4000-d000-0001${String(index).padStart(8, '0')}`
 /** FAC-900001: Sarai Rodríguez, RD$ 18,500.00 outstanding, due in 20 days. */
 const FIRST = idOf(0)
 /** FAC-900003: Ana Pérez 1, partial, due today. */
@@ -69,25 +69,25 @@ function setup(entry: string, { permissions = CASHIER } = {}) {
 /** Another session records a collection directly in the API. */
 async function payElsewhere(invoiceId: string, amount: string) {
   const headers = { Authorization: 'Bearer otro', 'Content-Type': 'application/json' }
-  const d = await (await fetch(apiUrl(`/companies/1/receivables/${invoiceId}`), { headers })).json() as { data: { invoiceVersion: number } }
+  const day = await (await fetch(apiUrl(`/companies/1/receivables/${invoiceId}`), { headers })).json() as { data: { invoiceVersion: number } }
   const response = await fetch(apiUrl(`/companies/1/invoices/${invoiceId}/payments`), {
     method: 'POST', headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, invoiceVersion: d.data.invoiceVersion }),
+    body: JSON.stringify({ amount, paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, invoiceVersion: day.data.invoiceVersion }),
   })
   expect(response.status).toBe(201)
 }
 
-const select = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
-const optionsOf = (element: HTMLSelectElement) => [...element.options].map((o) => o.text)
-const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
-const search = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
-const dialog = () => screen.getByRole('dialog', { name: 'Registrar cobro' })
+const getSelect = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
+const optionsOf = (element: HTMLSelectElement) => [...element.options].map((option) => option.text)
+const indicatorValue = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const currentSearch = (router: ReturnType<typeof setup>['router']) => new URLSearchParams(router.state.location.search)
+const getDialog = () => screen.getByRole('dialog', { name: 'Registrar cobro' })
 const ACCOUNT = accountIdOf(1, 'GENERAL_CASH')
 /** Waits for the form and chooses the account: with two cash accounts, none is suggested. */
 async function formReady(user: ReturnType<typeof userEvent.setup>) {
-  await within(dialog()).findByRole('option', { name: 'Caja general' })
-  await user.selectOptions(within(dialog()).getByLabelText(/^Cuenta/), ACCOUNT)
-  await user.click(within(dialog()).getByLabelText(/^Monto/))
+  await within(getDialog()).findByRole('option', { name: 'Caja general' })
+  await user.selectOptions(within(getDialog()).getByLabelText(/^Cuenta/), ACCOUNT)
+  await user.click(within(getDialog()).getByLabelText(/^Monto/))
 }
 
 describe('list', () => {
@@ -98,15 +98,15 @@ describe('list', () => {
     expect(screen.getByText('Quién te debe, cuánto y desde cuándo. Registra aquí transferencias, cheques y retenciones.')).toBeTruthy()
     expect(screen.getByRole('link', { name: 'Cuentas por cobrar' }).getAttribute('href')).toBe('/receivables')
     expect(screen.getByPlaceholderText('Buscar cliente, factura o NCF')).toBeTruthy()
-    expect(optionsOf(select('Estado'))).toEqual(['Todos', 'Pendiente', 'Parcial', 'Vencida', 'Pagada'])
-    expect(optionsOf(select('Antigüedad'))).toEqual(['Toda la antigüedad', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días'])
+    expect(optionsOf(getSelect('Estado'))).toEqual(['Todos', 'Pendiente', 'Parcial', 'Vencida', 'Pagada'])
+    expect(optionsOf(getSelect('Antigüedad'))).toEqual(['Toda la antigüedad', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días'])
     expect(screen.getByLabelText('Cliente')).toBeTruthy()
     expect(screen.queryByLabelText('Filtrar registros')).toBeNull()
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
       .toEqual(['Cliente', 'Documento', 'Vencimiento', 'Monto original', 'Saldo', 'Estado', 'Acciones'])
     expect(await screen.findByText('Mostrando 13 de 13 registros')).toBeTruthy()
     for (const label of ['Saldo pendiente', 'Vencido', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Cobrado en el período']) {
-      expect(indicator(label)).toMatch(/^RD\$ /)
+      expect(indicatorValue(label)).toMatch(/^RD\$ /)
     }
     expect(screen.getByText('Vencido', { selector: 'small' }).nextElementSibling?.className).toMatch(/danger/)
     expect(screen.queryByText('Sin conexión al backend')).toBeNull()
@@ -124,22 +124,22 @@ describe('list', () => {
   it('filters in the URL: status, click on a bucket (and another click removes it) and "Incluir pagadas"', async () => {
     const { router, user } = setup('/receivables')
     await screen.findByText('Mostrando 13 de 13 registros')
-    await user.selectOptions(select('Estado'), 'Vencida')
-    expect(search(router).get('status')).toBe('OVERDUE')
+    await user.selectOptions(getSelect('Estado'), 'Vencida')
+    expect(currentSearch(router).get('status')).toBe('OVERDUE')
     expect((screen.getByLabelText(INCLUDE_PAID) as HTMLInputElement).disabled).toBe(true)
-    await user.selectOptions(select('Estado'), 'Todos')
+    await user.selectOptions(getSelect('Estado'), 'Todos')
 
     const bucket = screen.getByRole('button', { name: /31–60 días/ })
     await user.click(bucket)
-    expect(search(router).get('aging')).toBe('D31_60')
+    expect(currentSearch(router).get('aging')).toBe('D31_60')
     expect(bucket.getAttribute('aria-pressed')).toBe('true')
-    expect(select('Antigüedad').value).toBe('D31_60')
+    expect(getSelect('Antigüedad').value).toBe('D31_60')
     expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
     await user.click(bucket)
-    expect(search(router).get('aging')).toBeNull()
+    expect(currentSearch(router).get('aging')).toBeNull()
 
     await user.click(screen.getByLabelText(INCLUDE_PAID))
-    expect(search(router).get('includePaid')).toBe('true')
+    expect(currentSearch(router).get('includePaid')).toBe('true')
     expect(await screen.findByText('Mostrando 15 de 15 registros')).toBeTruthy()
   })
 
@@ -147,7 +147,7 @@ describe('list', () => {
     setup('/receivables?customerId=00000000-0000-4000-9000-000100000000&status=PENDING')
     expect(await screen.findByText('Mostrando 2 de 2 registros')).toBeTruthy()
     expect(screen.getAllByRole('row').slice(1).every((tr) => within(tr).queryByText('Sarai Rodríguez'))).toBe(true)
-    expect(select('Estado').value).toBe('PENDING')
+    expect(getSelect('Estado').value).toBe('PENDING')
   })
 
   it('"Ver detalle" leads to the detail page', async () => {
@@ -163,9 +163,9 @@ describe('detail page', () => {
   it('indicators, data, history and link to the invoice (with the real backend)', async () => {
     setup(`/receivables/${PARTIAL}`)
     await screen.findByRole('heading', { name: 'FAC-900003 · Ana Pérez 1' })
-    expect(indicator('Total')).toBe('RD$ 11,505.00')
-    expect(indicator('Cobrado')).toBe('RD$ 3,835.00')
-    expect(indicator('Saldo')).toBe('RD$ 7,670.00')
+    expect(indicatorValue('Total')).toBe('RD$ 11,505.00')
+    expect(indicatorValue('Cobrado')).toBe('RD$ 3,835.00')
+    expect(indicatorValue('Saldo')).toBe('RD$ 7,670.00')
     expect(screen.getByText('Parcial')).toBeTruthy()
     expect(screen.getByText('Días de atraso', { selector: 'dt' }).nextElementSibling?.textContent).toBe('0')
     expect(screen.getByRole('link', { name: 'Ver factura' }).getAttribute('href')).toBe(`/invoices/${PARTIAL}`)
@@ -192,7 +192,7 @@ describe('standalone mock', () => {
     expect(number.tagName).toBe('SPAN')
     expect(number.getAttribute('aria-disabled')).toBe('true')
     expect(number.getAttribute('title')).toBe(MOCK_LINK_HINT)
-    expect(screen.queryAllByRole('link').some((a) => a.getAttribute('href')?.startsWith('/invoices/'))).toBe(false)
+    expect(screen.queryAllByRole('link').some((element) => element.getAttribute('href')?.startsWith('/invoices/'))).toBe(false)
     await user.click(within(number.closest('tr') as HTMLElement).getByRole('link', { name: 'Ver detalle' }))
     const viewInvoice = await screen.findByRole('button', { name: 'Ver factura' }) as HTMLButtonElement
     expect(viewInvoice.disabled).toBe(true)
@@ -212,31 +212,31 @@ describe('register collection', () => {
     await formReady(user)
     return opener
   }
-  const amount = () => within(dialog()).getByLabelText(/^Monto/) as HTMLInputElement
-  const submit = () => within(dialog()).getByRole('button', { name: 'Registrar cobro' }) as HTMLButtonElement
+  const getAmount = () => within(getDialog()).getByLabelText(/^Monto/) as HTMLInputElement
+  const getSubmit = () => within(getDialog()).getByRole('button', { name: 'Registrar cobro' }) as HTMLButtonElement
 
   it('by default the full balance and today; shows the balance after and blocks an amount greater than the balance', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     // With the focus inside, the amount is shown without formatting.
-    expect(amount().value).toBe('18500.00')
-    const date = within(dialog()).getByLabelText(/^Fecha/) as HTMLInputElement
+    expect(getAmount().value).toBe('18500.00')
+    const date = within(getDialog()).getByLabelText(/^Fecha/) as HTMLInputElement
     expect(date.value).toBe(todayIso())
     expect(date.max).toBe(todayIso())
     expect(date.min).toBe(screen.getByText('Fecha de emisión', { selector: 'dt' }).nextElementSibling?.textContent?.split('/').reverse().join('-'))
-    expect(within(dialog()).getByText(/Saldo después del cobro/).textContent).toBe('Saldo después del cobro: RD$ 0.00')
+    expect(within(getDialog()).getByText(/Saldo después del cobro/).textContent).toBe('Saldo después del cobro: RD$ 0.00')
 
-    await user.clear(amount())
-    await user.type(amount(), '1000.10')
-    expect(within(dialog()).getByText(/Saldo después del cobro/).textContent).toBe('Saldo después del cobro: RD$ 17,499.90')
+    await user.clear(getAmount())
+    await user.type(getAmount(), '1000.10')
+    expect(within(getDialog()).getByText(/Saldo después del cobro/).textContent).toBe('Saldo después del cobro: RD$ 17,499.90')
 
-    await user.clear(amount())
-    await user.type(amount(), '18500.01')
-    expect(await within(dialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
-    expect(submit().disabled).toBe(true)
-    await user.click(within(dialog()).getByRole('button', { name: 'Saldo completo' }))
-    expect(amount().value).toBe('18,500.00')
-    expect(submit().disabled).toBe(false)
+    await user.clear(getAmount())
+    await user.type(getAmount(), '18500.01')
+    expect(await within(getDialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
+    expect(getSubmit().disabled).toBe(true)
+    await user.click(within(getDialog()).getByRole('button', { name: 'Saldo completo' }))
+    expect(getAmount().value).toBe('18,500.00')
+    expect(getSubmit().disabled).toBe(false)
   })
 
   it('the customer withheld: first the payment with withholding and then only the certificate, without an account', async () => {
@@ -244,27 +244,27 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(apiUrl(`/companies/1/invoices/${FIRST}/payments`), async ({ request }) => { bodies.push(await request.clone().json() as Record<string, unknown>) }))
     await openFromDetail(user)
-    await user.clear(amount())
-    await user.type(amount(), '10000')
-    await user.click(within(dialog()).getByLabelText('El cliente retuvo impuestos'))
-    await user.type(within(dialog()).getByLabelText(/^ISR retenido/), '500')
-    expect(within(dialog()).getByText(/Dinero que entra/).textContent).toBe('Dinero que entra: RD$ 9,500.00')
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '10000')
+    await user.click(within(getDialog()).getByLabelText('El cliente retuvo impuestos'))
+    await user.type(within(getDialog()).getByLabelText(/^ISR retenido/), '500')
+    expect(within(getDialog()).getByText(/Dinero que entra/).textContent).toBe('Dinero que entra: RD$ 9,500.00')
+    await user.click(getSubmit())
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0]).toMatchObject({ amount: '10000.00', isrWithheld: '500.00', itbisWithheld: '0.00', method: 'CASH' })
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
-    await waitFor(() => expect(indicator('ISR retenido')).toBe('RD$ 500.00'))
+    const indicatorValue = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+    await waitFor(() => expect(indicatorValue('ISR retenido')).toBe('RD$ 500.00'))
 
     await user.click(screen.getByRole('button', { name: 'Registrar cobro' }))
     await formReady(user)
-    await user.clear(amount())
-    await user.type(amount(), '300')
-    await user.click(within(dialog()).getByLabelText('El cliente retuvo impuestos'))
-    await user.type(within(dialog()).getByLabelText(/^ITBIS retenido/), '300')
-    expect(within(dialog()).queryByLabelText(/^Método/)).toBeNull()
-    expect(within(dialog()).queryByLabelText(/^Cuenta/)).toBeNull()
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '300')
+    await user.click(within(getDialog()).getByLabelText('El cliente retuvo impuestos'))
+    await user.type(within(getDialog()).getByLabelText(/^ITBIS retenido/), '300')
+    expect(within(getDialog()).queryByLabelText(/^Método/)).toBeNull()
+    expect(within(getDialog()).queryByLabelText(/^Cuenta/)).toBeNull()
+    await user.click(getSubmit())
     await waitFor(() => expect(bodies).toHaveLength(2))
     expect(bodies[1]).not.toHaveProperty('method')
     expect(bodies[1]).not.toHaveProperty('account')
@@ -274,18 +274,18 @@ describe('register collection', () => {
   it("the account is required; it is proposed only if it is the only one of the method's type", async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
-    const account = () => within(dialog()).getByLabelText(/^Cuenta/) as HTMLSelectElement
-    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Tarjeta')
-    await waitFor(() => expect(account().value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
-    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Cheque')
-    await waitFor(() => expect(account().value).toBe(''))
-    await user.type(within(dialog()).getByLabelText(/^Referencia/), 'CHK-1')
-    await user.click(submit())
-    expect(await within(dialog()).findByText('Es obligatorio')).toBeTruthy()
+    const getAccount = () => within(getDialog()).getByLabelText(/^Cuenta/) as HTMLSelectElement
+    await user.selectOptions(within(getDialog()).getByLabelText(/^Método/), 'Tarjeta')
+    await waitFor(() => expect(getAccount().value).toBe(accountIdOf(1, 'CARDS_RECEIVABLE')))
+    await user.selectOptions(within(getDialog()).getByLabelText(/^Método/), 'Cheque')
+    await waitFor(() => expect(getAccount().value).toBe(''))
+    await user.type(within(getDialog()).getByLabelText(/^Referencia/), 'CHK-1')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText('Es obligatorio')).toBeTruthy()
     // When switching from check to transfer, the chosen bank is kept.
-    await user.selectOptions(account(), 'Banreservas')
-    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
-    expect(account().value).toBe(accountIdOf(1, 'BANRESERVAS'))
+    await user.selectOptions(getAccount(), 'Banreservas')
+    await user.selectOptions(within(getDialog()).getByLabelText(/^Método/), 'Transferencia')
+    expect(getAccount().value).toBe(accountIdOf(1, 'BANRESERVAS'))
   })
 
   it('if the accounts do not load, it warns and allows retrying', async () => {
@@ -294,10 +294,10 @@ describe('register collection', () => {
     server.use(http.get(apiUrl('/companies/1/money-accounts'), () => (failing ? fail(503) : undefined)))
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
     await user.click(screen.getByRole('button', { name: 'Registrar cobro' }))
-    expect(await within(dialog()).findByText(/^No se pudieron cargar las cuentas/)).toBeTruthy()
+    expect(await within(getDialog()).findByText(/^No se pudieron cargar las cuentas/)).toBeTruthy()
     failing = false
-    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
-    expect(await within(dialog()).findByRole('option', { name: 'Caja general' })).toBeTruthy()
+    await user.click(within(getDialog()).getByRole('button', { name: 'Reintentar' }))
+    expect(await within(getDialog()).findByRole('option', { name: 'Caja general' })).toBeTruthy()
   })
 
   it('with cash it says whether the money will count in the cash count', async () => {
@@ -306,24 +306,24 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.get(apiUrl('/companies/1/cash-sessions/current'), () => (session ? ok(session) : fail(404))))
     await openFromDetail(user)
-    expect(await within(dialog()).findByText(new RegExp(NO_SHIFT))).toBeTruthy()
-    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
-    expect(within(dialog()).queryByText(new RegExp(NO_SHIFT))).toBeNull()
+    expect(await within(getDialog()).findByText(new RegExp(NO_SHIFT))).toBeTruthy()
+    await user.selectOptions(within(getDialog()).getByLabelText(/^Método/), 'Transferencia')
+    expect(within(getDialog()).queryByText(new RegExp(NO_SHIFT))).toBeNull()
     cleanup()
     session = { id: 's1', number: 'CAJ-000009', status: 'OPEN', openedAt: new Date().toISOString() }
     const again = setup(`/receivables/${FIRST}`)
     server.use(http.get(apiUrl('/companies/1/cash-sessions/current'), () => ok(session)))
     await openFromDetail(again.user)
-    expect(await within(dialog()).findByText(inShift('CAJ-000009'))).toBeTruthy()
+    expect(await within(getDialog()).findByText(inShift('CAJ-000009'))).toBeTruthy()
   })
 
   it('the reference is required with a transfer and not asked for with cash', async () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
-    expect(within(dialog()).queryByLabelText(/^Referencia/)).toBeNull()
-    await user.selectOptions(within(dialog()).getByLabelText(/^Método/), 'Transferencia')
-    await user.click(submit())
-    expect(await within(dialog()).findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
+    expect(within(getDialog()).queryByLabelText(/^Referencia/)).toBeNull()
+    await user.selectOptions(within(getDialog()).getByLabelText(/^Método/), 'Transferencia')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
   })
 
   it('double click: a single collection; after success, toast, closes and refreshes balance and history', async () => {
@@ -331,13 +331,13 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
     await openFromDetail(user)
-    await user.clear(amount())
-    await user.type(amount(), '500')
-    await user.dblClick(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '500')
+    await user.dblClick(getSubmit())
     expect(await screen.findByText('Cobro REC-000007 registrado')).toBeTruthy()
     expect(keys).toHaveLength(1)
     expect(screen.queryByRole('dialog')).toBeNull()
-    await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 18,000.00'))
+    await waitFor(() => expect(indicatorValue('Saldo')).toBe('RD$ 18,000.00'))
     expect(screen.getByText('REC-000007')).toBeTruthy()
     expect(screen.getByText('Usuario de prueba')).toBeTruthy()
   })
@@ -348,14 +348,14 @@ describe('register collection', () => {
     await openFromDetail(user)
     await payElsewhere(FIRST, '8500.00')
     server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
-    await user.clear(amount())
-    await user.type(amount(), '100')
-    await user.click(submit())
-    expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
+    await user.clear(getAmount())
+    await user.type(getAmount(), '100')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(CHANGED)).toBeTruthy()
     // The new balance arrives with the re-read; with it (and the new version) the collection goes through.
-    expect(await within(dialog()).findByText('RD$ 10,000.00')).toBeTruthy()
-    expect(amount().value).toBe('100.00')
-    await user.click(submit())
+    expect(await within(getDialog()).findByText('RD$ 10,000.00')).toBeTruthy()
+    expect(getAmount().value).toBe('100.00')
+    await user.click(getSubmit())
     expect(await screen.findByText('Cobro REC-000008 registrado')).toBeTruthy()
     expect(keys).toHaveLength(2)
     expect(keys[1]).not.toBe(keys[0])
@@ -365,7 +365,7 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '18500.00')
-    await user.click(submit())
+    await user.click(getSubmit())
     expect(await screen.findByText(ALREADY_PAID)).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
@@ -374,12 +374,12 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     await openFromDetail(user)
     await payElsewhere(FIRST, '8500.00')
-    await user.clear(amount())
-    await user.type(amount(), '15000')
-    await user.click(submit())
-    expect(await within(dialog()).findByText(CHANGED)).toBeTruthy()
-    expect(await within(dialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
-    expect(submit().disabled).toBe(true)
+    await user.clear(getAmount())
+    await user.type(getAmount(), '15000')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(CHANGED)).toBeTruthy()
+    expect(await within(getDialog()).findByText(AMOUNT_OVER_BALANCE)).toBeTruthy()
+    expect(getSubmit().disabled).toBe(true)
   })
 
   it('exact POST body: only the contract, with invoiceVersion and null where empty', async () => {
@@ -387,9 +387,9 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, async ({ request }) => { bodies.push(await request.clone().json()) }))
     await openFromDetail(user)
-    await user.clear(amount())
-    await user.type(amount(), '500')
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '500')
+    await user.click(getSubmit())
     await screen.findByText('Cobro REC-000007 registrado')
     expect(bodies).toEqual([{ amount: '500.00', paymentDate: todayIso(), method: 'CASH', account: ACCOUNT, reference: null, notes: null, invoiceVersion: expect.any(Number) as number }])
   })
@@ -403,12 +403,12 @@ describe('register collection', () => {
     await openFromDetail(user)
     // From here on the detail's re-read does not arrive: what is shown comes from the POST's response.
     server.use(http.get(apiUrl(`/companies/1/receivables/${FIRST}`), () => delay('infinite')))
-    await user.clear(amount())
-    await user.type(amount(), '500')
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '500')
+    await user.click(getSubmit())
     await screen.findByText('Cobro REC-000007 registrado')
-    await waitFor(() => expect(indicator('Saldo')).toBe('RD$ 18,000.00'))
-    expect(indicator('Cobrado')).toBe('RD$ 500.00')
+    await waitFor(() => expect(indicatorValue('Saldo')).toBe('RD$ 18,000.00'))
+    expect(indicatorValue('Cobrado')).toBe('RD$ 500.00')
     expect(screen.getByText('REC-000007')).toBeTruthy()
     expect(screen.getByText('Parcial')).toBeTruthy()
     await waitFor(() => expect(invoiceReads).toBe(2))
@@ -423,9 +423,9 @@ describe('register collection', () => {
       if (keys.length === 1) return fail(504)
     }))
     await openFromDetail(user)
-    await user.click(submit())
-    expect(await within(dialog()).findByText(UNCERTAIN)).toBeTruthy()
-    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(UNCERTAIN)).toBeTruthy()
+    await user.click(within(getDialog()).getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText('Cobro REC-000007 registrado')).toBeTruthy()
     expect(keys).toHaveLength(2)
     expect(keys[1]).toBe(keys[0])
@@ -437,15 +437,15 @@ describe('register collection', () => {
     const { user } = setup(`/receivables/${FIRST}`)
     server.use(http.post(PAYMENTS_URL, ({ request }) => { keys.push(request.headers.get('Idempotency-Key')) }))
     await openFromDetail(user)
-    await user.clear(amount())
-    await user.type(amount(), '10')
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '10')
+    await user.click(getSubmit())
     await screen.findByText('Cobro REC-000007 registrado')
     await user.click(await screen.findByRole('button', { name: 'Registrar cobro' }))
     await formReady(user)
-    await user.clear(amount())
-    await user.type(amount(), '10')
-    await user.click(submit())
+    await user.clear(getAmount())
+    await user.type(getAmount(), '10')
+    await user.click(getSubmit())
     await screen.findByText('Cobro REC-000008 registrado')
     expect(new Set(keys).size).toBe(2)
   })
@@ -455,8 +455,8 @@ describe('register collection', () => {
     await screen.findByRole('heading', { name: 'FAC-900001 · Sarai Rodríguez' })
     const opener = screen.getByRole('button', { name: 'Registrar cobro' })
     await user.click(opener)
-    await within(dialog()).findByLabelText(/^Monto/)
-    expect(document.activeElement).toBe(amount())
+    await within(getDialog()).findByLabelText(/^Monto/)
+    expect(document.activeElement).toBe(getAmount())
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(document.activeElement).toBe(opener)
@@ -470,14 +470,14 @@ describe('register collection', () => {
     const row = screen.getByText('FAC-900001').closest('tr') as HTMLElement
     await user.click(within(row).getByRole('button', { name: 'Registrar cobro' }))
     await formReady(user)
-    await user.click(submit())
+    await user.click(getSubmit())
     expect(await screen.findByText('Cobro REC-000007 registrado')).toBeTruthy()
     await waitFor(() => expect(within(screen.getByText('FAC-900001').closest('tr') as HTMLElement).getByText('Pagada')).toBeTruthy())
   })
 })
 
 describe('collection reminder', () => {
-  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+  const openPaymentDialog = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(await screen.findByRole('button', { name: 'Enviar recordatorio' }))
     return within(screen.getByRole('dialog', { name: 'Enviar recordatorio de pago' }))
   }
@@ -486,9 +486,9 @@ describe('collection reminder', () => {
     const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
     const bodies: unknown[] = []
     server.events.on('request:start', ({ request }) => {
-      if (request.url.endsWith('/reminders')) void request.clone().json().then((b) => bodies.push(b))
+      if (request.url.endsWith('/reminders')) void request.clone().json().then((body) => bodies.push(body))
     })
-    const box = await open(user)
+    const box = await openPaymentDialog(user)
     expect(box.getByText(/FAC-900001 y su saldo de RD\$\s?18,500\.00/)).toBeTruthy()
     await user.click(box.getByLabelText('Incluir todo lo que tiene vencido'))
     await user.click(box.getByRole('button', { name: 'Enviar' }))
@@ -503,7 +503,7 @@ describe('collection reminder', () => {
     const { user } = setup(`/receivables/${FIRST}`, { permissions: ACCOUNTANT })
     server.use(http.post(apiUrl(`/companies/1/receivables/${FIRST}/reminders`),
       () => fail(400, 'Error de validación', 'customerId: El cliente no tiene correo. Agrégalo en su ficha')))
-    const box = await open(user)
+    const box = await openPaymentDialog(user)
     await user.click(box.getByRole('button', { name: 'Enviar' }))
     expect(await box.findByText('El cliente no tiene correo. Agrégalo en su ficha')).toBeTruthy()
   })
@@ -521,24 +521,24 @@ describe('collection reminder', () => {
 
 describe('automatic reminders', () => {
   const NAME = 'Recordatorios automáticos'
-  const box = () => within(screen.getByRole('dialog', { name: NAME }))
-  const checkbox = async (label: string) => await box().findByLabelText<HTMLInputElement>(label)
+  const dialogBox = () => within(screen.getByRole('dialog', { name: NAME }))
+  const findCheckbox = async (label: string) => await dialogBox().findByLabelText<HTMLInputElement>(label)
 
   it('the days are chosen, saved and can be turned off', async () => {
     const { user } = setup('/receivables', { permissions: ACCOUNTANT })
     await user.click(await screen.findByRole('button', { name: NAME }))
-    expect((await checkbox('El día que vence')).checked).toBe(false)
-    expect(box().getByRole<HTMLButtonElement>('button', { name: 'Guardar' }).disabled).toBe(true)
-    await user.click(box().getByLabelText('7 días después'))
-    await user.click(box().getByLabelText('3 días antes de vencer'))
-    await user.click(box().getByRole('button', { name: 'Guardar' }))
+    expect((await findCheckbox('El día que vence')).checked).toBe(false)
+    expect(dialogBox().getByRole<HTMLButtonElement>('button', { name: 'Guardar' }).disabled).toBe(true)
+    await user.click(dialogBox().getByLabelText('7 días después'))
+    await user.click(dialogBox().getByLabelText('3 días antes de vencer'))
+    await user.click(dialogBox().getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Recordatorios automáticos guardados')).toBeTruthy()
 
     await user.click(screen.getByRole('button', { name: NAME }))
-    expect((await checkbox('3 días antes de vencer')).checked).toBe(true)
-    await user.click(box().getByLabelText('3 días antes de vencer'))
-    await user.click(box().getByLabelText('7 días después'))
-    await user.click(box().getByRole('button', { name: 'Guardar' }))
+    expect((await findCheckbox('3 días antes de vencer')).checked).toBe(true)
+    await user.click(dialogBox().getByLabelText('3 días antes de vencer'))
+    await user.click(dialogBox().getByLabelText('7 días después'))
+    await user.click(dialogBox().getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Recordatorios automáticos desactivados')).toBeTruthy()
   })
 
@@ -546,9 +546,9 @@ describe('automatic reminders', () => {
     const { user } = setup('/receivables', { permissions: ACCOUNTANT })
     server.use(http.get(apiUrl('/companies/1/receivables/reminder-schedule'), () => ok({ days: [7], included: false })))
     await user.click(await screen.findByRole('button', { name: NAME }))
-    expect((await checkbox('7 días después')).disabled).toBe(false)
-    expect(box().getByLabelText<HTMLInputElement>('El día que vence').disabled).toBe(true)
-    expect(box().getByText('Los recordatorios de cobro por correo son del plan Pro.')).toBeTruthy()
+    expect((await findCheckbox('7 días después')).disabled).toBe(false)
+    expect(dialogBox().getByLabelText<HTMLInputElement>('El día que vence').disabled).toBe(true)
+    expect(dialogBox().getByText('Los recordatorios de cobro por correo son del plan Pro.')).toBeTruthy()
   })
 
   it('does not appear without RECEIVABLES_MANAGE', async () => {
@@ -604,7 +604,7 @@ describe('backend contract', () => {
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     expect(urls.at(-1)?.searchParams.get('includePaid')).toBe('true')
     expect(urls.at(-1)?.searchParams.get('aging')).toBe('D1_30')
-    await user.selectOptions(select('Estado'), 'Pagada')
+    await user.selectOptions(getSelect('Estado'), 'Pagada')
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('status')).toBe('PAID'))
     expect(urls.at(-1)?.searchParams.has('includePaid')).toBe(false)
     await user.click(screen.getByRole('button', { name: /61–90 días/ }))
@@ -626,8 +626,8 @@ describe('backend contract', () => {
     })))
     const row = (await screen.findByText('FAC-000777')).closest('tr') as HTMLElement
     expect(within(row).getByText('vencida hace 7 días')).toBeTruthy()
-    expect(indicator('61–90 días')).toBe('RD$ 777.00')
-    expect(indicator('1–30 días')).toBe('RD$ 0.00')
+    expect(indicatorValue('61–90 días')).toBe('RD$ 777.00')
+    expect(indicatorValue('1–30 días')).toBe('RD$ 0.00')
   })
 
   it('404: "No es una cuenta por cobrar", with "Ver factura" if it exists in invoicing', async () => {
@@ -671,14 +671,14 @@ describe('aging by customer', () => {
   it('from the list to the report: one row per customer and the same totals', async () => {
     const { router, user } = setup('/receivables')
     await screen.findByRole('table')
-    await waitFor(() => expect(indicator('Saldo pendiente')).toMatch(/^RD/))
-    const outstanding = indicator('Saldo pendiente')
+    await waitFor(() => expect(indicatorValue('Saldo pendiente')).toMatch(/^RD/))
+    const outstanding = indicatorValue('Saldo pendiente')
     await user.click(screen.getByRole('link', { name: 'Antigüedad por cliente' }))
     expect(router.state.location.pathname).toBe('/receivables/by-customer')
     await screen.findByText(/^Saldos al /)
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
       .toEqual(['Cliente', 'Por vencer', '1–30 días', '31–60 días', '61–90 días', '+90 días', 'Saldo pendiente', 'Acciones'])
-    expect(indicator('Saldo pendiente')).toBe(outstanding)
+    expect(indicatorValue('Saldo pendiente')).toBe(outstanding)
     const names = screen.getAllByRole('row').slice(1).map((tr) => within(tr).getAllByRole('cell')[0].textContent)
     expect(new Set(names).size).toBe(names.length)
   })
@@ -686,12 +686,12 @@ describe('aging by customer', () => {
   it('an amount opens the list with that customer and that bucket', async () => {
     const { router, user } = setup('/receivables/by-customer')
     await screen.findByText(/^Saldos al /)
-    const amount = screen.getAllByRole('link').find((a) => a.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
+    const amount = screen.getAllByRole('link').find((element) => element.getAttribute('href')?.includes('aging=D31_60')) as HTMLElement
     const text = amount.textContent
     await user.click(amount)
     expect(router.state.location.pathname).toBe('/receivables')
-    expect(search(router).get('customerId')).toBeTruthy()
-    await waitFor(() => expect(indicator('Saldo pendiente')).toBe(text))
+    expect(currentSearch(router).get('customerId')).toBeTruthy()
+    await waitFor(() => expect(indicatorValue('Saldo pendiente')).toBe(text))
   })
 
   it('"Exportar CSV" requires REPORTS_EXPORT and carries the date of the balances', async () => {
@@ -702,7 +702,7 @@ describe('aging by customer', () => {
 
     const names: string[] = []
     const blobs: Blob[] = []
-    Object.assign(URL, { createObjectURL: (b: Blob) => { blobs.push(b); return 'blob:x' }, revokeObjectURL: () => undefined })
+    Object.assign(URL, { createObjectURL: (blob: Blob) => { blobs.push(blob); return 'blob:x' }, revokeObjectURL: () => undefined })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download) })
     const { user } = setup('/receivables/by-customer', { permissions: [...READER, 'REPORTS_EXPORT'] })
     await screen.findByText(/^Saldos al /)

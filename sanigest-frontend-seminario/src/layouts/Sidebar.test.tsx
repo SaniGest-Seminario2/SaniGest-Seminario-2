@@ -49,15 +49,15 @@ const MENU = [
   ['/team', 'Empresa y equipo', 'building', 'Administración'],
 ]
 
-const activeLinks = () => screen.getAllByRole('link').filter((a) => a.getAttribute('aria-current') === 'page')
+const activeLinks = () => screen.getAllByRole('link').filter((element) => element.getAttribute('aria-current') === 'page')
 
 describe('Sidebar', () => {
   it('APP_MODULES defines the order, the texts, the icons and the groups; special items go after their module', () => {
     const special = ['/cash/sessions', '/customers/new']
-    expect(APP_MODULES.filter((m) => !special.includes(m.to)).map((m) => [m.to, m.label, m.icon?.iconName, m.group])).toEqual(MENU)
-    const after = (to: string) => APP_MODULES[APP_MODULES.findIndex((m) => m.to === to) + 1]
-    expect(after('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja', icon: { iconName: 'wallet' } })
-    expect(after('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
+    expect(APP_MODULES.filter((appModule) => !special.includes(appModule.to)).map((appModule) => [appModule.to, appModule.label, appModule.icon?.iconName, appModule.group])).toEqual(MENU)
+    const moduleAfter = (to: string) => APP_MODULES[APP_MODULES.findIndex((appModule) => appModule.to === to) + 1]
+    expect(moduleAfter('/cash')).toMatchObject({ to: '/cash/sessions', label: 'Caja', icon: { iconName: 'wallet' } })
+    expect(moduleAfter('/customers')).toMatchObject({ to: '/customers/new', label: 'Nuevo cliente', icon: { iconName: 'user-plus' } })
   })
 
   describe('sections', () => {
@@ -67,38 +67,38 @@ describe('Sidebar', () => {
       { to: '/c', label: 'C', group: 'Cobrar' }, { to: '/d', label: 'D', group: 'Cobrar' },
       { to: '/e', label: 'E', group: 'Dinero' },
     ]
-    const section = (name: string) => screen.getByRole('button', { name })
-    const links = () => within(screen.getByRole('navigation')).getAllByRole('link').map((a) => a.textContent)
+    const getSection = (name: string) => screen.getByRole('button', { name })
+    const linkTexts = () => within(screen.getByRole('navigation')).getAllByRole('link').map((element) => element.textContent)
 
     it('opens that of the current screen; one with a single module is a link', () => {
       renderSidebar([], '/a/7', ONE)
-      expect(links()).toEqual(['Inicio', 'A', 'B', 'E'])
+      expect(linkTexts()).toEqual(['Inicio', 'A', 'B', 'E'])
       expect(within(screen.getByRole('group', { name: 'Vender' })).getAllByRole('link')).toHaveLength(2)
-      expect([section('Vender'), section('Cobrar')].map((b) => b.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
+      expect([getSection('Vender'), getSection('Cobrar')].map((element) => element.getAttribute('aria-expanded'))).toEqual(['true', 'false'])
       expect(screen.queryByRole('button', { name: 'Dinero' })).toBeNull()
     })
 
     it('opening one closes the other, and it can be closed', async () => {
       renderSidebar([], '/a', ONE)
-      await userEvent.click(section('Cobrar'))
-      expect(links()).toEqual(['Inicio', 'C', 'D', 'E'])
-      await userEvent.click(section('Cobrar'))
-      expect(links()).toEqual(['Inicio', 'E'])
+      await userEvent.click(getSection('Cobrar'))
+      expect(linkTexts()).toEqual(['Inicio', 'C', 'D', 'E'])
+      await userEvent.click(getSection('Cobrar'))
+      expect(linkTexts()).toEqual(['Inicio', 'E'])
     })
 
     it('going to another screen opens its own', async () => {
       renderSidebar([], '/a', ONE)
-      await userEvent.click(section('Cobrar'))
+      await userEvent.click(getSection('Cobrar'))
       await userEvent.click(screen.getByRole('link', { name: 'D' }))
-      expect(links()).toEqual(['Inicio', 'C', 'D', 'E'])
-      expect(activeLinks().map((a) => a.textContent)).toEqual(['D'])
+      expect(linkTexts()).toEqual(['Inicio', 'C', 'D', 'E'])
+      expect(activeLinks().map((activeLink) => activeLink.textContent)).toEqual(['D'])
       await userEvent.click(screen.getByRole('link', { name: 'Inicio' }))
-      expect(links()).toEqual(['Inicio', 'E'])
+      expect(linkTexts()).toEqual(['Inicio', 'E'])
     })
 
     it('every section of the app has an icon', () => {
-      const titles = [...new Set(APP_MODULES.flatMap((m) => m.group ?? []))]
-      const alone = titles.filter((title) => APP_MODULES.filter((m) => m.group === title).length === 1)
+      const titles = [...new Set(APP_MODULES.flatMap((appModule) => appModule.group ?? []))]
+      const alone = titles.filter((title) => APP_MODULES.filter((appModule) => appModule.group === title).length === 1)
       expect(titles.filter((title) => !GROUP_ICONS[title])).toEqual(alone)
     })
   })
@@ -155,7 +155,7 @@ describe('Sidebar', () => {
     vi.stubEnv('VITE_FEATURE_PRODUCTS', 'true')
     renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'], '/suppliers')
     await screen.findByRole('link', { name: 'Productos y servicios' })
-    expect(screen.getAllByRole('link').map((a) => a.getAttribute('href')).filter((to) => to !== '/')).toEqual(['/suppliers', '/products'])
+    expect(screen.getAllByRole('link').map((element) => element.getAttribute('href')).filter((to) => to !== '/')).toEqual(['/suppliers', '/products'])
     cleanup()
     vi.stubEnv('VITE_FEATURE_PRODUCTS', 'false')
     renderSidebar(['SUPPLIERS_READ', 'PRODUCTS_READ'], '/suppliers')
@@ -165,7 +165,7 @@ describe('Sidebar', () => {
 
   it('each visible module shows its icon, hidden from screen readers', async () => {
     // Without `useVisible` or permissions: all of them are seen.
-    renderSidebar([], '/', APP_MODULES.map(({ to, label, icon }) => ({ to, label, icon })).filter((m) => m.to !== '/cash/sessions'))
+    renderSidebar([], '/', APP_MODULES.map(({ to, label, icon }) => ({ to, label, icon })).filter((month) => month.to !== '/cash/sessions'))
     for (const [, name, icon] of MENU) {
       const svg = screen.getByRole('link', { name }).querySelector('svg')
       expect(svg?.getAttribute('data-icon')).toBe(icon)
@@ -203,10 +203,10 @@ describe('Sidebar', () => {
   it('with /customers and /customers/new visible, only the most specific one is highlighted', async () => {
     const both: AppModule[] = [{ to: '/customers', label: 'Clientes' }, { to: '/customers/new', label: 'Nuevo cliente' }]
     renderSidebar([], '/customers/new', both)
-    expect(activeLinks().map((a) => a.textContent)).toEqual(['Nuevo cliente'])
+    expect(activeLinks().map((activeLink) => activeLink.textContent)).toEqual(['Nuevo cliente'])
     cleanup()
     renderSidebar([], '/customers/7', both)
-    expect(activeLinks().map((a) => a.textContent)).toEqual(['Clientes'])
+    expect(activeLinks().map((activeLink) => activeLink.textContent)).toEqual(['Clientes'])
   })
   it('Compras y gastos: with VITE_FEATURE_PURCHASES and PURCHASES_READ → /purchases', async () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')

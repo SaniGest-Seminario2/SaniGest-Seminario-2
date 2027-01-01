@@ -19,7 +19,7 @@ export const invoicesApi = baseApi.injectEndpoints({
     getInvoices: build.query<InvoicesPage, InvoiceListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/invoices'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Invoice'],
     }),

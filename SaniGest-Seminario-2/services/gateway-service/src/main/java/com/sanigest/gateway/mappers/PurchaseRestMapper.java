@@ -129,130 +129,147 @@ public final class PurchaseRestMapper {
         };
     }
 
-    public static PurchasePageBody purchases(ListPurchasesResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new PurchasePageBody(r.getPurchasesList().stream().map(PurchaseRestMapper::listItem).toList(),
+    public static PurchasePageBody toPurchases(ListPurchasesResponse response) {
+        var page = response.getPage();
+        var purchaseTotals = response.getSummary();
+        return new PurchasePageBody(response.getPurchasesList().stream().map(PurchaseRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new PurchaseTotalsBody(s.getPurchases(), s.getExpenses(), s.getAssets(), s.getOutstanding(), s.getPaid(),
-                s.getTotal()));
+            new PurchaseTotalsBody(purchaseTotals.getPurchases(), purchaseTotals.getExpenses(),
+                purchaseTotals.getAssets(), purchaseTotals.getOutstanding(), purchaseTotals.getPaid(),
+                purchaseTotals.getTotal()));
     }
 
-    private static PurchaseListItemBody listItem(PurchaseSummary s) {
+    private static PurchaseListItemBody listItem(PurchaseSummary purchaseSummary) {
         return new PurchaseListItemBody(
-            s.getId(),
-            s.getNumber(),
-            s.getConcept(),
-            s.getLineCount(),
-            s.getSupplierId(),
-            s.getSupplierName(),
-            s.getDocumentDate(),
-            domainName(s.getType(), TYPE),
-            s.getTotal(),
-            s.getCredited(),
-            s.getDebited(),
-            s.getBalance(),
-            paymentStatus(s.getPaymentStatus()),
-            domainName(s.getStatus(), STATUS));
+            purchaseSummary.getId(),
+            purchaseSummary.getNumber(),
+            purchaseSummary.getConcept(),
+            purchaseSummary.getLineCount(),
+            purchaseSummary.getSupplierId(),
+            purchaseSummary.getSupplierName(),
+            purchaseSummary.getDocumentDate(),
+            domainName(purchaseSummary.getType(), TYPE),
+            purchaseSummary.getTotal(),
+            purchaseSummary.getCredited(),
+            purchaseSummary.getDebited(),
+            purchaseSummary.getBalance(),
+            paymentStatus(purchaseSummary.getPaymentStatus()),
+            domainName(purchaseSummary.getStatus(), STATUS));
     }
 
-    public static PurchaseBody detail(PurchaseResponse r) {
+    public static PurchaseBody toDetail(PurchaseResponse response) {
         return new PurchaseBody(
-            r.getId(),
-            r.getCompanyId(),
-            r.getNumber(),
-            domainName(r.getType(), TYPE),
-            domainName(r.getStatus(), STATUS),
-            r.getSupplierId(),
-            r.getSupplierName(),
-            r.getDocumentDate(),
-            emptyToNull(r.getSupplierInvoiceNumber()),
-            domainName(r.getReceiptType(), RECEIPT_TYPE),
-            emptyToNull(r.getNcf()),
-            domainName(r.getPaymentCondition(), PAYMENT_CONDITION),
-            emptyToNull(r.getDueDate()),
-            emptyToNull(r.getNotes()),
-            paymentMethod(r.getPaymentMethod()),
-            emptyToNull(r.getPaymentAccountId()),
-            emptyToNull(r.getPaymentReference()),
-            r.getLinesList().stream().map(PurchaseRestMapper::line).toList(),
+            response.getId(),
+            response.getCompanyId(),
+            response.getNumber(),
+            domainName(response.getType(), TYPE),
+            domainName(response.getStatus(), STATUS),
+            response.getSupplierId(),
+            response.getSupplierName(),
+            response.getDocumentDate(),
+            emptyToNull(response.getSupplierInvoiceNumber()),
+            domainName(response.getReceiptType(), RECEIPT_TYPE),
+            emptyToNull(response.getNcf()),
+            domainName(response.getPaymentCondition(), PAYMENT_CONDITION),
+            emptyToNull(response.getDueDate()),
+            emptyToNull(response.getNotes()),
+            paymentMethod(response.getPaymentMethod()),
+            emptyToNull(response.getPaymentAccountId()),
+            emptyToNull(response.getPaymentReference()),
+            response.getLinesList().stream().map(PurchaseRestMapper::toLine).toList(),
             // Optional per type: UNSPECIFIED means "not applicable", not a misaligned contract.
-            r.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null
-                : domainName(r.getReceptionStatus(), RECEPTION_STATUS),
-            emptyToNull(r.getWarehouse()),
-            emptyToNull(r.getWarehouseId()),
-            r.getAssetCategory() == AssetCategory.ASSET_CATEGORY_UNSPECIFIED ? null
-                : domainName(r.getAssetCategory(), ASSET_CATEGORY),
-            r.hasExpense() ? new PurchaseExpenseBody(
-                domainName(r.getExpense().getCategory(), EXPENSE_CATEGORY),
-                r.getExpense().getConcept(),
-                r.getExpense().getAmount(),
-                r.getExpense().getItbisRate(),
-                r.getExpense().getItbis(),
-                r.getExpense().getTotal()) : null,
-            domainName(r.getCostType(), COST_TYPE),
-            r.getGoodsAmount(),
-            r.getServicesAmount(),
-            r.getSubtotal(),
-            r.getDiscount(),
-            r.getItbis(),
-            r.getTotal(),
-            r.getCredited(),
-            r.getDebited(),
-            r.getBalance(),
-            paymentStatus(r.getPaymentStatus()),
-            r.getVersion(),
-            r.getCreatedBy(),
-            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.getIsrWithheld(),
-            r.getItbisWithheld(),
-            taxes(r.getTaxes()));
+            response.getReceptionStatus() == ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED ? null
+                : domainName(response.getReceptionStatus(), RECEPTION_STATUS),
+            emptyToNull(response.getWarehouse()),
+            emptyToNull(response.getWarehouseId()),
+            response.getAssetCategory() == AssetCategory.ASSET_CATEGORY_UNSPECIFIED ? null
+                : domainName(response.getAssetCategory(), ASSET_CATEGORY),
+            response.hasExpense() ? new PurchaseExpenseBody(
+                domainName(response.getExpense().getCategory(), EXPENSE_CATEGORY),
+                response.getExpense().getConcept(),
+                response.getExpense().getAmount(),
+                response.getExpense().getItbisRate(),
+                response.getExpense().getItbis(),
+                response.getExpense().getTotal()) : null,
+            domainName(response.getCostType(), COST_TYPE),
+            response.getGoodsAmount(),
+            response.getServicesAmount(),
+            response.getSubtotal(),
+            response.getDiscount(),
+            response.getItbis(),
+            response.getTotal(),
+            response.getCredited(),
+            response.getDebited(),
+            response.getBalance(),
+            paymentStatus(response.getPaymentStatus()),
+            response.getVersion(),
+            response.getCreatedBy(),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
+            response.getIsrWithheld(),
+            response.getItbisWithheld(),
+            toTaxes(response.getTaxes()));
     }
 
-    static PurchaseTaxesBody taxes(PurchaseTaxes t) {
-        return new PurchaseTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip(), t.getItbisToCost(),
-            t.getItbisProportional());
+    static PurchaseTaxesBody toTaxes(PurchaseTaxes purchaseTaxes) {
+        return new PurchaseTaxesBody(purchaseTaxes.getSelectiveTax(), purchaseTaxes.getOtherTaxes(),
+            purchaseTaxes.getLegalTip(), purchaseTaxes.getItbisToCost(),
+            purchaseTaxes.getItbisProportional());
     }
 
-    static AddedTaxesBody taxes(AddedTaxes t) {
-        return new AddedTaxesBody(t.getSelectiveTax(), t.getOtherTaxes(), t.getLegalTip());
+    static AddedTaxesBody toTaxes(AddedTaxes addedTaxes) {
+        return new AddedTaxesBody(addedTaxes.getSelectiveTax(), addedTaxes.getOtherTaxes(), addedTaxes.getLegalTip());
     }
 
-    public static PurchaseReceptionsBody receptions(PurchaseReceptions r) {
-        return new PurchaseReceptionsBody(r.getPurchaseId(), domainName(r.getReceptionStatus(), RECEPTION_STATUS),
-            r.getPurchaseVersion(),
-            r.getProductsList().stream().map(p -> new PurchaseReceptionsBody.Product(p.getProductId(), p.getProductName(),
-                p.getOrdered(), p.getReceived(), p.getPending())).toList(),
-            r.getReceptionsList().stream().map(PurchaseRestMapper::reception).toList());
+    public static PurchaseReceptionsBody toReceptions(PurchaseReceptions purchaseReceptions) {
+        return new PurchaseReceptionsBody(purchaseReceptions.getPurchaseId(),
+            domainName(purchaseReceptions.getReceptionStatus(), RECEPTION_STATUS),
+            purchaseReceptions.getPurchaseVersion(),
+            purchaseReceptions.getProductsList().stream()
+            .map(receptionProduct -> new PurchaseReceptionsBody.Product(receptionProduct.getProductId(),
+                receptionProduct.getProductName(),
+                receptionProduct.getOrdered(), receptionProduct.getReceived(), receptionProduct.getPending())).toList(),
+            purchaseReceptions.getReceptionsList().stream().map(PurchaseRestMapper::toReception).toList());
     }
 
-    public static RegisteredReceptionBody registeredReception(RegisterReceptionResponse r) {
-        return new RegisteredReceptionBody(reception(r.getReception()), receptions(r.getDetail()));
+    public static RegisteredReceptionBody registeredReception(RegisterReceptionResponse response) {
+        return new RegisteredReceptionBody(toReception(response.getReception()), toReceptions(response.getDetail()));
     }
 
-    private static ReceptionBody reception(Reception r) {
-        return new ReceptionBody(r.getId(), r.getNumber(), r.getReceptionDate(), emptyToNull(r.getNotes()),
-            r.getLinesList().stream().map(l -> new ReceptionBody.ReceivedLine(l.getProductId(), l.getProductName(),
-                l.getQuantity(), emptyToNull(l.getLot()), emptyToNull(l.getExpiresOn()), l.getSerialsList())).toList(),
-            r.getCreatedBy(), r.hasCreatedAt() ? instant(r.getCreatedAt()) : null, emptyToNull(r.getWarehouseId()));
+    private static ReceptionBody toReception(Reception reception) {
+        return new ReceptionBody(reception.getId(), reception.getNumber(), reception.getReceptionDate(),
+            emptyToNull(reception.getNotes()),
+            reception.getLinesList().stream()
+            .map(receptionLine -> new ReceptionBody.ReceivedLine(receptionLine.getProductId(),
+                receptionLine.getProductName(),
+                receptionLine.getQuantity(), emptyToNull(receptionLine.getLot()),
+                emptyToNull(receptionLine.getExpiresOn()), receptionLine.getSerialsList())).toList(),
+            reception.getCreatedBy(), reception.hasCreatedAt() ? toInstant(reception.getCreatedAt()) : null,
+            emptyToNull(reception.getWarehouseId()));
     }
 
-    public static SupplierNotesBody notes(SupplierNotes r) {
-        return new SupplierNotesBody(r.getPurchaseId(), r.getPurchaseVersion(),
-            r.getNotesList().stream().map(PurchaseRestMapper::note).toList(),
-            r.getReturnableList().stream().map(p -> new ReceptionBody.Line(p.getProductId(), p.getProductName(),
-                p.getQuantity(), p.getSerialsList())).toList());
+    public static SupplierNotesBody toNotes(SupplierNotes supplierNotes) {
+        return new SupplierNotesBody(supplierNotes.getPurchaseId(), supplierNotes.getPurchaseVersion(),
+            supplierNotes.getNotesList().stream().map(PurchaseRestMapper::toNote).toList(),
+            supplierNotes.getReturnableList().stream()
+            .map(returnableProduct -> new ReceptionBody.Line(returnableProduct.getProductId(),
+                returnableProduct.getProductName(),
+                returnableProduct.getQuantity(), returnableProduct.getSerialsList())).toList());
     }
 
-    public static SupplierNoteBody note(SupplierNote n) {
-        return new SupplierNoteBody(n.getId(), n.getNumber(), domainName(n.getKind(), NOTE_KIND), n.getNcf(),
-            n.getNoteDate(), n.getReason(), n.getGoodsAmount(), n.getServicesAmount(), n.getItbis(),
-            taxes(n.getTaxes()), n.getTotal(), n.getSettled(), paymentMethod(n.getPaymentMethod()), emptyToNull(n.getPaymentAccountId()),
-            emptyToNull(n.getPaymentReference()),
-            n.getReturnedList().stream().map(l -> new ReceptionBody.Line(l.getProductId(), l.getProductName(),
-                l.getQuantity(), l.getSerialsList())).toList(),
-            n.getCreatedBy(), n.hasCreatedAt() ? instant(n.getCreatedAt()) : null, emptyToNull(n.getWarehouseId()));
+    public static SupplierNoteBody toNote(SupplierNote supplierNote) {
+        return new SupplierNoteBody(supplierNote.getId(), supplierNote.getNumber(),
+            domainName(supplierNote.getKind(), NOTE_KIND), supplierNote.getNcf(),
+            supplierNote.getNoteDate(), supplierNote.getReason(), supplierNote.getGoodsAmount(),
+            supplierNote.getServicesAmount(), supplierNote.getItbis(),
+            toTaxes(supplierNote.getTaxes()), supplierNote.getTotal(), supplierNote.getSettled(),
+            paymentMethod(supplierNote.getPaymentMethod()), emptyToNull(supplierNote.getPaymentAccountId()),
+            emptyToNull(supplierNote.getPaymentReference()),
+            supplierNote.getReturnedList().stream()
+            .map(receptionLine -> new ReceptionBody.Line(receptionLine.getProductId(), receptionLine.getProductName(),
+                receptionLine.getQuantity(), receptionLine.getSerialsList())).toList(),
+            supplierNote.getCreatedBy(), supplierNote.hasCreatedAt() ? toInstant(supplierNote.getCreatedAt()) : null,
+            emptyToNull(supplierNote.getWarehouseId()));
     }
 
     /** Without a method: on credit, or a note that moved no money. */
@@ -261,10 +278,13 @@ public final class PurchaseRestMapper {
             : domainName(value, PAYMENT_METHOD);
     }
 
-    private static PurchaseLineBody line(PurchaseLine l) {
-        return new PurchaseLineBody(emptyToNull(l.getProductId()), emptyToNull(l.getProductName()),
-            emptyToNull(l.getDescription()), l.getQuantity(), l.getUnitCost(), l.getDiscountPercent(),
-            l.getItbisRate(), l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal());
+    private static PurchaseLineBody toLine(PurchaseLine purchaseLine) {
+        return new PurchaseLineBody(emptyToNull(purchaseLine.getProductId()),
+            emptyToNull(purchaseLine.getProductName()),
+            emptyToNull(purchaseLine.getDescription()), purchaseLine.getQuantity(), purchaseLine.getUnitCost(),
+            purchaseLine.getDiscountPercent(),
+            purchaseLine.getItbisRate(), purchaseLine.getSubtotal(), purchaseLine.getDiscount(),
+            purchaseLine.getItbis(), purchaseLine.getTotal());
     }
 
     /** Drafts have no payment status. */
@@ -280,7 +300,7 @@ public final class PurchaseRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -288,7 +308,7 @@ public final class PurchaseRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
@@ -297,11 +317,11 @@ public final class PurchaseRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Purchasing Service").asRuntimeException();
     }
 }

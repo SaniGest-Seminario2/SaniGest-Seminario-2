@@ -94,9 +94,11 @@ import org.testcontainers.utility.MountableFile;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, CompanyToNotificationE2ETest.Beans.class
+    InvitationTokenEncryptionService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    com.sanigest.company.service.AuditService.class, CompanyToNotificationE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -233,17 +235,19 @@ class CompanyToNotificationE2ETest {
         //    matches the one stored by Company Service. The container exposes no decryption endpoints.
         JsonNode protectedData = JSON.readTree(notificationQuery(
             "SELECT p.protected_data::text FROM notification_payloads p JOIN notifications n ON n.id = p.notification_id"));
-        JsonNode t = protectedData.get("token");
-        JsonNode aad = protectedData.get("aad");
+        JsonNode node = protectedData.get("token");
+        JsonNode authenticatedData = protectedData.get("aad");
         String outboxCiphertext = jdbc.queryForObject(
             "SELECT payload::jsonb->'protectedToken'->>'ciphertext' FROM outbox_events WHERE id = ?", String.class, eventId);
-        assertEquals(outboxCiphertext, t.get("ciphertext").asText(), "ciphertext unmodified");
-        var token = new EncryptedInvitationToken(t.get("algorithm").asText(), t.get("keyId").asText(),
-            t.get("nonce").asText(), t.get("ciphertext").asText());
-        var context = new InvitationEncryptionContext(UUID.fromString(aad.get("eventId").asText()),
-            UUID.fromString(aad.get("invitationId").asText()), aad.get("companyId").asLong(),
-            aad.get("recipientEmail").asText(), aad.get("eventType").asText(), aad.get("eventVersion").asInt(),
-            aad.get("role").asText(), Instant.parse(aad.get("expiresAt").asText()));
+        assertEquals(outboxCiphertext, node.get("ciphertext").asText(), "ciphertext unmodified");
+        var token = new EncryptedInvitationToken(node.get("algorithm").asText(), node.get("keyId").asText(),
+            node.get("nonce").asText(), node.get("ciphertext").asText());
+        var context = new InvitationEncryptionContext(UUID.fromString(authenticatedData.get("eventId").asText()),
+            UUID.fromString(authenticatedData.get("invitationId").asText()),
+            authenticatedData.get("companyId").asLong(),
+            authenticatedData.get("recipientEmail").asText(), authenticatedData.get("eventType").asText(),
+            authenticatedData.get("eventVersion").asInt(),
+            authenticatedData.get("role").asText(), Instant.parse(authenticatedData.get("expiresAt").asText()));
         byte[] recovered = InvitationTokenCipher.decryptToBytes(keys.findKey(token.keyId()).orElseThrow().key(), token, context);
         assertTrue(InvitationTokenFormat.isWellFormed(recovered), "format accepted by Notification Service");
         String rawToken = new String(recovered, java.nio.charset.StandardCharsets.US_ASCII);
@@ -264,15 +268,17 @@ class CompanyToNotificationE2ETest {
         String logs = notification.getLogs();
         assertTrue(logs.contains(eventId.toString()), "the processing was recorded by eventId");
         assertTrue(logs.contains("Invitation decryption available"), "decryption key loaded");
-        for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, t.get("nonce").asText(), TEST_KEY)) {
+        for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, node.get("nonce").asText(),
+            TEST_KEY)) {
             assertFalse(logs.contains(sensitive), "sensitive data in Notification Service logs");
         }
     }
 
     private static String notificationQuery(String sql) throws Exception {
-        try (var c = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service", NOTIFICATION_DB_PASSWORD);
-             var s = c.createStatement(); var rs = s.executeQuery(sql)) {
-            return rs.next() ? rs.getString(1) : null;
+        try (var connection = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service",
+            NOTIFICATION_DB_PASSWORD);
+             var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
+            return resultSet.next() ? resultSet.getString(1) : null;
         }
     }
 

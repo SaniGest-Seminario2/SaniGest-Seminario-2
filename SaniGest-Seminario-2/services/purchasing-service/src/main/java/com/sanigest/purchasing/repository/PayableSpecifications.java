@@ -32,27 +32,28 @@ public final class PayableSpecifications {
 
     /** The list's rows: scope plus status, aging and due date range. */
     public static Specification<Purchase> matching(PayableQuery query) {
-        return (root, criteria, cb) -> {
-            var predicates = scopePredicates(query, root, cb);
+        return (root, criteria, criteriaBuilder) -> {
+            var predicates = scopePredicates(query, root, criteriaBuilder);
             Path<BigDecimal> balance = root.get("balance");
             Path<LocalDate> dueDate = root.get("dueDate");
             if (query.status() != null) {
                 predicates.add(switch (query.status()) {
-                    case PENDING -> cb.equal(root.get("paymentStatus"), PaymentStatus.PENDING);
-                    case PARTIAL -> cb.equal(root.get("paymentStatus"), PaymentStatus.PARTIAL);
-                    case PAID -> cb.equal(root.get("paymentStatus"), PaymentStatus.PAID);
-                    case OVERDUE -> cb.and(cb.gt(balance, BigDecimal.ZERO), cb.lessThan(dueDate, query.today()));
+                    case PENDING -> criteriaBuilder.equal(root.get("paymentStatus"), PaymentStatus.PENDING);
+                    case PARTIAL -> criteriaBuilder.equal(root.get("paymentStatus"), PaymentStatus.PARTIAL);
+                    case PAID -> criteriaBuilder.equal(root.get("paymentStatus"), PaymentStatus.PAID);
+                    case OVERDUE -> criteriaBuilder.and(criteriaBuilder.gt(balance, BigDecimal.ZERO),
+                        criteriaBuilder.lessThan(dueDate, query.today()));
                 });
             } else if (!query.includePaid()) {
-                predicates.add(cb.gt(balance, BigDecimal.ZERO));
+                predicates.add(criteriaBuilder.gt(balance, BigDecimal.ZERO));
             }
             if (query.aging() != null) {
-                predicates.add(cb.gt(balance, BigDecimal.ZERO));
-                predicates.add(inAging(query.aging(), dueDate, query.today(), cb));
+                predicates.add(criteriaBuilder.gt(balance, BigDecimal.ZERO));
+                predicates.add(inAging(query.aging(), dueDate, query.today(), criteriaBuilder));
             }
-            if (query.from() != null) predicates.add(cb.greaterThanOrEqualTo(dueDate, query.from()));
-            if (query.to() != null) predicates.add(cb.lessThanOrEqualTo(dueDate, query.to()));
-            return cb.and(predicates.toArray(Predicate[]::new));
+            if (query.from() != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(dueDate, query.from()));
+            if (query.to() != null) predicates.add(criteriaBuilder.lessThanOrEqualTo(dueDate, query.to()));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 
@@ -60,34 +61,39 @@ public final class PayableSpecifications {
      * Scope of "Pagado en el período": company, visible types, registered on credit, type, supplier and search.
      * Status, aging and due date do not narrow it.
      */
-    public static Specification<Purchase> scope(PayableQuery query) {
-        return (root, criteria, cb) -> cb.and(scopePredicates(query, root, cb).toArray(Predicate[]::new));
+    public static Specification<Purchase> matchingScope(PayableQuery query) {
+        return (root, criteria, criteriaBuilder) -> criteriaBuilder.and(scopePredicates(query, root, criteriaBuilder)
+            .toArray(Predicate[]::new));
     }
 
     /** {@code dueDate} in the bucket: days overdue = today − due date. */
-    public static Predicate inAging(PayableAging aging, Path<LocalDate> dueDate, LocalDate today, CriteriaBuilder cb) {
+    public static Predicate inAging(PayableAging aging, Path<LocalDate> dueDate, LocalDate today,
+        CriteriaBuilder criteriaBuilder) {
         var bounds = new ArrayList<Predicate>();
         // More days overdue = older due date: maxDays gives the lower limit of the due date.
         if (aging.maxDays() != Integer.MAX_VALUE) {
-            bounds.add(cb.greaterThanOrEqualTo(dueDate, today.minusDays(aging.maxDays())));
+            bounds.add(criteriaBuilder.greaterThanOrEqualTo(dueDate, today.minusDays(aging.maxDays())));
         }
         if (aging.minDays() != Integer.MIN_VALUE) {
-            bounds.add(cb.lessThanOrEqualTo(dueDate, today.minusDays(aging.minDays())));
+            bounds.add(criteriaBuilder.lessThanOrEqualTo(dueDate, today.minusDays(aging.minDays())));
         }
-        return cb.and(bounds.toArray(Predicate[]::new));
+        return criteriaBuilder.and(bounds.toArray(Predicate[]::new));
     }
 
-    private static List<Predicate> scopePredicates(PayableQuery query, Root<Purchase> root, CriteriaBuilder cb) {
+    private static List<Predicate> scopePredicates(PayableQuery query, Root<Purchase> root,
+        CriteriaBuilder criteriaBuilder) {
         var predicates = new ArrayList<Predicate>();
-        predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+        predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
         predicates.add(root.get("status").in(PurchaseStatus.REGISTERED, PurchaseStatus.OPENING_BALANCE));
-        predicates.add(cb.equal(root.get("paymentCondition"), PaymentCondition.CREDIT));
+        predicates.add(criteriaBuilder.equal(root.get("paymentCondition"), PaymentCondition.CREDIT));
         predicates.add(root.get("type").in(query.visibleTypes()));
-        if (query.type() != null) predicates.add(cb.equal(root.get("type"), query.type()));
-        if (query.supplierId() != null) predicates.add(cb.equal(root.get("supplierId"), query.supplierId()));
-        String text = SearchText.key(query.text());
+        if (query.type() != null) predicates.add(criteriaBuilder.equal(root.get("type"), query.type()));
+        if (query.supplierId() != null) predicates.add(criteriaBuilder.equal(root.get("supplierId"),
+            query.supplierId()));
+        String text = SearchText.toSearchKey(query.text());
         if (!text.isEmpty()) {
-            predicates.add(cb.like(root.get("searchText"), "%" + PurchaseSpecifications.escape(text) + "%", '\\'));
+            predicates.add(criteriaBuilder.like(root.get("searchText"), "%" + PurchaseSpecifications.escape(text) + "%",
+                '\\'));
         }
         return predicates;
     }

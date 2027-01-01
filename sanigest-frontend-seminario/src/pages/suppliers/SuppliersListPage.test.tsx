@@ -48,8 +48,8 @@ function renderAt(url = '/suppliers') {
   return router
 }
 
-const table = () => screen.findByRole('table')
-const search = () => screen.getByRole('searchbox', { name: 'Buscar registros' })
+const findTable = () => screen.findByRole('table')
+const getSearch = () => screen.getByRole('searchbox', { name: 'Buscar registros' })
 const rowOf = async (name: string) => (await screen.findByRole('cell', { name })).closest('tr') as HTMLElement
 
 describe('SuppliersListPage', () => {
@@ -63,7 +63,7 @@ describe('SuppliersListPage', () => {
       page: 0, size: 20, totalElements: 2, totalPages: 1,
     })))
     renderAt()
-    await table()
+    await findTable()
     expect(screen.getByRole('heading', { level: 1, name: 'Proveedores' })).toBeTruthy()
     expect(screen.getByText('Consulta la información de proveedores.')).toBeTruthy()
     expect(screen.getAllByRole('columnheader').map((th) => th.textContent))
@@ -79,11 +79,11 @@ describe('SuppliersListPage', () => {
   it('the search waits until typing stops: a single request with q', async () => {
     const requests = useMock()
     renderAt()
-    await table()
-    await userEvent.type(search(), 'oficentro')
+    await findTable()
+    await userEvent.type(getSearch(), 'oficentro')
     expect(await rowOf('OfiCentro Dominicana')).toBeTruthy()
     await waitFor(() => expect(screen.queryByRole('cell', { name: 'Comercial La Duarte' })).toBeNull())
-    const withQ = requests.filter((p) => p.has('q'))
+    const withQ = requests.filter((request) => request.has('q'))
     expect(withQ).toHaveLength(1)
     expect(Object.fromEntries(withQ[0])).toEqual({ q: 'oficentro', size: '20' })
   })
@@ -91,7 +91,7 @@ describe('SuppliersListPage', () => {
   it('the status filter queries the server and goes back to the first page', async () => {
     const requests = useMock()
     const router = renderAt('/suppliers?page=1')
-    await table()
+    await findTable()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Filtrar registros' }), 'INACTIVE')
     await waitFor(() => expect(requests.at(-1)?.get('status')).toBe('INACTIVE'))
     expect(requests.at(-1)?.has('page')).toBe(false)
@@ -118,7 +118,7 @@ describe('SuppliersListPage', () => {
     useMock()
     renderAt('/suppliers?q=zzzz')
     expect(await screen.findByText('No hay resultados.')).toBeTruthy()
-    expect((search() as HTMLInputElement).value).toBe('zzzz')
+    expect((getSearch() as HTMLInputElement).value).toBe('zzzz')
   })
 
   it('with only SUPPLIERS_READ there is no "+ Nuevo proveedor" or "Editar"; "Ver ficha" there is', async () => {
@@ -141,7 +141,7 @@ describe('SuppliersListPage', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Comercial La Duarte' })).toBeTruthy()
     expect(router.state.location.pathname).toMatch(/^\/suppliers\/[^/]+$/)
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
-    expect(await table()).toBeTruthy()
+    expect(await findTable()).toBeTruthy()
   })
 
   it('without SUPPLIERS_READ: no access, without querying the list', async () => {
@@ -174,8 +174,8 @@ describe('creation → list flow', () => {
     expect(await screen.findByText('Proveedor registrado correctamente')).toBeTruthy()
     await userEvent.click(screen.getByRole('link', { name: 'Ver proveedores' }))
     expect(router.state.location.pathname).toBe('/suppliers')
-    await table()
-    await userEvent.type(search(), 'zeta')
+    await findTable()
+    await userEvent.type(getSearch(), 'zeta')
     const row = await rowOf('Zeta Proveedora')
     expect(within(row).getAllByRole('cell').slice(1, 4).map((td) => td.textContent)).toEqual(['—', '—', '—'])
   })

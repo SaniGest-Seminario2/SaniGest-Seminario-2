@@ -47,13 +47,14 @@ public class ReceivedInvoiceGrpcService extends ReceivedInvoiceServiceGrpc.Recei
     public void listReceivedInvoices(ListReceivedInvoicesRequest request,
             StreamObserver<ListReceivedInvoicesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> mapper.toListResponse(
-            invoices.list(mapper.toQuery(request), bearer(), mapper::toSummary), invoices.reception()), listener(LIST));
+            invoices.list(mapper.toQuery(request), currentAuthorization(), mapper::toSummary),
+            invoices.getReceptionMode()), metricsListener(LIST));
     }
 
     @Override
     public void getReceivedInvoice(GetReceivedInvoiceRequest request, StreamObserver<ReceivedInvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> mapper.toResponse(invoices.get(request.getCompanyId(),
-            mapper.toId(request.getCompanyId(), request.getId()), bearer())), listener(GET));
+            mapper.toId(request.getCompanyId(), request.getId()), currentAuthorization())), metricsListener(GET));
     }
 
     @Override
@@ -61,10 +62,11 @@ public class ReceivedInvoiceGrpcService extends ReceivedInvoiceServiceGrpc.Recei
             StreamObserver<ReceivedInvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, RESPOND, observer, () -> {
             var id = mapper.toId(request.getCompanyId(), request.getId());
-            var view = invoices.respond(request.getCompanyId(), id, mapper.toRejection(request), bearer());
+            var view = invoices.respond(request.getCompanyId(), id, mapper.toRejection(request),
+                currentAuthorization());
             log.info("{}: companyId={}, id={}, status={}", RESPOND, request.getCompanyId(), id, view.invoice().getStatus());
             return mapper.toResponse(view);
-        }, listener(RESPOND));
+        }, metricsListener(RESPOND));
     }
 
     @Override
@@ -73,24 +75,25 @@ public class ReceivedInvoiceGrpcService extends ReceivedInvoiceServiceGrpc.Recei
         GrpcUnaryHandler.unary(log, SIMULATE, observer, () -> {
             var supplierId = mapper.toSupplierId(request);
             var kind = mapper.toKind(request);
-            return mapper.toResponse(invoices.simulate(request.getCompanyId(), supplierId, kind, bearer()));
-        }, listener(SIMULATE));
+            return mapper.toResponse(invoices.simulate(request.getCompanyId(), supplierId, kind,
+                currentAuthorization()));
+        }, metricsListener(SIMULATE));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

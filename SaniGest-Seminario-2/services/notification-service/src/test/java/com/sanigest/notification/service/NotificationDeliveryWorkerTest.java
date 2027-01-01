@@ -94,14 +94,14 @@ class NotificationDeliveryWorkerTest {
         renderer = new StubRenderer();
         id = UUID.randomUUID();
         claimId = UUID.randomUUID();
-        when(loader.load(id)).thenAnswer(inv -> data(NotificationStatus.PROCESSING, claimId, EXPIRES));
+        when(loader.load(id)).thenAnswer(invocation -> data(NotificationStatus.PROCESSING, claimId, EXPIRES));
         when(state.markDeliveryStarted(id, claimId)).thenReturn(true);
         when(state.markSent(eq(id), eq(claimId), any())).thenReturn(true);
         when(state.scheduleRetry(eq(id), eq(claimId), any(), anyString(), anyBoolean())).thenReturn(true);
         when(state.markFailed(eq(id), eq(claimId), anyString())).thenReturn(true);
         when(state.markExpired(eq(id), eq(claimId), anyString())).thenReturn(true);
         when(state.markDeliveryUnknown(eq(id), eq(claimId), anyString())).thenReturn(true);
-        when(sender.send(any())).thenAnswer(inv -> accepted());
+        when(sender.send(any())).thenAnswer(invocation -> accepted());
         logs = new ListAppender<>();
         logs.start();
         ((Logger) LoggerFactory.getLogger("com.sanigest.notification")).addAppender(logs);
@@ -161,8 +161,8 @@ class NotificationDeliveryWorkerTest {
         return new EmailDeliveryResult("<" + UUID.randomUUID() + "@sanigest.local>", clock.instant(), MailDeliveryMode.CAPTURE);
     }
 
-    void process(ClaimedNotification c) {
-        worker().process(c);
+    void process(ClaimedNotification claimedNotification) {
+        worker().process(claimedNotification);
     }
 
     double counter(String name, String... tags) {
@@ -170,8 +170,8 @@ class NotificationDeliveryWorkerTest {
         if (tags.length > 0) {
             search = search.tags(tags);
         }
-        var c = search.counter();
-        return c == null ? 0 : c.count();
+        var counter = search.counter();
+        return counter == null ? 0 : counter.count();
     }
 
     void assertNoStateChange() {
@@ -186,7 +186,8 @@ class NotificationDeliveryWorkerTest {
     static final class StubRenderer implements NotificationRenderer {
         final AtomicInteger calls = new AtomicInteger();
         final List<UUID> claimIds = new ArrayList<>();
-        BiFunction<NotificationDeliveryData, UUID, RenderedEmail> behavior = (d, c) -> email(d.notificationId());
+        BiFunction<NotificationDeliveryData, UUID, RenderedEmail> behavior =
+            (delivery, claimId) -> email(delivery.notificationId());
 
         @Override public NotificationType supportedType() { return NotificationType.COMPANY_INVITATION; }
         @Override public NotificationChannel supportedChannel() { return NotificationChannel.EMAIL; }
@@ -248,7 +249,7 @@ class NotificationDeliveryWorkerTest {
         assertEquals(0, renderer.calls.get());
 
         reset(loader);
-        when(loader.load(id)).thenAnswer(inv -> data(NotificationStatus.PROCESSING, claimId, EXPIRES));
+        when(loader.load(id)).thenAnswer(invocation -> data(NotificationStatus.PROCESSING, claimId, EXPIRES));
         when(state.markDeliveryStarted(id, claimId)).thenReturn(false); // lease lost between rendering and sending
         process(claimed(1));
         verify(sender, never()).send(any());
@@ -278,9 +279,9 @@ class NotificationDeliveryWorkerTest {
 
     @Test
     void t12ExpirationAfterRenderingPreventsSending() {
-        renderer.behavior = (d, c) -> {
+        renderer.behavior = (delivery, claimId) -> {
             clock.set(EXPIRES);
-            return email(d.notificationId());
+            return email(delivery.notificationId());
         };
         process(claimed(1));
         assertEquals(1, renderer.calls.get());
@@ -291,7 +292,7 @@ class NotificationDeliveryWorkerTest {
 
     @Test
     void t13ExpirationRightBeforeSmtpPreventsSending() {
-        when(state.markDeliveryStarted(id, claimId)).thenAnswer(inv -> {
+        when(state.markDeliveryStarted(id, claimId)).thenAnswer(invocation -> {
             clock.set(EXPIRES); // the conditional UPDATE rejects the start: expires_at <= now
             return false;
         });
@@ -303,7 +304,7 @@ class NotificationDeliveryWorkerTest {
     // ---------- 14-17: decryption and templates ----------
 
     void renderFails(RenderingFailure failure, boolean retryable, DecryptionFailure decryption) {
-        renderer.behavior = (d, c) -> {
+        renderer.behavior = (delivery, claimId) -> {
             throw new NotificationRenderingException(failure, retryable, decryption);
         };
     }
@@ -406,7 +407,7 @@ class NotificationDeliveryWorkerTest {
         process(claimed(1));
         verify(state).markDeliveryUnknown(id, claimId, "UNEXPECTED_DELIVERY_ERROR:IllegalStateException");
 
-        renderer.behavior = (d, c) -> {
+        renderer.behavior = (delivery, claimId) -> {
             throw new IllegalStateException("boom");
         };
         process(claimed(1));
@@ -500,7 +501,7 @@ class NotificationDeliveryWorkerTest {
         var started = new CountDownLatch(3);
         var concurrent = new AtomicInteger();
         var maxConcurrent = new AtomicInteger();
-        when(sender.send(any())).thenAnswer(inv -> {
+        when(sender.send(any())).thenAnswer(invocation -> {
             maxConcurrent.accumulateAndGet(concurrent.incrementAndGet(), Math::max);
             started.countDown();
             release.await(10, TimeUnit.SECONDS);
@@ -508,18 +509,20 @@ class NotificationDeliveryWorkerTest {
             return accepted();
         });
         var ids = new ArrayList<ClaimedNotification>();
-        when(claims.claimAvailableNotifications(anyInt())).thenAnswer(inv -> {
-            int limit = inv.getArgument(0);
+        when(claims.claimAvailableNotifications(anyInt())).thenAnswer(invocation -> {
+            int limit = invocation.getArgument(0);
             var batch = new ArrayList<ClaimedNotification>();
             for (int i = 0; i < limit; i++) {
-                UUID nid = UUID.randomUUID();
-                UUID cid = UUID.randomUUID();
-                when(loader.load(nid)).thenReturn(new NotificationDeliveryData(nid, UUID.randomUUID(), "company-service",
+                UUID otherNotificationId = UUID.randomUUID();
+                UUID otherClaimId = UUID.randomUUID();
+                when(loader.load(otherNotificationId))
+                    .thenReturn(new NotificationDeliveryData(otherNotificationId, UUID.randomUUID(), "company-service",
                     42L, "ref", NotificationType.COMPANY_INVITATION, NotificationChannel.EMAIL, RECIPIENT,
-                    "company-invitation", 1, NotificationStatus.PROCESSING, cid, EXPIRES, "{}"));
-                when(state.markDeliveryStarted(nid, cid)).thenReturn(true);
-                when(state.markSent(eq(nid), eq(cid), any())).thenReturn(true);
-                batch.add(new ClaimedNotification(nid, cid, NotificationType.COMPANY_INVITATION, NotificationChannel.EMAIL,
+                    "company-invitation", 1, NotificationStatus.PROCESSING, otherClaimId, EXPIRES, "{}"));
+                when(state.markDeliveryStarted(otherNotificationId, otherClaimId)).thenReturn(true);
+                when(state.markSent(eq(otherNotificationId), eq(otherClaimId), any())).thenReturn(true);
+                batch.add(new ClaimedNotification(otherNotificationId, otherClaimId,
+                    NotificationType.COMPANY_INVITATION, NotificationChannel.EMAIL,
                     1, NOW.plusSeconds(120), EXPIRES, false));
             }
             ids.addAll(batch);
@@ -584,9 +587,9 @@ class NotificationDeliveryWorkerTest {
         }
         String model = claimed(1).toString();
         assertFalse(model.contains(RECIPIENT));
-        registry.getMeters().forEach(m -> m.getId().getTags().forEach(t -> {
-            assertFalse(t.getValue().contains(id.toString()), "no identifiers as tags");
-            assertFalse(t.getValue().contains("@"), "no emails as tags");
+        registry.getMeters().forEach(meter -> meter.getId().getTags().forEach(tag -> {
+            assertFalse(tag.getValue().contains(id.toString()), "no identifiers as tags");
+            assertFalse(tag.getValue().contains("@"), "no emails as tags");
         }));
     }
 

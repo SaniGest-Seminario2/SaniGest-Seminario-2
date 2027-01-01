@@ -42,7 +42,7 @@ public class SalesTaxReportService {
     }
 
     @Transactional(readOnly = true)
-    public Report607 sales(long companyId, YearMonth month, String companyTaxId) {
+    public Report607 buildSalesReport(long companyId, YearMonth month, String companyTaxId) {
         var from = month.atDay(1);
         var to = month.atEndOfMonth();
         var found = invoices.findByCompanyIdAndStatusAndNcfStartingWithAndIssueDateBetween(companyId, InvoiceStatus.ISSUED,
@@ -67,11 +67,13 @@ public class SalesTaxReportService {
 
     /** By the day they were voided, in the company's time zone. */
     @Transactional(readOnly = true)
-    public Report608 voided(long companyId, YearMonth month, String companyTaxId) {
+    public Report608 buildVoidedReport(long companyId, YearMonth month, String companyTaxId) {
         var ranges = voids.findByCompanyIdAndSeriesStartingWithAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAt(
             companyId, TRADITIONAL, month.atDay(1).atStartOfDay(ZONE).toInstant(),
             month.plusMonths(1).atDay(1).atStartOfDay(ZONE).toInstant());
-        return new Report608(month, companyTaxId, ranges.stream().map(v -> new Report608.Range(v.getId(), v.getSeries(),
-            v.getFrom(), v.getTo(), v.getCreatedAt().atZone(ZONE).toLocalDate(), v.getType(), v.getReason())).toList());
+        return new Report608(month, companyTaxId,
+            ranges.stream().map(voidedRange -> new Report608.Range(voidedRange.getId(), voidedRange.getSeries(),
+            voidedRange.getFrom(), voidedRange.getTo(), voidedRange.getCreatedAt().atZone(ZONE).toLocalDate(),
+            voidedRange.getType(), voidedRange.getReason())).toList());
     }
 }

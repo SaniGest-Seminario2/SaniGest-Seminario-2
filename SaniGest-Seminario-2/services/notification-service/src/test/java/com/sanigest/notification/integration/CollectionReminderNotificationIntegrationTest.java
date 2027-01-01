@@ -87,10 +87,11 @@ class CollectionReminderNotificationIntegrationTest {
         assertEquals(InboxProcessingResult.DUPLICATE, deliver(json));
         var all = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId());
         assertEquals(1, all.size());
-        var n = all.getFirst();
-        assertEquals(NotificationType.COLLECTION_REMINDER, n.getType());
-        assertEquals("compras@duarte.example", n.getRecipient());
-        return renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var notification = all.getFirst();
+        assertEquals(NotificationType.COLLECTION_REMINDER, notification.getType());
+        assertEquals("compras@duarte.example", notification.getRecipient());
+        return renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
     }
 
     @Test
@@ -168,7 +169,7 @@ class CollectionReminderNotificationIntegrationTest {
     @Test
     void theLongestListFits() {
         var documents = IntStream.range(0, CollectionReminderEvent.MAX_DOCUMENTS)
-            .mapToObj(i -> new Document("N".repeat(18) + (10 + i), "2026-12-10", "999999999999.99")).toList();
+            .mapToObj(index -> new Document("N".repeat(18) + (10 + index), "2026-12-10", "999999999999.99")).toList();
         assertTrue(delivered(event(null, null, "24999999999999.75", documents)).htmlBody().contains("N".repeat(18) + "34"));
     }
 

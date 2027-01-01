@@ -8,7 +8,7 @@ import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decima
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference, type LedgerPaymentFields, type PaymentMethod } from '@/types/sharedLedger'
 import {
-  overBase, toWithholding, WITHHOLDING_FIELDS, withholdingDefaults, withholdingIssues, withholdingShape, type Bases, type WithholdingValues,
+  overBase, toWithholding, WITHHOLDING_FIELDS, withholdingDefaults, withholdingIssues, withholdingShape, type WithholdingBases, type WithholdingValues,
 } from '@/services/shared-ledger/withholding'
 
 const t = translator('ledger')
@@ -42,17 +42,17 @@ export type PaymentFormValues = WithholdingValues & {
 }
 
 /** Who withholds: the customer in a collection (the amount is typed) or the company in a payment (concept and base are chosen). */
-export type WithholdingLimits = Bases & { by: 'customer' | 'company' }
+export type WithholdingLimits = WithholdingBases & { by: 'customer' | 'company' }
 /** What the payment needs to know about the document and the day: the balance, the minimum date and today (`YYYY-MM-DD`). */
 export type LedgerPaymentContext = { balance: string; minDate: string; today: string; withholding: WithholdingLimits }
 /** Each module's own texts. */
 export type LedgerPaymentMessages = { amountRequired: string; dateBeforeMin: string }
 
 type WithheldByCustomer = Pick<PaymentFormValues, 'withholds' | 'isrWithheld' | 'itbisWithheld'>
-export const withheldByCustomer = (v: WithheldByCustomer) => (v.withholds ? addMoney(v.isrWithheld, v.itbisWithheld) : '0.00')
+export const withheldByCustomer = (withheldByCustomer: WithheldByCustomer) => (withheldByCustomer.withholds ? addMoney(withheldByCustomer.isrWithheld, withheldByCustomer.itbisWithheld) : '0.00')
 /** The customer handed over only the certificate: the collection carries no method or account. */
-export const isOnlyWithheld = (v: WithheldByCustomer & { amount: string }) =>
-  toCents(v.amount) > 0n && toCents(withheldByCustomer(v)) === toCents(v.amount)
+export const isOnlyWithheld = (values: WithheldByCustomer & { amount: string }) =>
+  toCents(values.amount) > 0n && toCents(withheldByCustomer(values)) === toCents(values.amount)
 
 /** Contract rules, shared by the form and the mocks. */
 export const ledgerPaymentSchema = ({ balance, minDate, today, withholding: limits }: LedgerPaymentContext, messages: LedgerPaymentMessages) => z.object({
@@ -65,29 +65,29 @@ export const ledgerPaymentSchema = ({ balance, minDate, today, withholding: limi
   isrWithheld: z.string(),
   itbisWithheld: z.string(),
   ...withholdingShape,
-}).superRefine((v, ctx) => {
-  const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: path.split('.'), message })
-  if (v.amount === '') fail('amount', messages.amountRequired)
-  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', t('invalidAmount'))
-  else if (toCents(v.amount) <= 0n) fail('amount', AMOUNT_POSITIVE)
-  else if (toCents(v.amount) > toCents(balance)) fail('amount', AMOUNT_OVER_BALANCE)
+}).superRefine((values, context) => {
+  const addProblem = (path: string, message: string) => context.addIssue({ code: 'custom', path: path.split('.'), message })
+  if (values.amount === '') addProblem('amount', messages.amountRequired)
+  else if (!NORMALIZED_MONEY.test(values.amount)) addProblem('amount', t('invalidAmount'))
+  else if (toCents(values.amount) <= 0n) addProblem('amount', AMOUNT_POSITIVE)
+  else if (toCents(values.amount) > toCents(balance)) addProblem('amount', AMOUNT_OVER_BALANCE)
 
-  if (!isIsoDate(v.paymentDate)) fail('paymentDate', DATE_MESSAGE)
-  else if (v.paymentDate < minDate) fail('paymentDate', messages.dateBeforeMin)
-  else if (v.paymentDate > today) fail('paymentDate', DATE_IN_FUTURE)
+  if (!isIsoDate(values.paymentDate)) addProblem('paymentDate', DATE_MESSAGE)
+  else if (values.paymentDate < minDate) addProblem('paymentDate', messages.dateBeforeMin)
+  else if (values.paymentDate > today) addProblem('paymentDate', DATE_IN_FUTURE)
 
-  if (limits.by === 'company') withholdingIssues(v, limits).forEach(({ path, message }) => fail(path, message))
-  else if (v.withholds) {
-    const withheld = toCents(withheldByCustomer(v))
-    if (withheld === 0n) fail('isrWithheld', WITHHELD_REQUIRED)
-    else if (toCents(v.amount) > 0n && withheld > toCents(v.amount)) fail('isrWithheld', WITHHELD_OVER_AMOUNT)
-    else if (toCents(v.isrWithheld) > toCents(limits.isr)) fail('isrWithheld', overBase(limits.isr))
-    if (toCents(v.itbisWithheld) > toCents(limits.itbis)) fail('itbisWithheld', overBase(limits.itbis))
+  if (limits.by === 'company') withholdingIssues(values, limits).forEach(({ path, message }) => addProblem(path, message))
+  else if (values.withholds) {
+    const withheld = toCents(withheldByCustomer(values))
+    if (withheld === 0n) addProblem('isrWithheld', WITHHELD_REQUIRED)
+    else if (toCents(values.amount) > 0n && withheld > toCents(values.amount)) addProblem('isrWithheld', WITHHELD_OVER_AMOUNT)
+    else if (toCents(values.isrWithheld) > toCents(limits.isr)) addProblem('isrWithheld', overBase(limits.isr))
+    if (toCents(values.itbisWithheld) > toCents(limits.itbis)) addProblem('itbisWithheld', overBase(limits.itbis))
   }
 
-  if (isOnlyWithheld(v)) return
-  if (v.account === '') fail('account', REQUIRED)
-  if (METHODS_WITH_REFERENCE.includes(v.method) && v.reference.trim() === '') fail('reference', REFERENCE_REQUIRED)
+  if (isOnlyWithheld(values)) return
+  if (values.account === '') addProblem('account', REQUIRED)
+  if (METHODS_WITH_REFERENCE.includes(values.method) && values.reference.trim() === '') addProblem('reference', REFERENCE_REQUIRED)
 })
 
 export type PaymentFormOutput = z.output<ReturnType<typeof ledgerPaymentSchema>>
@@ -113,7 +113,7 @@ export function toLedgerPaymentFields(values: PaymentFormOutput): LedgerPaymentF
 }
 
 /** The money that comes in with the collection: the amount minus what the customer withheld. */
-export const receivedOf = (v: WithheldByCustomer & { amount: string }) => subtractMoney(v.amount, withheldByCustomer(v))
+export const receivedOf = (values: WithheldByCustomer & { amount: string }) => subtractMoney(values.amount, withheldByCustomer(values))
 
 /** Balance after the payment, exact in cents. `null` if the amount is not valid yet. */
 export function balanceAfter(balance: string, amount: string): { value: string; negative: boolean } | null {

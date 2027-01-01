@@ -14,8 +14,8 @@ import com.sanigest.gateway.dtos.OwnershipTransferBody;
 import com.sanigest.gateway.dtos.PermissionCheckBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -57,72 +57,72 @@ public class CompanyContextGatewayController {
     }
 
     @GetMapping
-    @Returns(CompanyBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> company(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(CompanyBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getCompany(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetCompanyRequest.newBuilder().setCompanyId(id).build();
         return unary("GetCompany", observer -> client.getCompany(request, authorization, observer),
-            HttpStatus.OK, "Company retrieved", CompanyRestMapper::company);
+            HttpStatus.OK, "Company retrieved", CompanyRestMapper::toCompany);
     }
 
     @GetMapping("/members/me")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myMembership(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetMyMembershipRequest.newBuilder().setCompanyId(id).build();
         return unary("GetMyMembership", observer -> client.getMyMembership(request, authorization, observer),
-            HttpStatus.OK, "Membership retrieved", CompanyRestMapper::membership);
+            HttpStatus.OK, "Membership retrieved", CompanyRestMapper::toMembership);
     }
 
     @GetMapping("/permissions/me")
-    @Returns(EffectivePermissionsBody.class)
+    @ResponseBodyType(EffectivePermissionsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> myPermissions(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetMyPermissionsRequest.newBuilder().setCompanyId(id).build();
         return unary("GetMyPermissions", observer -> client.getMyPermissions(request, authorization, observer),
-            HttpStatus.OK, "Permisos efectivos", CompanyRestMapper::permissions);
+            HttpStatus.OK, "Permisos efectivos", CompanyRestMapper::toPermissions);
     }
 
     /** Body: {@code {"permissions": ["INVOICES_CREATE", ...]}} (1..50). Company Service validates the names. */
     @PostMapping("/permissions/check")
-    @Returns(PermissionCheckBody.class)
+    @ResponseBodyType(PermissionCheckBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> checkPermissions(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            var permissions = shape.requiredTextList(json, "permissions", MAX_CHECKED_PERMISSIONS);
-            shape.onlyAllowed(json, CHECK_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
+            var permissions = validator.requiredTextList(json, "permissions", MAX_CHECKED_PERMISSIONS);
+            validator.onlyAllowed(json, CHECK_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = CheckPermissionsRequest.newBuilder().setCompanyId(id).addAllPermissions(permissions).build();
             return unary("CheckPermissions", observer -> client.checkPermissions(request, authorization, observer),
@@ -136,21 +136,21 @@ public class CompanyContextGatewayController {
      * retried: after a deadline, the transfer may have been committed and a new attempt will get 403.
      */
     @PostMapping("/transfer-ownership")
-    @Returns(OwnershipTransferBody.class)
+    @ResponseBodyType(OwnershipTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> transferOwnership(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            String newOwner = shape.requiredText(json, "newOwnerUserId");
-            String canonical = newOwner == null ? "" : shape.uuid("newOwnerUserId", newOwner);
-            shape.onlyAllowed(json, TRANSFER_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
+            String newOwner = validator.requiredText(json, "newOwnerUserId");
+            String canonical = newOwner == null ? "" : validator.requireUuid("newOwnerUserId", newOwner);
+            validator.onlyAllowed(json, TRANSFER_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = TransferOwnershipRequest.newBuilder().setCompanyId(id).setNewOwnerUserId(canonical).build();
             return unary("TransferOwnership", observer -> client.transferOwnership(request, authorization, observer),
@@ -160,7 +160,7 @@ public class CompanyContextGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -283,26 +283,27 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         return invoice;
     }
 
-    private void assign(InvoiceCommand c, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        status = Objects.requireNonNull(c.status(), "status");
+    private void assign(InvoiceCommand command, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        status = Objects.requireNonNull(command.status(), "status");
         if ((status == InvoiceStatus.ISSUED) != (ncf != null)) {
             throw new IllegalArgumentException("Only an issued invoice has an NCF");
         }
         this.ncf = ncf;
-        receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+        receiptType = Objects.requireNonNull(command.receiptType(), "receiptType");
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = Objects.requireNonNull(customer, "customer").name();
         customerTaxId = customer.taxId();
-        paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
-        issueDate = Objects.requireNonNull(c.issueDate(), "issueDate");
-        dueDate = c.dueDate();
-        notes = c.notes();
-        warehouseId = c.warehouseId();
-        paymentMethod = c.cashPayment().method();
-        paymentAccountId = c.cashPayment().accountId();
-        paymentReference = c.cashPayment().reference();
+        paymentCondition = Objects.requireNonNull(command.paymentCondition(), "paymentCondition");
+        issueDate = Objects.requireNonNull(command.issueDate(), "issueDate");
+        dueDate = command.dueDate();
+        notes = command.notes();
+        warehouseId = command.warehouseId();
+        paymentMethod = command.cashPayment().method();
+        paymentAccountId = command.cashPayment().accountId();
+        paymentReference = command.cashPayment().reference();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
@@ -311,8 +312,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        taxes = c.taxes();
-        incomeType = c.incomeType();
+        taxes = command.taxes();
+        incomeType = command.incomeType();
         total = amounts.total().add(taxes.added());
 
         // Initial balance; collections move it (applyPayment). A draft does not generate a receivable.
@@ -397,7 +398,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
             throw new IllegalArgumentException("The collection must be greater than 0 and not exceed the balance");
         }
-        balance = InvoiceCalculator.round2(balance.subtract(amount));
+        balance = InvoiceCalculator.roundToCents(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
@@ -424,12 +425,12 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         BigDecimal received = getCollected().subtract(getIsrWithheld()).subtract(getItbisWithheld())
             .max(InvoiceCalculator.ZERO);
         BigDecimal applied = amount.min(balance);
-        credited = InvoiceCalculator.round2(getCredited().add(amount));
-        balance = InvoiceCalculator.round2(balance.subtract(applied));
+        credited = InvoiceCalculator.roundToCents(getCredited().add(amount));
+        balance = InvoiceCalculator.roundToCents(balance.subtract(applied));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
         // What the customer withheld never came in: it is not refunded to them.
-        return InvoiceCalculator.round2(amount.subtract(applied).min(received));
+        return InvoiceCalculator.roundToCents(amount.subtract(applied).min(received));
     }
 
     /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */

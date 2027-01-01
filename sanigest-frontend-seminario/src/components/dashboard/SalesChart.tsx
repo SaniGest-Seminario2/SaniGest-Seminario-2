@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { locale, translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
-import { segment } from './chartParts'
+import { buildBarPath } from './chartParts'
 import { useWidth } from '@/hooks/dashboard/useWidth'
 import { bucketLabel, bucketTitle, SERIES } from './chartSeries'
-import { niceMax, type Bucket, type Granularity } from '@/services/dashboard/days'
+import { niceMax, type SalesBucket, type ChartGranularity } from '@/services/dashboard/salesByPeriod'
 import styles from './Dashboard.module.css'
 
 const t = translator('dashboard')
 const doc = translator('documents')
 
-const H = 260
+const HEIGHT = 260
 const PAD = { top: 12, right: 12, bottom: 28, left: 56 }
 const MAX_BAR = 24
 const GAP = 2
@@ -21,16 +21,16 @@ const compact = new Intl.NumberFormat(locale, { notation: 'compact', maximumFrac
  * Sales by period: stacked cash + credit columns (2 series: legend above), with a 2px gap between segments.
  * Tooltip on hover or with the keyboard (Tab and arrows). The page offers the equivalent table.
  */
-export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[]; granularity: Granularity }) {
-  const [ref, W] = useWidth<HTMLDivElement>(720)
+export function SalesChart({ buckets, granularity }: { buckets: readonly SalesBucket[]; granularity: ChartGranularity }) {
+  const [ref, width] = useWidth<HTMLDivElement>(720)
   const [active, setActive] = useState<number | null>(null)
-  const plotW = W - PAD.left - PAD.right
-  const plotH = H - PAD.top - PAD.bottom
-  const top = niceMax(Math.max(0, ...buckets.map((b) => Number(b.total))))
+  const plotW = width - PAD.left - PAD.right
+  const plotH = HEIGHT - PAD.top - PAD.bottom
+  const top = niceMax(Math.max(0, ...buckets.map((bucket) => Number(bucket.total))))
   const slot = plotW / Math.max(buckets.length, 1)
   const barW = Math.max(3, Math.min(MAX_BAR, slot * 0.7))
-  const yOf = (v: number) => PAD.top + plotH - (v / top) * plotH
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => t * top)
+  const toY = (value: number) => PAD.top + plotH - (value / top) * plotH
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((tender) => tender * top)
   const labelEvery = Math.max(1, Math.ceil(buckets.length / Math.max(2, Math.floor(plotW / 56))))
   const current = active === null ? null : buckets[active]
 
@@ -43,34 +43,34 @@ export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[
 
   return (
     <div ref={ref} className={styles.chart} onMouseLeave={() => setActive(null)}>
-      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={t('salesAria')}
-        tabIndex={0} onKeyDown={onKey} onFocus={() => setActive((a) => a ?? buckets.length - 1)} onBlur={() => setActive(null)}>
+      <svg width={width} height={HEIGHT} viewBox={`0 0 ${width} ${HEIGHT}`} role="img" aria-label={t('salesAria')}
+        tabIndex={0} onKeyDown={onKey} onFocus={() => setActive((left) => left ?? buckets.length - 1)} onBlur={() => setActive(null)}>
         <g className={styles.gridLines}>
-          {ticks.map((t) => (
-            <g key={t}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={yOf(t)} y2={yOf(t)} className={t === 0 ? styles.baseline : undefined} />
-              <text className={styles.axis} x={PAD.left - 8} y={yOf(t) + 4} textAnchor="end">{compact.format(t)}</text>
+          {ticks.map((tick) => (
+            <g key={tick}>
+              <line x1={PAD.left} x2={width - PAD.right} y1={toY(tick)} y2={toY(tick)} className={tick === 0 ? styles.baseline : undefined} />
+              <text className={styles.axis} x={PAD.left - 8} y={toY(tick) + 4} textAnchor="end">{compact.format(tick)}</text>
             </g>
           ))}
         </g>
-        {buckets.map((b, i) => {
+        {buckets.map((bucket, i) => {
           const x = PAD.left + i * slot
-          const bx = x + (slot - barW) / 2
-          const cash = Number(b.cash)
-          const credit = Number(b.credit)
+          const barX = x + (slot - barW) / 2
+          const cash = Number(bucket.cash)
+          const credit = Number(bucket.credit)
           const hCash = (cash / top) * plotH
           const hCredit = (credit / top) * plotH
           const gap = hCash > 0 && hCredit > 0 ? GAP : 0
           return (
-            <g key={b.key} onMouseEnter={() => setActive(i)}>
+            <g key={bucket.key} onMouseEnter={() => setActive(i)}>
               {active === i && <rect className={styles.hover} x={x} y={PAD.top} width={slot} height={plotH} rx={4} />}
-              {hCash > 0 && <path className={SERIES[0].className} d={segment(bx, yOf(cash), barW, hCash, hCredit === 0)} />}
+              {hCash > 0 && <path className={SERIES[0].className} d={buildBarPath(barX, toY(cash), barW, hCash, hCredit === 0)} />}
               {hCredit > 0 && (
                 <path className={SERIES[1].className}
-                  d={segment(bx, yOf(cash + credit), barW, Math.max(0.5, hCredit - gap), true)} />
+                  d={buildBarPath(barX, toY(cash + credit), barW, Math.max(0.5, hCredit - gap), true)} />
               )}
               {i % labelEvery === 0 && (
-                <text className={styles.axis} x={x + slot / 2} y={H - 8} textAnchor="middle">{bucketLabel(b, granularity)}</text>
+                <text className={styles.axis} x={x + slot / 2} y={HEIGHT - 8} textAnchor="middle">{bucketLabel(bucket, granularity)}</text>
               )}
               <rect className={styles.hit} x={x} y={PAD.top} width={slot} height={plotH + PAD.bottom} />
             </g>
@@ -80,8 +80,8 @@ export function SalesChart({ buckets, granularity }: { buckets: readonly Bucket[
       {current && active !== null && (
         <div className={styles.tooltip} role="tooltip"
           style={{
-            left: Math.min(W - 90, Math.max(90, PAD.left + (active + 0.5) * slot)),
-            top: Math.max(56, yOf(Number(current.total))),
+            left: Math.min(width - 90, Math.max(90, PAD.left + (active + 0.5) * slot)),
+            top: Math.max(56, toY(Number(current.total))),
           }}>
           <strong>{bucketTitle(current, granularity)}</strong>
           <dl>

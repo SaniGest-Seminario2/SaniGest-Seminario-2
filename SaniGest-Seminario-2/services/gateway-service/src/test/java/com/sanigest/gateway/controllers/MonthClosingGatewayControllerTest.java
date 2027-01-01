@@ -32,13 +32,13 @@ class MonthClosingGatewayControllerTest {
     private final List<Message> received = new CopyOnWriteArrayList<>();
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new MonthClosingGatewayController(
+        webClient = WebTestClient.bindToController(new MonthClosingGatewayController(
             new CompanyServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -50,7 +50,7 @@ class MonthClosingGatewayControllerTest {
 
     @Test
     void returnsTheStateWithNullsInsteadOfBlanks() {
-        web.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isOk().expectBody()
+        webClient.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.closedThrough").isEmpty()
             .jsonPath("$.data.lastClosableMonth").isEqualTo("2026-11")
             .jsonPath("$.data.events[0].action").isEqualTo("REOPENED")
@@ -76,15 +76,16 @@ class MonthClosingGatewayControllerTest {
         post("/close", Map.of()).expectStatus().isBadRequest();
         post("/close", Map.of("month", "2026-11", "reason", "x")).expectStatus().isBadRequest();
         post("/reopen", Map.of("month", "2026-11")).expectStatus().isBadRequest();
-        web.get().uri("/companies/x/month-closing").header("Authorization", "Bearer t").exchange()
+        webClient.get().uri("/companies/x/month-closing").header("Authorization", "Bearer t").exchange()
             .expectStatus().isBadRequest();
-        web.get().uri(BASE).exchange().expectStatus().isUnauthorized();
-        web.post().uri(BASE + "/close").bodyValue(Map.of("month", "2026-11")).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(BASE).exchange().expectStatus().isUnauthorized();
+        webClient.post().uri(BASE + "/close").bodyValue(Map.of("month", "2026-11")).exchange().expectStatus()
+            .isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec post(String path, Object body) {
-        return web.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
+        return webClient.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
     }
 
     private final class Backend extends CompanyServiceGrpc.CompanyServiceImplBase {

@@ -49,7 +49,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   const [initial] = useState(value ? { id: value, name: currentName ?? t('currentItem') } : null)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
   const [searchText, setSearchText] = useState('')
-  const [q, setQ] = useState('')
+  const [searchQuery, setQ] = useState('')
   useEffect(() => {
     const id = setTimeout(() => setQ(searchText.trim()), LIST_SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(id)
@@ -58,26 +58,26 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   // With a single type the server filters; with both, there is no need to filter.
   const type = types.length === 1 ? types[0] : undefined
   const list = useGetProductsQuery(canRead
-    ? { companyId, type, status: 'ACTIVE', size: PAGE_SIZE, q: q || undefined, sort: 'name,asc' }
+    ? { companyId, type, status: 'ACTIVE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
     : skipToken)
-  const found = (list.data?.items ?? []).filter((p) => types.includes(p.type))
-  const isListed = (id: string) => found.some((p) => p.id === id)
+  const found = (list.data?.items ?? []).filter((product) => types.includes(product.type))
+  const isListed = (id: string) => found.some((product) => product.id === id)
   const options = [{ value: '', label: emptyLabel }]
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
   // The chosen one stays in view even if another is searched for.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
-  options.push(...found.map((p) => ({
-    value: p.id, label: markOutOfStock && isOutOfStock(p.currentStock) ? t('outOfStock', { name: p.name }) : p.name,
+  options.push(...found.map((product) => ({
+    value: product.id, label: markOutOfStock && isOutOfStock(product.currentStock) ? t('outOfStock', { name: product.name }) : product.name,
   })))
 
-  const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
+  const searchable = searchText !== '' || searchQuery !== '' || (list.data?.totalPages ?? 0) > 1
   return (
     <div className={styles.picker}>
       <SelectField label={label} required options={options} name={name} ref={ref} value={value}
         hint={canRead ? undefined : NO_ACCESS} error={error} onBlur={onBlur}
         onChange={(event) => {
           const id = event.target.value
-          const product = found.find((p) => p.id === id)
+          const product = found.find((product) => product.id === id)
           const chosen = id
             ? { id, name: product?.name ?? event.target.selectedOptions[0].text, type: product?.type ?? null, cost: product?.cost ?? null, price: product?.price ?? null }
             : null

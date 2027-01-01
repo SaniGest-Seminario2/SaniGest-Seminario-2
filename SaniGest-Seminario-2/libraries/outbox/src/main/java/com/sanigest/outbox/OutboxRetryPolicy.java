@@ -49,7 +49,7 @@ public class OutboxRetryPolicy {
 
     public Decision decide(int attempts, Throwable failure, Instant now) {
         Throwable cause = unwrap(failure);
-        String code = code(cause);
+        String code = errorCodeOf(cause);
         if (isPermanent(cause)) {
             return new Fail(code);
         }
@@ -57,10 +57,10 @@ public class OutboxRetryPolicy {
             return new Fail("MAX_ATTEMPTS_EXCEEDED last=" + code);
         }
         boolean operational = isOperational(cause);
-        return new Retry(now.plus(jitter(operational ? maxBackoff : backoff(attempts))), code, operational);
+        return new Retry(now.plus(withJitter(operational ? maxBackoff : backoffDelay(attempts))), code, operational);
     }
 
-    Duration backoff(int attempts) {
+    Duration backoffDelay(int attempts) {
         int exponent = Math.max(0, attempts - 1);
         if (exponent >= 62) return maxBackoff;
         long factor = 1L << exponent;
@@ -69,11 +69,11 @@ public class OutboxRetryPolicy {
         return initial > max / factor ? maxBackoff : Duration.ofMillis(Math.min(max, initial * factor));
     }
 
-    private Duration jitter(Duration base) {
+    private Duration withJitter(Duration base) {
         long baseMillis = Math.max(1, base.toMillis());
         long half = baseMillis / 2;
-        double r = Math.clamp(random.getAsDouble(), 0.0, 1.0);
-        return Duration.ofMillis(Math.clamp(half + Math.round((baseMillis - half) * r), 1, baseMillis));
+        double factor = Math.clamp(random.getAsDouble(), 0.0, 1.0);
+        return Duration.ofMillis(Math.clamp(half + Math.round((baseMillis - half) * factor), 1, baseMillis));
     }
 
     private static boolean isPermanent(Throwable cause) {
@@ -87,7 +87,7 @@ public class OutboxRetryPolicy {
     }
 
     /** Only the class name: the message may include record or configuration data. */
-    private static String code(Throwable cause) {
+    private static String errorCodeOf(Throwable cause) {
         if (cause instanceof java.util.concurrent.TimeoutException) return "PUBLISH_TIMEOUT";
         String name = cause.getClass().getSimpleName();
         return "KAFKA:" + (name.isEmpty() ? "Anonymous" : name);

@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.Problem607;
 import com.sanigest.contract.billing.v1.Row607Kind;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -27,7 +27,7 @@ public record Report607Body(
     public record PaymentForms(String cash, String transfer, String card, String credit) {}
 
     public record Row(
-        @Values(of = Row607Kind.class) String kind,
+        @AllowedValues(of = Row607Kind.class) String kind,
         String invoiceId,
         String number,
         String customerId,
@@ -42,8 +42,8 @@ public record Report607Body(
         String itbisWithheld,
         String isrWithheld,
         PaymentForms paymentForms,
-        @Values(of = Problem607.class) List<String> problems,
-        @Values(of = IncomeType.class) String incomeType,
+        @AllowedValues(of = Problem607.class) List<String> problems,
+        @AllowedValues(of = IncomeType.class) String incomeType,
         SaleTaxesBody taxes
     ) {}
 

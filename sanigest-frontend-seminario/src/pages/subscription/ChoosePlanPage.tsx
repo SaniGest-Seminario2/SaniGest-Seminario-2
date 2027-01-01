@@ -48,7 +48,7 @@ export function ChoosePlanPage() {
   }
   if (!subscription.paymentsAvailable || subscription.status === 'ACTIVE' || subscription.status === 'SUSPENDED') return <Navigate to="/" replace />
 
-  const pay = async (plan: PlanCode) => {
+  const payPlan = async (plan: PlanCode) => {
     const { data } = await startCheckout({ companyId, plan })
     if (data) setCheckout(data)
   }
@@ -79,7 +79,7 @@ export function ChoosePlanPage() {
         {trial && <p>{t('keepTrial')}</p>}
         {starting.error && <Alert variant="error">{getErrorMessage(starting.error)}</Alert>}
         <PlanCards subscription={subscription} action={(plan) => (
-          <Button variant={trial ? 'secondary' : 'primary'} loading={starting.isLoading} onClick={() => void pay(plan.code)}>
+          <Button variant={trial ? 'secondary' : 'primary'} loading={starting.isLoading} onClick={() => void payPlan(plan.code)}>
             {t('payPlan', { plan: PLAN_LABELS[plan.code] })}
           </Button>
         )} />

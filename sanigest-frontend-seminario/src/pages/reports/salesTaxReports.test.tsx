@@ -54,12 +54,12 @@ function setup(path: string, permissions: string[] = ALL) {
   return { user: userEvent.setup(), router }
 }
 
-const respond607 = (change: object) =>
+const serveReport607 = (change: object) =>
   server.use(http.get(apiUrl('/companies/1/reports/607'), () => ok({ ...mockReport607('2026-11'), ...change })))
-const respond608 = (change: object) =>
+const serveReport608 = (change: object) =>
   server.use(http.get(apiUrl('/companies/1/reports/608'), () => ok({ ...mockReport608('2026-11'), ...change })))
 
-async function download(user: ReturnType<typeof userEvent.setup>) {
+async function downloadReport(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: DOWNLOAD_TXT }))
   await waitFor(() => expect(downloadFile).toHaveBeenCalledOnce())
   return vi.mocked(downloadFile).mock.calls[0][0]
@@ -86,12 +86,12 @@ describe('607', () => {
     expect(consumer.queryByText(/^Venta a crédito/)).toBeNull()
     expect(consumer.getByText('Propina legal').nextElementSibling?.textContent).toBe('RD$ 9,500.00')
     expect(consumer.queryByText('Impuesto selectivo')).toBeNull()
-    expect(await download(user)).toBe('DGII_F_607_130862346_202611.TXT')
+    expect(await downloadReport(user)).toBe('DGII_F_607_130862346_202611.TXT')
   })
 
   it('with only consumer invoices it says what to tick in the Oficina Virtual', async () => {
     setup('/reports/607')
-    respond607({ rows: [] })
+    serveReport607({ rows: [] })
     expect(await screen.findByText((text) => text.includes(ONLY_CONSUMER))).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
@@ -104,7 +104,7 @@ describe('607', () => {
 
   it("without the company's RNC it is not downloaded", async () => {
     setup('/reports/607')
-    respond607({ taxId: null })
+    serveReport607({ taxId: null })
     expect(await screen.findByText('Falta el RNC de la empresa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
@@ -125,12 +125,12 @@ describe('608', () => {
     expect(rows.getByText(/B0200000091 a B0200000100/)).toBeTruthy()
     expect(rows.getByText('10 · Pérdida o hurto de talonarios')).toBeTruthy()
     expect(screen.getByText('Hay anulaciones sin tipo')).toBeTruthy()
-    expect(await download(user)).toBe('DGII_F_608_130862346_202611.TXT')
+    expect(await downloadReport(user)).toBe('DGII_F_608_130862346_202611.TXT')
   })
 
   it('with more numbers than the DGII allows there is no file', async () => {
     setup('/reports/608')
-    respond608({ records: 5000 })
+    serveReport608({ records: 5000 })
     expect(await screen.findByText('Son demasiados números para un archivo')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
@@ -142,7 +142,7 @@ describe('608', () => {
 })
 
 it.each(['/reports/607', '/reports/608'])('without seeing the collections there is no %s', async (path) => {
-  setup(path, ALL.filter((p) => p !== 'PAYMENTS_READ'))
+  setup(path, ALL.filter((part) => part !== 'PAYMENTS_READ'))
   expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
   expect(screen.queryByRole('tab', { name: '607' })).toBeNull()
 })

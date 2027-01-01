@@ -44,7 +44,7 @@ public final class GrpcServer implements AutoCloseable {
         server.shutdown();
         try {
             if (!server.awaitTermination(5, TimeUnit.SECONDS)) server.shutdownNow();
-        } catch (InterruptedException e) {
+        } catch (InterruptedException exception) {
             server.shutdownNow();
             Thread.currentThread().interrupt();
         }

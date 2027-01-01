@@ -19,16 +19,16 @@ export function CompanyList({ companies }: { companies: readonly MyCompanyBody[]
   const navigate = useNavigate()
   // Two companies with the same name are different: they are not grouped; the key is always companyId.
   const term = query.trim().toLocaleLowerCase('es-DO')
-  const visible = term ? companies.filter((c) => c.companyName.toLocaleLowerCase('es-DO').includes(term)) : companies
+  const visible = term ? companies.filter((company) => company.companyName.toLocaleLowerCase('es-DO').includes(term)) : companies
   return (
     <section aria-label={t('yourCompanies')}>
       {companies.length > SEARCH_THRESHOLD && (
         <input className={s.search} type="search" placeholder={t('searchCompany')} aria-label={t('searchCompany')}
-          value={query} onChange={(e) => setQuery(e.target.value)} />
+          value={query} onChange={(event) => setQuery(event.target.value)} />
       )}
-      {visible.map((c) => (
-        <CompanyItem key={c.companyId} company={c}
-          onSelect={() => { selectCompany(dispatch, c.companyId); navigate('/') }} />
+      {visible.map((company) => (
+        <CompanyItem key={company.companyId} company={company}
+          onSelect={() => { selectCompany(dispatch, company.companyId); navigate('/') }} />
       ))}
     </section>
   )

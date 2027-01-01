@@ -60,47 +60,47 @@ function setup(path: string, permissions = OWNER) {
   return { router, sent }
 }
 
-const open = async () => {
+const openNoteDialog = async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Nota de crédito' }))
   return within(await screen.findByRole('dialog'))
 }
-type Dialog = Awaited<ReturnType<typeof open>>
-const summary = (dialog: Dialog, label: string) =>
+type DialogQueries = Awaited<ReturnType<typeof openNoteDialog>>
+const readSummary = (dialog: DialogQueries, label: string) =>
   within(dialog.getByLabelText('Resumen de la nota')).getByText(label).nextElementSibling?.textContent
-const issue = (dialog: Dialog) => userEvent.click(dialog.getByRole('button', { name: 'Emitir nota de crédito' }))
-const indicator = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const issueNote = (dialog: DialogQueries) => userEvent.click(dialog.getByRole('button', { name: 'Emitir nota de crédito' }))
+const indicatorValue = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
 
 it('a partial one on an uncollected invoice lowers the balance and does not ask to return money', async () => {
   const { router, sent } = setup(UNPAID)
-  const dialog = await open()
-  await issue(dialog)
+  const dialog = await openNoteDialog()
+  await issueNote(dialog)
   expect(dialog.getByText('Es obligatorio')).toBeTruthy()
 
   await userEvent.type(dialog.getByLabelText(/^Papel bond A4/), '11')
   await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Llegó dañado')
   expect(dialog.getByText(onlyLeft('10'))).toBeTruthy()
   await userEvent.clear(dialog.getByLabelText(/^Papel bond A4/))
-  await issue(dialog)
+  await issueNote(dialog)
   expect(await dialog.findByText(NOTHING_TO_CREDIT)).toBeTruthy()
 
   await userEvent.type(dialog.getByLabelText(/^Papel bond A4/), '4')
-  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 1,652.00')
-  expect(summary(dialog, 'Se devuelve al cliente')).toBe('RD$ 0.00')
+  expect(readSummary(dialog, 'Total de la nota')).toBe('RD$ 1,652.00')
+  expect(readSummary(dialog, 'Se devuelve al cliente')).toBe('RD$ 0.00')
   expect(dialog.queryByLabelText(/^Método/)).toBeNull()
-  await issue(dialog)
+  await issueNote(dialog)
 
   await screen.findByRole('heading', { name: 'Nota de crédito NC-000001 · Joan Manuel Vásquez' })
   expect(sent).toEqual([{ invoiceVersion: 0, reason: 'Llegó dañado', restock: true, lines: [{ line: 0, quantity: '4' }] }])
   expect(screen.getByText('Nota de crédito emitida')).toBeTruthy()
-  expect(indicator('Bajó el saldo')).toBe('RD$ 1,652.00')
+  expect(indicatorValue('Bajó el saldo')).toBe('RD$ 1,652.00')
 
   await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
   expect(await screen.findByRole('link', { name: 'NC-000001' })).toBeTruthy()
   expect(router.state.location.pathname).toBe(UNPAID)
-  await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 1,652.00'))
-  expect(indicator('Cobrado')).toBe('RD$ 0.00')
+  await waitFor(() => expect(indicatorValue('Acreditado')).toBe('RD$ 1,652.00'))
+  expect(indicatorValue('Cobrado')).toBe('RD$ 0.00')
   // The next note only offers what is left.
-  expect((await open()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
+  expect((await openNoteDialog()).getByText(/^Quedan 6 de 10/)).toBeTruthy()
 })
 
 it('the tip is credited in proportion to what is returned', async () => {
@@ -118,74 +118,74 @@ it('the tip is credited in proportion to what is returned', async () => {
     version: 0, createdAt: '2026-12-01T10:00:00Z', updatedAt: '2026-12-01T10:00:00Z', credited: '0.00', isrWithheld: '0.00', itbisWithheld: '0.00',
     electronic: null, quote: null, recurringInvoiceId: null,
   })))
-  const dialog = await open()
+  const dialog = await openNoteDialog()
   expect(screen.getByText('Otros ingresos')).toBeTruthy()
   expect(within(screen.getByLabelText('Totales')).getByText('Propina legal').nextElementSibling?.textContent).toBe('RD$ 100.00')
   await userEvent.type(dialog.getByLabelText(/^Cena/), '1')
-  expect(summary(dialog, 'Propina y otros impuestos')).toBe('RD$ 33.33')
-  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 151.33')
+  expect(readSummary(dialog, 'Propina y otros impuestos')).toBe('RD$ 33.33')
+  expect(readSummary(dialog, 'Total de la nota')).toBe('RD$ 151.33')
 })
 
 it('crediting a whole collected invoice returns the money and leaves it voided', async () => {
   const { sent } = setup(PAID)
-  const dialog = await open()
+  const dialog = await openNoteDialog()
   await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
-  expect(summary(dialog, 'Se devuelve al cliente')).toBe('RD$ 826.00')
+  expect(readSummary(dialog, 'Se devuelve al cliente')).toBe('RD$ 826.00')
   await userEvent.click(dialog.getByLabelText(RESTOCK_LABEL))
   await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Error al facturar')
   await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Transferencia')
-  await issue(dialog)
+  await issueNote(dialog)
   expect(await dialog.findByText('Es obligatoria con transferencia o cheque')).toBeTruthy()
   await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Efectivo')
   await userEvent.selectOptions(dialog.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
-  await issue(dialog)
+  await issueNote(dialog)
 
   await screen.findByRole('heading', { name: /^Nota de crédito NC-000001/ })
   expect(sent[0]).toMatchObject({ restock: false, refundMethod: 'CASH', refundAccount: accountIdOf(1, 'GENERAL_CASH') })
   expect(screen.getByText('Sin devolución de mercancía')).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
   expect(await screen.findByText('Anulada')).toBeTruthy()
-  expect(indicator('Cobrado')).toBe('RD$ 0.00')
+  expect(indicatorValue('Cobrado')).toBe('RD$ 0.00')
   expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
 })
 
 it('after 30 days it returns only the price and the customer still owes the ITBIS', async () => {
   vi.setSystemTime(new Date('2026-12-09T15:00:00Z'))
   setup(PAID)
-  const dialog = await open()
+  const dialog = await openNoteDialog()
   expect(dialog.getByText(WITHOUT_ITBIS)).toBeTruthy()
   await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
-  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 700.00')
+  expect(readSummary(dialog, 'Total de la nota')).toBe('RD$ 700.00')
   await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Devolución tardía')
   await userEvent.selectOptions(dialog.getByLabelText(/^Método/), 'Efectivo')
   await userEvent.selectOptions(dialog.getByLabelText(/^Cuenta/), accountIdOf(1, 'GENERAL_CASH'))
-  await issue(dialog)
+  await issueNote(dialog)
 
   await screen.findByRole('heading', { name: /^Nota de crédito NC-000001/ })
   expect(screen.getByText('No se devuelve: la factura tenía más de 30 días')).toBeTruthy()
   await userEvent.click(screen.getByRole('link', { name: 'Volver a la factura' }))
-  await waitFor(() => expect(indicator('Acreditado')).toBe('RD$ 700.00'))
+  await waitFor(() => expect(indicatorValue('Acreditado')).toBe('RD$ 700.00'))
   expect(screen.queryByText('Anulada')).toBeNull()
-  expect((await open()).getByText(NOTHING_LEFT)).toBeTruthy()
+  expect((await openNoteDialog()).getByText(NOTHING_LEFT)).toBeTruthy()
 })
 
 it('on day 30 it still returns the ITBIS', async () => {
   vi.setSystemTime(new Date('2026-12-08T15:00:00Z'))
   setup(PAID)
-  const dialog = await open()
+  const dialog = await openNoteDialog()
   expect(dialog.queryByText(WITHOUT_ITBIS)).toBeNull()
   await userEvent.click(dialog.getByRole('button', { name: 'Acreditar todo' }))
-  expect(summary(dialog, 'Total de la nota')).toBe('RD$ 826.00')
+  expect(readSummary(dialog, 'Total de la nota')).toBe('RD$ 826.00')
 })
 
 it('a server error is shown in its line even if others are omitted; a 409 warns that it changed', async () => {
   setup(UNPAID)
-  const dialog = await open()
+  const dialog = await openNoteDialog()
   await userEvent.type(dialog.getByLabelText(/^Cartucho de tinta/), '1')
   await userEvent.type(dialog.getByLabelText(/^Motivo/), 'Devolución')
   const url = apiUrl('/companies/1/invoices/:id/credit-notes')
   server.use(http.post(url, () => fail(400, 'Error de validación', 'lines[0].quantity: Solo quedan por acreditar 0'), { once: true }))
-  await issue(dialog)
+  await issueNote(dialog)
   await waitFor(() => expect(dialog.getByLabelText(/^Cartucho de tinta/).getAttribute('aria-invalid')).toBe('true'))
   expect(dialog.getByLabelText(/^Papel bond A4/).getAttribute('aria-invalid')).not.toBe('true')
 
@@ -193,12 +193,12 @@ it('a server error is shown in its line even if others are omitted; a 409 warns 
   await userEvent.type(dialog.getByLabelText(/^Motivo/), '.')
   await userEvent.clear(dialog.getByLabelText(/^Cartucho de tinta/))
   await userEvent.type(dialog.getByLabelText(/^Cartucho de tinta/), '2')
-  await issue(dialog)
+  await issueNote(dialog)
   expect(await dialog.findByText(CHANGED)).toBeTruthy()
 })
 
 it('without INVOICES_CANCEL, or in a draft, it is not offered', async () => {
-  setup(UNPAID, OWNER.filter((p) => p !== 'INVOICES_CANCEL'))
+  setup(UNPAID, OWNER.filter((part) => part !== 'INVOICES_CANCEL'))
   await screen.findByRole('button', { name: 'Imprimir' })
   expect(screen.queryByRole('button', { name: 'Nota de crédito' })).toBeNull()
 })

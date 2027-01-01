@@ -33,19 +33,19 @@ export const TYPE_MISMATCH = t('typeMismatch')
 const keysOf = <K extends string>(labels: Readonly<Record<K, string>>) => Object.keys(labels) as [K, ...K[]]
 
 const money = z.string().min(1, REQUIRED)
-  .refine((v) => v === '' || NORMALIZED_MONEY.test(v), MONEY_MESSAGE)
+  .refine((value) => value === '' || NORMALIZED_MONEY.test(value), MONEY_MESSAGE)
 
 /** The fields that depend on the type or on the inventory tracking are validated below, only when they are in view. */
 const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
-  sku: optionalText(SKU_MAX).refine((v) => v === '' || SKU_PATTERN.test(v), SKU_MESSAGE),
+  sku: optionalText(SKU_MAX).refine((value) => value === '' || SKU_PATTERN.test(value), SKU_MESSAGE),
   category: z.union([z.literal(''), z.enum(keysOf<ProductCategory>(PRODUCT_CATEGORY_LABELS))], { error: common('invalidCategory') }),
   barcode: z.string().trim(),
   unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: t('invalidUnit') }),
   description: optionalText(DESCRIPTION_MAX),
   cost: money,
-  price: money.refine((v) => !/^0+\.00$/.test(v), PRICE_POSITIVE),
+  price: money.refine((value) => !/^0+\.00$/.test(value), PRICE_POSITIVE),
   taxRate: z.enum(TAX_OPTIONS, { error: t('invalidTax') }),
   trackInventory: z.boolean(),
   tracking: z.enum(TRACKINGS),
@@ -66,35 +66,35 @@ const fieldsSchema = z.object({
 /**
  * Contract rules, shared by the form and the mock. `quantityDecimals` comes from the company settings.
  */
-export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((v, ctx) => {
-  const fail = (field: keyof typeof v, message: string) => ctx.addIssue({ code: 'custom', path: [field], message })
+export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((values, context) => {
+  const addProblem = (field: keyof typeof values, message: string) => context.addIssue({ code: 'custom', path: [field], message })
 
-  if (v.category === '') fail('category', REQUIRED)
-  else if (!categoriesOf(v.type).includes(v.category)) fail('category', TYPE_MISMATCH)
-  if (!unitsOf(v.type).includes(v.unit)) fail('unit', TYPE_MISMATCH)
-  if (v.type !== 'PRODUCT') return
-  if (v.barcode.length > BARCODE_MAX) fail('barcode', maxLengthMessage(BARCODE_MAX))
-  else if (v.barcode !== '' && !BARCODE_PATTERN.test(v.barcode)) fail('barcode', BARCODE_MESSAGE)
-  if (!v.trackInventory) return
+  if (values.category === '') addProblem('category', REQUIRED)
+  else if (!categoriesOf(values.type).includes(values.category)) addProblem('category', TYPE_MISMATCH)
+  if (!unitsOf(values.type).includes(values.unit)) addProblem('unit', TYPE_MISMATCH)
+  if (values.type !== 'PRODUCT') return
+  if (values.barcode.length > BARCODE_MAX) addProblem('barcode', maxLengthMessage(BARCODE_MAX))
+  else if (values.barcode !== '' && !BARCODE_PATTERN.test(values.barcode)) addProblem('barcode', BARCODE_MESSAGE)
+  if (!values.trackInventory) return
 
-  if (v.tracking === 'SERIAL' && v.warrantyMonths !== '' && !(/^\d{1,3}$/.test(v.warrantyMonths) && Number(v.warrantyMonths) >= 1 && Number(v.warrantyMonths) <= WARRANTY_MAX)) {
-    fail('warrantyMonths', t('warrantyInvalid', { max: WARRANTY_MAX }))
+  if (values.tracking === 'SERIAL' && values.warrantyMonths !== '' && !(/^\d{1,3}$/.test(values.warrantyMonths) && Number(values.warrantyMonths) >= 1 && Number(values.warrantyMonths) <= WARRANTY_MAX)) {
+    addProblem('warrantyMonths', t('warrantyInvalid', { max: WARRANTY_MAX }))
   }
-  if (v.location.length > LOCATION_MAX) fail('location', maxLengthMessage(LOCATION_MAX))
+  if (values.location.length > LOCATION_MAX) addProblem('location', maxLengthMessage(LOCATION_MAX))
   const valid: { initialStock?: string; minStock?: string; maxStock?: string } = {}
   for (const field of ['initialStock', 'minStock', 'maxStock'] as const) {
-    if (v[field] === '') {
+    if (values[field] === '') {
       // Without a minimum there is no low stock notice.
-      if (field === 'minStock') fail(field, REQUIRED)
+      if (field === 'minStock') addProblem(field, REQUIRED)
       continue
     }
-    const value = normalizeQuantity(v[field])
-    if (value === null) fail(field, QUANTITY_MESSAGE)
-    else if (quantityScale(value) > quantityDecimals) fail(field, decimalsMessage(quantityDecimals))
+    const value = normalizeQuantity(values[field])
+    if (value === null) addProblem(field, QUANTITY_MESSAGE)
+    else if (quantityScale(value) > quantityDecimals) addProblem(field, decimalsMessage(quantityDecimals))
     else valid[field] = value
   }
   if (valid.minStock !== undefined && valid.maxStock !== undefined && compareQuantities(valid.maxStock, valid.minStock) < 0) {
-    fail('maxStock', MAX_BELOW_MIN)
+    addProblem('maxStock', MAX_BELOW_MIN)
   }
 })
 

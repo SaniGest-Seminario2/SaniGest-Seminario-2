@@ -20,52 +20,52 @@ const doc = translatorIn(TAX_LANGUAGE, 'documents')
 export type CashGiven = { received: string; change: string }
 
 /** Receipt of an issued invoice, with what the DGII requires on the printed document, for thermal paper. */
-export function PrintedReceipt({ invoice: i, cash, width, ref }: { invoice: InvoiceDetail; cash?: CashGiven; width: PaperWidth; ref: React.Ref<HTMLElement> }) {
-  const address = [i.issuer?.address, i.issuer?.municipality, i.issuer?.province].filter(Boolean).join(', ')
+export function PrintedReceipt({ invoice: receivedInvoice, cash, width, ref }: { invoice: InvoiceDetail; cash?: CashGiven; width: PaperWidth; ref: React.Ref<HTMLElement> }) {
+  const address = [receivedInvoice.issuer?.address, receivedInvoice.issuer?.municipality, receivedInvoice.issuer?.province].filter(Boolean).join(', ')
   const rows = [
-    ...(toCents(i.totals.discount) > 0n ? [{ label: 'Descuento', amount: i.totals.discount }] : []),
-    ...taxBreakdown(i.lines, doc), { label: 'ITBIS', amount: i.totals.itbis },
-    ...usedTaxes(i.taxes).map(({ name }) => ({ label: doc(`tax_${name}`), amount: i.taxes[name] })),
+    ...(toCents(receivedInvoice.totals.discount) > 0n ? [{ label: 'Descuento', amount: receivedInvoice.totals.discount }] : []),
+    ...taxBreakdown(receivedInvoice.lines, doc), { label: 'ITBIS', amount: receivedInvoice.totals.itbis },
+    ...usedTaxes(receivedInvoice.taxes).map(({ name }) => ({ label: doc(`tax_${name}`), amount: receivedInvoice.taxes[name] })),
   ]
   return (
     <article ref={ref} className={styles.receipt} style={{ width: `${width}mm` }} aria-label="Recibo">
       <header>
-        {i.issuerName && <strong>{i.issuerName}</strong>}
-        {i.issuer?.legalName && i.issuer.legalName !== i.issuerName && <span>{i.issuer.legalName}</span>}
-        {i.issuerTaxId && <span>{taxIdLabel(i.issuerTaxId)} {formatTaxId(i.issuerTaxId)}</span>}
+        {receivedInvoice.issuerName && <strong>{receivedInvoice.issuerName}</strong>}
+        {receivedInvoice.issuer?.legalName && receivedInvoice.issuer.legalName !== receivedInvoice.issuerName && <span>{receivedInvoice.issuer.legalName}</span>}
+        {receivedInvoice.issuerTaxId && <span>{taxIdLabel(receivedInvoice.issuerTaxId)} {formatTaxId(receivedInvoice.issuerTaxId)}</span>}
         {address && <span>{address}</span>}
-        <strong>{documentTitle(i)}</strong>
+        <strong>{documentTitle(receivedInvoice)}</strong>
       </header>
-      {i.electronic?.simulated && <p className={styles.simulated}>{doc('testInvoice')}</p>}
+      {receivedInvoice.electronic?.simulated && <p className={styles.simulated}>{doc('testInvoice')}</p>}
       <dl>
-        <div><dt>{i.electronic ? 'e-NCF' : 'NCF'}</dt><dd>{i.ncf}</dd></div>
-        {i.ncfExpiresOn && <div><dt>Válido hasta</dt><dd>{formatBusinessDate(i.ncfExpiresOn)}</dd></div>}
-        <div><dt>Factura</dt><dd>{i.number}</dd></div>
-        <div><dt>Fecha</dt><dd>{formatBusinessDate(i.issueDate)}</dd></div>
-        <div><dt>Cliente</dt><dd>{i.customerName}</dd></div>
-        {i.customerTaxId && <div><dt>{taxIdLabel(i.customerTaxId)}</dt><dd>{formatTaxId(i.customerTaxId)}</dd></div>}
+        <div><dt>{receivedInvoice.electronic ? 'e-NCF' : 'NCF'}</dt><dd>{receivedInvoice.ncf}</dd></div>
+        {receivedInvoice.ncfExpiresOn && <div><dt>Válido hasta</dt><dd>{formatBusinessDate(receivedInvoice.ncfExpiresOn)}</dd></div>}
+        <div><dt>Factura</dt><dd>{receivedInvoice.number}</dd></div>
+        <div><dt>Fecha</dt><dd>{formatBusinessDate(receivedInvoice.issueDate)}</dd></div>
+        <div><dt>Cliente</dt><dd>{receivedInvoice.customerName}</dd></div>
+        {receivedInvoice.customerTaxId && <div><dt>{taxIdLabel(receivedInvoice.customerTaxId)}</dt><dd>{formatTaxId(receivedInvoice.customerTaxId)}</dd></div>}
       </dl>
       <ul>
-        {i.lines.map((l, index) => (
+        {receivedInvoice.lines.map((line, index) => (
           <li key={index}>
-            <span>{l.productName}</span>
-            <div><span>{formatQuantity(l.quantity)} × {formatMoneyAmount(l.unitPrice)} · ITBIS {itbisLabel(l, doc)}</span><span>{formatMoneyAmount(l.subtotal)}</span></div>
+            <span>{line.productName}</span>
+            <div><span>{formatQuantity(line.quantity)} × {formatMoneyAmount(line.unitPrice)} · ITBIS {itbisLabel(line, doc)}</span><span>{formatMoneyAmount(line.subtotal)}</span></div>
           </li>
         ))}
       </ul>
       <dl>
         {rows.map(({ label, amount }) => <div key={label}><dt>{label}</dt><dd>{formatMoneyAmount(amount)}</dd></div>)}
-        <div className={styles.total}><dt>Total RD$</dt><dd>{formatMoneyAmount(i.totals.total)}</dd></div>
-        <div><dt>Pago</dt><dd>{i.paymentMethod ? doc(`method_${i.paymentMethod}`) : doc(`condition_${i.paymentCondition}`)}</dd></div>
-        {i.dueDate && <div><dt>Vence</dt><dd>{formatBusinessDate(i.dueDate)}</dd></div>}
+        <div className={styles.total}><dt>Total RD$</dt><dd>{formatMoneyAmount(receivedInvoice.totals.total)}</dd></div>
+        <div><dt>Pago</dt><dd>{receivedInvoice.paymentMethod ? doc(`method_${receivedInvoice.paymentMethod}`) : doc(`condition_${receivedInvoice.paymentCondition}`)}</dd></div>
+        {receivedInvoice.dueDate && <div><dt>Vence</dt><dd>{formatBusinessDate(receivedInvoice.dueDate)}</dd></div>}
         {cash && <div><dt>Recibido</dt><dd>{formatMoneyAmount(cash.received)}</dd></div>}
         {cash && <div><dt>Cambio</dt><dd>{formatMoneyAmount(cash.change)}</dd></div>}
       </dl>
-      {i.electronic?.qrUrl && (
+      {receivedInvoice.electronic?.qrUrl && (
         <footer>
-          <QRCodeSVG value={i.electronic.qrUrl} size={128} marginSize={2} title="Código QR de la factura electrónica" />
-          <span>Código de seguridad: {i.electronic.securityCode}</span>
-          {i.electronic.signedAt && <span>Fecha de firma: {formatDateTime(i.electronic.signedAt)}</span>}
+          <QRCodeSVG value={receivedInvoice.electronic.qrUrl} size={128} marginSize={2} title="Código QR de la factura electrónica" />
+          <span>Código de seguridad: {receivedInvoice.electronic.securityCode}</span>
+          {receivedInvoice.electronic.signedAt && <span>Fecha de firma: {formatDateTime(receivedInvoice.electronic.signedAt)}</span>}
         </footer>
       )}
     </article>

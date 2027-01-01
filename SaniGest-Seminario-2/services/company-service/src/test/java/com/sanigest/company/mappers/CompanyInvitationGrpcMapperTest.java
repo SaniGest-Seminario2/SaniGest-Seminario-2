@@ -139,15 +139,16 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void responseContractHasNoSecretFields() {
         var fields = CompanyInvitationResponse.getDescriptor().getFields().stream()
-            .map(f -> f.getName().toLowerCase()).toList();
+            .map(fieldDescriptor -> fieldDescriptor.getName().toLowerCase()).toList();
         // 8 original fields + 9 life cycle ones (updated_at, resend_count, last_sent_at, accepted_*, revoked_*,
         // declined_*).
         assertEquals(17, fields.size());
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "url"}) {
-            assertTrue(fields.stream().noneMatch(f -> f.contains(forbidden)), forbidden);
+            assertTrue(fields.stream().noneMatch(field -> field.contains(forbidden)), forbidden);
         }
         assertTrue(Arrays.stream(CreateInvitationRequest.getDescriptor().getFields().toArray())
-            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "The inviter never comes from the client");
+            .map(Object::toString).noneMatch(field -> field.contains("invited_by")),
+            "The inviter never comes from the client");
     }
 
     private ServiceException invalid(CreateInvitationRequest request) {

@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.ProductUnit;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -14,7 +14,7 @@ public record StockLotBody(
     String productId,
     String productName,
     String sku,
-    @Values(of = ProductUnit.class) String unit,
+    @AllowedValues(of = ProductUnit.class) String unit,
     String warehouseId,
     @Nullable String lot,
     @Nullable String expiresOn,

@@ -58,10 +58,10 @@ class CollectionReminderFacadeTest {
     }
 
     private String rejected() {
-        var e = assertThrows(ServiceException.class, () -> facade.send(10, INVOICE, false, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.send(10, INVOICE, false, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         verify(service, never()).send(anyLong(), any(), anyBoolean(), any(), any(), any());
-        return e.getMessage();
+        return exception.getMessage();
     }
 
     @Test
@@ -93,16 +93,16 @@ class CollectionReminderFacadeTest {
         assertEquals(new ReminderSchedule(List.of(-3, 7), true), facade.updateSchedule(10, List.of(-3, 7), TOKEN));
 
         when(senders.forReminders(10, TOKEN)).thenReturn(Optional.empty());
-        var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(7), TOKEN));
-        assertEquals(CollectionReminderErrors.NOT_IN_PLAN, e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(7), TOKEN));
+        assertEquals(CollectionReminderErrors.NOT_IN_PLAN, exception.getMessage());
         assertEquals(new ReminderSchedule(List.of(), false), facade.updateSchedule(10, List.of(), TOKEN));
         verify(settings).update(10, List.of(), ACTOR, TODAY);
     }
 
     @Test
     void onlyTheOfferedDaysAreAccepted() {
-        var e = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(0, 4), TOKEN));
-        assertEquals("days: valueNotAllowedList(values=-3, 0, 3, 7, 15, 30)", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> facade.updateSchedule(10, List.of(0, 4), TOKEN));
+        assertEquals("days: valueNotAllowedList(values=-3, 0, 3, 7, 15, 30)", exception.getMessage());
         verifyNoInteractions(settings);
     }
 

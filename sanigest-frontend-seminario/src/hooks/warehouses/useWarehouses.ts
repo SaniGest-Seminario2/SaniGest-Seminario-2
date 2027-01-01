@@ -18,14 +18,14 @@ const NONE: readonly Warehouse[] = []
 export function useWarehouses(companyId: number) {
   const { canSeeHistory: canRead } = useProductsAccess()
   const { data: warehouses = NONE, isLoading, error, refetch } = useGetWarehousesQuery(canRead ? companyId : skipToken)
-  const active = warehouses.filter((w) => w.active)
+  const active = warehouses.filter((warehouse) => warehouse.active)
   return {
     warehouses, active, isLoading, error, refetch,
     /** There is something to choose or tell apart. */
     several: active.length > 1,
-    defaultId: warehouses.find((w) => w.isDefault)?.id ?? '',
+    defaultId: warehouses.find((warehouse) => warehouse.isDefault)?.id ?? '',
     nameOf: (id: string | null) => {
-      const found = warehouses.find((w) => w.id === id)
+      const found = warehouses.find((warehouse) => warehouse.id === id)
       return found ? warehouseName(found) : null
     },
   }

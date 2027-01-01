@@ -40,7 +40,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
     /** With no receipt checked, the company can issue all of them. */
     public record Fiscal(BigDecimal itbisRate, InvoicingMode invoicingMode, List<FiscalReceiptType> enabledReceiptTypes) {
         public Fiscal {
-            itbisRate = scale2(itbisRate);
+            itbisRate = roundToCents(itbisRate);
             enabledReceiptTypes = enabledReceiptTypes == null ? List.of()
                 : enabledReceiptTypes.stream().distinct().sorted().toList();
         }
@@ -83,7 +83,7 @@ public record CompanySettingsValues(General general, Fiscal fiscal, Finance fina
     }
 
     /** Scale 2 without implicit rounding: the validator already rejected more than 2 decimals. */
-    private static BigDecimal scale2(BigDecimal value) {
+    private static BigDecimal roundToCents(BigDecimal value) {
         return value == null ? null : value.setScale(2, RoundingMode.HALF_UP);
     }
 }

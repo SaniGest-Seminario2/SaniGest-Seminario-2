@@ -106,9 +106,11 @@ import org.testcontainers.utility.MountableFile;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, CompanyInvitationDeliveryE2ETest.Beans.class
+    InvitationTokenEncryptionService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class,
+    com.sanigest.company.service.AuditService.class, CompanyInvitationDeliveryE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -215,7 +217,7 @@ class CompanyInvitationDeliveryE2ETest {
     @Autowired private JdbcTemplate jdbc;
     @Autowired private com.sanigest.company.repository.CompanyInvitationRepository invitationRows;
     @Autowired private com.sanigest.company.service.InvitationDeliveryOutbox deliveryOutbox;
-    @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate transactions;
 
     // First: it checks absolute offsets of the topic.
     @Test
@@ -347,7 +349,7 @@ class CompanyInvitationDeliveryE2ETest {
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         UUID invitationId = invitations.createInvitation(
             new CreateCompanyInvitationCommand(company.getId(), recipient, CompanyRole.CASHIER), owner).invitationId();
-        tx.executeWithoutResult(status -> {
+        transactions.executeWithoutResult(status -> {
             var invitation = invitationRows.findByIdForUpdate(invitationId).orElseThrow();
             java.time.Instant now = java.time.Instant.now();
             invitation.markRevoked(ownerId, now);
@@ -383,7 +385,7 @@ class CompanyInvitationDeliveryE2ETest {
     private static long committedOffsets() throws Exception {
         try (var admin = AdminClient.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()))) {
             return admin.listConsumerGroupOffsets(NOTIFICATION_GROUP).partitionsToOffsetAndMetadata().get(30, TimeUnit.SECONDS)
-                .values().stream().filter(java.util.Objects::nonNull).mapToLong(o -> o.offset()).sum();
+                .values().stream().filter(java.util.Objects::nonNull).mapToLong(offset -> offset.offset()).sum();
         }
     }
 
@@ -394,9 +396,9 @@ class CompanyInvitationDeliveryE2ETest {
 
     private List<JsonNode> messagesTo(String address) throws Exception {
         var found = new ArrayList<JsonNode>();
-        for (JsonNode m : mailpit("/api/v1/messages?limit=500").get("messages")) {
-            for (JsonNode to : m.get("To")) {
-                if (address.equals(to.get("Address").asText())) found.add(m);
+        for (JsonNode message : mailpit("/api/v1/messages?limit=500").get("messages")) {
+            for (JsonNode to : message.get("To")) {
+                if (address.equals(to.get("Address").asText())) found.add(message);
             }
         }
         return found;
@@ -411,9 +413,10 @@ class CompanyInvitationDeliveryE2ETest {
     }
 
     private static String notificationQuery(String sql) throws Exception {
-        try (var c = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service", NOTIFICATION_DB_PASSWORD);
-             var s = c.createStatement(); var rs = s.executeQuery(sql)) {
-            return rs.next() ? rs.getString(1) : null;
+        try (var connection = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service",
+            NOTIFICATION_DB_PASSWORD);
+             var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
+            return resultSet.next() ? resultSet.getString(1) : null;
         }
     }
 

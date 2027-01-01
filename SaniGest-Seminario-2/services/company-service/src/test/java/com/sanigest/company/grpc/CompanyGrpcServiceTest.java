@@ -108,7 +108,7 @@ class CompanyGrpcServiceTest {
                 .createCompany(request,
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { fail("No response was expected"); }
-                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onError(Throwable throwable) { error.set(throwable); }
                     @Override public void onCompleted() { }
                 });
         }

@@ -1,16 +1,16 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.decimal;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDate;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDecimal;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.paymentStatus;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toTimestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseUuid;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 import com.sanigest.billing.dtos.CashSessionDetail;
 import com.sanigest.billing.dtos.CashSessionQuery;
@@ -72,74 +72,80 @@ public class CashGrpcMapper {
         this.clock = clock;
     }
 
-    public OpenSessionCommand toCommand(OpenSessionRequest r) {
-        company(r.getCompanyId());
+    public OpenSessionCommand toCommand(OpenSessionRequest request) {
+        requireCompany(request.getCompanyId());
         var errors = new ValidationErrors();
-        var command = new OpenSessionCommand(r.getCompanyId(), decimal(r.getOpeningFloat(), "openingFloat", errors),
-            r.getDurationHours(), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        var command = new OpenSessionCommand(request.getCompanyId(),
+            parseDecimal(request.getOpeningFloat(), "openingFloat", errors),
+            request.getDurationHours(), parseUuid(request.getIdempotencyKey(), "idempotencyKey", errors));
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public ExtendSessionCommand toCommand(ExtendSessionRequest r) {
-        company(r.getCompanyId());
-        UUID sessionId = toSessionId(r.getSessionId());
+    public ExtendSessionCommand toCommand(ExtendSessionRequest request) {
+        requireCompany(request.getCompanyId());
+        UUID sessionId = toSessionId(request.getSessionId());
         var errors = new ValidationErrors();
-        var command = new ExtendSessionCommand(r.getCompanyId(), sessionId, r.getHours(), r.getVersion());
+        var command = new ExtendSessionCommand(request.getCompanyId(), sessionId, request.getHours(),
+            request.getVersion());
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public CloseSessionCommand toCommand(CloseSessionRequest r) {
-        company(r.getCompanyId());
-        UUID sessionId = toSessionId(r.getSessionId());
+    public CloseSessionCommand toCommand(CloseSessionRequest request) {
+        requireCompany(request.getCompanyId());
+        UUID sessionId = toSessionId(request.getSessionId());
         var errors = new ValidationErrors();
-        var command = new CloseSessionCommand(r.getCompanyId(), sessionId,
-            decimal(r.getCountedCash(), "countedCash", errors), blankToNull(r.getNotes()), r.getVersion(),
-            uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        var command = new CloseSessionCommand(request.getCompanyId(), sessionId,
+            parseDecimal(request.getCountedCash(), "countedCash", errors), blankToNull(request.getNotes()),
+            request.getVersion(),
+            parseUuid(request.getIdempotencyKey(), "idempotencyKey", errors));
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
     /** @throws ServiceException NOT_FOUND if the shift or the invoice are not UUIDs; INVALID_ARGUMENT with the errors */
-    public RegisterCollectionCommand toCommand(RegisterCollectionRequest r) {
-        company(r.getCompanyId());
-        UUID sessionId = toSessionId(r.getSessionId());
+    public RegisterCollectionCommand toCommand(RegisterCollectionRequest request) {
+        requireCompany(request.getCompanyId());
+        UUID sessionId = toSessionId(request.getSessionId());
         var errors = new ValidationErrors();
-        UUID invoiceId = uuid(r.getInvoiceId(), "invoiceId", errors);
+        UUID invoiceId = parseUuid(request.getInvoiceId(), "invoiceId", errors);
         if (invoiceId == null && !errors.hasErrors()) errors.reject("invoiceId", "required");
         var tenders = new java.util.ArrayList<RegisterCollectionCommand.Tender>();
-        for (int i = 0; i < r.getTendersCount(); i++) {
-            var t = r.getTenders(i);
+        for (int i = 0; i < request.getTendersCount(); i++) {
+            var cashTender = request.getTenders(i);
             String field = "tenders[" + i + "].";
             tenders.add(new RegisterCollectionCommand.Tender(
-                toDomain(PaymentMethod.class, t.getMethod(), METHOD, null, field + "method", errors),
-                uuid(t.getAccountId(), field + "account", errors),
-                decimal(t.getAmount(), field + "amount", errors), blankToNull(t.getReference())));
+                toDomain(PaymentMethod.class, cashTender.getMethod(), METHOD, null, field + "method", errors),
+                parseUuid(cashTender.getAccountId(), field + "account", errors),
+                parseDecimal(cashTender.getAmount(), field + "amount", errors),
+                blankToNull(cashTender.getReference())));
         }
-        var command = new RegisterCollectionCommand(r.getCompanyId(), sessionId, invoiceId, r.getInvoiceVersion(),
-            java.util.List.copyOf(tenders), blankToNull(r.getNotes()), r.getSessionVersion(),
-            uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        var command = new RegisterCollectionCommand(request.getCompanyId(), sessionId, invoiceId,
+            request.getInvoiceVersion(),
+            java.util.List.copyOf(tenders), blankToNull(request.getNotes()), request.getSessionVersion(),
+            parseUuid(request.getIdempotencyKey(), "idempotencyKey", errors));
         CashPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public CashSessionQuery toQuery(ListSessionsRequest r) {
-        company(r.getCompanyId());
+    public CashSessionQuery toQuery(ListSessionsRequest request) {
+        requireCompany(request.getCompanyId());
         var errors = new ValidationErrors();
-        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
-        int size = r.getSize() == 0 ? DEFAULT_SIZE : r.getSize();
+        if (request.getPage() < 0 || request.getPage() > MAX_PAGE) errors.reject("page",
+            "between(min=0|max=" + MAX_PAGE + ")");
+        int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
-        LocalDate from = date(r.getFrom(), "from", errors);
-        LocalDate to = date(r.getTo(), "to", errors);
+        LocalDate from = parseDate(request.getFrom(), "from", errors);
+        LocalDate to = parseDate(request.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
-        var query = new CashSessionQuery(r.getCompanyId(), r.getPage(), size,
-            toDomain(CashSessionStatus.class, r.getStatus(), STATUS, null, "status", errors), from, to,
-            uuid(r.getCashierId(), "cashierId", errors));
+        var query = new CashSessionQuery(request.getCompanyId(), request.getPage(), size,
+            toDomain(CashSessionStatus.class, request.getStatus(), STATUS, null, "status", errors), from, to,
+            parseUuid(request.getCashierId(), "cashierId", errors));
         throwIfInvalid(errors);
         return query;
     }
@@ -147,25 +153,28 @@ public class CashGrpcMapper {
     /** An id that is not a canonical UUID does not identify any shift: NOT_FOUND. */
     public UUID toSessionId(String value) {
         var errors = new ValidationErrors();
-        UUID id = value == null || value.isBlank() ? null : uuid(value, "sessionId", errors);
+        UUID id = value == null || value.isBlank() ? null : parseUuid(value, "sessionId", errors);
         if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, CashSessionErrors.NOT_FOUND);
         return id;
     }
 
-    private static void company(long companyId) {
+    private static void requireCompany(long companyId) {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
     }
 
-    public CashSessionResponse toResponse(CashSession s) {
-        return CashSessionResponse.newBuilder().setSession(session(s)).build();
+    public CashSessionResponse toResponse(CashSession cashSession) {
+        return CashSessionResponse.newBuilder().setSession(toSession(cashSession)).build();
     }
 
-    public CashSessionDetailResponse toResponse(CashSessionDetail d) {
-        var builder = CashSessionDetailResponse.newBuilder().setSession(session(d.session()));
-        d.collections().forEach(c -> builder.addCollections(collection(c)));
-        d.sales().forEach(i -> builder.addSales(document(i.getId(), i.getNumber(), i.getCustomerName(), i.getTotal())));
-        d.refunds().forEach(n -> builder.addRefunds(
-            document(n.getInvoiceId(), n.getNumber(), n.getCustomerName(), n.getRefunded())));
+    public CashSessionDetailResponse toResponse(CashSessionDetail cashSessionDetail) {
+        var builder = CashSessionDetailResponse.newBuilder().setSession(toSession(cashSessionDetail.session()));
+        cashSessionDetail.collections().forEach(cashCollection -> builder.addCollections(toCollection(cashCollection)));
+        cashSessionDetail.sales().forEach(invoice ->
+            builder.addSales(toDocument(invoice.getId(), invoice.getNumber(), invoice.getCustomerName(),
+                invoice.getTotal())));
+        cashSessionDetail.refunds().forEach(creditNote -> builder.addRefunds(
+            toDocument(creditNote.getInvoiceId(), creditNote.getNumber(), creditNote.getCustomerName(),
+                creditNote.getRefunded())));
         return builder.build();
     }
 
@@ -177,76 +186,77 @@ public class CashGrpcMapper {
             .build();
     }
 
-    public RegisterCollectionResponse toResponse(CollectionResult r) {
+    public RegisterCollectionResponse toResponse(CollectionResult collectionResult) {
         return RegisterCollectionResponse.newBuilder()
-            .setCollection(collection(r.collection()))
-            .setBalance(money(r.invoice().getBalance()))
-            .setPaymentStatus(paymentStatus(r.invoice()))
-            .setInvoiceVersion(r.invoice().getVersion())
-            .setTotals(totals(r.session()))
-            .setSessionVersion(r.session().getVersion())
+            .setCollection(toCollection(collectionResult.collection()))
+            .setBalance(formatMoney(collectionResult.invoice().getBalance()))
+            .setPaymentStatus(paymentStatus(collectionResult.invoice()))
+            .setInvoiceVersion(collectionResult.invoice().getVersion())
+            .setTotals(toTotals(collectionResult.session()))
+            .setSessionVersion(collectionResult.session().getVersion())
             .build();
     }
 
-    public com.sanigest.contract.billing.v1.CashSession session(CashSession s) {
+    public com.sanigest.contract.billing.v1.CashSession toSession(CashSession cashSession) {
         var builder = com.sanigest.contract.billing.v1.CashSession.newBuilder()
-            .setId(s.getId().toString())
-            .setNumber(s.getNumber())
-            .setCashierId(s.getCashierId().toString())
-            .setOpenedBy(s.getCashierName())
-            .setOpenedAt(timestamp(s.getOpenedAt()))
-            .setOpeningFloat(money(s.getOpeningFloat()))
-            .setStatus(proto(com.sanigest.contract.billing.v1.CashSessionStatus.class, STATUS, s.getStatus()))
-            .setVersion(s.getVersion())
-            .setTotals(totals(s))
-            .setCountedCash(s.getCountedCash() == null ? "" : money(s.getCountedCash()))
-            .setDifference(s.getDifference() == null ? "" : money(s.getDifference()))
-            .setClosedBy(orEmpty(s.getClosedByName()))
-            .setNotes(orEmpty(s.getNotes()))
-            .setExpired(s.isExpired(clock.instant()));
-        if (s.getExpiresAt() != null) builder.setExpiresAt(timestamp(s.getExpiresAt()));
-        if (s.getClosedAt() != null) builder.setClosedAt(timestamp(s.getClosedAt()));
+            .setId(cashSession.getId().toString())
+            .setNumber(cashSession.getNumber())
+            .setCashierId(cashSession.getCashierId().toString())
+            .setOpenedBy(cashSession.getCashierName())
+            .setOpenedAt(toTimestamp(cashSession.getOpenedAt()))
+            .setOpeningFloat(formatMoney(cashSession.getOpeningFloat()))
+            .setStatus(toProto(com.sanigest.contract.billing.v1.CashSessionStatus.class, STATUS,
+                cashSession.getStatus()))
+            .setVersion(cashSession.getVersion())
+            .setTotals(toTotals(cashSession))
+            .setCountedCash(cashSession.getCountedCash() == null ? "" : formatMoney(cashSession.getCountedCash()))
+            .setDifference(cashSession.getDifference() == null ? "" : formatMoney(cashSession.getDifference()))
+            .setClosedBy(orEmpty(cashSession.getClosedByName()))
+            .setNotes(orEmpty(cashSession.getNotes()))
+            .setExpired(cashSession.isExpired(clock.instant()));
+        if (cashSession.getExpiresAt() != null) builder.setExpiresAt(toTimestamp(cashSession.getExpiresAt()));
+        if (cashSession.getClosedAt() != null) builder.setClosedAt(toTimestamp(cashSession.getClosedAt()));
         return builder.build();
     }
 
-    private static CashDocument document(UUID invoiceId, String number, String customerName, BigDecimal amount) {
+    private static CashDocument toDocument(UUID invoiceId, String number, String customerName, BigDecimal amount) {
         return CashDocument.newBuilder().setInvoiceId(invoiceId.toString()).setNumber(number)
-            .setCustomerName(customerName).setAmount(money(amount)).build();
+            .setCustomerName(customerName).setAmount(formatMoney(amount)).build();
     }
 
-    private static CashSessionTotals totals(CashSession s) {
+    private static CashSessionTotals toTotals(CashSession cashSession) {
         return CashSessionTotals.newBuilder()
-            .setCollected(money(s.getCollected()))
-            .setCash(money(s.getCashReceived()))
-            .setCashChange(money(s.getCashChange()))
-            .setNetCash(money(s.netCash()))
-            .setOtherMethods(money(s.getOtherMethods()))
-            .setExpectedCash(money(s.expectedCash()))
-            .setCount(s.getCollectionsCount())
-            .setCashSales(money(s.getCashSales()))
-            .setCashRefunds(money(s.getCashRefunds()))
+            .setCollected(formatMoney(cashSession.getCollected()))
+            .setCash(formatMoney(cashSession.getCashReceived()))
+            .setCashChange(formatMoney(cashSession.getCashChange()))
+            .setNetCash(formatMoney(cashSession.netCash()))
+            .setOtherMethods(formatMoney(cashSession.getOtherMethods()))
+            .setExpectedCash(formatMoney(cashSession.expectedCash()))
+            .setCount(cashSession.getCollectionsCount())
+            .setCashSales(formatMoney(cashSession.getCashSales()))
+            .setCashRefunds(formatMoney(cashSession.getCashRefunds()))
             .build();
     }
 
-    private static com.sanigest.contract.billing.v1.CashCollection collection(CashCollection c) {
+    private static com.sanigest.contract.billing.v1.CashCollection toCollection(CashCollection cashCollection) {
         var builder = com.sanigest.contract.billing.v1.CashCollection.newBuilder()
-            .setId(c.getId().toString())
-            .setNumber(c.getNumber())
-            .setInvoiceId(c.getInvoiceId().toString())
-            .setInvoiceNumber(c.getInvoiceNumber())
-            .setCustomerName(c.getCustomerName())
-            .setReceived(money(c.getReceived()))
-            .setApplied(money(c.getApplied()))
-            .setChange(money(c.getChange()))
-            .setNotes(orEmpty(c.getNotes()));
-        for (var t : c.getTenders()) {
+            .setId(cashCollection.getId().toString())
+            .setNumber(cashCollection.getNumber())
+            .setInvoiceId(cashCollection.getInvoiceId().toString())
+            .setInvoiceNumber(cashCollection.getInvoiceNumber())
+            .setCustomerName(cashCollection.getCustomerName())
+            .setReceived(formatMoney(cashCollection.getReceived()))
+            .setApplied(formatMoney(cashCollection.getApplied()))
+            .setChange(formatMoney(cashCollection.getChange()))
+            .setNotes(orEmpty(cashCollection.getNotes()));
+        for (var tender : cashCollection.getTenders()) {
             builder.addTenders(CashTender.newBuilder()
-                .setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, t.getMethod()))
-                .setAmount(money(t.getAmount()))
-                .setReference(orEmpty(t.getReference()))
-                .setPaymentId(t.getPaymentId() == null ? "" : t.getPaymentId().toString()));
+                .setMethod(toProto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, tender.getMethod()))
+                .setAmount(formatMoney(tender.getAmount()))
+                .setReference(orEmpty(tender.getReference()))
+                .setPaymentId(tender.getPaymentId() == null ? "" : tender.getPaymentId().toString()));
         }
-        if (c.getCreatedAt() != null) builder.setCreatedAt(timestamp(c.getCreatedAt()));
+        if (cashCollection.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(cashCollection.getCreatedAt()));
         return builder.build();
     }
 }

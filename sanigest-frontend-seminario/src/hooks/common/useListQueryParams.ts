@@ -7,9 +7,9 @@ export const LIST_MAX_PAGE = 10_000
 export const LIST_SEARCH_MAX = 100
 export const LIST_SEARCH_DEBOUNCE_MS = 400
 
-type Filters = Record<string, string>
+type QueryFilters = Record<string, string>
 
-type Options<S extends string, F extends Filters, D extends string = never> = {
+type ListQueryOptions<S extends string, F extends QueryFilters, D extends string = never> = {
   /** Values accepted for `status`; any other in the URL is ignored (it is the same as "Todos"). */
   statuses?: readonly S[]
   /** Other filters of the list: name of the parameter and its accepted values, with the same rule as `status`. */
@@ -19,7 +19,7 @@ type Options<S extends string, F extends Filters, D extends string = never> = {
   debounceMs?: number
 }
 
-export type ListQueryParams<S extends string, F extends Filters = Record<never, string>, D extends string = never> = {
+export type ListQueryParams<S extends string, F extends QueryFilters = Record<never, string>, D extends string = never> = {
   /** Applied search (the URL's, already trimmed): it is the one sent to the server. */
   q: string
   status: S | undefined
@@ -43,16 +43,16 @@ export type ListQueryParams<S extends string, F extends Filters = Record<never, 
  * and replaces the history entry instead of stacking one per word. Changing a filter returns to the first page. Invalid values in
  * the URL are ignored instead of causing a 400.
  */
-export function useListQueryParams<S extends string = never, F extends Filters = Record<never, string>, D extends string = never>({
+export function useListQueryParams<S extends string = never, F extends QueryFilters = Record<never, string>, D extends string = never>({
   statuses = [], filters: allowed, dates: dateNames = [], debounceMs = LIST_SEARCH_DEBOUNCE_MS,
-}: Options<S, F, D>): ListQueryParams<S, F, D> {
+}: ListQueryOptions<S, F, D>): ListQueryParams<S, F, D> {
   const [params, setParams] = useSearchParams()
-  const q = (params.get('q') ?? '').trim().slice(0, LIST_SEARCH_MAX)
+  const trimmedSearch = (params.get('q') ?? '').trim().slice(0, LIST_SEARCH_MAX)
   const rawStatus = params.get('status')
   const status = statuses.includes(rawStatus as S) ? (rawStatus as S) : undefined
   const filters: Partial<F> = {}
   for (const name in allowed) {
-    const value = allowed[name].find((v) => v === params.get(name))
+    const value = allowed[name].find((allowedValue) => allowedValue === params.get(name))
     if (value !== undefined) filters[name] = value
   }
   const dates: Partial<Record<D, string>> = {}
@@ -75,23 +75,23 @@ export function useListQueryParams<S extends string = never, F extends Filters =
     }, { replace })
   }, [setParams])
 
-  const [searchText, setSearchText] = useState(q)
+  const [searchText, setSearchText] = useState(trimmedSearch)
   // If the URL changes from outside (back/forward, a link), the search box is synchronized with it.
-  const [appliedQ, setAppliedQ] = useState(q)
-  if (q !== appliedQ) {
-    setAppliedQ(q)
-    if (searchText.trim() !== q) setSearchText(q)
+  const [appliedQ, setAppliedQ] = useState(trimmedSearch)
+  if (trimmedSearch !== appliedQ) {
+    setAppliedQ(trimmedSearch)
+    if (searchText.trim() !== trimmedSearch) setSearchText(trimmedSearch)
   }
 
   useEffect(() => {
     const text = searchText.trim().slice(0, LIST_SEARCH_MAX)
-    if (text === q) return
+    if (text === trimmedSearch) return
     const id = setTimeout(() => update({ q: text }, true), debounceMs)
     return () => clearTimeout(id)
-  }, [searchText, q, debounceMs, update])
+  }, [searchText, trimmedSearch, debounceMs, update])
 
   return {
-    q,
+    q: trimmedSearch,
     status,
     filters,
     page,
@@ -102,6 +102,6 @@ export function useListQueryParams<S extends string = never, F extends Filters =
     setDate: (name, value) => update({ [name]: value }),
     dates,
     setPage: (next) => update({ page: next }),
-    hasFilters: q !== '' || status !== undefined || Object.keys(filters).length > 0 || Object.keys(dates).length > 0,
+    hasFilters: trimmedSearch !== '' || status !== undefined || Object.keys(filters).length > 0 || Object.keys(dates).length > 0,
   }
 }

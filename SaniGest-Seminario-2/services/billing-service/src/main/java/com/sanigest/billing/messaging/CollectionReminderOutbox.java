@@ -32,24 +32,26 @@ public class CollectionReminderOutbox {
     }
 
     /** @param invoiceId the receivable it is sent from, included in {@code documents} */
-    public void reminded(UUID invoiceId, List<Invoice> documents, BigDecimal total, InvoiceMailing mailing, LocalDate today) {
+    public void appendReminder(UUID invoiceId, List<Invoice> documents, BigDecimal total, InvoiceMailing mailing,
+        LocalDate today) {
         var sender = mailing.sender();
         var first = documents.getFirst();
         var event = CollectionReminderEvent.of(clock.instant(), new CollectionReminderEvent.Data(invoiceId,
             first.getCompanyId(), today.toString(), first.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
-            sender.email(), sender.taxId(), documents.stream().map(CollectionReminderOutbox::document).toList(), amount(total),
+            sender.email(), sender.taxId(), documents.stream().map(CollectionReminderOutbox::toDocument).toList(),
+            formatAmount(total),
             sender.language()));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             CollectionReminderEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
     /** An opening balance's number is free text from an Excel file: without control characters. */
-    private static CollectionReminderEvent.Document document(Invoice invoice) {
+    private static CollectionReminderEvent.Document toDocument(Invoice invoice) {
         return new CollectionReminderEvent.Document(invoice.getNumber().replaceAll("[\\s\\p{Cntrl}]+", " ").strip(),
-            invoice.getDueDate().toString(), amount(invoice.getBalance()));
+            invoice.getDueDate().toString(), formatAmount(invoice.getBalance()));
     }
 
-    private static String amount(BigDecimal value) {
+    private static String formatAmount(BigDecimal value) {
         return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 }

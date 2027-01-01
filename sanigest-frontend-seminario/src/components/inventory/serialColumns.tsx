@@ -8,17 +8,17 @@ import { SERIAL_STATUS_LABELS, SERIAL_STATUS_TONES } from '@/services/inventory/
 const t = translator('inventory')
 const doc = translator('documents')
 
-export const serialColumn: Column<StockSerial> = { key: 'serial', header: t('serial'), render: (s) => s.serial }
+export const serialColumn: Column<StockSerial> = { key: 'serial', header: t('serial'), render: (serial) => serial.serial }
 
 export const serialStatusColumn: Column<StockSerial> =
-  { key: 'status', header: doc('status'), render: (s) => <Badge tone={SERIAL_STATUS_TONES[s.status]}>{SERIAL_STATUS_LABELS[s.status]}</Badge> }
+  { key: 'status', header: doc('status'), render: (serial) => <Badge tone={SERIAL_STATUS_TONES[serial.status]}>{SERIAL_STATUS_LABELS[serial.status]}</Badge> }
 
 export const purchaseColumn: Column<StockSerial> = {
   key: 'purchase', header: t('purchase'),
-  render: (s) => <DocumentLink movement={{ kind: 'PURCHASE', documentId: s.purchaseId, documentNumber: s.purchaseNumber }} />,
+  render: (serial) => <DocumentLink movement={{ kind: 'PURCHASE', documentId: serial.purchaseId, documentNumber: serial.purchaseNumber }} />,
 }
 export const saleColumn: Column<StockSerial> =
-  { key: 'sale', header: t('sale'), render: (s) => <DocumentLink movement={{ kind: 'SALE', documentId: s.saleId, documentNumber: s.saleNumber }} /> }
+  { key: 'sale', header: t('sale'), render: (serial) => <DocumentLink movement={{ kind: 'SALE', documentId: serial.saleId, documentNumber: serial.saleNumber }} /> }
 
 /** On its last day it still covers. */
 export const warrantyColumn: Column<StockSerial> = {

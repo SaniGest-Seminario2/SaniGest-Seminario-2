@@ -17,7 +17,7 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { Alert, Badge, Button, LinkButton, PageHeader, type Column } from '@/components/ui'
 import { salesApi, useGetSalesQuery } from '@/apis/sales/salesApi'
-import { collectSales, CSV_PAGE_SIZE, downloadCsv, salesCsv, tooManyRows } from '@/services/sales/csv'
+import { collectSales, CSV_PAGE_SIZE, downloadCsv, salesCsv, tooManyRows } from '@/services/sales/salesCsv'
 import { DEFAULT_PERIOD, PERIOD_LABELS, PERIODS, periodOf, periodRange, type Period } from '@/services/sales/period'
 import { useSalesAccess } from '@/hooks/access/salesAccess'
 import {
@@ -37,7 +37,7 @@ const CUSTOM_PERIOD = t('customPeriod')
 const NOT_AVAILABLE = t('unavailable')
 const PAGE_SIZE = 20
 
-type Filters = { paymentCondition: PaymentCondition; paymentStatus: PaymentStatus }
+type SaleFilters = { paymentCondition: PaymentCondition; paymentStatus: PaymentStatus }
 const FILTERS = { paymentCondition: PAYMENT_CONDITIONS, paymentStatus: PAYMENT_STATUSES } as const
 const DATES = ['from', 'to'] as const
 
@@ -57,7 +57,7 @@ function SalesListPage() {
   const canPickCustomer = usePermission('CUSTOMERS_READ')
   const location = useLocation()
   const [, setParams] = useSearchParams()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, SaleFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [customerId, setCustomerId] = useUuidParam('customerId')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState<string | null>(null)
@@ -108,12 +108,12 @@ function SalesListPage() {
   }
 
   const columns: readonly Column<Sale>[] = [
-    { key: 'invoice', header: doc('invoice'), render: (s) => <>{s.number}<span className={ledger.sub}>{s.ncf}</span></> },
-    { key: 'customer', header: doc('customer'), render: (s) => s.customerName },
-    { key: 'date', header: doc('date'), render: (s) => formatBusinessDate(s.issueDate) },
-    { key: 'condition', header: doc('condition'), render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-    { key: 'total', header: doc('total'), align: 'end', render: (s) => formatMoney(s.total) },
-    { key: 'status', header: doc('paymentStatus'), render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
+    { key: 'invoice', header: doc('invoice'), render: (sale) => <>{sale.number}<span className={ledger.sub}>{sale.ncf}</span></> },
+    { key: 'customer', header: doc('customer'), render: (sale) => sale.customerName },
+    { key: 'date', header: doc('date'), render: (sale) => formatBusinessDate(sale.issueDate) },
+    { key: 'condition', header: doc('condition'), render: (sale) => PAYMENT_CONDITION_LABELS[sale.paymentCondition] },
+    { key: 'total', header: doc('total'), align: 'end', render: (sale) => formatMoney(sale.total) },
+    { key: 'status', header: doc('paymentStatus'), render: (sale) => <LedgerStatusBadge paymentStatus={sale.paymentStatus} daysOverdue={0} annulled={isAnnulled(sale)} /> },
   ]
   const summary = shown?.summary
 
@@ -137,24 +137,24 @@ function SalesListPage() {
             <select aria-label={t('period')} value={period ?? ''}
               onChange={(event) => event.target.value && setRange(periodRange(event.target.value as Period, new Date()))}>
               {period === null && <option value="">{CUSTOM_PERIOD}</option>}
-              {PERIODS.map((p) => <option key={p} value={p}>{PERIOD_LABELS[p]}</option>)}
+              {PERIODS.map((part) => <option key={part} value={part}>{PERIOD_LABELS[part]}</option>)}
             </select>
             <label>{common('from')} <input type="date" value={from ?? ''} max={to} onChange={(event) => setBound('from', event.target.value)} /></label>
             <label>{common('to')} <input type="date" value={to ?? ''} min={from} onChange={(event) => setBound('to', event.target.value)} /></label>
             <select aria-label={doc('paymentCondition')} value={paymentCondition ?? ''}
               onChange={(event) => list.setFilter('paymentCondition', (event.target.value || undefined) as PaymentCondition | undefined)}>
               <option value="">{doc('allConditions')}</option>
-              {PAYMENT_CONDITIONS.map((c) => <option key={c} value={c}>{PAYMENT_CONDITION_LABELS[c]}</option>)}
+              {PAYMENT_CONDITIONS.map((condition) => <option key={condition} value={condition}>{PAYMENT_CONDITION_LABELS[condition]}</option>)}
             </select>
             <select aria-label={doc('paymentStatus')} value={paymentStatus ?? ''}
               onChange={(event) => list.setFilter('paymentStatus', (event.target.value || undefined) as PaymentStatus | undefined)}>
               <option value="">{t('allStatuses')}</option>
-              {PAYMENT_STATUSES.map((s) => <option key={s} value={s}>{PAYMENT_STATUS_LABELS[s]}</option>)}
+              {PAYMENT_STATUSES.map((text) => <option key={text} value={text}>{PAYMENT_STATUS_LABELS[text]}</option>)}
             </select>
             {canPickCustomer && (
               <div className={ledger.customerFilter}>
                 <CustomerPicker companyId={companyId} value={customerId ?? ''} required={false} emptyLabel={t('allCustomers')}
-                  currentName={data?.items.find((s) => s.customerId === customerId)?.customerName ?? null}
+                  currentName={data?.items.find((sale) => sale.customerId === customerId)?.customerName ?? null}
                   onChange={(id) => setCustomerId(id || undefined)} />
               </div>
             )}
@@ -167,11 +167,11 @@ function SalesListPage() {
         filterError={rangeError}
         note={featureFlags.mockSales && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
-        rowKey={(s) => s.invoiceId}
-        actions={(s) => (
+        rowKey={(sale) => sale.invoiceId}
+        actions={(sale) => (
           <ListRowActions>
             {/* With the invoice's record available it is not duplicated: that one is opened; if not, the sale's own record. */}
-            <LinkButton to={canOpenInvoice ? `/invoices/${s.invoiceId}` : `/sales/${s.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
+            <LinkButton to={canOpenInvoice ? `/invoices/${sale.invoiceId}` : `/sales/${sale.invoiceId}`} state={fromList}>{common('viewDetail')}</LinkButton>
           </ListRowActions>
         )}
         data={shown}

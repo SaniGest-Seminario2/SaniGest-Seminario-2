@@ -11,7 +11,7 @@ const TEXT_PROPS = 'label|title|description|placeholder|hint|caption|aria-label|
 
 /** In Spanish on purpose: what goes on paper and names that are data or that are in Spanish at the DGII. */
 const SPANISH = ['src/components/invoices/PrintedReceipt.tsx', 'src/services/invoices/printedTexts.ts', 'src/services/invoices/electronicMessage.ts',
-  'src/services/pos/walkIn.ts',
+  'src/services/pos/walkInCustomer.ts',
   'src/services/reports/officialTexts.ts', 'src/services/reports/it1.ts']
 
 /** Where there may be visible text. */

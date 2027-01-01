@@ -37,19 +37,19 @@ export function CreditNoteModal({ open, onClose, ...props }: Props & { open: boo
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={open} title={t('creditNoteFor', { number: props.invoice.number })} onClose={onClose} busy={busy} wide>
-      {open && <Body {...props} onClose={onClose} onBusy={setBusy} />}
+      {open && <CreditNoteLoader {...props} onClose={onClose} onBusy={setBusy} />}
     </Modal>
   )
 }
 
 type BodyProps = Props & { onClose: () => void; onBusy: (busy: boolean) => void }
 
-function Body(props: BodyProps) {
+function CreditNoteLoader(props: BodyProps) {
   const { companyId, id, credited } = props.invoice
   // With nothing credited there are no notes to read.
   const { data, error, refetch } = useGetCreditNotesQuery({ companyId, id }, { skip: toCents(credited) === 0n })
-  if (toCents(credited) === 0n) return <Form {...props} notes={NO_NOTES} />
-  if (data) return <Form {...props} notes={data} />
+  if (toCents(credited) === 0n) return <CreditNoteForm {...props} notes={NO_NOTES} />
+  if (data) return <CreditNoteForm {...props} notes={data} />
   if (!error) return <Spinner />
   return (
     <Alert variant="error">
@@ -60,7 +60,7 @@ function Body(props: BodyProps) {
 }
 const NO_NOTES: readonly CreditNote[] = []
 
-function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes: readonly CreditNote[] }) {
+function CreditNoteForm({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes: readonly CreditNote[] }) {
   const key = { companyId: invoice.companyId, id: invoice.id }
   const left = useMemo(() => quantitiesLeft(invoice.lines, notes), [invoice.lines, notes])
   const serials = useMemo(() => serialsLeft(invoice.lines, notes), [invoice.lines, notes])
@@ -77,9 +77,9 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
     mode: 'onTouched',
   })
   const [lines, method] = useWatch({ control, name: ['lines', 'refundMethod'] })
-  const { totals, taxes, applied, refund } = creditPreview(invoice, left, lines.map((l) => l.quantity))
+  const { totals, taxes, applied, refund } = creditPreview(invoice, left, lines.map((line) => line.quantity))
   const refunds = toCents(refund) > 0n
-  const hasProducts = invoice.lines.some((l, i) => l.productType === 'PRODUCT' && left[i] !== '0')
+  const hasProducts = invoice.lines.some((line, index) => line.productType === 'PRODUCT' && left[index] !== '0')
   const needsReference = METHODS_WITH_REFERENCE.includes(method)
 
   async function send(body: CreateCreditNoteRequest) {
@@ -104,10 +104,10 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
         const mapped = isApiError(failure) ? {
           ...failure,
           fieldErrors: Object.fromEntries(Object.entries(failure.fieldErrors).map(([field, message]) => [
-            field.replace(/^lines\.(\d+)\./, (all, n: string) => (body.lines[Number(n)] ? `lines.${body.lines[Number(n)].line}.` : all)), message])),
+            field.replace(/^lines\.(\d+)\./, (all, count: string) => (body.lines[Number(count)] ? `lines.${body.lines[Number(count)].line}.` : all)), message])),
         } : failure
         const other = applyServerErrors(mapped, setError, [
-          ...invoice.lines.flatMap((_, i) => [`lines.${i}.quantity`, `lines.${i}.serials`] as const), 'reason', 'refundMethod', 'refundAccount', 'refundReference',
+          ...invoice.lines.flatMap((_, index) => [`lines.${index}.quantity`, `lines.${index}.serials`] as const), 'reason', 'refundMethod', 'refundAccount', 'refundReference',
         ])
         setNotice(other ? { text: other } : null)
       }
@@ -141,23 +141,23 @@ function Form({ invoice, notes, onClose, onIssued, onBusy }: BodyProps & { notes
       {excludesItbis(invoice) && hasItbis(invoice.lines) && <Alert variant="info">{WITHOUT_ITBIS}</Alert>}
       <div className={styles.linesHeader}>
         <p>{t('creditPrompt')}</p>
-        <Button variant="link" onClick={() => left.forEach((quantity, i) => {
-          setValue(`lines.${i}.serials`, serials[i])
-          setValue(`lines.${i}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true })
+        <Button variant="link" onClick={() => left.forEach((quantity, index) => {
+          setValue(`lines.${index}.serials`, serials[index])
+          setValue(`lines.${index}.quantity`, quantity === '0' ? '' : quantity, { shouldValidate: true, shouldDirty: true })
         })}>{t('creditAll')}</Button>
       </div>
-      {invoice.lines.map((line, i) => (serials[i].length > 0 ? (
-        <SerialsField key={i} label={t('creditedSerials', { name: line.productName })} value={lines[i].serials} options={serials[i]} quantity={left[i]}
-          error={errors.lines?.[i]?.serials?.message ?? errors.lines?.[i]?.quantity?.message}
+      {invoice.lines.map((line, index) => (serials[index].length > 0 ? (
+        <SerialsField key={index} label={t('creditedSerials', { name: line.productName })} value={lines[index].serials} options={serials[index]} quantity={left[index]}
+          error={errors.lines?.[index]?.serials?.message ?? errors.lines?.[index]?.quantity?.message}
           onChange={(chosen) => {
-            clearErrors(`lines.${i}`)
-            setValue(`lines.${i}.serials`, chosen)
-            setValue(`lines.${i}.quantity`, chosen.length === 0 ? '' : String(chosen.length), { shouldValidate: true, shouldDirty: true })
+            clearErrors(`lines.${index}`)
+            setValue(`lines.${index}.serials`, chosen)
+            setValue(`lines.${index}.quantity`, chosen.length === 0 ? '' : String(chosen.length), { shouldValidate: true, shouldDirty: true })
           }} />
       ) : (
-        <TextField key={i} label={line.productName} inputMode="decimal" autoComplete="off" disabled={left[i] === '0'} placeholder="0"
-          hint={left[i] === '0' ? t('fullyCredited') : t('leftToCredit', { left: formatQuantity(left[i]), total: formatQuantity(line.quantity), price: formatMoney(line.unitPrice) })}
-          error={errors.lines?.[i]?.quantity?.message} {...register(`lines.${i}.quantity`)} />
+        <TextField key={index} label={line.productName} inputMode="decimal" autoComplete="off" disabled={left[index] === '0'} placeholder="0"
+          hint={left[index] === '0' ? t('fullyCredited') : t('leftToCredit', { left: formatQuantity(left[index]), total: formatQuantity(line.quantity), price: formatMoney(line.unitPrice) })}
+          error={errors.lines?.[index]?.quantity?.message} {...register(`lines.${index}.quantity`)} />
       )))}
       <TextAreaField label={doc('reason')} required maxLength={REASON_MAX} rows={2} placeholder={t('reasonPlaceholder')}
         error={errors.reason?.message} {...register('reason')} />

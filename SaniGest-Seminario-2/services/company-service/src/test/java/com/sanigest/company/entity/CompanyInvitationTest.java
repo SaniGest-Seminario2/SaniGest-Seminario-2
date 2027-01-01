@@ -71,36 +71,39 @@ class CompanyInvitationTest {
     @ParameterizedTest
     @ValueSource(strings = {"no-es-correo", "a@b", "@example.com", "persona@", "dos@@example.com", "con espacio@example.com"})
     void rejectsInvalidEmail(String email) {
-        var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
+        var exception = assertThrows(ServiceException.class,
+            () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
             HASH, INVITER, CREATED, EXPIRES));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(strings = {"   "})
     void rejectsMissingEmail(String email) {
-        var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
+        var exception = assertThrows(ServiceException.class,
+            () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
             HASH, INVITER, CREATED, EXPIRES));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("emailRequired", e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("emailRequired", exception.getMessage());
     }
 
     @Test
     void rejectsEmailLongerThan254Characters() {
         String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(63) + ".com";
         assertTrue(email.length() > 254);
-        var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
+        var exception = assertThrows(ServiceException.class,
+            () -> new CompanyInvitation(company, email, CompanyRole.VIEWER,
             HASH, INVITER, CREATED, EXPIRES));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @Test
     void rejectsOwnerRole() {
-        var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, "persona@example.com",
+        var exception = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, "persona@example.com",
             CompanyRole.OWNER, HASH, INVITER, CREATED, EXPIRES));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("ownerByInvitation", e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("ownerByInvitation", exception.getMessage());
     }
 
     @ParameterizedTest
@@ -112,9 +115,9 @@ class CompanyInvitationTest {
 
     @Test
     void rejectsNullRole() {
-        var e = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, "persona@example.com",
+        var exception = assertThrows(ServiceException.class, () -> new CompanyInvitation(company, "persona@example.com",
             null, HASH, INVITER, CREATED, EXPIRES));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @ParameterizedTest
@@ -124,10 +127,10 @@ class CompanyInvitationTest {
         "gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg", // not hexadecimal
         "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}) // 65
     void rejectsInvalidTokenHashWithoutEchoingIt(String hash) {
-        var e = assertThrows(IllegalArgumentException.class, () -> new CompanyInvitation(company,
+        var exception = assertThrows(IllegalArgumentException.class, () -> new CompanyInvitation(company,
             "persona@example.com", CompanyRole.VIEWER, hash, INVITER, CREATED, EXPIRES));
         if (hash != null && !hash.isEmpty()) {
-            assertFalse(e.getMessage().contains(hash));
+            assertFalse(exception.getMessage().contains(hash));
         }
     }
 
@@ -327,14 +330,15 @@ class CompanyInvitationTest {
     void stateErrorsAreClassifiedAndSafe() {
         var invitation = invitation();
         invitation.markAccepted(ACTOR, BEFORE_EXPIRY);
-        var e = assertThrows(InvitationStateException.class, () -> invitation.markAccepted(ACTOR, BEFORE_EXPIRY));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("The invitation was already accepted", e.getMessage());
-        assertFalse(e.getMessage().contains(HASH));
+        var exception = assertThrows(InvitationStateException.class,
+            () -> invitation.markAccepted(ACTOR, BEFORE_EXPIRY));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("The invitation was already accepted", exception.getMessage());
+        assertFalse(exception.getMessage().contains(HASH));
     }
 
     private static void assertReason(Reason expected, org.junit.jupiter.api.function.Executable action) {
-        var e = assertThrows(InvitationStateException.class, action);
-        assertEquals(expected, e.getReason());
+        var exception = assertThrows(InvitationStateException.class, action);
+        assertEquals(expected, exception.getReason());
     }
 }

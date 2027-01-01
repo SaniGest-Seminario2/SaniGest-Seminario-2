@@ -36,13 +36,13 @@ class SaleGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new SaleGatewayController(new SaleServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -56,15 +56,15 @@ class SaleGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/sales").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/sales/" + INVOICE).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/sales").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/sales/" + INVOICE).exchange().expectStatus().isUnauthorized();
         assertTrue(listed.isEmpty());
         assertTrue(read.isEmpty());
     }
 
     @Test
     void listsTranslatingFiltersAndSummary() {
-        web.get().uri("/companies/10/sales?search=duarte&from=2026-12-01&to=2026-12-31&paymentCondition=CREDIT"
+        webClient.get().uri("/companies/10/sales?search=duarte&from=2026-12-01&to=2026-12-31&paymentCondition=CREDIT"
                 + "&paymentStatus=PARTIAL&customerId=" + CUSTOMER + "&sort=-total&page=1&size=100")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
@@ -99,7 +99,7 @@ class SaleGatewayControllerTest {
 
     @Test
     void withoutFiltersSendsDefaults() {
-        web.get().uri("/companies/10/sales").header("Authorization", TOKEN).exchange().expectStatus().isOk();
+        webClient.get().uri("/companies/10/sales").header("Authorization", TOKEN).exchange().expectStatus().isOk();
         var request = listed.getFirst();
         assertEquals(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED, request.getPaymentCondition());
         assertEquals(InvoicePaymentStatus.INVOICE_PAYMENT_STATUS_UNSPECIFIED, request.getPaymentStatus());
@@ -111,16 +111,17 @@ class SaleGatewayControllerTest {
     void rejectsInvalidShape() {
         for (String query : List.of("paymentCondition=credit", "paymentStatus=DRAFT", "sort=total", "size=101",
                 "page=-1", "customerId=abc", "search=" + "x".repeat(101))) {
-            web.get().uri("/companies/10/sales?" + query).header("Authorization", TOKEN).exchange()
+            webClient.get().uri("/companies/10/sales?" + query).header("Authorization", TOKEN).exchange()
                 .expectStatus().isBadRequest();
         }
-        web.get().uri("/companies/abc/sales").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        webClient.get().uri("/companies/abc/sales").header("Authorization", TOKEN).exchange().expectStatus()
+            .isBadRequest();
         assertTrue(listed.isEmpty());
     }
 
     @Test
     void readsASale() {
-        web.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Sale retrieved")
@@ -133,13 +134,14 @@ class SaleGatewayControllerTest {
     @Test
     void mapsServiceErrors() {
         failWith.set(Status.NOT_FOUND.withDescription("The sale does not exist in the company"));
-        web.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/sales/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
         failWith.set(Status.PERMISSION_DENIED.withDescription("No tiene permiso"));
-        web.get().uri("/companies/10/sales").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/sales").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
         failWith.set(Status.INVALID_ARGUMENT.withDescription("from: fromAfterTo"));
-        web.get().uri("/companies/10/sales?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/sales?from=2026-12-31&to=2026-12-01").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isBadRequest();
     }
 

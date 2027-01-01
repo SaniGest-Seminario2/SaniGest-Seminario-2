@@ -60,7 +60,7 @@ public class GrpcServerConfig {
 
         GrpcServer server = new GrpcServer(
             port,
-            GrpcTransportCredentials.server(tls),
+            GrpcTransportCredentials.serverCredentials(tls),
             // The last interceptor runs first: correlation, then calling service, then user.
             ServerInterceptors.intercept(service, auth, serviceAuth, CorrelationId.serverInterceptor()),
             // Other services' scheduled tasks: no user, only the calling service.
@@ -71,9 +71,9 @@ public class GrpcServerConfig {
             server.start();
             return server;
 
-        } catch (IOException | RuntimeException | Error e) {
+        } catch (IOException | RuntimeException | Error throwable) {
             server.close();
-            throw e;
+            throw throwable;
         }
     }
 }

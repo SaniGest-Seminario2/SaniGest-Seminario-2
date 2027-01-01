@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * Who an automatic reminder is from and for. <b>No user</b>: only {@code AutomaticReminders} uses it, with Billing
+ * Who an automatic reminder is from and for. <b>No user</b>: only {@code AutomaticReminderService} uses it, with Billing
  * Service's credential. What a person requests goes through {@link InvoiceSenderClient} and {@link CustomerLookupClient}.
  * Remote calls: outside the transaction.
  */
@@ -35,13 +35,13 @@ public class ReminderDirectoryClient {
      * @return empty if the plan does not include them or the subscription is read-only
      * @throws com.sanigest.errors.ServiceException if Company Service does not answer or fails
      */
-    public Optional<InvoiceSender> sender(long companyId) {
+    public Optional<InvoiceSender> findSender(long companyId) {
         try {
             var sender = companies.getReminderSender(GetReminderSenderRequest.newBuilder().setCompanyId(companyId).build());
             return sender.getAllowed() ? Optional.of(new InvoiceSender(sender.getDisplayName(), blankToNull(sender.getEmail()),
                 false, null, blankToNull(sender.getTaxId()), false, null, Set.of(), blankToNull(sender.getLanguage()))) : Optional.empty();
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "companies");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "companies");
         }
     }
 
@@ -53,8 +53,8 @@ public class ReminderDirectoryClient {
         try {
             return Optional.ofNullable(blankToNull(customers.getReminderContact(GetReminderContactRequest.newBuilder()
                 .setCompanyId(companyId).setCustomerId(customerId.toString()).build()).getEmail()));
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "customers");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "customers");
         }
     }
 

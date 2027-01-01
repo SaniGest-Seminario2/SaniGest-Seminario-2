@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.company.v1.InvitationStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -9,7 +9,7 @@ import java.time.Instant;
 public record DeclinedInvitationBody(
     String invitationId,
     long companyId,
-    @Values(of = InvitationStatus.class) String status,
+    @AllowedValues(of = InvitationStatus.class) String status,
     Instant declinedAt
 ) {
 }

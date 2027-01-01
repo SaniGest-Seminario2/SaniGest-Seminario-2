@@ -37,7 +37,7 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
   const key = { companyId, id: invoiceId }
   const saved = useSavedNotice()
   const { data, error, isFetching, refetch } = useGetCreditNotesQuery(key, { refetchOnMountOrArgChange: true })
-  const note = data?.find((n) => n.id === noteId)
+  const note = data?.find((creditNote) => creditNote.id === noteId)
   // The DGII's response arrives in the background.
   useGetCreditNotesQuery(key, { pollingInterval: note?.electronic && isWaiting(note.electronic) ? POLL_MS : 0 })
   const listPath = `/invoices/${invoiceId}`
@@ -55,45 +55,45 @@ function CreditNotePage({ invoiceId, noteId }: { invoiceId: string; noteId: stri
 }
 
 
-function NoteCard({ note: n, companyId, invoicePath }: { note: CreditNote; companyId: number; invoicePath: string }) {
+function NoteCard({ note: creditNote, companyId, invoicePath }: { note: CreditNote; companyId: number; invoicePath: string }) {
   const doc = usePrintTranslator('documents', { taxDocument: true })
   const { canResend } = useInvoicesAccess()
   const [resend, { isLoading, error }] = useResendCreditNoteMutation()
-  const refunds = toCents(n.refunded) > 0n
+  const refunds = toCents(creditNote.refunded) > 0n
   const { data: accounts } = useGetMoneyAccountsQuery({ companyId }, { skip: !refunds })
-  const refund = [n.refundMethod && doc(`method_${n.refundMethod}`), accounts?.find((a) => a.id === n.refundAccount)?.name, n.refundReference]
+  const refund = [creditNote.refundMethod && doc(`method_${creditNote.refundMethod}`), accounts?.find((account) => account.id === creditNote.refundAccount)?.name, creditNote.refundReference]
   return (
     <Panel as="article" className={styles.panel}>
-      <DocumentHeader title={n.electronic ? ELECTRONIC_CREDIT_NOTE_DOCUMENT : CREDIT_NOTE_DOCUMENT} name={n.issuerName} taxId={n.issuerTaxId} details={n.issuer} />
+      <DocumentHeader title={creditNote.electronic ? ELECTRONIC_CREDIT_NOTE_DOCUMENT : CREDIT_NOTE_DOCUMENT} name={creditNote.issuerName} taxId={creditNote.issuerTaxId} details={creditNote.issuer} />
       <BackLink to={invoicePath}>{t('backToInvoice')}</BackLink>
       <div className={styles.header}>
-        <h2>{doc('creditNoteHeading', { number: n.number, customer: n.customerName })}</h2>
+        <h2>{doc('creditNoteHeading', { number: creditNote.number, customer: creditNote.customerName })}</h2>
       </div>
       <div className={styles.status} />
-      {n.electronic && (
-        <ElectronicPanel electronic={n.electronic} document="creditNote" error={error} loading={isLoading}
+      {creditNote.electronic && (
+        <ElectronicPanel electronic={creditNote.electronic} document="creditNote" error={error} loading={isLoading}
           resendHint={t('resendNoteHint')}
-          onResend={canResend ? () => void resend({ companyId, id: n.invoiceId, creditNoteId: n.id }) : undefined} />
+          onResend={canResend ? () => void resend({ companyId, id: creditNote.invoiceId, creditNoteId: creditNote.id }) : undefined} />
       )}
       <Indicators items={[
-        { label: doc('noteTotal'), value: formatMoney(n.totals.total) },
-        { label: doc('balanceReduced'), value: formatMoney(subtractMoney(n.totals.total, n.refunded)) },
-        { label: doc('refunded'), value: formatMoney(n.refunded) },
+        { label: doc('noteTotal'), value: formatMoney(creditNote.totals.total) },
+        { label: doc('balanceReduced'), value: formatMoney(subtractMoney(creditNote.totals.total, creditNote.refunded)) },
+        { label: doc('refunded'), value: formatMoney(creditNote.refunded) },
       ]} />
       <div className={styles.content}>
         <DetailList empty={doc('noData')} items={[
-          { label: n.electronic ? 'e-NCF' : 'NCF', value: n.ncf },
-          { label: doc('modifiedNcf'), value: `${n.invoiceNcf} · ${n.invoiceNumber}` },
-          { label: doc('customer'), value: n.customerTaxId ? doc('customerWithTaxId', { name: n.customerName, taxId: formatTaxId(n.customerTaxId) }) : n.customerName },
-          { label: doc('issueDate'), value: formatBusinessDate(n.issueDate) },
-          { label: doc('reason'), value: n.reason },
-          ...(n.itbisExcluded && hasItbis(n.lines) ? [{ label: 'ITBIS', value: doc('itbisNotReturned', { days: ITBIS_DAYS }) }] : []),
-          { label: doc('inventory'), value: n.restocked ? doc('restocked') : doc('notRestocked') },
+          { label: creditNote.electronic ? 'e-NCF' : 'NCF', value: creditNote.ncf },
+          { label: doc('modifiedNcf'), value: `${creditNote.invoiceNcf} · ${creditNote.invoiceNumber}` },
+          { label: doc('customer'), value: creditNote.customerTaxId ? doc('customerWithTaxId', { name: creditNote.customerName, taxId: formatTaxId(creditNote.customerTaxId) }) : creditNote.customerName },
+          { label: doc('issueDate'), value: formatBusinessDate(creditNote.issueDate) },
+          { label: doc('reason'), value: creditNote.reason },
+          ...(creditNote.itbisExcluded && hasItbis(creditNote.lines) ? [{ label: 'ITBIS', value: doc('itbisNotReturned', { days: ITBIS_DAYS }) }] : []),
+          { label: doc('inventory'), value: creditNote.restocked ? doc('restocked') : doc('notRestocked') },
           ...(refunds ? [{ label: doc('refund'), value: refund.filter(Boolean).join(' · ') }] : []),
-          { label: doc('issuedBy'), value: n.createdBy },
+          { label: doc('issuedBy'), value: creditNote.createdBy },
         ]} />
-        <DocumentLines taxDocument caption={doc('creditedItems')} lines={n.lines} />
-        <DocumentTotals taxDocument lines={n.lines} totals={n.totals} taxes={n.taxes} totalLabel={doc('noteTotal')} />
+        <DocumentLines taxDocument caption={doc('creditedItems')} lines={creditNote.lines} />
+        <DocumentTotals taxDocument lines={creditNote.lines} totals={creditNote.totals} taxes={creditNote.taxes} totalLabel={doc('noteTotal')} />
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>

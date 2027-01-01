@@ -47,7 +47,8 @@ public record InvoiceLineCommand(
      */
     public static List<InvoiceLineCommand> withUnitPrices(List<InvoiceLineCommand> lines, Map<UUID, BigDecimal> prices) {
         return lines.stream()
-            .map(l -> prices.containsKey(l.productId()) ? l.withUnitPrice(prices.get(l.productId())) : l)
+            .map(command -> prices.containsKey(command.productId())
+                ? command.withUnitPrice(prices.get(command.productId())) : command)
             .toList();
     }
 }

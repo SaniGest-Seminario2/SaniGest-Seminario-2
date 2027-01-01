@@ -72,8 +72,9 @@ class MembershipManagementPolicyTest {
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, ADMIN, VIEWER),
             MembershipManagementPolicy.NOT_MANAGEABLE);
         // OWNER is never assigned through a role change: it is a transfer.
-        var e = assertThrows(ServiceException.class, () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         assertDenied(() -> policy.requireRoleChange(access(OWNER), TARGET, OWNER, ADMIN),
             MembershipManagementPolicy.OWNER_PROTECTED);
     }
@@ -102,10 +103,10 @@ class MembershipManagementPolicyTest {
     }
 
     private static void assertDenied(Executable call, String message) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         if (message != null) {
-            assertEquals(message, e.getMessage());
+            assertEquals(message, exception.getMessage());
         }
     }
 }

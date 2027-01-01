@@ -38,7 +38,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Payment reminders: it records which receivables were reminded and leaves the email in the outbox, in the same
- * transaction. No remote calls ({@link CollectionReminderFacade} and {@link AutomaticReminders} make them first).
+ * transaction. No remote calls ({@link CollectionReminderFacade} and {@link AutomaticReminderService} make them first).
  */
 @Service
 public class CollectionReminderService {
@@ -62,7 +62,7 @@ public class CollectionReminderService {
     /** The customer of a receivable. @throws ServiceException NOT_FOUND like the receivable's record */
     @Transactional(readOnly = true)
     public UUID customerOf(long companyId, UUID invoiceId) {
-        return receivable(companyId, invoiceId).getCustomerId();
+        return requireReceivable(companyId, invoiceId).getCustomerId();
     }
 
     /**
@@ -74,41 +74,44 @@ public class CollectionReminderService {
     @Transactional
     public SentReminder send(long companyId, UUID invoiceId, boolean includeOverdue, InvoiceMailing mailing, UUID actorId,
             LocalDate today) {
-        var customerId = receivable(companyId, invoiceId).getCustomerId();
+        var customerId = requireReceivable(companyId, invoiceId).getCustomerId();
         lock(companyId, customerId);
-        var invoice = receivable(companyId, invoiceId);
-        if (invoice.getBalance().signum() == 0) throw invalid(CollectionReminderErrors.NO_BALANCE);
+        var invoice = requireReceivable(companyId, invoiceId);
+        if (invoice.getBalance().signum() == 0) throw invalidArgument(CollectionReminderErrors.NO_BALANCE);
 
         var documents = new ArrayList<Invoice>(List.of(invoice));
         if (includeOverdue) {
-            overdue(companyId, customerId, today).stream().filter(i -> !i.getId().equals(invoiceId))
+            findOverdueInvoices(companyId, customerId, today).stream()
+                .filter(otherInvoice -> !otherInvoice.getId().equals(invoiceId))
                 .limit(CollectionReminderEvent.MAX_DOCUMENTS - 1L).forEach(documents::add);
             documents.sort(OLDEST_FIRST);
         }
         var reminded = reminders.findReminded(companyId, today, documents.stream().map(Invoice::getId).toList());
-        if (reminded.contains(invoiceId)) throw invalid(CollectionReminderErrors.ALREADY_SENT);
+        if (reminded.contains(invoiceId)) throw invalidArgument(CollectionReminderErrors.ALREADY_SENT);
 
         return register(invoiceId, documents, reminded, mailing, actorId, today);
     }
 
     /** The receivables due for a reminder on those days that do not have it yet, by customer. */
     @Transactional(readOnly = true)
-    public List<DueReminder> due(long companyId, List<Integer> offsets, List<LocalDate> days) {
+    public List<DueReminder> findDueReminders(long companyId, List<Integer> offsets, List<LocalDate> days) {
         // Due date → the last of those days on which it was due for one.
         var scheduled = new HashMap<LocalDate, LocalDate>();
         for (var day : days) {
-            for (int offset : offsets) scheduled.merge(day.minusDays(offset), day, (a, b) -> a.isAfter(b) ? a : b);
+            for (int offset : offsets) scheduled.merge(day.minusDays(offset), day,
+                (left, right) -> left.isAfter(right) ? left : right);
         }
         var byCustomer = new LinkedHashMap<UUID, Map<UUID, LocalDate>>();
         var found = invoices.findOutstandingDueOn(companyId, scheduled.keySet());
         var accounts = new LinkedHashMap<UUID, LocalDate>();
-        found.forEach(i -> accounts.put(i.getId(), scheduled.get(i.getDueDate())));
+        found.forEach(otherInvoice -> accounts.put(otherInvoice.getId(), scheduled.get(otherInvoice.getDueDate())));
         accounts.keySet().removeAll(remindedSince(companyId, accounts));
         for (var invoice : found) {
             var day = accounts.get(invoice.getId());
-            if (day != null) byCustomer.computeIfAbsent(invoice.getCustomerId(), k -> new LinkedHashMap<>()).put(invoice.getId(), day);
+            if (day != null) byCustomer.computeIfAbsent(invoice.getCustomerId(), newCustomerId -> new LinkedHashMap<>())
+                .put(invoice.getId(), day);
         }
-        return byCustomer.entrySet().stream().map(e -> new DueReminder(e.getKey(), e.getValue())).toList();
+        return byCustomer.entrySet().stream().map(entry -> new DueReminder(entry.getKey(), entry.getValue())).toList();
     }
 
     /**
@@ -122,7 +125,8 @@ public class CollectionReminderService {
         lock(companyId, due.customerId());
         var reminded = remindedSince(companyId, due.accounts());
         var documents = invoices.findByCompanyIdAndIdIn(companyId, due.accounts().keySet()).stream()
-            .filter(i -> i.isReceivable() && i.getBalance().signum() > 0 && !reminded.contains(i.getId()))
+            .filter(otherInvoice -> otherInvoice.isReceivable() && otherInvoice.getBalance()
+                .signum() > 0 && !reminded.contains(otherInvoice.getId()))
             .sorted(OLDEST_FIRST).limit(CollectionReminderEvent.MAX_DOCUMENTS).toList();
         if (documents.isEmpty()) return 0;
         return register(documents.getFirst().getId(), documents, Set.of(), mailing, null, today).documents();
@@ -133,16 +137,17 @@ public class CollectionReminderService {
         if (accounts.isEmpty()) return Set.of();
         return reminders.findByCompanyIdAndInvoiceIdInAndSentOnGreaterThanEqual(companyId, accounts.keySet(),
                 Collections.min(accounts.values())).stream()
-            .filter(r -> !r.getSentOn().isBefore(accounts.get(r.getInvoiceId())))
+            .filter(collectionReminder -> !collectionReminder.getSentOn()
+                .isBefore(accounts.get(collectionReminder.getInvoiceId())))
             .map(CollectionReminder::getInvoiceId).collect(Collectors.toSet());
     }
 
     private SentReminder register(UUID invoiceId, List<Invoice> documents, Set<UUID> reminded, InvoiceMailing mailing,
             UUID actorId, LocalDate today) {
-        reminders.saveAll(documents.stream().filter(i -> !reminded.contains(i.getId()))
-            .map(i -> new CollectionReminder(i, today, actorId, clock.instant())).toList());
+        reminders.saveAll(documents.stream().filter(otherInvoice -> !reminded.contains(otherInvoice.getId()))
+            .map(otherInvoice -> new CollectionReminder(otherInvoice, today, actorId, clock.instant())).toList());
         var total = documents.stream().map(Invoice::getBalance).reduce(BigDecimal.ZERO, BigDecimal::add);
-        outbox.reminded(invoiceId, documents, total, mailing, today);
+        outbox.appendReminder(invoiceId, documents, total, mailing, today);
         return new SentReminder(mailing.recipientEmail(), documents.size(), total, today);
     }
 
@@ -150,19 +155,19 @@ public class CollectionReminderService {
         invoices.lock("collection-reminder-" + companyId + "-" + customerId);
     }
 
-    private List<Invoice> overdue(long companyId, UUID customerId, LocalDate today) {
+    private List<Invoice> findOverdueInvoices(long companyId, UUID customerId, LocalDate today) {
         var query = new ReceivableQuery(companyId, 0, CollectionReminderEvent.MAX_DOCUMENTS, null,
             ReceivableStatusFilter.OVERDUE, null, customerId, null, null, false, null, today);
         return invoices.findAll(ReceivableSpecifications.matching(query), PageRequest.of(query.page(), query.size(),
             Sort.by("dueDate", "number", "id"))).getContent();
     }
 
-    private Invoice receivable(long companyId, UUID invoiceId) {
+    private Invoice requireReceivable(long companyId, UUID invoiceId) {
         return invoices.findByCompanyIdAndId(companyId, invoiceId).filter(Invoice::isReceivable)
             .orElseThrow(ReceivableErrors::notFound);
     }
 
-    private static ServiceException invalid(String detail) {
+    private static ServiceException invalidArgument(String detail) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, detail);
     }
 }

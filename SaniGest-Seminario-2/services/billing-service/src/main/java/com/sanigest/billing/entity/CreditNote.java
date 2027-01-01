@@ -163,7 +163,7 @@ public class CreditNote implements FiscalDocument {
      *
      * @param before amount without ITBIS that the earlier notes credited
      */
-    public static CreditNote create(CreateCreditNoteCommand c, Invoice invoice, List<CreditNoteLine> lines,
+    public static CreditNote create(CreateCreditNoteCommand command, Invoice invoice, List<CreditNoteLine> lines,
             InvoiceIssuer issuer, LocalDate issueDate, boolean itbisExcluded, BigDecimal before, UUID createdBy,
             String createdByName) {
         var note = new CreditNote();
@@ -180,11 +180,12 @@ public class CreditNote implements FiscalDocument {
         note.issuerDetails = issuer.details();
         note.itbisExcluded = itbisExcluded;
         note.issueDate = Objects.requireNonNull(issueDate, "issueDate");
-        note.reason = Objects.requireNonNull(c.reason(), "reason");
-        note.restocked = c.restock();
+        note.reason = Objects.requireNonNull(command.reason(), "reason");
+        note.restocked = command.restock();
         note.lines.addAll(lines);
-        var amounts = InvoiceCalculator.sum(lines.stream().map(CreditNoteLine::getCredited).map(l ->
-            new InvoiceCalculator.Amounts(l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal())).toList());
+        var amounts = InvoiceCalculator.sum(lines.stream().map(CreditNoteLine::getCredited).map(invoiceLine ->
+            new InvoiceCalculator.Amounts(invoiceLine.getSubtotal(), invoiceLine.getDiscount(), invoiceLine.getItbis(),
+                invoiceLine.getTotal())).toList());
         note.subtotal = amounts.subtotal();
         note.discount = amounts.discount();
         note.itbis = amounts.itbis();
@@ -192,13 +193,13 @@ public class CreditNote implements FiscalDocument {
         note.incomeType = invoice.getIncomeType();
         note.total = amounts.total().add(note.taxes.added());
         note.refunded = InvoiceCalculator.ZERO;
-        note.idempotencyKey = Objects.requireNonNull(c.idempotencyKey(), "idempotencyKey");
+        note.idempotencyKey = Objects.requireNonNull(command.idempotencyKey(), "idempotencyKey");
         note.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         note.createdByName = Objects.requireNonNull(createdByName, "createdByName");
         return note;
     }
 
-    public void number(String number, String ncf) {
+    public void assignNumber(String number, String ncf) {
         this.number = Objects.requireNonNull(number, "number");
         this.ncf = Objects.requireNonNull(ncf, "ncf");
     }

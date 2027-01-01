@@ -103,7 +103,7 @@ export const PRODUCT_STATUS_LABELS: Readonly<Record<ProductStatus, string>> = {
 export const TAX_OPTION_LABELS: Readonly<Record<TaxOption, string>> = {
   '18.00': t('taxRate', { rate: '18%' }), '16.00': t('taxRate', { rate: '16%' }), '0.00': t('taxZero'), EXEMPT: doc('exempt'),
 }
-export const taxOptionOf = (p: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (p.taxExempt ? EXEMPT : p.taxRate)
+export const taxOptionOf = (part: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (part.taxExempt ? EXEMPT : part.taxRate)
 /** Dropdown option → the rate used in the calculation. */
 export const taxRateOf = (option: TaxOption): TaxRate => (option === EXEMPT ? '0.00' : option)
 export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {

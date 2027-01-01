@@ -2,7 +2,7 @@ import time
 
 import pytest
 
-from app.security.tokens import CallerNotAllowed, TokenError, TokenValidator, bearer
+from app.security.tokens import CallerNotAllowed, TokenError, TokenValidator, extract_bearer_token
 from tests.tokens import SETTINGS, FakeJwks, foreign_token, service_token, user_token
 
 validator = TokenValidator(SETTINGS, jwks_client=FakeJwks())
@@ -48,4 +48,4 @@ def test_service_token_rules(token, error):
     ("Bearer abc", "abc"), ("Bearer   ", None), ("Basic abc", None), (None, None), ("", None),
 ])
 def test_bearer(header, expected):
-    assert bearer(header) == expected
+    assert extract_bearer_token(header) == expected

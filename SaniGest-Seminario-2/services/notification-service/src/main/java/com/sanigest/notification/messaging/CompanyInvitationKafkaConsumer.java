@@ -111,8 +111,8 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
      */
     public void onRecord(IncomingRecord record) {
         long start = System.nanoTime();
-        metrics.received();
-        var metadata = metadata(record);
+        metrics.recordReceived();
+        var metadata = toMetadata(record);
         ValidatedEvent event;
         try {
             event = validator.validate(record.value(), record.header(MessagingService.EVENT_ID_HEADER));
@@ -123,26 +123,26 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         InboxProcessingResult result;
         try {
             result = inbox.process(event, metadata);
-        } catch (UnsupportedEventException e) {
-            quarantined(metadata, NO_HANDLER, event, start);
+        } catch (UnsupportedEventException exception) {
+            recordQuarantine(metadata, NO_HANDLER, event, start);
             return;
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             // Database constraint violated deterministically: retrying would not solve it.
-            quarantined(metadata, PERSISTENCE_REJECTED, event, start);
+            recordQuarantine(metadata, PERSISTENCE_REJECTED, event, start);
             return;
-        } catch (RuntimeException e) {
-            metrics.failure(e);
+        } catch (RuntimeException exception) {
+            metrics.recordFailure(exception);
             LOG.warn("Transient failure processing eventId {} on {}: {}. Offset not committed; it will be retried",
-                event.eventId(), metadata.coordinates(), e.getClass().getSimpleName());
-            throw e;
+                event.eventId(), metadata.coordinates(), exception.getClass().getSimpleName());
+            throw exception;
         }
-        metrics.result(result, elapsed(start));
+        metrics.recordResult(result, elapsedSince(start));
         switch (result) {
             case PROCESSED -> LOG.info("Event {} v{} processed: eventId {} on {}", event.eventType(),
                 event.eventVersion(), event.eventId(), metadata.coordinates());
             case DUPLICATE -> LOG.info("Duplicate event ignored: eventId {} on {}", event.eventId(), metadata.coordinates());
             case REJECTED -> LOG.warn("Previously rejected event: eventId {} on {}", event.eventId(), metadata.coordinates());
-            case CONFLICT -> metrics.rejected(InboxErrors.EVENT_ID_CONFLICT);
+            case CONFLICT -> metrics.recordRejected(InboxErrors.EVENT_ID_CONFLICT);
         }
     }
 
@@ -150,42 +150,42 @@ public class CompanyInvitationKafkaConsumer implements SmartLifecycle {
         try {
             if (invalid.identified() != null) {
                 InboxProcessingResult result = inbox.reject(invalid.identified(), invalid.code(), metadata);
-                metrics.result(result, elapsed(start));
+                metrics.recordResult(result, elapsedSince(start));
             } else {
-                quarantine.quarantine(metadata, invalid.code(), invalid.eventId(), null);
+                quarantine.quarantineMessage(metadata, invalid.code(), invalid.eventId(), null);
             }
-        } catch (RuntimeException e) {
-            metrics.failure(e);
+        } catch (RuntimeException exception) {
+            metrics.recordFailure(exception);
             LOG.warn("Could not record in quarantine the message from {} ({}): {}. Offset not committed",
-                metadata.coordinates(), invalid.code(), e.getClass().getSimpleName());
-            throw e;
+                metadata.coordinates(), invalid.code(), exception.getClass().getSimpleName());
+            throw exception;
         }
-        metrics.rejected(invalid.code());
+        metrics.recordRejected(invalid.code());
         LOG.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", metadata.coordinates(),
             invalid.code(), invalid.eventId());
     }
 
-    private void quarantined(KafkaRecordMetadata metadata, String code, ValidatedEvent event, long start) {
+    private void recordQuarantine(KafkaRecordMetadata metadata, String code, ValidatedEvent event, long start) {
         try {
-            quarantine.quarantine(metadata, code, event.eventId(), event.fingerprint());
-        } catch (RuntimeException e) {
-            metrics.failure(e);
-            throw e;
+            quarantine.quarantineMessage(metadata, code, event.eventId(), event.fingerprint());
+        } catch (RuntimeException exception) {
+            metrics.recordFailure(exception);
+            throw exception;
         }
-        metrics.rejected(code);
-        metrics.result(InboxProcessingResult.REJECTED, elapsed(start));
+        metrics.recordRejected(code);
+        metrics.recordResult(InboxProcessingResult.REJECTED, elapsedSince(start));
         LOG.error("Event {} on {} permanently rejected ({}). Recorded in quarantine", event.eventId(),
             metadata.coordinates(), code);
     }
 
-    private KafkaRecordMetadata metadata(IncomingRecord record) {
+    private KafkaRecordMetadata toMetadata(IncomingRecord record) {
         String value = record.value();
         return new KafkaRecordMetadata(consumerName, record.topic(), record.partition(), record.offset(),
             record.timestamp(), clock.instant(), value == null ? null : EventFingerprint.sha256Hex(value),
             value == null ? 0 : value.getBytes(StandardCharsets.UTF_8).length);
     }
 
-    private static Duration elapsed(long start) {
+    private static Duration elapsedSince(long start) {
         return Duration.ofNanos(System.nanoTime() - start);
     }
 

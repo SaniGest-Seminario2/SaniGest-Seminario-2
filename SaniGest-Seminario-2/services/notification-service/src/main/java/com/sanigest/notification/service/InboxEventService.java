@@ -53,7 +53,7 @@ public class InboxEventService {
         this.clock = clock;
         var byKey = new HashMap<String, IncomingEventHandler>();
         for (IncomingEventHandler handler : handlers) {
-            if (byKey.put(key(handler.eventType(), handler.eventVersion()), handler) != null) {
+            if (byKey.put(handlerKey(handler.eventType(), handler.eventVersion()), handler) != null) {
                 throw new IllegalStateException("Duplicate handler for " + handler.eventType() + " v" + handler.eventVersion());
             }
         }
@@ -61,7 +61,7 @@ public class InboxEventService {
     }
 
     public boolean supports(String eventType, int eventVersion) {
-        return handlers.containsKey(key(eventType, eventVersion));
+        return handlers.containsKey(handlerKey(eventType, eventVersion));
     }
 
     /**
@@ -72,7 +72,7 @@ public class InboxEventService {
     public InboxProcessingResult process(ValidatedEvent event, KafkaRecordMetadata metadata) {
         Objects.requireNonNull(event, "event");
         Objects.requireNonNull(metadata, "metadata");
-        IncomingEventHandler handler = handlers.get(key(event.eventType(), event.eventVersion()));
+        IncomingEventHandler handler = handlers.get(handlerKey(event.eventType(), event.eventVersion()));
         if (handler == null) {
             throw new UnsupportedEventException(event.eventType(), event.eventVersion());
         }
@@ -85,7 +85,7 @@ public class InboxEventService {
             }
             return InboxProcessingResult.PROCESSED;
         }
-        return existing(event.eventId(), event.fingerprint(), metadata, now);
+        return resolveExisting(event.eventId(), event.fingerprint(), metadata, now);
     }
 
     /**
@@ -103,10 +103,11 @@ public class InboxEventService {
             rejected.insertIfAbsent(RejectedKafkaMessage.of(metadata, errorCode, event.eventId(), event.fingerprint(), now));
             return InboxProcessingResult.REJECTED;
         }
-        return existing(event.eventId(), event.fingerprint(), metadata, now);
+        return resolveExisting(event.eventId(), event.fingerprint(), metadata, now);
     }
 
-    private InboxProcessingResult existing(java.util.UUID eventId, String fingerprint, KafkaRecordMetadata metadata,
+    private InboxProcessingResult resolveExisting(java.util.UUID eventId, String fingerprint,
+        KafkaRecordMetadata metadata,
                                            Instant now) {
         InboxEvent previous = inbox.findByConsumerNameAndEventId(metadata.consumerName(), eventId)
             .orElseThrow(() -> new IllegalStateException("Inbox conflict without a visible record"));
@@ -128,7 +129,7 @@ public class InboxEventService {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
-    private static String key(String eventType, int eventVersion) {
+    private static String handlerKey(String eventType, int eventVersion) {
         return eventType + "#" + eventVersion;
     }
 }

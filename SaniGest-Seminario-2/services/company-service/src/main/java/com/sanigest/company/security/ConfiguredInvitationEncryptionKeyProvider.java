@@ -42,7 +42,7 @@ public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncr
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // Without the value or the cause: they could contain part of the key.
             throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not valid Base64");
         }

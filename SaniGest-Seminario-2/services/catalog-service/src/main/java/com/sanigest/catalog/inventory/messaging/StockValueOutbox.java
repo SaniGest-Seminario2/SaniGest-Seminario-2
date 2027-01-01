@@ -25,8 +25,8 @@ public class StockValueOutbox {
     }
 
     /** @param posted all the movements of one document. Those that moved nothing are left out; without any other, there is no event */
-    public void recorded(List<PostedMovement> posted) {
-        var lines = posted.stream().filter(StockValueOutbox::moved).map(StockValueOutbox::line).toList();
+    public void appendValuation(List<PostedMovement> posted) {
+        var lines = posted.stream().filter(StockValueOutbox::changesValue).map(StockValueOutbox::toLine).toList();
         if (lines.isEmpty()) return;
         var entry = posted.getFirst().entry();
         var document = entry.document();
@@ -37,12 +37,12 @@ public class StockValueOutbox {
             StockValuedEvent.AGGREGATE_TYPE, event.id(), topic, event.partitionKey(), event));
     }
 
-    private static boolean moved(PostedMovement movement) {
+    private static boolean changesValue(PostedMovement movement) {
         var change = movement.change();
         return movement.entry().quantity().signum() != 0 || change.value().signum() != 0 || change.difference().signum() != 0;
     }
 
-    private static Line line(PostedMovement movement) {
+    private static Line toLine(PostedMovement movement) {
         var entry = movement.entry();
         var change = movement.change();
         return new Line(movement.id(), entry.productId(), entry.warehouseId(), entry.quantity(), change.unitCost(),

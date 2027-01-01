@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.analytics.v1.ItemType;
 import com.sanigest.contract.analytics.v1.PurchaseType;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -27,7 +27,8 @@ public final class AnalyticsBodies {
 
     public record DailySales(Range range, List<DailySale> days) {}
 
-    public record DailyPurchase(String day, @Values(of = PurchaseType.class) String type, long count, String total) {}
+    public record DailyPurchase(String day, @AllowedValues(of = PurchaseType.class) String type, long count,
+        String total) {}
 
     public record DailyPurchases(Range range, List<DailyPurchase> days) {}
 
@@ -53,7 +54,7 @@ public final class AnalyticsBodies {
     public record TopProduct(
         String productId,
         String productName,
-        @Values(of = ItemType.class) String itemType,
+        @AllowedValues(of = ItemType.class) String itemType,
         String quantity,
         String total
     ) {}

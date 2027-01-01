@@ -85,7 +85,8 @@ class OpeningReceivableIntegrationTest {
 
     private Invoice opening(String number) {
         load(10, false, row(number, "1180.00", "180.00"));
-        return repository.findAll().stream().filter(i -> i.getNumber().equals(number)).findFirst().orElseThrow();
+        return repository.findAll().stream().filter(invoice -> invoice.getNumber().equals(number)).findFirst()
+            .orElseThrow();
     }
 
     private RegisterPaymentCommand pay(Invoice invoice, String amount, String isr, String itbis) {
@@ -136,12 +137,14 @@ class OpeningReceivableIntegrationTest {
     void isCollectedLikeACreditInvoice() {
         var opening = opening("A-1");
 
-        var list = receivables.list(new ReceivableQuery(10, 0, 20, "a-1", null, null, null, null, null, false, null, TODAY), i -> i);
+        var list = receivables.list(new ReceivableQuery(10, 0, 20, "a-1", null, null, null, null, null, false, null,
+            TODAY), invoice -> invoice);
         assertEquals(new BigDecimal("1180.00"), list.totals().overdue());
         assertTrue(list.page().items().getFirst().isOpeningBalance());
         assertEquals(new BigDecimal("1180.00"), receivables.byCustomer(new ReceivableQuery(10, 0, 20, null, null, null, null, null,
             null, false, null, TODAY)).totals().d31To60());
-        assertEquals(List.of(new CustomerBalance(CUSTOMER, new BigDecimal("1180.00"))), receivables.balances(10, List.of(CUSTOMER)));
+        assertEquals(List.of(new CustomerBalance(CUSTOMER, new BigDecimal("1180.00"))),
+            receivables.listCustomerBalances(10, List.of(CUSTOMER)));
 
         var partial = receivables.register(pay(opening, "180.00", "0", "0"), ACTOR, "Ana", TODAY, "REC-");
         assertEquals(PaymentStatus.PARTIAL, partial.invoice().getPaymentStatus());
@@ -157,13 +160,15 @@ class OpeningReceivableIntegrationTest {
         // company.
         receivables.register(pay(opening, "1180.00", "0", "54.00"), ACTOR, "Ana", TODAY, "REC-");
 
-        assertEquals(0, invoices.list(new InvoiceQuery(10, 0, 20, "", null, null, null, null, null), true, i -> i).page().totalElements());
-        assertEquals(0, sales.list(new SaleQuery(10, 0, 20, "", null, null, null, null, null, null), i -> i).page().totalElements());
+        assertEquals(0, invoices.list(new InvoiceQuery(10, 0, 20, "", null, null, null, null, null), true,
+            invoice -> invoice).page().totalElements());
+        assertEquals(0, sales.list(new SaleQuery(10, 0, 20, "", null, null, null, null, null, null), invoice -> invoice)
+            .page().totalElements());
         assertEquals(ErrorCode.NOT_FOUND, code(() -> invoices.get(10, opening.getId())));
-        assertEquals(ErrorCode.NOT_FOUND, code(() -> sales.get(10, opening.getId(), i -> i)));
+        assertEquals(ErrorCode.NOT_FOUND, code(() -> sales.get(10, opening.getId(), invoice -> invoice)));
         assertEquals(ErrorCode.NOT_FOUND, code(() -> notes.list(10, opening.getId())));
-        assertTrue(reports.sales(10, YearMonth.parse("2026-11"), "401007551").rows().isEmpty());
-        var january = reports.sales(10, YearMonth.parse("2027-01"), "401007551");
+        assertTrue(reports.buildSalesReport(10, YearMonth.parse("2026-11"), "401007551").rows().isEmpty());
+        var january = reports.buildSalesReport(10, YearMonth.parse("2027-01"), "401007551");
         assertTrue(january.rows().isEmpty());
         assertEquals(0, new BigDecimal("54").compareTo(january.withheld().itbis()));
         assertEquals(0, invoices.issuedThisMonth(10));

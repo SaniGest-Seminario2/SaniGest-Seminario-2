@@ -213,6 +213,9 @@ class ReportTable(Model):
 def parse[T: Model](model: type[T], data: bytes) -> T:
     try:
         return model.model_validate_json(data)
-    except ValidationError as e:
-        problems = (f"{'.'.join(map(str, p['loc']))}: {p['type']}" for p in e.errors(include_input=False)[:10])
+    except ValidationError as error:
+        problems = (
+            f"{'.'.join(map(str, problem['loc']))}: {problem['type']}"
+            for problem in error.errors(include_input=False)[:10]
+        )
         raise InvalidData("; ".join(problems)) from None

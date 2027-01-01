@@ -58,13 +58,13 @@ public class MembershipManagementService {
     private final CompanyRepository companies;
     private final CompanyMembershipRepository memberships;
     private final CompanyAuthorizationService authorization;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
     private final MembershipManagementPolicy policy;
-    private final AuditTrail audit;
+    private final AuditService audit;
 
     public MembershipManagementService(CompanyRepository companies, CompanyMembershipRepository memberships,
-            CompanyAuthorizationService authorization, SubscriptionAccess subscriptions,
-            MembershipManagementPolicy policy, AuditTrail audit) {
+            CompanyAuthorizationService authorization, SubscriptionAccessService subscriptions,
+            MembershipManagementPolicy policy, AuditService audit) {
         this.companies = companies;
         this.memberships = memberships;
         this.authorization = authorization;
@@ -77,8 +77,9 @@ public class MembershipManagementService {
     public PageResult<MembershipView> list(Long companyId, UUID actorId, MemberQuery query) {
         Objects.requireNonNull(query, "query");
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
-        return PageResult.of(memberships.searchByCompany(companyId, statuses(query), roles(query), pageable(query)),
-            m -> MembershipView.of(m, companyId));
+        return PageResult.of(memberships.searchByCompany(companyId, statusesToSearch(query), rolesToSearch(query),
+            toPageRequest(query)),
+            membership -> MembershipView.of(membership, companyId));
     }
 
     /**
@@ -92,8 +93,9 @@ public class MembershipManagementService {
         if (userIds.isEmpty()) {
             return new PageResult<>(List.of(), query.page().page(), query.page().size(), 0, 0);
         }
-        return PageResult.of(memberships.searchByCompanyAndUserIds(companyId, statuses(query), roles(query), userIds,
-            pageable(query)), m -> MembershipView.of(m, companyId));
+        return PageResult.of(memberships.searchByCompanyAndUserIds(companyId, statusesToSearch(query),
+            rolesToSearch(query), userIds,
+            toPageRequest(query)), membership -> MembershipView.of(membership, companyId));
     }
 
     /**
@@ -105,7 +107,7 @@ public class MembershipManagementService {
     @Transactional(readOnly = true)
     public List<UUID> searchCandidates(Long companyId, UUID actorId, MemberQuery query) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
-        List<UUID> ids = memberships.findUserIdsByCompany(companyId, statuses(query), roles(query),
+        List<UUID> ids = memberships.findUserIdsByCompany(companyId, statusesToSearch(query), rolesToSearch(query),
             PageRequest.of(0, MAX_SEARCH_CANDIDATES + 1));
         if (ids.size() > MAX_SEARCH_CANDIDATES) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
@@ -114,16 +116,16 @@ public class MembershipManagementService {
         return ids;
     }
 
-    private static Set<MembershipStatus> statuses(MemberQuery query) {
+    private static Set<MembershipStatus> statusesToSearch(MemberQuery query) {
         return query.status() == null
             ? EnumSet.of(MembershipStatus.ACTIVE, MembershipStatus.SUSPENDED) : EnumSet.of(query.status());
     }
 
-    private static Set<CompanyRole> roles(MemberQuery query) {
+    private static Set<CompanyRole> rolesToSearch(MemberQuery query) {
         return query.role() == null ? EnumSet.allOf(CompanyRole.class) : EnumSet.of(query.role());
     }
 
-    private static PageRequest pageable(MemberQuery query) {
+    private static PageRequest toPageRequest(MemberQuery query) {
         return PageRequest.of(query.page().page(), query.page().size(),
             Sort.by(Sort.Order.asc("createdAt"), Sort.Order.asc("id")));
     }
@@ -132,7 +134,7 @@ public class MembershipManagementService {
     public MembershipView get(Long companyId, UUID actorId, UUID targetUserId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.MEMBERS_READ);
         return memberships.findByCompanyIdAndUserId(companyId, Objects.requireNonNull(targetUserId, "targetUserId"))
-            .map(m -> MembershipView.of(m, companyId))
+            .map(membership -> MembershipView.of(membership, companyId))
             .orElseThrow(MembershipErrors::notFound);
     }
 
@@ -262,11 +264,13 @@ public class MembershipManagementService {
         Objects.requireNonNull(targetUserId, "targetUserId");
         var rows = memberships.lockByCompanyIdAndUserIds(companyId,
             Set.copyOf(java.util.List.of(actorId, targetUserId)));
-        CompanyMembership actorRow = rows.stream().filter(m -> m.getUserId().equals(actorId)).findFirst()
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE)
+        CompanyMembership actorRow = rows.stream().filter(membership -> membership.getUserId().equals(actorId))
+            .findFirst()
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE)
             .orElseThrow(CompanyAuthorizationErrors::denied);
         CompanyAccess access = authorization.requirePermission(actorRow, companyId, actorId, permission);
-        CompanyMembership targetRow = rows.stream().filter(m -> m.getUserId().equals(targetUserId)).findFirst()
+        CompanyMembership targetRow = rows.stream().filter(membership -> membership.getUserId().equals(targetUserId))
+            .findFirst()
             .orElse(null);
         return new Locked(access, actorRow, targetRow);
     }

@@ -58,21 +58,21 @@ public class SupplierNoteFacade {
      */
     public SupplierNote register(RegisterSupplierNoteCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        var grant = permissions.grant(command.companyId(), PurchaseFacade.UPDATE_PERMISSIONS, authorization);
+        var grant = permissions.requestGrant(command.companyId(), PurchaseFacade.UPDATE_PERMISSIONS, authorization);
         if (grant.permissions().isEmpty()) throw PurchaseErrors.denied();
         var purchase = purchaseService.get(command.companyId(), command.purchaseId());
         if (!grant.permissions().contains(purchase.getType().updatePermission().name())) throw PurchaseErrors.denied();
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         grant.closedMonths().requireOpen("noteDate", command.noteDate());
-        var complete = command.returned().isEmpty() ? command : command.withStock(products.warehouse(
+        var complete = command.returned().isEmpty() ? command : command.withStock(products.requireWarehouse(
             command.companyId(), command.warehouseId() != null ? command.warehouseId() : purchase.getWarehouseId(),
             authorization), grant.allowNegativeStock());
         requireSerials(complete, authorization);
         String author = actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierNoteErrors.DUPLICATE_SUBMISSION));
         }

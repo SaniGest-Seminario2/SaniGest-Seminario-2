@@ -53,24 +53,25 @@ public class QuoteService {
             idempotencyKey, actorId);
         try {
             return repository.saveAndFlush(quote);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
     @Transactional(readOnly = true)
     public Optional<Quote> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(QuoteService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(QuoteService::withLinesLoaded);
     }
 
     @Transactional(readOnly = true)
     public Quote get(long companyId, UUID quoteId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, quoteId).orElseThrow(QuoteErrors::notFound));
+        return withLinesLoaded(repository.findByCompanyIdAndId(companyId, quoteId).orElseThrow(QuoteErrors::notFound));
     }
 
     /** What was quoted for each product: the invoice that comes out of the quote honors it. */
     @Transactional(readOnly = true)
-    public Map<UUID, BigDecimal> prices(long companyId, UUID quoteId) {
+    public Map<UUID, BigDecimal> getQuotedPrices(long companyId, UUID quoteId) {
         return InvoiceLine.prices(get(companyId, quoteId).getLines());
     }
 
@@ -86,26 +87,27 @@ public class QuoteService {
     @Transactional
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand values, LocalDate today, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products) {
-        var quote = locked(values.companyId(), quoteId, expectedVersion);
+        var quote = lockQuote(values.companyId(), quoteId, expectedVersion);
         requireOpen(quote);
         quote.update(values, today, customer, products);
-        return loaded(repository.saveAndFlush(quote));
+        return withLinesLoaded(repository.saveAndFlush(quote));
     }
 
     /** @param rejected {@code true} if the customer rejected it; {@code false} to reopen it */
     @Transactional
     public Quote changeStatus(long companyId, UUID quoteId, long expectedVersion, boolean rejected) {
-        var quote = locked(companyId, quoteId, expectedVersion);
+        var quote = lockQuote(companyId, quoteId, expectedVersion);
         if (rejected) {
             requireOpen(quote);
             quote.reject();
         } else {
             if (quote.getStatus() != QuoteStatus.REJECTED) {
-                throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED : QuoteErrors.NOT_REJECTED);
+                throw versionConflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED
+                    : QuoteErrors.NOT_REJECTED);
             }
             quote.reopen();
         }
-        return loaded(repository.saveAndFlush(quote));
+        return withLinesLoaded(repository.saveAndFlush(quote));
     }
 
     /**
@@ -116,39 +118,40 @@ public class QuoteService {
     public Quote convert(long companyId, UUID quoteId, long expectedVersion, LocalDate today, UUID actorId) {
         var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteErrors::notFound);
         if (quote.getStatus() == QuoteStatus.INVOICED) {
-            return loaded(quote);
+            return withLinesLoaded(quote);
         }
         requireVersion(quote, expectedVersion);
         requireOpen(quote);
         if (quote.statusOn(today) == QuoteStatus.EXPIRED) {
-            throw conflict(QuoteErrors.EXPIRED);
+            throw versionConflict(QuoteErrors.EXPIRED);
         }
         quote.invoicedAs(invoices.createDraft(quote, today, actorId));
-        return loaded(repository.saveAndFlush(quote));
+        return withLinesLoaded(repository.saveAndFlush(quote));
     }
 
-    private Quote locked(long companyId, UUID quoteId, long expectedVersion) {
+    private Quote lockQuote(long companyId, UUID quoteId, long expectedVersion) {
         var quote = repository.findByCompanyIdAndIdForUpdate(companyId, quoteId).orElseThrow(QuoteErrors::notFound);
         requireVersion(quote, expectedVersion);
         return quote;
     }
 
     private static void requireVersion(Quote quote, long expected) {
-        if (quote.getVersion() != expected) throw conflict(QuoteErrors.VERSION_CONFLICT);
+        if (quote.getVersion() != expected) throw versionConflict(QuoteErrors.VERSION_CONFLICT);
     }
 
     static void requireOpen(Quote quote) {
         if (quote.getStatus() != QuoteStatus.OPEN) {
-            throw conflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED : QuoteErrors.REJECTED);
+            throw versionConflict(quote.getStatus() == QuoteStatus.INVOICED ? QuoteErrors.INVOICED
+                : QuoteErrors.REJECTED);
         }
     }
 
-    private static Quote loaded(Quote quote) {
+    private static Quote withLinesLoaded(Quote quote) {
         quote.getLines().size();
         return quote;
     }
 
-    private static ServiceException conflict(String message) {
+    private static ServiceException versionConflict(String message) {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, message);
     }
 }

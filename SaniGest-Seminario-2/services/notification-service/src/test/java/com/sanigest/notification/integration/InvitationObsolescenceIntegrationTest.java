@@ -69,7 +69,7 @@ class InvitationObsolescenceIntegrationTest {
     @Autowired NotificationRepository notifications;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
-    @Autowired TransactionTemplate tx;
+    @Autowired TransactionTemplate transactions;
 
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
 
@@ -112,7 +112,7 @@ class InvitationObsolescenceIntegrationTest {
             SELECT n.status, n.last_error_code, (p.notification_id IS NOT NULL) AS has_payload
             FROM notifications n LEFT JOIN notification_payloads p ON p.notification_id = n.id
             WHERE n.source_event_id = ?
-            """, (rs, i) -> new Row(rs.getString(1), rs.getString(2), rs.getBoolean(3)), sourceEventId);
+            """, (resultSet, rowNumber) -> new Row(resultSet.getString(1), resultSet.getString(2), resultSet.getBoolean(3)), sourceEventId);
     }
 
     private ClaimedNotification claimOne() {
@@ -264,20 +264,21 @@ class InvitationObsolescenceIntegrationTest {
 
     /** Same statements as the worker (NotificationClaimService / NotificationDeliveryStateService). */
     private List<ClaimedNotification> claim(int limit) {
-        return tx.execute(st -> notifications.claim("test-worker", now(), now().plusSeconds(60), 5, limit));
+        return transactions.execute(transaction -> notifications.claim("test-worker", now(), now().plusSeconds(60), 5,
+            limit));
     }
 
     private boolean started(ClaimedNotification claimed) {
-        return Boolean.TRUE.equals(tx.execute(st ->
+        return Boolean.TRUE.equals(transactions.execute(transaction ->
             notifications.markDeliveryStarted(claimed.notificationId(), claimed.claimId(), now())));
     }
 
     private static void await(CountDownLatch latch) {
         try {
             latch.await(10, TimeUnit.SECONDS);
-        } catch (InterruptedException e) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
+            throw new IllegalStateException(exception);
         }
     }
 }

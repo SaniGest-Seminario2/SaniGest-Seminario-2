@@ -14,12 +14,12 @@ public record PurchasesIt1(YearMonth month, Split toCost, Split deductible, Spli
 
     public record Split(BigDecimal goods, BigDecimal services) {
 
-        public Split plus(Split o) {
-            return new Split(goods.add(o.goods), services.add(o.services));
+        public Split plus(Split other) {
+            return new Split(goods.add(other.goods), services.add(other.services));
         }
 
-        public Split minus(Split o) {
-            return new Split(goods.subtract(o.goods), services.subtract(o.services));
+        public Split minus(Split other) {
+            return new Split(goods.subtract(other.goods), services.subtract(other.services));
         }
     }
 

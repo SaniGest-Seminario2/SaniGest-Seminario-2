@@ -12,8 +12,8 @@ import com.sanigest.gateway.dtos.ReceivedInvoiceBody;
 import com.sanigest.gateway.dtos.ReceivedInvoicePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ReceivedInvoiceRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.purchasing.ReceivedInvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -58,99 +58,100 @@ public class ReceivedInvoiceGatewayController {
     }
 
     @GetMapping
-    @Returns(ReceivedInvoicePageBody.class)
+    @ResponseBodyType(ReceivedInvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "status", required = false) String status) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("search: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListReceivedInvoicesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, ReceivedInvoiceRestMapper::parseStatus,
+            .setStatus(validator.enumParam("status", status, ReceivedInvoiceRestMapper::parseStatus,
                 ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_UNSPECIFIED, ReceivedInvoiceRestMapper.STATUSES))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListReceivedInvoices", observer -> client.listReceivedInvoices(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, ReceivedInvoiceRestMapper::page);
+            HttpStatus.OK, LISTED_MESSAGE, ReceivedInvoiceRestMapper::toPage);
     }
 
     @GetMapping("/{id}")
-    @Returns(ReceivedInvoiceBody.class)
+    @ResponseBodyType(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("id") String id,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetReceivedInvoiceRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setId(id).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetReceivedInvoiceRequest.newBuilder().setCompanyId(validator.companyId(companyId)).setId(id)
+            .build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetReceivedInvoice", observer -> client.getReceivedInvoice(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, ReceivedInvoiceRestMapper::invoice);
+            HttpStatus.OK, READ_MESSAGE, ReceivedInvoiceRestMapper::toInvoice);
     }
 
     /** {@code decision}: APPROVED or REJECTED, the latter with {@code reason}. 409 if it was already answered. */
     @PostMapping("/{id}/response")
-    @Returns(ReceivedInvoiceBody.class)
+    @ResponseBodyType(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> respond(@PathVariable("companyId") String companyId,
             @PathVariable("id") String id,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, RESPONSE_PROPERTIES);
-            String decision = shape.requiredText(json, "decision");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, RESPONSE_PROPERTIES);
+            String decision = validator.requiredText(json, "decision");
             var request = RespondReceivedInvoiceRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setId(id)
                 .setDecision(decision == null ? ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_UNSPECIFIED
-                    : shape.enumParam("decision", decision, ReceivedInvoiceRestMapper::parseDecision,
+                    : validator.enumParam("decision", decision, ReceivedInvoiceRestMapper::parseDecision,
                         ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_UNSPECIFIED, ReceivedInvoiceRestMapper.DECISIONS))
-                .setReason(shape.optionalText(json, "reason"))
+                .setReason(validator.optionalText(json, "reason"))
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("RespondReceivedInvoice",
                 observer -> client.respondReceivedInvoice(request, authorization, observer),
-                HttpStatus.OK, RESPONDED_MESSAGE, ReceivedInvoiceRestMapper::invoice);
+                HttpStatus.OK, RESPONDED_MESSAGE, ReceivedInvoiceRestMapper::toInvoice);
         });
     }
 
     /** Development only (404 in the other environments). Without {@code supplierId}, someone who is not registered issues it. */
     @PostMapping("/simulation")
-    @Returns(ReceivedInvoiceBody.class)
+    @ResponseBodyType(ReceivedInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, SIMULATION_PROPERTIES);
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, SIMULATION_PROPERTIES);
             var request = SimulateReceivedInvoiceRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setSupplierId(shape.optionalUuid(json, "supplierId"))
-                .setKind(shape.enumParam("kind", shape.optionalText(json, "kind"),
+                .setCompanyId(validator.companyId(companyId))
+                .setSupplierId(validator.optionalUuid(json, "supplierId"))
+                .setKind(validator.enumParam("kind", validator.optionalText(json, "kind"),
                     ReceivedInvoiceRestMapper::parseSimulatedKind, SimulatedInvoiceKind.SIMULATED_INVOICE_KIND_UNSPECIFIED,
                     ReceivedInvoiceRestMapper.SIMULATED_KINDS))
                 .build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("SimulateReceivedInvoice",
                 observer -> client.simulateReceivedInvoice(request, authorization, observer),
-                HttpStatus.CREATED, SIMULATED_MESSAGE, ReceivedInvoiceRestMapper::invoice);
+                HttpStatus.CREATED, SIMULATED_MESSAGE, ReceivedInvoiceRestMapper::toInvoice);
         });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -43,11 +43,11 @@ public class CompanySettingsService {
     private final CompanySettingsRepository settings;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
-    private final AuditTrail audit;
-    private final SubscriptionAccess subscriptions;
+    private final AuditService audit;
+    private final SubscriptionAccessService subscriptions;
 
     public CompanySettingsService(CompanySettingsRepository settings, CompanyRepository companies,
-            CompanyAuthorizationService authorization, AuditTrail audit, SubscriptionAccess subscriptions) {
+            CompanyAuthorizationService authorization, AuditService audit, SubscriptionAccessService subscriptions) {
         this.settings = settings;
         this.companies = companies;
         this.authorization = authorization;
@@ -58,7 +58,7 @@ public class CompanySettingsService {
     @Transactional(readOnly = true)
     public CompanySettingsView get(Long companyId, UUID actorId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.COMPANY_READ);
-        return settings.findById(companyId).map(CompanySettingsService::view).orElseGet(() -> defaults(companyId));
+        return settings.findById(companyId).map(CompanySettingsService::toView).orElseGet(() -> defaultView(companyId));
     }
 
     @Transactional
@@ -73,22 +73,22 @@ public class CompanySettingsService {
             try {
                 // Immediate flush: if another transaction created it at the same time, the primary key detects it here (409).
                 created = settings.saveAndFlush(CompanySettings.create(companyId, command.values(), actorId));
-            } catch (DataIntegrityViolationException e) {
+            } catch (DataIntegrityViolationException exception) {
                 throw CompanySettingsErrors.conflict();
             }
-            audited(created, actorId);
-            return view(created);
+            recordUpdate(created, actorId);
+            return toView(created);
         }
 
         var existing = current.get();
         if (existing.getVersion() != command.expectedVersion()) throw CompanySettingsErrors.conflict();
         if (existing.toValues().equals(command.values())) {
-            return view(existing);
+            return toView(existing);
         }
         existing.replace(command.values(), actorId);
         settings.flush();
-        audited(existing, actorId);
-        return view(existing);
+        recordUpdate(existing, actorId);
+        return toView(existing);
     }
 
     /**
@@ -140,7 +140,7 @@ public class CompanySettingsService {
             ? company.getName() : documents.invoiceDisplayName();
     }
 
-    private CompanySettingsView defaults(Long companyId) {
+    private CompanySettingsView defaultView(Long companyId) {
         var company = companies.findById(companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, "Company not found"));
         return new CompanySettingsView(companyId, 0,
@@ -148,12 +148,13 @@ public class CompanySettingsService {
     }
 
     /** Only the version: the values (balances, names) do not go to the audit. */
-    private void audited(CompanySettings saved, UUID actorId) {
+    private void recordUpdate(CompanySettings saved, UUID actorId) {
         audit.record(AuditAction.COMPANY_SETTINGS_UPDATED, actorId, saved.getCompanyId(), null, "COMPANY_SETTINGS",
             saved.getCompanyId(), "version=" + saved.getVersion());
     }
 
-    private static CompanySettingsView view(CompanySettings s) {
-        return new CompanySettingsView(s.getCompanyId(), s.getVersion(), s.toValues(), s.getUpdatedAt(), s.getUpdatedBy());
+    private static CompanySettingsView toView(CompanySettings companySettings) {
+        return new CompanySettingsView(companySettings.getCompanyId(), companySettings.getVersion(),
+            companySettings.toValues(), companySettings.getUpdatedAt(), companySettings.getUpdatedBy());
     }
 }

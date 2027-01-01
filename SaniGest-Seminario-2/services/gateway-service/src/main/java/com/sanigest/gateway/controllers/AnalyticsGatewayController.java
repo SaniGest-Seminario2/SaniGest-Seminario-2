@@ -10,8 +10,8 @@ import com.sanigest.contract.analytics.v1.TopProductsRequest;
 import com.sanigest.gateway.dtos.AnalyticsBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.AnalyticsRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.analytics.AnalyticsServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -53,36 +53,36 @@ public class AnalyticsGatewayController {
     }
 
     @GetMapping("/summary")
-    @Returns(AnalyticsBodies.Summary.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> summary(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(AnalyticsBodies.Summary.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getSummary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = range(shape, companyId, from, to);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = parseRange(validator, companyId, from, to);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetSummary", observer -> client.getSummary(request, authorization, observer),
-            HttpStatus.OK, SUMMARY_MESSAGE, AnalyticsRestMapper::summary);
+            HttpStatus.OK, SUMMARY_MESSAGE, AnalyticsRestMapper::toSummary);
     }
 
     @GetMapping("/sales/daily")
-    @Returns(AnalyticsBodies.DailySales.class)
+    @ResponseBodyType(AnalyticsBodies.DailySales.class)
     public Mono<ResponseEntity<ApiResponse<?>>> dailySales(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = range(shape, companyId, from, to);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = parseRange(validator, companyId, from, to);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetDailySales", observer -> client.getDailySales(request, authorization, observer),
             HttpStatus.OK, DAILY_SALES_MESSAGE, AnalyticsRestMapper::dailySales);
@@ -90,16 +90,16 @@ public class AnalyticsGatewayController {
 
     /** Estimated close of the current month; it does not accept a range. */
     @GetMapping("/sales/projection")
-    @Returns(AnalyticsBodies.SalesProjection.class)
+    @ResponseBodyType(AnalyticsBodies.SalesProjection.class)
     public Mono<ResponseEntity<ApiResponse<?>>> salesProjection(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = SalesProjectionRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = SalesProjectionRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetSalesProjection", observer -> client.getSalesProjection(request, authorization, observer),
             HttpStatus.OK, SALES_PROJECTION_MESSAGE, AnalyticsRestMapper::salesProjection);
@@ -107,34 +107,34 @@ public class AnalyticsGatewayController {
 
     /** Drop in sales and customers who stopped buying, as of today; it does not accept a range. */
     @GetMapping("/alerts")
-    @Returns(AnalyticsBodies.Alerts.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> alerts(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(AnalyticsBodies.Alerts.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getAlerts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = AlertsRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = AlertsRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetAlerts", observer -> client.getAlerts(request, authorization, observer),
-            HttpStatus.OK, ALERTS_MESSAGE, AnalyticsRestMapper::alerts);
+            HttpStatus.OK, ALERTS_MESSAGE, AnalyticsRestMapper::toAlerts);
     }
 
     @GetMapping("/purchases/daily")
-    @Returns(AnalyticsBodies.DailyPurchases.class)
+    @ResponseBodyType(AnalyticsBodies.DailyPurchases.class)
     public Mono<ResponseEntity<ApiResponse<?>>> dailyPurchases(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = range(shape, companyId, from, to);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = parseRange(validator, companyId, from, to);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetDailyPurchases", observer -> client.getDailyPurchases(request, authorization, observer),
             HttpStatus.OK, DAILY_PURCHASES_MESSAGE, AnalyticsRestMapper::dailyPurchases);
@@ -142,41 +142,42 @@ public class AnalyticsGatewayController {
 
     /** {@code limit} 1–50 (10 by default); {@code itemType} PRODUCT or SERVICE (both if omitted). */
     @GetMapping("/products/top")
-    @Returns(AnalyticsBodies.TopProducts.class)
+    @ResponseBodyType(AnalyticsBodies.TopProducts.class)
     public Mono<ResponseEntity<ApiResponse<?>>> topProducts(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "limit", required = false) String limit,
             @RequestParam(value = "itemType", required = false) String itemType) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = TopProductsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setFrom(text(from))
-            .setTo(text(to))
-            .setLimit(shape.intParam("limit", limit, 1, MAX_LIMIT, 0))
-            .setItemType(shape.enumParam("itemType", itemType, AnalyticsRestMapper::parseItemType,
+            .setCompanyId(validator.companyId(companyId))
+            .setFrom(optionalText(from))
+            .setTo(optionalText(to))
+            .setLimit(validator.intParam("limit", limit, 1, MAX_LIMIT, 0))
+            .setItemType(validator.enumParam("itemType", itemType, AnalyticsRestMapper::parseItemType,
                 ItemType.ITEM_TYPE_UNSPECIFIED, AnalyticsRestMapper.ITEM_TYPES))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetTopProducts", observer -> client.getTopProducts(request, authorization, observer),
             HttpStatus.OK, TOP_PRODUCTS_MESSAGE, AnalyticsRestMapper::topProducts);
     }
 
-    private static AnalyticsRangeRequest range(RequestShape shape, String companyId, String from, String to) {
+    private static AnalyticsRangeRequest parseRange(RequestValidator validator, String companyId, String from,
+        String to) {
         return AnalyticsRangeRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setFrom(text(from))
-            .setTo(text(to))
+            .setCompanyId(validator.companyId(companyId))
+            .setFrom(optionalText(from))
+            .setTo(optionalText(to))
             .build();
     }
 
-    private static String text(String value) {
+    private static String optionalText(String value) {
         return value == null ? "" : value.strip();
     }
 }

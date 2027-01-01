@@ -8,8 +8,8 @@ import com.sanigest.contract.catalog.v1.UpdateWarehouseRequest;
 import com.sanigest.gateway.dtos.WarehouseBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InventoryRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -55,44 +55,44 @@ public class WarehouseGatewayController {
 
     /** All of them, the default one first; it requires {@code INVENTORY_READ}. There is always one. Safe to retry. */
     @GetMapping
-    @Returns(value = WarehouseBody.class, in = List.class)
+    @ResponseBodyType(value = WarehouseBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ListWarehousesRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = ListWarehousesRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListWarehouses", observer -> client.listWarehouses(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::warehouses);
+            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::toWarehouses);
     }
 
     /** Active and not the default; it requires {@code INVENTORY_MANAGE}. 400 if the code or the name is already used. */
     @PostMapping
-    @Returns(WarehouseBody.class)
+    @ResponseBodyType(WarehouseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, CREATE_PROPERTIES);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, CREATE_PROPERTIES);
             var request = CreateWarehouseRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setCode(orEmpty(shape.requiredText(json, "code")))
-                .setName(orEmpty(shape.requiredText(json, "name")))
-                .setAddress(shape.optionalText(json, "address"))
+                .setCompanyId(validator.companyId(companyId))
+                .setCode(orEmpty(validator.requiredText(json, "code")))
+                .setName(orEmpty(validator.requiredText(json, "name")))
+                .setAddress(validator.optionalText(json, "address"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateWarehouse", observer -> client.createWarehouse(request, authorization, observer),
-                HttpStatus.CREATED, CREATED_MESSAGE, InventoryRestMapper::warehouse);
+                HttpStatus.CREATED, CREATED_MESSAGE, InventoryRestMapper::toWarehouse);
         });
     }
 
@@ -101,32 +101,32 @@ public class WarehouseGatewayController {
      * one. {@code name} can only be left empty in the one the system created. 409 if the version is not the current one.
      */
     @PutMapping("/{warehouseId}")
-    @Returns(WarehouseBody.class)
+    @ResponseBodyType(WarehouseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("warehouseId") String warehouseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, UPDATE_PROPERTIES);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, UPDATE_PROPERTIES);
             var request = UpdateWarehouseRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setWarehouseId(warehouseId)
-                .setCode(orEmpty(shape.requiredText(json, "code")))
-                .setName(shape.optionalText(json, "name"))
-                .setAddress(shape.optionalText(json, "address"))
-                .setActive(shape.requiredBoolean(json, "active"))
-                .setIsDefault(shape.requiredBoolean(json, "isDefault"))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setCode(orEmpty(validator.requiredText(json, "code")))
+                .setName(validator.optionalText(json, "name"))
+                .setAddress(validator.optionalText(json, "address"))
+                .setActive(validator.requiredBoolean(json, "active"))
+                .setIsDefault(validator.requiredBoolean(json, "isDefault"))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateWarehouse", observer -> client.updateWarehouse(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, InventoryRestMapper::warehouse);
+                HttpStatus.OK, UPDATED_MESSAGE, InventoryRestMapper::toWarehouse);
         });
     }
 
@@ -136,7 +136,7 @@ public class WarehouseGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -260,31 +260,32 @@ final class BusinessFlow {
     /** Golden case "Stock by warehouse". Also after the reports, because it adds documents to the month. */
     void stockByWarehouse() {
         step("Stock by warehouse", () -> {
-            String a = send("GET", company + "/warehouses", null).at("/0/id").asText();
-            String b = id(send("POST", company + "/warehouses", fields("code", "ALM-02", "name", "Sucursal")));
+            String mainWarehouseId = send("GET", company + "/warehouses", null).at("/0/id").asText();
+            String branchWarehouseId = id(send("POST", company + "/warehouses",
+                fields("code", "ALM-02", "name", "Sucursal")));
             String printer = goods("Printer", "5000.00", "8000.00", "0");
             buy(printer, 30, null, "B0100000043");
-            buy(printer, 15, b, "B0100000044");
-            awaitLevel(printer, a, 30);
-            awaitLevel(printer, b, 15);
+            buy(printer, 15, branchWarehouseId, "B0100000044");
+            awaitLevel(printer, mainWarehouseId, 30);
+            awaitLevel(printer, branchWarehouseId, 15);
             expectStock("printers", printer, 45);
 
             JsonNode sold = send("POST", company + "/invoices", from(null, printer, 3));
-            expect("warehouse of a sale that does not say it", a, sold.at("/warehouseId"));
-            awaitLevel(printer, a, 27);
-            awaitLevel(printer, b, 15);
+            expect("warehouse of a sale that does not say it", mainWarehouseId, sold.at("/warehouseId"));
+            awaitLevel(printer, mainWarehouseId, 27);
+            awaitLevel(printer, branchWarehouseId, 15);
             expectStock("printers", printer, 42);
 
-            var tooMany = call("POST", company + "/invoices", from(b, printer, 16));
+            var tooMany = call("POST", company + "/invoices", from(branchWarehouseId, printer, 16));
             assertEquals(400, tooMany.statusCode(), () -> "selling 16 from a warehouse with 15: " + tooMany.body());
 
-            JsonNode fromB = send("POST", company + "/invoices", from(b, printer, 2));
-            awaitLevel(printer, b, 13);
+            JsonNode fromB = send("POST", company + "/invoices", from(branchWarehouseId, printer, 2));
+            awaitLevel(printer, branchWarehouseId, 13);
             send("POST", company + "/invoices/" + id(fromB) + "/credit-notes", fields("reason", "Devolución",
                 "restock", true, "invoiceVersion", fromB.path("version").asLong(),
                 "lines", List.of(fields("line", 0, "quantity", "2"))));
-            awaitLevel(printer, b, 15);
-            awaitLevel(printer, a, 27);
+            awaitLevel(printer, branchWarehouseId, 15);
+            awaitLevel(printer, mainWarehouseId, 27);
             expectStock("printers", printer, 42);
         });
     }
@@ -344,11 +345,11 @@ final class BusinessFlow {
         Assumptions.assumeTrue(brokenStep == null, () -> "Not run because this failed: " + brokenStep);
         try {
             body.run();
-        } catch (TestAbortedException e) {
-            throw e;
-        } catch (Exception | AssertionError e) {
+        } catch (TestAbortedException exception) {
+            throw exception;
+        } catch (Exception | AssertionError throwable) {
             brokenStep = name;
-            throw new AssertionError(name + ": " + e.getMessage(), e);
+            throw new AssertionError(name + ": " + throwable.getMessage(), throwable);
         }
     }
 

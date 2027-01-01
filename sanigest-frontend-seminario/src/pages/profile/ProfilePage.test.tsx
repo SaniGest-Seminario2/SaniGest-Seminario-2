@@ -41,7 +41,7 @@ afterEach(() => {
 afterAll(() => server.close())
 
 const phoneInput = () => screen.findByLabelText<HTMLInputElement>('Teléfono')
-const save = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar cambios' })
+const getSave = () => screen.getByRole<HTMLButtonElement>('button', { name: 'Guardar cambios' })
 
 describe('ProfilePage', () => {
   it('shows the account data', async () => {
@@ -51,7 +51,7 @@ describe('ProfilePage', () => {
     expect(screen.getByText('Verificado')).toBeTruthy()
     expect(screen.getByText('05/03/2026')).toBeTruthy()
     expect((await phoneInput()).value).toBe('809-555-0100')
-    expect(save().disabled).toBe(true)
+    expect(getSave().disabled).toBe(true)
   })
 
   it('saves the phone and leaves the form without pending changes', async () => {
@@ -59,17 +59,17 @@ describe('ProfilePage', () => {
     const input = await phoneInput()
     await userEvent.clear(input)
     await userEvent.type(input, '829-555-0199')
-    await userEvent.click(save())
+    await userEvent.click(getSave())
     expect(await screen.findByText('Teléfono actualizado')).toBeTruthy()
     expect(bodies).toEqual([{ phone: '829-555-0199' }])
     expect(input.value).toBe('829-555-0199')
-    expect(save().disabled).toBe(true)
+    expect(getSave().disabled).toBe(true)
   })
 
   it('empty removes the phone', async () => {
     renderPage('/profile', <ProfilePage />)
     await userEvent.clear(await phoneInput())
-    await userEvent.click(save())
+    await userEvent.click(getSave())
     await waitFor(() => expect(bodies).toEqual([{ phone: null }]))
   })
 
@@ -78,14 +78,14 @@ describe('ProfilePage', () => {
     const input = await phoneInput()
     await userEvent.clear(input)
     await userEvent.type(input, '123')
-    await userEvent.click(save())
+    await userEvent.click(getSave())
     expect(await screen.findByText(/Debe ser un teléfono válido/)).toBeTruthy()
     expect(bodies).toEqual([])
 
     server.use(http.patch(apiUrl('/users/me'), () => fail(400, 'Error de validación', 'phone: Rechazado')))
     await userEvent.clear(input)
     await userEvent.type(input, '829-555-0199')
-    await userEvent.click(save())
+    await userEvent.click(getSave())
     expect(await screen.findByText('Rechazado')).toBeTruthy()
   })
 

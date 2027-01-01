@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { Page } from '@/types/api'
-import type { ImportResult } from '@/services/data-import/importer'
+import type { ImportResult } from '@/services/data-import/importFile'
 import type {
   CreateCustomerRequest, CustomerBalance, CustomerBody, CustomerDetail, CustomerListItem, CustomerListParams, CustomersSummary,
   UpdateCustomerRequest,
@@ -18,7 +18,7 @@ export const customersApi = baseApi.injectEndpoints({
     getCustomers: build.query<Page<CustomerListItem>, CustomerListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/customers'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Customer'],
     }),

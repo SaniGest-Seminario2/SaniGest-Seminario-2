@@ -41,23 +41,23 @@ public record OutboxProperties(
 ) {
 
     public OutboxProperties {
-        positive(pollInterval, "poll-interval");
-        positive(leaseDuration, "lease-duration");
-        positive(publishTimeout, "publish-timeout");
-        positive(initialBackoff, "initial-backoff");
-        positive(maxBackoff, "max-backoff");
-        positive(shutdownTimeout, "shutdown-timeout");
+        requirePositive(pollInterval, "poll-interval");
+        requirePositive(leaseDuration, "lease-duration");
+        requirePositive(publishTimeout, "publish-timeout");
+        requirePositive(initialBackoff, "initial-backoff");
+        requirePositive(maxBackoff, "max-backoff");
+        requirePositive(shutdownTimeout, "shutdown-timeout");
         Objects.requireNonNull(kafka, "kafka");
-        if (batchSize < 1 || batchSize > 500) throw invalid("batch-size must be between 1 and 500");
-        if (maxAttempts < 1 || maxAttempts > 100) throw invalid("max-attempts must be between 1 and 100");
-        if (maxBackoff.compareTo(initialBackoff) < 0) throw invalid("max-backoff must be >= initial-backoff");
+        if (batchSize < 1 || batchSize > 500) throw invalidProperty("batch-size must be between 1 and 500");
+        if (maxAttempts < 1 || maxAttempts > 100) throw invalidProperty("max-attempts must be between 1 and 100");
+        if (maxBackoff.compareTo(initialBackoff) < 0) throw invalidProperty("max-backoff must be >= initial-backoff");
         // The round publishes its batch in parallel and waits publish-timeout: the lease covers the round with margin.
         if (leaseDuration.compareTo(publishTimeout.multipliedBy(2)) < 0) {
-            throw invalid("lease-duration must be at least twice publish-timeout");
+            throw invalidProperty("lease-duration must be at least twice publish-timeout");
         }
         // Otherwise, almost all failures would be ambiguous timeouts instead of specific Kafka client errors.
         if (publishTimeout.compareTo(kafka.maxBlock().plus(kafka.deliveryTimeout())) <= 0) {
-            throw invalid("publish-timeout must exceed kafka.max-block + kafka.delivery-timeout");
+            throw invalidProperty("publish-timeout must exceed kafka.max-block + kafka.delivery-timeout");
         }
     }
 
@@ -87,23 +87,23 @@ public record OutboxProperties(
 
         public Kafka {
             if (bootstrapServers == null || bootstrapServers.isBlank()) {
-                throw invalid("kafka.bootstrap-servers is required");
+                throw invalidProperty("kafka.bootstrap-servers is required");
             }
             clientId = clientId == null ? "" : clientId.strip();
             if (!clientId.isEmpty() && !clientId.matches("[A-Za-z0-9._-]{1,100}")) {
-                throw invalid("kafka.client-id is not valid");
+                throw invalidProperty("kafka.client-id is not valid");
             }
-            positive(requestTimeout, "kafka.request-timeout");
-            positive(deliveryTimeout, "kafka.delivery-timeout");
-            positive(maxBlock, "kafka.max-block");
+            requirePositive(requestTimeout, "kafka.request-timeout");
+            requirePositive(deliveryTimeout, "kafka.delivery-timeout");
+            requirePositive(maxBlock, "kafka.max-block");
             Objects.requireNonNull(closeTimeout, "kafka.close-timeout");
             if (deliveryTimeout.compareTo(requestTimeout.plus(LINGER)) < 0) {
-                throw invalid("kafka.delivery-timeout must be greater than request-timeout + linger");
+                throw invalidProperty("kafka.delivery-timeout must be greater than request-timeout + linger");
             }
             properties = properties == null ? Map.of() : Map.copyOf(properties);
             for (String key : properties.keySet()) {
                 if (PROTECTED_KEYS.contains(key.toLowerCase(Locale.ROOT))) {
-                    throw invalid("kafka.properties no puede definir " + key);
+                    throw invalidProperty("kafka.properties no puede definir " + key);
                 }
             }
         }
@@ -131,12 +131,12 @@ public record OutboxProperties(
         }
     }
 
-    private static void positive(Duration value, String name) {
+    private static void requirePositive(Duration value, String name) {
         Objects.requireNonNull(value, name);
-        if (value.isZero() || value.isNegative()) throw invalid(name + " must be positive");
+        if (value.isZero() || value.isNegative()) throw invalidProperty(name + " must be positive");
     }
 
-    private static IllegalArgumentException invalid(String message) {
+    private static IllegalArgumentException invalidProperty(String message) {
         return new IllegalArgumentException("sanigest.outbox." + message);
     }
 }

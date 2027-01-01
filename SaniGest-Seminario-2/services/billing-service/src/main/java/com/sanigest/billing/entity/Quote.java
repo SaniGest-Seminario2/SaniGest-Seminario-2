@@ -138,15 +138,17 @@ public class Quote implements Persistable<UUID> {
         assign(command, today, customer, products);
     }
 
-    private void assign(QuoteCommand c, LocalDate today, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+    private void assign(QuoteCommand command, LocalDate today, InvoiceCustomer customer,
+        Map<UUID, CatalogItem> products) {
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = customer.name();
         customerTaxId = customer.taxId();
         issueDate = today;
-        validUntil = Objects.requireNonNull(c.validUntil(), "validUntil");
-        notes = c.notes();
+        validUntil = Objects.requireNonNull(command.validUntil(), "validUntil");
+        notes = command.notes();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);

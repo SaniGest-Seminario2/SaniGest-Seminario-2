@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.purchasing.v1.SupplierNoteKind;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 public record SupplierNoteBody(
     String id,
     String number,
-    @Values(of = SupplierNoteKind.class) String kind,
+    @AllowedValues(of = SupplierNoteKind.class) String kind,
     String ncf,
     String noteDate,
     String reason,
@@ -26,7 +26,7 @@ public record SupplierNoteBody(
     AddedTaxesBody taxes,
     String total,
     String settled,
-    @Values(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
+    @AllowedValues(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
     @Nullable String paymentAccount,
     @Nullable String paymentReference,
     List<ReceptionBody.Line> returned,

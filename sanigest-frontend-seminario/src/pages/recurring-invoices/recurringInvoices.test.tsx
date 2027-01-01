@@ -16,7 +16,7 @@ import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createRecurringInvoicesHandlers, mockRecurringId, resetRecurringInvoicesMock } from '@/mocks/recurringInvoices'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
-import { END_BEFORE_NEXT } from '@/services/recurring-invoices/form'
+import { END_BEFORE_NEXT } from '@/services/recurring-invoices/recurringInvoiceForm'
 import { recurringPath } from '@/services/invoices/paths'
 import { STATUS_NOTES } from '@/types/recurringInvoices'
 import { CHANGED } from '@/constants/recurringInvoices'
@@ -70,10 +70,10 @@ function setup(entry: string, permissions = BILLER) {
   return { router, bodies, user: userEvent.setup() }
 }
 
-const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
+const getField = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
 const waitForOption = (element: HTMLElement, value: string) =>
-  waitFor(() => expect([...(element as HTMLSelectElement).options].some((o) => o.value === value)).toBe(true))
-const button = (name: string) => screen.getByRole('button', { name })
+  waitFor(() => expect([...(element as HTMLSelectElement).options].some((option) => option.value === value)).toBe(true))
+const getButton = (name: string) => screen.getByRole('button', { name })
 
 it('reached from Facturación; the list shows and filters by status', async () => {
   const { user } = setup('/invoices')
@@ -81,7 +81,7 @@ it('reached from Facturación; the list shows and filters by status', async () =
   const row = (await screen.findByRole('cell', { name: 'Sarai Rodríguez' })).closest('tr') as HTMLElement
   expect(within(row).getByText('Mensual')).toBeTruthy()
   expect(within(row).getByText('Activa')).toBeTruthy()
-  await user.selectOptions(field('Estado'), 'En pausa')
+  await user.selectOptions(getField('Estado'), 'En pausa')
   await waitFor(() => expect(screen.queryByRole('cell', { name: 'Sarai Rodríguez' })).toBeNull())
   expect(await screen.findByRole('cell', { name: 'Farmacia 2' })).toBeTruthy()
 })
@@ -89,23 +89,23 @@ it('reached from Facturación; the list shows and filters by status', async () =
 it('creates a cash one, with an end date and the catalog price', async () => {
   const { bodies, user } = setup('/invoices/recurring/new')
   await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
-  await user.selectOptions(field(/^Cliente/), CUSTOMER_2)
-  await user.selectOptions(field(/^Frecuencia/), 'Trimestral')
-  await user.selectOptions(field(/^Condición de pago/), 'Contado')
+  await user.selectOptions(getField(/^Cliente/), CUSTOMER_2)
+  await user.selectOptions(getField(/^Frecuencia/), 'Trimestral')
+  await user.selectOptions(getField(/^Condición de pago/), 'Contado')
   expect(screen.queryByLabelText(/^Días para pagar/)).toBeNull()
-  await user.selectOptions(field(/^Tipo de ingreso/), 'Ingresos por arrendamientos')
-  await waitForOption(field(/^Producto o servicio/), PRODUCT_0)
-  await user.selectOptions(field(/^Producto o servicio/), PRODUCT_0)
-  await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
+  await user.selectOptions(getField(/^Tipo de ingreso/), 'Ingresos por arrendamientos')
+  await waitForOption(getField(/^Producto o servicio/), PRODUCT_0)
+  await user.selectOptions(getField(/^Producto o servicio/), PRODUCT_0)
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('18,500.00'))
 
-  await user.type(field(/^Fecha de fin/), addDays(todayIso(), -1))
-  await user.click(button('Guardar'))
+  await user.type(getField(/^Fecha de fin/), addDays(todayIso(), -1))
+  await user.click(getButton('Guardar'))
   expect(await screen.findByText(END_BEFORE_NEXT)).toBeTruthy()
   expect(bodies).toHaveLength(0)
 
-  await user.clear(field(/^Fecha de fin/))
-  await user.type(field(/^Fecha de fin/), addDays(todayIso(), 200))
-  await user.click(button('Guardar'))
+  await user.clear(getField(/^Fecha de fin/))
+  await user.type(getField(/^Fecha de fin/), addDays(todayIso(), 200))
+  await user.click(getButton('Guardar'))
   expect(await screen.findByText('Factura recurrente guardada')).toBeTruthy()
   expect(await screen.findByRole('heading', { name: 'Ángel Manuel Francis Santana' })).toBeTruthy()
   expect(screen.getByText('Ingresos por arrendamientos')).toBeTruthy()
@@ -124,8 +124,8 @@ it("the draft it created keeps its price even if the catalog's goes up, and link
   server.use(http.get(apiUrl(`/companies/1/products/${PRODUCT_0}`), () => ok({ ...product.data, price: '20000.00' })))
   await user.click(screen.getByRole('link', { name: 'Editar' }))
   expect(await screen.findByText(/Precio de la factura recurrente/)).toBeTruthy()
-  await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
-  await user.click(button('Guardar borrador'))
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('18,500.00'))
+  await user.click(getButton('Guardar borrador'))
   expect(await screen.findByText('Factura guardada')).toBeTruthy()
   await user.click(await screen.findByRole('link', { name: 'Factura recurrente' }))
   expect(router.state.location.pathname).toBe(ACTIVE)
@@ -135,7 +135,7 @@ it('is paused and resumed', async () => {
   const { user } = setup(ACTIVE)
   await user.click(await screen.findByRole('button', { name: 'Pausar' }))
   expect(await screen.findByText(STATUS_NOTES.PAUSED)).toBeTruthy()
-  await user.click(button('Reanudar'))
+  await user.click(getButton('Reanudar'))
   expect(await screen.findByText(STATUS_NOTES.ACTIVE)).toBeTruthy()
 })
 
@@ -144,9 +144,9 @@ it('a finished one asks for another date on editing and becomes active again', a
   expect(await screen.findByText(STATUS_NOTES.FINISHED)).toBeTruthy()
   await user.click(screen.getByRole('link', { name: 'Editar' }))
   expect((await screen.findByLabelText(/^Próxima factura/) as HTMLInputElement).value).toBe('')
-  await user.type(field(/^Próxima factura/), todayIso())
-  await user.clear(field(/^Fecha de fin/))
-  await user.click(button('Guardar'))
+  await user.type(getField(/^Próxima factura/), todayIso())
+  await user.clear(getField(/^Fecha de fin/))
+  await user.click(getButton('Guardar'))
   expect(await screen.findByText(STATUS_NOTES.ACTIVE)).toBeTruthy()
 })
 
@@ -154,7 +154,7 @@ it('if another user changed it, it warns', async () => {
   const { user } = setup(ACTIVE)
   await screen.findByRole('button', { name: 'Pausar' })
   server.use(http.put(apiUrl(`/companies/1/recurring-invoices/${mockRecurringId(1, 2)}/status`), () => fail(409, 'Conflicto')))
-  await user.click(button('Pausar'))
+  await user.click(getButton('Pausar'))
   expect(await screen.findByText(CHANGED)).toBeTruthy()
 })
 

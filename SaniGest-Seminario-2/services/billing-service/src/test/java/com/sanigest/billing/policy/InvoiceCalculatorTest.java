@@ -15,7 +15,7 @@ class InvoiceCalculatorTest {
 
     @Test
     void roundsHalfUpPerLine() {
-        var amounts = InvoiceCalculator.line(d("3"), d("33.335"), d("10"), d("18"));
+        var amounts = InvoiceCalculator.calculateLine(d("3"), d("33.335"), d("10"), d("18"));
 
         assertEquals(d("100.01"), amounts.subtotal());
         assertEquals(d("10.00"), amounts.discount());
@@ -25,8 +25,8 @@ class InvoiceCalculatorTest {
 
     @Test
     void totalsSumRoundedLineAmounts() {
-        var first = InvoiceCalculator.line(d("1"), d("0.05"), d("0"), d("18"));
-        var second = InvoiceCalculator.line(d("1"), d("0.05"), d("0"), d("18"));
+        var first = InvoiceCalculator.calculateLine(d("1"), d("0.05"), d("0"), d("18"));
+        var second = InvoiceCalculator.calculateLine(d("1"), d("0.05"), d("0"), d("18"));
 
         var sum = InvoiceCalculator.sum(List.of(first, second));
 

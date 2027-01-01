@@ -20,7 +20,7 @@ export function RecordTabs<Id extends string>({ label, tabs, children }: RecordT
   const { state } = useLocation()
   const [params, setParams] = useSearchParams()
   const first = tabs[0].id
-  const tab = tabs.find((t) => t.id === params.get('tab'))?.id ?? first
+  const tab = tabs.find((tab) => tab.id === params.get('tab'))?.id ?? first
 
   function selectTab(next: Id) {
     // Keeps the state: it carries the list's URL. It replaces, so that "back" leaves the record.
@@ -30,8 +30,8 @@ export function RecordTabs<Id extends string>({ label, tabs, children }: RecordT
   return (
     <>
       <div className={styles.tabs} role="group" aria-label={label}>
-        {tabs.map((t) => (
-          <Button key={t.id} variant="secondary" aria-pressed={t.id === tab} onClick={() => selectTab(t.id)}>{t.label}</Button>
+        {tabs.map((recordTab) => (
+          <Button key={recordTab.id} variant="secondary" aria-pressed={recordTab.id === tab} onClick={() => selectTab(recordTab.id)}>{recordTab.label}</Button>
         ))}
       </div>
       <div className={styles.content}>{children(tab)}</div>

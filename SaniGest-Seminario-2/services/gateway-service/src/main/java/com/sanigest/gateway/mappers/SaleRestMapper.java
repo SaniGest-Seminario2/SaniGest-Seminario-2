@@ -50,24 +50,28 @@ public final class SaleRestMapper {
         };
     }
 
-    public static SalePageBody sales(ListSalesResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new SalePageBody(r.getSalesList().stream().map(SaleRestMapper::sale).toList(),
+    public static SalePageBody toSales(ListSalesResponse response) {
+        var page = response.getPage();
+        var saleTotals = response.getSummary();
+        return new SalePageBody(response.getSalesList().stream().map(SaleRestMapper::toSale).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new SaleTotalsBody(s.getTotal(), s.getCash(), s.getCredit(), s.getCount(), s.getAverageTicket(),
-                s.getOutstanding()));
+            new SaleTotalsBody(saleTotals.getTotal(), saleTotals.getCash(), saleTotals.getCredit(),
+                saleTotals.getCount(), saleTotals.getAverageTicket(),
+                saleTotals.getOutstanding()));
     }
 
-    public static SaleBody detail(SaleResponse r) {
-        return sale(r.getSale());
+    public static SaleBody toDetail(SaleResponse response) {
+        return toSale(response.getSale());
     }
 
-    private static SaleBody sale(SaleSummary s) {
-        return new SaleBody(s.getInvoiceId(), s.getNumber(), s.getNcf(), domainName(s.getReceiptType(), RECEIPT_TYPE),
-            s.getCustomerId(), s.getCustomerName(), s.getIssueDate(), domainName(s.getPaymentCondition(), CONDITION),
-            s.getTotal(), s.getCollected(), s.getBalance(), domainName(s.getPaymentStatus(), PAYMENT_STATUS),
-            s.getCredited());
+    private static SaleBody toSale(SaleSummary saleSummary) {
+        return new SaleBody(saleSummary.getInvoiceId(), saleSummary.getNumber(), saleSummary.getNcf(),
+            domainName(saleSummary.getReceiptType(), RECEIPT_TYPE),
+            saleSummary.getCustomerId(), saleSummary.getCustomerName(), saleSummary.getIssueDate(),
+            domainName(saleSummary.getPaymentCondition(), CONDITION),
+            saleSummary.getTotal(), saleSummary.getCollected(), saleSummary.getBalance(),
+            domainName(saleSummary.getPaymentStatus(), PAYMENT_STATUS),
+            saleSummary.getCredited());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
@@ -77,7 +81,7 @@ public final class SaleRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }

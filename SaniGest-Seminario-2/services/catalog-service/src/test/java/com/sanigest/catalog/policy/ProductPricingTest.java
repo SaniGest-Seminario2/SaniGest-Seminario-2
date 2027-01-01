@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import org.junit.jupiter.api.Test;
 
-/** Same cases as the frontend's {@code model.test.ts}: both must give the same result. */
+/** Same cases as the frontend's {@code productRules.test.ts}: both must give the same result. */
 class ProductPricingTest {
 
     @Test

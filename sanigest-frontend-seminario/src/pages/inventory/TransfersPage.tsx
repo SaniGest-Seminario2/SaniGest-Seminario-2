@@ -37,12 +37,12 @@ function TransfersPage() {
     { companyId, status: list.status, page: list.page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
 
   const columns: readonly Column<StockTransfer>[] = [
-    { key: 'number', header: t('number'), render: (r) => <RecordLink to={`/inventory/transfers/${r.id}`}>{r.number}</RecordLink> },
-    { key: 'date', header: doc('date'), render: (r) => formatDateTime(r.sentAt ?? r.createdAt) },
-    { key: 'from', header: t('from'), render: (r) => nameOf(r.fromWarehouseId) ?? '—' },
-    { key: 'to', header: t('to'), render: (r) => nameOf(r.toWarehouseId) ?? '—' },
-    { key: 'lines', header: t('products'), align: 'end', render: (r) => r.lineCount },
-    { key: 'status', header: doc('status'), render: (r) => <Badge tone={TRANSFER_STATUS_TONES[r.status]}>{TRANSFER_STATUS_LABELS[r.status]}</Badge> },
+    { key: 'number', header: t('number'), render: (transfer) => <RecordLink to={`/inventory/transfers/${transfer.id}`}>{transfer.number}</RecordLink> },
+    { key: 'date', header: doc('date'), render: (transfer) => formatDateTime(transfer.sentAt ?? transfer.createdAt) },
+    { key: 'from', header: t('from'), render: (transfer) => nameOf(transfer.fromWarehouseId) ?? '—' },
+    { key: 'to', header: t('to'), render: (transfer) => nameOf(transfer.toWarehouseId) ?? '—' },
+    { key: 'lines', header: t('products'), align: 'end', render: (transfer) => transfer.lineCount },
+    { key: 'status', header: doc('status'), render: (transfer) => <Badge tone={TRANSFER_STATUS_TONES[transfer.status]}>{TRANSFER_STATUS_LABELS[transfer.status]}</Badge> },
   ]
   return (
     <>
@@ -50,7 +50,7 @@ function TransfersPage() {
         actions={canAdjustStock && several && <LinkButton variant="primary" to="/inventory/transfers/new">{t('add')}</LinkButton>} />
       {!isLoading && !several && <SingleWarehouseNotice />}
       <ListPanel
-        caption={t('title')} columns={columns} rowKey={(r) => r.id}
+        caption={t('title')} columns={columns} rowKey={(transfer) => transfer.id}
         filter={{
           label: doc('status'), value: list.status ?? '', options: STATUS_OPTIONS,
           onChange: (value) => list.setStatus(value === '' ? undefined : (value as StockTransferStatus)),

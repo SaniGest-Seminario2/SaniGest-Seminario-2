@@ -9,7 +9,7 @@ const t = translator('subscription')
 
 const count = new Intl.NumberFormat('en-US')
 
-function Usage({ label, used, max }: { label: string; used: number; max: number }) {
+function UsageMeter({ label, used, max }: { label: string; used: number; max: number }) {
   return (
     <div className={styles.usage} data-full={used >= max || undefined}>
       <span>{label}</span>
@@ -24,13 +24,13 @@ export function PlanUsage({ subscription }: { subscription: SubscriptionBody }) 
   const canReadSales = usePermission('SALES_READ')
   const { currentData: invoices } = useGetInvoiceUsageQuery(canReadSales ? subscription.companyId : skipToken,
     { refetchOnMountOrArgChange: true })
-  const plan = subscription.plans.find((p) => p.code === subscription.plan)
+  const plan = subscription.plans.find((plan) => plan.code === subscription.plan)
   if (!plan) return null
   return (
     <div className={styles.usages}>
-      <Usage label={t('activeUsers')} used={subscription.activeUsers} max={plan.maxUsers} />
-      {invoices && <Usage label={t('invoicesThisMonth')} used={invoices.used} max={plan.maxInvoicesPerMonth} />}
-      <Usage label={t('questionsThisMonth')} used={subscription.assistantQuestionsUsed} max={plan.assistantQuestionsPerMonth} />
+      <UsageMeter label={t('activeUsers')} used={subscription.activeUsers} max={plan.maxUsers} />
+      {invoices && <UsageMeter label={t('invoicesThisMonth')} used={invoices.used} max={plan.maxInvoicesPerMonth} />}
+      <UsageMeter label={t('questionsThisMonth')} used={subscription.assistantQuestionsUsed} max={plan.assistantQuestionsPerMonth} />
     </div>
   )
 }

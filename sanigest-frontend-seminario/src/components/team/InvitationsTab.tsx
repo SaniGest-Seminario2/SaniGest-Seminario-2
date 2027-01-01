@@ -11,7 +11,7 @@ import { translator } from '@/shared/i18n'
 import { Alert, Button, Pagination, Panel } from '@/components/ui'
 import { useGetInvitationsQuery } from '@/apis/team/invitationsApi'
 import { InvitationActionButtons } from './InvitationActionButtons'
-import { InvitationDetailModal, ResendInvitationDialog, RevokeInvitationDialog, type Notice } from './InvitationDialogs'
+import { InvitationDetailModal, ResendInvitationDialog, RevokeInvitationDialog, type DialogNotice } from './InvitationDialogs'
 import { InvitationStatusBadge } from './InvitationStatusBadge'
 import { InviteUserDialog } from './InviteUserDialog'
 import { SearchFilter } from './SearchFilter'
@@ -46,7 +46,7 @@ const SORT_OPTIONS: readonly { value: InvitationSort; label: string }[] = [
 ]
 const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
-type Dialog =
+type InvitationDialog =
   | { kind: 'detail' | 'resend' | 'revoke'; invitation: InvitationDetailBody }
   | { kind: 'invite'; defaults?: { email: string; role: Role } }
 
@@ -57,9 +57,9 @@ function useInvitationFilters() {
   const rawRole = params.get('role')
   const rawSort = params.get('sort')
   const rawPage = Number(params.get('page') ?? '0')
-  const statusParam = STATUS_OPTIONS.some((o) => o.value === rawStatus) ? (rawStatus as InvitationStatus | 'ALL') : 'PENDING'
+  const statusParam = STATUS_OPTIONS.some((option) => option.value === rawStatus) ? (rawStatus as InvitationStatus | 'ALL') : 'PENDING'
   const role = ROLES.includes(rawRole as Role) ? (rawRole as Role) : undefined
-  const sort = SORT_OPTIONS.some((o) => o.value === rawSort) ? (rawSort as InvitationSort) : 'createdAt,desc'
+  const sort = SORT_OPTIONS.some((option) => option.value === rawSort) ? (rawSort as InvitationSort) : 'createdAt,desc'
   const email = (params.get('email') ?? '').trim().slice(0, EMAIL_MAX)
   const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= MAX_PAGE ? rawPage : 0
 
@@ -100,19 +100,19 @@ export function InvitationsTab() {
   const actor = useActor()
   const canInvite = usePermission('MEMBERS_INVITE')
   const now = useNow(1000)
-  const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [dialog, setDialog] = useState<InvitationDialog | null>(null)
+  const [notice, setNotice] = useState<DialogNotice | null>(null)
 
-  function open(next: Dialog) {
+  function openDialog(next: InvitationDialog) {
     setNotice(null)
     setDialog(next)
   }
-  function done(message: Notice) {
+  function finishDialog(message: DialogNotice) {
     setDialog(null)
     setNotice(message)
   }
 
-  const inviteButton = <Button onClick={() => open({ kind: 'invite' })}>{t('newInvite')}</Button>
+  const inviteButton = <Button onClick={() => openDialog({ kind: 'invite' })}>{t('newInvite')}</Button>
   const isPendingFilter = filters.statusParam === 'PENDING'
 
   let list
@@ -126,8 +126,8 @@ export function InvitationsTab() {
   } else if (!data) {
     list = (
       <div aria-busy="true">
-        {Array.from({ length: SKELETON_CARDS }, (_, i) => (
-          <article key={i} className={styles.invitation} aria-hidden="true">
+        {Array.from({ length: SKELETON_CARDS }, (_, index) => (
+          <article key={index} className={styles.invitation} aria-hidden="true">
             <span className={styles.skeletonLine} /><span className={styles.skeletonLine} />
           </article>
         ))}
@@ -153,9 +153,9 @@ export function InvitationsTab() {
                 <InvitationStatusBadge status={invitation.status} /> · {ROLE_LABELS[invitation.role]} · {outcomeText(invitation)}
               </p>
               <div className={styles.invitationActions}>
-                <Button variant="secondary" onClick={() => open({ kind: 'detail', invitation })}>{common('viewDetail')}</Button>
+                <Button variant="secondary" onClick={() => openDialog({ kind: 'detail', invitation })}>{common('viewDetail')}</Button>
                 <InvitationActionButtons invitation={invitation} actions={actions}
-                  onResend={(i) => open({ kind: 'resend', invitation: i })} onRevoke={(i) => open({ kind: 'revoke', invitation: i })} />
+                  onResend={(invitation) => openDialog({ kind: 'resend', invitation })} onRevoke={(invitation) => openDialog({ kind: 'revoke', invitation })} />
               </div>
             </article>
           )
@@ -173,15 +173,15 @@ export function InvitationsTab() {
       <div className={styles.filters}>
         <SearchFilter label={t('searchByEmail')} maxLength={EMAIL_MAX} value={email}
           onChange={(value) => update({ email: value })} />
-        <select aria-label={doc('status')} value={filters.statusParam} onChange={(e) => update({ status: e.target.value })}>
-          {STATUS_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <select aria-label={doc('status')} value={filters.statusParam} onChange={(event) => update({ status: event.target.value })}>
+          {STATUS_OPTIONS.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
-        <select aria-label={common('role')} value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
+        <select aria-label={common('role')} value={role ?? ''} onChange={(event) => update({ role: event.target.value })}>
           <option value="">{t('allRoles')}</option>
-          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+          {ROLES.map((row) => <option key={row} value={row}>{ROLE_LABELS[row]}</option>)}
         </select>
-        <select aria-label={t('order')} value={sort} onChange={(e) => update({ sort: e.target.value })}>
-          {SORT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+        <select aria-label={t('order')} value={sort} onChange={(event) => update({ sort: event.target.value })}>
+          {SORT_OPTIONS.map((choice) => <option key={choice.value} value={choice.value}>{choice.label}</option>)}
         </select>
       </div>
       {notice && <Alert variant={notice.variant}>{notice.text}</Alert>}
@@ -192,21 +192,21 @@ export function InvitationsTab() {
 
       {dialog?.kind === 'detail' && (
         <InvitationDetailModal companyId={companyId} invitation={dialog.invitation} actor={actor}
-          onResend={(i) => open({ kind: 'resend', invitation: i })} onRevoke={(i) => open({ kind: 'revoke', invitation: i })}
-          onClose={() => setDialog(null)} onGone={() => done({ variant: 'error', text: t('invitationGone') })} />
+          onResend={(invitation) => openDialog({ kind: 'resend', invitation })} onRevoke={(invitation) => openDialog({ kind: 'revoke', invitation })}
+          onClose={() => setDialog(null)} onGone={() => finishDialog({ variant: 'error', text: t('invitationGone') })} />
       )}
       {dialog?.kind === 'revoke' && (
-        <RevokeInvitationDialog companyId={companyId} invitation={dialog.invitation} onClose={() => setDialog(null)} onDone={done} />
+        <RevokeInvitationDialog companyId={companyId} invitation={dialog.invitation} onClose={() => setDialog(null)} onDone={finishDialog} />
       )}
       {dialog?.kind === 'resend' && (
-        <ResendInvitationDialog companyId={companyId} invitation={dialog.invitation} onClose={() => setDialog(null)} onDone={done}
-          onReplace={(i) => setDialog({ kind: 'invite', defaults: { email: i.email, role: i.role } })} />
+        <ResendInvitationDialog companyId={companyId} invitation={dialog.invitation} onClose={() => setDialog(null)} onDone={finishDialog}
+          onReplace={(invitation) => setDialog({ kind: 'invite', defaults: { email: invitation.email, role: invitation.role } })} />
       )}
       {dialog?.kind === 'invite' && (
         <InviteUserDialog companyId={companyId} actorRole={actor?.role} defaultValues={dialog.defaults}
           onClose={() => setDialog(null)}
           onSent={(sentTo) => {
-            done({ variant: 'success', text: t('inviteSent', { email: sentTo }) })
+            finishDialog({ variant: 'success', text: t('inviteSent', { email: sentTo }) })
             // So that the new invitation is seen.
             if (!isPendingFilter) update({ status: 'PENDING' })
           }} />

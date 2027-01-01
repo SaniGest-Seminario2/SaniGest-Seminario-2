@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useAppDispatch } from '@/hooks/common/useAppDispatch'
-import { MembershipStatusBadge, RoleBadge } from '@/components/common/badges'
+import { MembershipStatusBadge, RoleBadge } from '@/components/common/memberBadges'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import { ROLE_LABELS, type Role } from '@/types/membership'
 import { Actions, Alert, Button, ConfirmDialog, DetailList, Modal, SelectField, Spinner } from '@/components/ui'

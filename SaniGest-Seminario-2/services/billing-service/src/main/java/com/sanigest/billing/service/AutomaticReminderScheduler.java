@@ -21,11 +21,12 @@ public class AutomaticReminderScheduler {
     private static final Logger log = LoggerFactory.getLogger(AutomaticReminderScheduler.class);
 
     private final ReminderSettingsService settings;
-    private final AutomaticReminders reminders;
+    private final AutomaticReminderService reminders;
     private final BusinessCalendar calendar;
     private final LocalTime sendFrom;
 
-    public AutomaticReminderScheduler(ReminderSettingsService settings, AutomaticReminders reminders, BusinessCalendar calendar,
+    public AutomaticReminderScheduler(ReminderSettingsService settings, AutomaticReminderService reminders,
+        BusinessCalendar calendar,
             @Value("${billing.reminders.send-from:08:00}") String sendFrom) {
         this.settings = settings;
         this.reminders = reminders;
@@ -38,11 +39,12 @@ public class AutomaticReminderScheduler {
     public void sendDue() {
         if (calendar.time().isBefore(sendFrom)) return;
         var today = calendar.today();
-        for (long companyId : settings.pending(today)) {
+        for (long companyId : settings.findPendingCompanies(today)) {
             try {
-                reminders.process(companyId, today);
-            } catch (RuntimeException e) {
-                log.error("Automatic reminders not processed: companyId={}, error={}", companyId, e.getClass().getSimpleName());
+                reminders.sendDueReminders(companyId, today);
+            } catch (RuntimeException exception) {
+                log.error("Automatic reminders not processed: companyId={}, error={}", companyId,
+                    exception.getClass().getSimpleName());
             }
         }
     }

@@ -32,23 +32,24 @@ public interface QuoteRepository extends JpaRepository<Quote, UUID>, JpaSpecific
     Optional<Quote> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
     static Specification<Quote> matching(QuoteQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
             if (query.status() != null) {
-                predicates.add(cb.equal(root.get("status"),
+                predicates.add(criteriaBuilder.equal(root.get("status"),
                     query.status() == QuoteStatus.EXPIRED ? QuoteStatus.OPEN : query.status()));
             }
             if (query.status() == QuoteStatus.OPEN) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("validUntil"), query.today()));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("validUntil"), query.today()));
             } else if (query.status() == QuoteStatus.EXPIRED) {
-                predicates.add(cb.lessThan(root.get("validUntil"), query.today()));
+                predicates.add(criteriaBuilder.lessThan(root.get("validUntil"), query.today()));
             }
-            String text = SearchText.key(query.text());
+            String text = SearchText.toSearchKey(query.text());
             if (!text.isEmpty()) {
-                predicates.add(cb.like(root.get("searchText"), "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
+                predicates.add(criteriaBuilder.like(root.get("searchText"),
+                    "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 }

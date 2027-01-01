@@ -68,12 +68,17 @@ def _periods(today: date) -> str:
 
 def system_prompt(access: Access, today: date, english: bool = False) -> str:
     rules = _RULES.format(**(_ENGLISH if english else _SPANISH))
-    allowed = "\n".join(f"- {t.name}" for t in catalog.allowed_topics(access))
+    allowed = "\n".join(f"- {topic.name}" for topic in catalog.allowed_topics(access))
     denied = "\n".join(
-        f"- {t.name} (tema: {t.id}{'; lo incluye el plan Pro' if catalog.needs_plan(access, t) else ''})"
-        for t in catalog.denied_topics(access)) or "- Ninguno"
-    articles = "\n".join(f"- {a.id}: {a.question}" for a in help_guide.allowed(access)) or "- Ninguno"
-    missing = "\n".join(f"- {a.question}" for a in help_guide.ARTICLES if a not in help_guide.allowed(access))
+        f"- {topic.name} (tema: {topic.id}{'; lo incluye el plan Pro' if catalog.needs_plan(access, topic) else ''})"
+        for topic in catalog.denied_topics(access)) or "- Ninguno"
+    articles = (
+        "\n".join(f"- {article.id}: {article.question}" for article in help_guide.allowed_articles(access))
+        or "- Ninguno"
+    )
+    missing = "\n".join(
+        f"- {article.question}" for article in help_guide.ARTICLES if article not in help_guide.allowed_articles(access)
+    )
     return (f"{rules}\n\nCon acceso\n{allowed}\n\nSin acceso\n{denied}\n\nGuía de uso (artículos)\n{articles}\n\n"
             f"Acciones que su rol no puede hacer (motivo sin_permiso, tema help)\n{missing or '- Ninguna'}\n\n"
             f"Hoy es {today.isoformat()}. Fechas que debes usar para cada período:\n{_periods(today)}"

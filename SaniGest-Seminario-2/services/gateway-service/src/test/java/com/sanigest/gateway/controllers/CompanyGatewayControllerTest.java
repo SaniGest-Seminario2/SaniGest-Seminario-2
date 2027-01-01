@@ -30,11 +30,17 @@ class CompanyGatewayControllerTest {
         try (var server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(backend, checkAuth))) {
             server.start();
             try (var client = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
-            var web = WebTestClient.bindToController(new CompanyGatewayController(new CompanyServiceClient(client, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
-            web.post().uri("/companies").bodyValue(Map.of("name", "Acme")).exchange().expectStatus().isUnauthorized();
-            web.post().uri("/companies").header("Authorization", "Bearer wrong").bodyValue(Map.of("name", "Acme")).exchange().expectStatus().isUnauthorized();
-            web.post().uri("/companies").header("Authorization", "Bearer test-token").bodyValue(Map.of("name", "")).exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("name required");
-            web.post().uri("/companies").header("Authorization", "Bearer test-token").bodyValue(Map.of("name", "Acme", "country", "DO")).exchange().expectStatus().isCreated().expectBody()
+            var webClient = WebTestClient.bindToController(new CompanyGatewayController(new CompanyServiceClient(client,
+                Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
+            webClient.post().uri("/companies").bodyValue(Map.of("name", "Acme")).exchange().expectStatus()
+                .isUnauthorized();
+            webClient.post().uri("/companies").header("Authorization", "Bearer wrong").bodyValue(Map.of("name", "Acme"))
+                .exchange().expectStatus().isUnauthorized();
+            webClient.post().uri("/companies").header("Authorization", "Bearer test-token")
+                .bodyValue(Map.of("name", "")).exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
+                .isEqualTo("name required");
+            webClient.post().uri("/companies").header("Authorization", "Bearer test-token")
+                .bodyValue(Map.of("name", "Acme", "country", "DO")).exchange().expectStatus().isCreated().expectBody()
                 .jsonPath("$.success").isEqualTo(true).jsonPath("$.data.id").isEqualTo(42).jsonPath("$.data.name").isEqualTo("Acme").jsonPath("$.data.ownerId").isEqualTo("user-1")
                 .jsonPath("$.data.country").isEqualTo("DO");
             }

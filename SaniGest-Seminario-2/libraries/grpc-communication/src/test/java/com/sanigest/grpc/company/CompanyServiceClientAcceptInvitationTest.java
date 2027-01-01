@@ -180,7 +180,7 @@ class CompanyServiceClientAcceptInvitationTest {
     private static <T> StreamObserver<T> observer(CompletableFuture<T> result) {
         return new StreamObserver<>() {
             @Override public void onNext(T value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         };
     }

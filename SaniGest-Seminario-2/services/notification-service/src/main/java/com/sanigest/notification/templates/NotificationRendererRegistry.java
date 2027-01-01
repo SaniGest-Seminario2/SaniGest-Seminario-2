@@ -28,10 +28,10 @@ public class NotificationRendererRegistry {
 
     public NotificationRendererRegistry(List<NotificationRenderer> renderers) {
         var map = new HashMap<Key, NotificationRenderer>();
-        for (NotificationRenderer r : renderers) {
-            var key = new Key(Objects.requireNonNull(r.supportedType(), "supportedType"),
-                Objects.requireNonNull(r.supportedChannel(), "supportedChannel"));
-            if (map.putIfAbsent(key, r) != null) {
+        for (NotificationRenderer notificationRenderer : renderers) {
+            var key = new Key(Objects.requireNonNull(notificationRenderer.supportedType(), "supportedType"),
+                Objects.requireNonNull(notificationRenderer.supportedChannel(), "supportedChannel"));
+            if (map.putIfAbsent(key, notificationRenderer) != null) {
                 throw new IllegalStateException("There is more than one NotificationRenderer for " + key.type() + "/" + key.channel());
             }
         }
@@ -46,7 +46,7 @@ public class NotificationRendererRegistry {
         Objects.requireNonNull(notification, "notification");
         NotificationRenderer renderer = renderers.get(new Key(notification.type(), notification.channel()));
         if (renderer == null) {
-            boolean typeKnown = renderers.keySet().stream().anyMatch(k -> k.type() == notification.type());
+            boolean typeKnown = renderers.keySet().stream().anyMatch(key -> key.type() == notification.type());
             throw new NotificationRenderingException(typeKnown
                 ? RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL : RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE);
         }

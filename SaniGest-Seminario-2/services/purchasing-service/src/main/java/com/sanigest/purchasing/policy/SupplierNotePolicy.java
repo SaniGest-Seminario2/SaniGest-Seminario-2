@@ -30,75 +30,79 @@ public final class SupplierNotePolicy {
 
     private SupplierNotePolicy() {}
 
-    public static void validate(RegisterSupplierNoteCommand c, ValidationErrors errors) {
-        if (c.kind() == null) errors.reject("kind", REQUIRED);
-        if (c.noteDate() == null) errors.reject("noteDate", REQUIRED);
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
-        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
-        if (c.reason() == null) errors.reject("reason", REQUIRED);
-        else if (c.reason().length() > MAX_REASON) {
+    public static void validate(RegisterSupplierNoteCommand command, ValidationErrors errors) {
+        if (command.kind() == null) errors.reject("kind", REQUIRED);
+        if (command.noteDate() == null) errors.reject("noteDate", REQUIRED);
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        if (command.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
+        if (command.reason() == null) errors.reject("reason", REQUIRED);
+        else if (command.reason().length() > MAX_REASON) {
             errors.reject("reason", "maxCharacters(max=" + MAX_REASON + ")");
         }
-        if (c.ncf() == null) errors.reject("ncf", REQUIRED);
-        else if (!PurchasePolicy.NCF.matcher(c.ncf()).matches()) {
+        if (command.ncf() == null) errors.reject("ncf", REQUIRED);
+        else if (!PurchasePolicy.NCF.matcher(command.ncf()).matches()) {
             errors.reject("ncf", "invalidNcf");
-        } else if (c.kind() != null && !c.kind().matches(c.ncf())) {
-            errors.reject("ncf", "ncfPrefix(series=" + c.kind().series() + ")");
+        } else if (command.kind() != null && !command.kind().matches(command.ncf())) {
+            errors.reject("ncf", "ncfPrefix(series=" + command.kind().series() + ")");
         }
-        amounts(c, errors);
-        returned(c, errors);
+        validateAmounts(command, errors);
+        validateReturned(command, errors);
 
-        String reference = c.settlement().reference();
+        String reference = command.settlement().reference();
         if (reference != null && reference.length() > SupplierPaymentPolicy.MAX_REFERENCE) {
             errors.reject("paymentReference",
                 "maxCharacters(max=" + SupplierPaymentPolicy.MAX_REFERENCE + ")");
-        } else if (c.settlement().method() != null && c.settlement().method().requiresReference() && reference == null) {
+        } else if (command.settlement().method() != null && command.settlement().method()
+            .requiresReference() && reference == null) {
             errors.reject("paymentReference", SupplierPaymentPolicy.REFERENCE_REQUIRED);
         }
     }
 
     /** ITBIS of the purchase left after {@code notes}: a credit one lowers it and a debit one raises it. */
     public static BigDecimal itbisLeft(Purchase purchase, List<SupplierNote> notes) {
-        return notes.stream().map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getItbis() : n.getItbis().negate())
+        return notes.stream().map(supplierNote -> supplierNote.getKind() == SupplierNoteKind.DEBIT
+            ? supplierNote.getItbis() : supplierNote.getItbis().negate())
             .reduce(purchase.getItbis(), BigDecimal::add);
     }
 
-    private static void amounts(RegisterSupplierNoteCommand c, ValidationErrors errors) {
-        boolean ok = PurchasePolicy.money(c.goodsAmount(), "goodsAmount", errors)
-            & PurchasePolicy.money(c.servicesAmount(), "servicesAmount", errors)
-            & PurchasePolicy.money(c.itbis(), "itbis", errors)
-            & PurchasePolicy.money(c.taxes().selectiveTax(), "taxes.selectiveTax", errors)
-            & PurchasePolicy.money(c.taxes().otherTaxes(), "taxes.otherTaxes", errors)
-            & PurchasePolicy.money(c.taxes().legalTip(), "taxes.legalTip", errors);
-        if (!ok) return;
-        if (c.net().signum() == 0) {
+    private static void validateAmounts(RegisterSupplierNoteCommand command, ValidationErrors errors) {
+        boolean valid = PurchasePolicy.validateMoney(command.goodsAmount(), "goodsAmount", errors)
+            & PurchasePolicy.validateMoney(command.servicesAmount(), "servicesAmount", errors)
+            & PurchasePolicy.validateMoney(command.itbis(), "itbis", errors)
+            & PurchasePolicy.validateMoney(command.taxes().selectiveTax(), "taxes.selectiveTax", errors)
+            & PurchasePolicy.validateMoney(command.taxes().otherTaxes(), "taxes.otherTaxes", errors)
+            & PurchasePolicy.validateMoney(command.taxes().legalTip(), "taxes.legalTip", errors);
+        if (!valid) return;
+        if (command.net().signum() == 0) {
             errors.reject("goodsAmount", PurchasePolicy.POSITIVE);
             return;
         }
-        var most = c.net().multiply(PurchasePolicy.MAX_ITBIS_RATE).movePointLeft(2).setScale(2, RoundingMode.HALF_UP);
-        if (c.itbis().compareTo(most.add(ITBIS_TOLERANCE)) > 0) errors.reject("itbis", ITBIS_OVER_RATE);
+        var most = command.net().multiply(PurchasePolicy.MAX_ITBIS_RATE).movePointLeft(2)
+            .setScale(2, RoundingMode.HALF_UP);
+        if (command.itbis().compareTo(most.add(ITBIS_TOLERANCE)) > 0) errors.reject("itbis", ITBIS_OVER_RATE);
     }
 
-    private static void returned(RegisterSupplierNoteCommand c, ValidationErrors errors) {
-        if (c.returned().isEmpty()) {
-            if (c.warehouseId() != null) errors.reject("warehouseId", PurchasePolicy.NOT_ALLOWED);
+    private static void validateReturned(RegisterSupplierNoteCommand command, ValidationErrors errors) {
+        if (command.returned().isEmpty()) {
+            if (command.warehouseId() != null) errors.reject("warehouseId", PurchasePolicy.NOT_ALLOWED);
             return;
         }
-        if (c.kind() == SupplierNoteKind.DEBIT) {
+        if (command.kind() == SupplierNoteKind.DEBIT) {
             errors.reject("returned", ONLY_CREDIT);
             return;
         }
-        if (c.returned().size() > PurchasePolicy.MAX_LINES) {
+        if (command.returned().size() > PurchasePolicy.MAX_LINES) {
             errors.reject("returned", "maxLines(max=" + PurchasePolicy.MAX_LINES + ")");
             return;
         }
         var seen = new HashSet<UUID>();
-        for (int i = 0; i < c.returned().size(); i++) {
-            var line = c.returned().get(i);
+        for (int i = 0; i < command.returned().size(); i++) {
+            var line = command.returned().get(i);
             String path = "returned[" + i + "].";
             if (line.productId() == null) errors.reject(path + "productId", REQUIRED);
             else if (!seen.add(line.productId())) errors.reject(path + "productId", REPEATED);
-            PurchasePolicy.positive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity", errors);
+            PurchasePolicy.validatePositive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity",
+                errors);
         }
     }
 }

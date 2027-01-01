@@ -18,8 +18,8 @@ class SupplierPolicyTest {
     @Test
     void taxIdIsRequiredAndNormalizedToDigits() {
         for (String missing : new String[] {null, " - "}) {
-            var e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(cash(1, missing)));
-            assertEquals("taxId: required", e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(cash(1, missing)));
+            assertEquals("taxId: required", exception.getMessage());
         }
         assertEquals(RNC, SupplierPolicy.apply(cash(1, "4-01-00755-1")).taxId());
         assertEquals(CEDULA, SupplierPolicy.apply(cash(1, "001-1391820-5")).taxId());
@@ -27,19 +27,19 @@ class SupplierPolicyTest {
 
     @Test
     void rejectsWrongCheckDigit() {
-        var e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(cash(1, "401007552")));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("taxId: invalidTaxId", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(cash(1, "401007552")));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("taxId: invalidTaxId", exception.getMessage());
     }
 
     @ParameterizedTest
     @EnumSource(value = SupplierPaymentTerm.class, names = {"CREDIT", "BOTH"})
     void creditAndBothRequireAnAllowedTerm(SupplierPaymentTerm term) {
-        var e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(command(1, RNC, term, null)));
-        assertEquals("creditTermDays: requiredCreditTerm", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(command(1, RNC, term, null)));
+        assertEquals("creditTermDays: requiredCreditTerm", exception.getMessage());
 
-        e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(command(1, RNC, term, 45)));
-        assertEquals("creditTermDays: creditTermInvalid", e.getMessage());
+        exception = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(command(1, RNC, term, 45)));
+        assertEquals("creditTermDays: creditTermInvalid", exception.getMessage());
     }
 
     @ParameterizedTest
@@ -50,15 +50,16 @@ class SupplierPolicyTest {
 
     @Test
     void cashDoesNotAllowACreditTerm() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> SupplierPolicy.apply(command(1, RNC, SupplierPaymentTerm.CASH, 30)));
-        assertEquals("creditTermDays: creditTermNotAllowed", e.getMessage());
+        assertEquals("creditTermDays: creditTermNotAllowed", exception.getMessage());
     }
 
     @Test
     void creditRequiresAPhoneOrAnEmail() {
-        var e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(contact(SupplierPaymentTerm.CREDIT, 30, null, null)));
-        assertEquals("phone: contactRequiredForCredit", e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> SupplierPolicy.apply(contact(SupplierPaymentTerm.CREDIT, 30, null, null)));
+        assertEquals("phone: contactRequiredForCredit", exception.getMessage());
         assertDoesNotThrow(() -> SupplierPolicy.apply(contact(SupplierPaymentTerm.CREDIT, 30, "809-555-1234", null)));
         assertDoesNotThrow(() -> SupplierPolicy.apply(contact(SupplierPaymentTerm.BOTH, 30, null, "a@sol.do")));
         assertDoesNotThrow(() -> SupplierPolicy.apply(contact(SupplierPaymentTerm.CASH, null, null, null)));
@@ -66,22 +67,25 @@ class SupplierPolicyTest {
 
     @Test
     void categoryIsRequired() {
-        var c = cash(1, RNC);
-        var e = assertThrows(ServiceException.class, () -> SupplierPolicy.apply(new CreateSupplierCommand(c.companyId(),
-            c.name(), RNC, null, null, null, null, c.supplyType(), null, c.paymentTerm(), null, c.status(), null)));
-        assertEquals("category: required", e.getMessage());
+        var command = cash(1, RNC);
+        var exception = assertThrows(ServiceException.class,
+            () -> SupplierPolicy.apply(new CreateSupplierCommand(command.companyId(),
+            command.name(), RNC, null, null, null, null, command.supplyType(), null, command.paymentTerm(), null,
+            command.status(), null)));
+        assertEquals("category: required", exception.getMessage());
     }
 
     private static CreateSupplierCommand contact(SupplierPaymentTerm term, Integer days, String phone, String email) {
-        var c = command(1, RNC, term, days);
-        return new CreateSupplierCommand(c.companyId(), c.name(), RNC, null, phone, email, null, c.supplyType(),
-            c.category(), term, days, c.status(), null);
+        var command = command(1, RNC, term, days);
+        return new CreateSupplierCommand(command.companyId(), command.name(), RNC, null, phone, email, null,
+            command.supplyType(),
+            command.category(), term, days, command.status(), null);
     }
 
     @Test
     void reportsAllErrorsTogether() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> SupplierPolicy.apply(command(1, "123", SupplierPaymentTerm.BOTH, null)));
-        assertEquals("taxId: invalidTaxId; creditTermDays: requiredCreditTerm", e.getMessage());
+        assertEquals("taxId: invalidTaxId; creditTermDays: requiredCreditTerm", exception.getMessage());
     }
 }

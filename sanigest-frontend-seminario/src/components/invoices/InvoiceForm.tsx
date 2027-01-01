@@ -27,7 +27,7 @@ import {
 } from '@/components/ui'
 import {
   previewLine, previewTotals, proposeDueDate, toInvoiceFormValues,
-} from '@/services/invoices/mappers'
+} from '@/services/invoices/invoiceMappers'
 import {
   invoiceFormDefaults, invoiceSchema, NOTES_MAX,
   type InvoiceFormOutput, type InvoiceFormValues,
@@ -36,7 +36,7 @@ import { INCOME_TYPE_HINT, INCOME_TYPE_OPTIONS, RECEIPT_TYPE_OF_CUSTOMER, type I
 import {
   PAYMENT_CONDITION_LABELS, PAYMENT_CONDITIONS, RECEIPT_TYPE_LABELS, RECEIPT_TYPES, type PaymentCondition,
 } from '@/types/documents'
-import { insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stock'
+import { insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stockAvailability'
 import { InactiveCustomerNote } from './InactiveNotes'
 import { InvoiceQuotaNotice } from './InvoiceQuotaNotice'
 import { SaleLinesFields } from './SaleLinesFields'
@@ -119,7 +119,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   /** The payment method and the account can only be missing in a draft. */
   function rejectMissingPayment(values: InvoiceFormOutput) {
     const issues = cashPaymentIssues(values)
-    issues.forEach(({ path, message }, i) => setError(path, { message }, { shouldFocus: i === 0 }))
+    issues.forEach(({ path, message }, index) => setError(path, { message }, { shouldFocus: index === 0 }))
     return issues.length > 0
   }
   const isCredit = paymentCondition === 'CREDIT'
@@ -129,7 +129,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   const showServerTotals = draft !== undefined && !isDirty
   const taxes = showServerTotals ? draft.taxes : addedTaxesOf(watchedTaxes)
   const totals = showServerTotals ? draft.totals : withTaxes(previewTotals(watchedLines), taxes)
-  const lineAmounts = watchedLines.map((line, i) => (showServerTotals && draft.lines[i] ? draft.lines[i] : previewLine(line)))
+  const lineAmounts = watchedLines.map((line, index) => (showServerTotals && draft.lines[index] ? draft.lines[index] : previewLine(line)))
 
   // The chosen one stays in view even if the company no longer issues it.
   const receiptOptions = RECEIPT_TYPES.filter((value) => receiptTypes.includes(value) || value === receiptType).map((value) => ({

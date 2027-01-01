@@ -17,7 +17,7 @@ export function InvitationLanding() {
   const [failed, setFailed] = useState(false)
 
   // If all goes well the browser leaves for Keycloak; `pending` is only cleared when it fails.
-  function go(mode: SignInMode) {
+  function goToSignIn(mode: SignInMode) {
     setPending(mode)
     setFailed(false)
     signIn(mode).catch(() => {
@@ -29,8 +29,8 @@ export function InvitationLanding() {
   return (
     <AuthLayout title={t('landingTitle')} subtitle={t('landingSubtitle')}
       actions={<>
-        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => go('register')}>{t('createAccount')}</Button>
-        <Button variant="secondary" loading={pending === 'login'} disabled={pending !== null} onClick={() => go('login')}>
+        <Button loading={pending === 'register'} disabled={pending !== null} onClick={() => goToSignIn('register')}>{t('createAccount')}</Button>
+        <Button variant="secondary" loading={pending === 'login'} disabled={pending !== null} onClick={() => goToSignIn('login')}>
           {t('haveAccount')}
         </Button>
       </>}>

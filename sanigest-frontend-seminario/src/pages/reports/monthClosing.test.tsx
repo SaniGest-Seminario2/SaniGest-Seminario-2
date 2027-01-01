@@ -10,7 +10,7 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createMonthClosingHandlers } from '@/mocks/monthClosing'
-import { maskedConflict } from '@/mocks/support'
+import { maskedConflict } from '@/mocks/mockSupport'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { closableMonths, endOfMonth, monthLabel, reopenableMonths, type MonthClosing } from '@/services/reports/monthClosing'
 import { NOTHING_CLOSED, STATE_CHANGED } from '@/constants/reports'
@@ -107,14 +107,14 @@ describe('month closing', () => {
 })
 
 describe('months offered', () => {
-  const closing = (closedThrough: string | null): MonthClosing => ({ companyId: 1, closedThrough, lastClosableMonth: '2026-11', events: [] })
+  const createClosing = (closedThrough: string | null): MonthClosing => ({ companyId: 1, closedThrough, lastClosableMonth: '2026-11', events: [] })
 
   it('close: the finished ones still open; reopen: the closed ones', () => {
-    expect(closableMonths(closing('2026-08-31'))).toEqual(['2026-11', '2026-10', '2026-09'])
-    expect(closableMonths(closing('2026-11-30'))).toEqual([])
-    expect(closableMonths(closing(null))).toHaveLength(24)
-    expect(reopenableMonths(closing(null))).toEqual([])
-    expect(reopenableMonths(closing('2026-02-28')).slice(0, 3)).toEqual(['2026-02', '2026-01', '2025-12'])
+    expect(closableMonths(createClosing('2026-08-31'))).toEqual(['2026-11', '2026-10', '2026-09'])
+    expect(closableMonths(createClosing('2026-11-30'))).toEqual([])
+    expect(closableMonths(createClosing(null))).toHaveLength(24)
+    expect(reopenableMonths(createClosing(null))).toEqual([])
+    expect(reopenableMonths(createClosing('2026-02-28')).slice(0, 3)).toEqual(['2026-02', '2026-01', '2025-12'])
   })
 
   it('end of month and name', () => {

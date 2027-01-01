@@ -12,7 +12,7 @@ import com.sanigest.security.grpc.GrpcTestContext;
 
 import com.sanigest.user.dtos.AuthenticatedIdentity;
 import com.sanigest.user.enums.UserStatus;
-import com.sanigest.user.services.UserService;
+import com.sanigest.user.service.UserService;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;

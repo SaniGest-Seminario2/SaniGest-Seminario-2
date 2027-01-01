@@ -59,7 +59,7 @@ class Settings(BaseSettings):
 
     @property
     def callers(self) -> frozenset[str]:
-        return frozenset(c.strip() for c in self.allowed_callers.split(",") if c.strip())
+        return frozenset(part.strip() for part in self.allowed_callers.split(",") if part.strip())
 
 
 @lru_cache

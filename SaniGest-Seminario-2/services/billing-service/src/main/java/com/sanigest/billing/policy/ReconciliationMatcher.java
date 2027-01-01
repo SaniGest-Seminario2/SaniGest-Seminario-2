@@ -35,7 +35,7 @@ public final class ReconciliationMatcher {
     /** @return line id → movement id. From the safest match to the least safe: reference, same day, near, window */
     public static Map<UUID, UUID> suggest(List<Item> lines, List<Item> movements) {
         Map<BigDecimal, List<Item>> byAmount = movements.stream()
-            .collect(Collectors.groupingBy(m -> InvoiceCalculator.round2(m.amount())));
+            .collect(Collectors.groupingBy(item -> InvoiceCalculator.roundToCents(item.amount())));
         var pendingLines = new ArrayList<>(lines);
         var result = new LinkedHashMap<UUID, UUID>();
         var taken = new HashSet<UUID>();
@@ -48,8 +48,8 @@ public final class ReconciliationMatcher {
             var candidates = new LinkedHashMap<UUID, List<UUID>>();
             var uses = new HashMap<UUID, Integer>();
             for (var line : pendingLines) {
-                var found = byAmount.getOrDefault(InvoiceCalculator.round2(line.amount()), List.of()).stream()
-                    .filter(m -> inWindow(line, m) && level.test(line, m)).map(Item::id).toList();
+                var found = byAmount.getOrDefault(InvoiceCalculator.roundToCents(line.amount()), List.of()).stream()
+                    .filter(item -> inWindow(line, item) && level.test(line, item)).map(Item::id).toList();
                 candidates.put(line.id(), found);
                 found.forEach(id -> uses.merge(id, 1, Integer::sum));
             }
@@ -60,7 +60,7 @@ public final class ReconciliationMatcher {
                 }
             });
             pendingLines.removeIf(line -> result.containsKey(line.id()));
-            byAmount.replaceAll((amount, items) -> items.stream().filter(m -> !taken.contains(m.id())).toList());
+            byAmount.replaceAll((amount, items) -> items.stream().filter(item -> !taken.contains(item.id())).toList());
         }
         return result;
     }

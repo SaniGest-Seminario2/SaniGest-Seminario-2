@@ -103,7 +103,7 @@ class StockReservationServiceIntegrationTest {
         assertEquals(10, simultaneously(10, () -> {
             try {
                 return reserve(id, "3").isEmpty();
-            } catch (RuntimeException e) {
+            } catch (RuntimeException exception) {
                 return false;
             }
         }));
@@ -170,11 +170,11 @@ class StockReservationServiceIntegrationTest {
     }
 
     /** @return how many of {@code n} simultaneous runs returned {@code true} */
-    private static long simultaneously(int n, Callable<Boolean> action) throws Exception {
+    private static long simultaneously(int attempts, Callable<Boolean> action) throws Exception {
         var start = new CountDownLatch(1);
-        try (var pool = Executors.newFixedThreadPool(n)) {
+        try (var pool = Executors.newFixedThreadPool(attempts)) {
             var results = new ArrayList<java.util.concurrent.Future<Boolean>>();
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < attempts; i++) {
                 results.add(pool.submit(() -> {
                     start.await();
                     return action.call();

@@ -52,7 +52,8 @@ public class OpeningReceivableFacade {
         permissions.requirePermission(companyId, MANAGE, authorization);
         var found = customers.findAll(companyId,
             valid.stream().map(OpeningReceivable::customerTaxId).filter(Objects::nonNull).distinct().toList(),
-            valid.stream().filter(r -> r.customerTaxId() == null).map(OpeningReceivable::customerName).distinct().toList(),
+            valid.stream().filter(openingReceivable -> openingReceivable.customerTaxId() == null)
+            .map(OpeningReceivable::customerName).distinct().toList(),
             authorization);
         var customerOf = ImportRows.map(valid, row -> customerOf(row, found));
         return service.importAll(companyId, valid, customerOf, actor.userId(), validateOnly);
@@ -65,16 +66,18 @@ public class OpeningReceivableFacade {
 
     private static InvoiceCustomer customerOf(OpeningReceivable row, List<InvoiceCustomer> found) {
         if (row.customerTaxId() != null) {
-            return found.stream().filter(c -> row.customerTaxId().equals(c.taxId())).findFirst()
-                .orElseThrow(() -> invalid("customerTaxId", OpeningReceivableErrors.UNKNOWN_TAX_ID));
+            return found.stream().filter(invoiceCustomer -> row.customerTaxId().equals(invoiceCustomer.taxId()))
+                .findFirst()
+                .orElseThrow(() -> invalidArgument("customerTaxId", OpeningReceivableErrors.UNKNOWN_TAX_ID));
         }
-        var named = found.stream().filter(c -> c.name().equalsIgnoreCase(row.customerName())).toList();
-        if (named.isEmpty()) throw invalid("customerName", OpeningReceivableErrors.UNKNOWN_NAME);
-        if (named.size() > 1) throw invalid("customerName", OpeningReceivableErrors.AMBIGUOUS_NAME);
+        var named = found.stream().filter(invoiceCustomer -> invoiceCustomer.name()
+            .equalsIgnoreCase(row.customerName())).toList();
+        if (named.isEmpty()) throw invalidArgument("customerName", OpeningReceivableErrors.UNKNOWN_NAME);
+        if (named.size() > 1) throw invalidArgument("customerName", OpeningReceivableErrors.AMBIGUOUS_NAME);
         return named.getFirst();
     }
 
-    private static ServiceException invalid(String field, String message) {
+    private static ServiceException invalidArgument(String field, String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
     }
 }

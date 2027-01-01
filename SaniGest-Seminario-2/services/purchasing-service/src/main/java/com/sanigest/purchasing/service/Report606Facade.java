@@ -26,9 +26,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class Report606Facade {
 
-    private static final Set<String> READ = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
+    private static final Set<String> READ =
+        permissionNames(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
         PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ);
-    private static final Set<String> EXPORT = names(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
+    private static final Set<String> EXPORT =
+        permissionNames(PurchasingPermission.DGII_MODULES, PurchasingPermission.REPORTS_READ,
         PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ, PurchasingPermission.REPORTS_EXPORT);
 
     private final CompanyPermissionClient permissions;
@@ -45,25 +47,25 @@ public class Report606Facade {
     }
 
     public Report606 get(long companyId, YearMonth month, String authorization) {
-        return report(companyId, month, READ, authorization);
+        return getReport(companyId, month, READ, authorization);
     }
 
     /** The same report, checked that it can be written ({@link Report606File}). */
     public Report606 export(long companyId, YearMonth month, String authorization) {
-        var report = report(companyId, month, EXPORT, authorization);
-        if (report.taxId() == null) throw invalid(Report606Errors.WITHOUT_TAX_ID);
+        var report = getReport(companyId, month, EXPORT, authorization);
+        if (report.taxId() == null) throw invalidArgument(Report606Errors.WITHOUT_TAX_ID);
         int rows = report.valid().size();
-        if (rows == 0) throw invalid(Report606Errors.WITHOUT_ROWS);
-        if (rows > Report606File.MAX_ROWS) throw invalid(Report606Errors.TOO_MANY_ROWS);
+        if (rows == 0) throw invalidArgument(Report606Errors.WITHOUT_ROWS);
+        if (rows > Report606File.MAX_ROWS) throw invalidArgument(Report606Errors.TOO_MANY_ROWS);
         return report;
     }
 
-    public PurchasesIt1 it1(long companyId, YearMonth month, String authorization) {
-        return service.it1(companyId, month, authorize(companyId, month, READ, authorization));
+    public PurchasesIt1 getPurchasesIt1(long companyId, YearMonth month, String authorization) {
+        return service.buildPurchasesIt1(companyId, month, authorize(companyId, month, READ, authorization));
     }
 
-    private Report606 report(long companyId, YearMonth month, Set<String> required, String authorization) {
-        return service.report(companyId, month, authorize(companyId, month, required, authorization));
+    private Report606 getReport(long companyId, YearMonth month, Set<String> required, String authorization) {
+        return service.buildReport(companyId, month, authorize(companyId, month, required, authorization));
     }
 
     /** @return the company's RNC */
@@ -71,15 +73,15 @@ public class Report606Facade {
         if (!permissions.grantedPermissions(companyId, required, authorization).containsAll(required)) {
             throw PayableErrors.denied();
         }
-        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(Report606Errors.FUTURE_MONTH);
+        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalidArgument(Report606Errors.FUTURE_MONTH);
         return companies.taxId(companyId, authorization);
     }
 
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidArgument(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 
-    private static Set<String> names(PurchasingPermission... permissions) {
+    private static Set<String> permissionNames(PurchasingPermission... permissions) {
         return Stream.of(permissions).map(Enum::name).collect(Collectors.toUnmodifiableSet());
     }
 }

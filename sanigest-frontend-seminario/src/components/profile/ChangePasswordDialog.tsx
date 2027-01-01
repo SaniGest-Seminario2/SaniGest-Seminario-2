@@ -22,12 +22,12 @@ const schema = z.object({
   currentPassword: z.string().min(1, common('required')),
   newPassword: z.string().min(MIN_LENGTH, t('passwordMin', { min: MIN_LENGTH })).max(MAX_LENGTH, common('maxLength', { max: MAX_LENGTH })),
   confirmation: z.string().min(1, common('required')),
-}).refine((v) => v.newPassword !== v.currentPassword, {
+}).refine((values) => values.newPassword !== values.currentPassword, {
   path: ['newPassword'], message: t('passwordSame'), when: () => true,
-}).refine((v) => v.confirmation === '' || v.confirmation === v.newPassword, {
+}).refine((values) => values.confirmation === '' || values.confirmation === values.newPassword, {
   path: ['confirmation'], message: t('passwordMismatch'), when: () => true,
 })
-type Form = z.infer<typeof schema>
+type ChangePasswordForm = z.infer<typeof schema>
 
 type Props = {
   /** So that the browser's password manager knows which account to update. */
@@ -40,10 +40,10 @@ type Props = {
 export function ChangePasswordDialog({ email, onClose, onChanged }: Props) {
   const [changePassword, { reset: forget }] = useChangePasswordMutation()
   const [notice, setNotice] = useState<string | null>(null)
-  const { register, handleSubmit, setError, formState: { errors } } = useForm<Form>({
+  const { register, handleSubmit, setError, formState: { errors } } = useForm<ChangePasswordForm>({
     resolver: zodResolver(schema), defaultValues: { currentPassword: '', newPassword: '', confirmation: '' },
   })
-  const [submit, saving] = useSingleSubmit(async ({ currentPassword, newPassword }: Form) => {
+  const [submit, saving] = useSingleSubmit(async ({ currentPassword, newPassword }: ChangePasswordForm) => {
     setNotice(null)
     try {
       await changePassword({ currentPassword, newPassword }).unwrap()

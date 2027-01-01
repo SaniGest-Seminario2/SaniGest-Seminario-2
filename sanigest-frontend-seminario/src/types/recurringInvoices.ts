@@ -19,15 +19,15 @@ export const STATUS_NOTES: Readonly<Record<RecurringStatus, string>> = {
 }
 
 export const FREQUENCIES = ['MONTHLY', 'BIMONTHLY', 'QUARTERLY', 'SEMIANNUAL', 'ANNUAL'] as const
-export type Frequency = (typeof FREQUENCIES)[number]
-export const FREQUENCY_LABELS: Readonly<Record<Frequency, string>> = {
+export type RecurringFrequency = (typeof FREQUENCIES)[number]
+export const FREQUENCY_LABELS: Readonly<Record<RecurringFrequency, string>> = {
   MONTHLY: t('frequency_MONTHLY'), BIMONTHLY: t('frequency_BIMONTHLY'), QUARTERLY: t('frequency_QUARTERLY'),
   SEMIANNUAL: t('frequency_SEMIANNUAL'), ANNUAL: t('frequency_ANNUAL'),
 }
 
 export type CreateRecurringRequest = {
   customerId: string
-  frequency: Frequency
+  frequency: RecurringFrequency
   /** Date of the next invoice, `YYYY-MM-DD`: today or later. It also sets the day of the month. */
   nextDate: string
   /** Last possible date; without it, it does not end. */

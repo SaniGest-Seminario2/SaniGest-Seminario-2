@@ -14,13 +14,13 @@ const common = translator('common')
 const doc = translator('documents')
 
 const COLUMNS: readonly Column<Warehouse>[] = [
-  { key: 'code', header: t('code'), render: (w) => w.code },
-  { key: 'name', header: t('name'), render: (w) => <RecordLink to={`/inventory/warehouses/${w.id}`}>{warehouseName(w)}</RecordLink> },
-  { key: 'address', header: common('address'), render: (w) => w.address ?? '—' },
+  { key: 'code', header: t('code'), render: (warehouse) => warehouse.code },
+  { key: 'name', header: t('name'), render: (warehouse) => <RecordLink to={`/inventory/warehouses/${warehouse.id}`}>{warehouseName(warehouse)}</RecordLink> },
+  { key: 'address', header: common('address'), render: (warehouse) => warehouse.address ?? '—' },
   {
     key: 'status', header: doc('status'),
-    render: (w) => (
-      <Badge tone={w.active ? 'success' : 'neutral'}>{w.isDefault ? t('activeMain') : w.active ? t('active') : t('inactive')}</Badge>
+    render: (warehouse) => (
+      <Badge tone={warehouse.active ? 'success' : 'neutral'}>{warehouse.isDefault ? t('activeMain') : warehouse.active ? t('active') : t('inactive')}</Badge>
     ),
   },
 ]
@@ -37,18 +37,18 @@ function WarehousesPage() {
   /** As it was on opening: if someone else changes it, the server gives notice. */
   const [editing, setEditing] = useState<Warehouse | 'NEW' | null>(null)
   const [saved, setSaved] = useState<string | null>(null)
-  const open = (warehouse: Warehouse | 'NEW') => { setSaved(null); setEditing(warehouse) }
+  const openEditor = (warehouse: Warehouse | 'NEW') => { setSaved(null); setEditing(warehouse) }
 
   return (
     <>
       <BackLink to="/inventory" />
       <PageHeader title={t('warehouses')} description={t('warehousesDescription')}
-        actions={canAdjustStock && <Button onClick={() => open('NEW')}>{t('addWarehouse')}</Button>} />
+        actions={canAdjustStock && <Button onClick={() => openEditor('NEW')}>{t('addWarehouse')}</Button>} />
       {saved && <Alert variant="success">{t('warehouseSaved', { name: saved })}</Alert>}
-      <DataTable caption={t('warehouses')} columns={COLUMNS} rows={error || isLoading ? undefined : warehouses} rowKey={(w) => w.id} loading={isLoading}
+      <DataTable caption={t('warehouses')} columns={COLUMNS} rows={error || isLoading ? undefined : warehouses} rowKey={(warehouse) => warehouse.id} loading={isLoading}
         error={error} onRetry={() => void refetch()}
-        actions={canAdjustStock ? (w) => (
-          <Button variant="link" onClick={() => open(w)} aria-label={t('editWarehouseNamed', { name: warehouseName(w) })}>{common('edit')}</Button>
+        actions={canAdjustStock ? (warehouse) => (
+          <Button variant="link" onClick={() => openEditor(warehouse)} aria-label={t('editWarehouseNamed', { name: warehouseName(warehouse) })}>{common('edit')}</Button>
         ) : undefined} />
       {editing !== null && (
         <WarehouseModal companyId={companyId} warehouse={editing === 'NEW' ? undefined : editing}

@@ -34,7 +34,7 @@ export function SerialsField({ label, value, onChange, quantity, options, partia
   const left = options?.filter((serial) => !value.includes(serial)) ?? []
   const found = left.filter((serial) => serial.includes(typed))
 
-  function add(entered: string) {
+  function addSerials(entered: string) {
     const next = [...value]
     const problems: string[] = []
     for (const serial of parseSerials(entered)) {
@@ -48,7 +48,7 @@ export function SerialsField({ label, value, onChange, quantity, options, partia
     setProblem(problems.length > 0 ? problems.join('. ') : null)
     if (next.length > value.length) onChange(next)
   }
-  function remove(serial: string) {
+  function removeSerial(serial: string) {
     setProblem(null)
     onChange(value.filter((other) => other !== serial))
   }
@@ -63,22 +63,22 @@ export function SerialsField({ label, value, onChange, quantity, options, partia
           if (event.key !== 'Enter') return
           // It adds the serial, it does not send the form.
           event.preventDefault()
-          add(text)
+          addSerials(text)
         }}
         onPaste={(event) => {
           const pasted = event.clipboardData.getData('text')
           if (parseSerials(pasted).length < 2) return
           event.preventDefault()
-          add(pasted)
+          addSerials(pasted)
         }}
         // What was typed without Enter is not lost, except if it is only part of one of the list.
-        onBlur={() => { if (typed && (found.length === 0 || found.includes(typed))) add(text) }} />
+        onBlur={() => { if (typed && (found.length === 0 || found.includes(typed))) addSerials(text) }} />
       {value.length > 0 && (
         <ul className={styles.serials} aria-label={t('serialsChosen', { label })}>
           {value.map((serial) => (
             <li key={serial}>
               {serial}
-              <button type="button" disabled={disabled} aria-label={t('removeSerial', { serial })} onClick={() => remove(serial)}>×</button>
+              <button type="button" disabled={disabled} aria-label={t('removeSerial', { serial })} onClick={() => removeSerial(serial)}>×</button>
             </li>
           ))}
         </ul>
@@ -86,7 +86,7 @@ export function SerialsField({ label, value, onChange, quantity, options, partia
       {!disabled && found.length > 0 && (
         <div className={styles.options} role="group" aria-label={t('serialsToChooseOf', { label })}>
           <span>{t('serialsToChoose')}</span>
-          {found.slice(0, IN_VIEW).map((serial) => <Button key={serial} variant="secondary" onClick={() => add(serial)}>{serial}</Button>)}
+          {found.slice(0, IN_VIEW).map((serial) => <Button key={serial} variant="secondary" onClick={() => addSerials(serial)}>{serial}</Button>)}
           {found.length > IN_VIEW && <span>{t('moreSerials', { count: found.length - IN_VIEW })}</span>}
         </div>
       )}

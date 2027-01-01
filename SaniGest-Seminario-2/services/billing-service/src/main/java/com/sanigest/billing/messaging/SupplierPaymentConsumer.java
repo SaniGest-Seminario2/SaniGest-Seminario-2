@@ -49,22 +49,22 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         try {
             event = parse(record.value(), headerId);
         } catch (InvalidMessage invalid) {
-            quarantine(record, headerId, invalid.getMessage());
+            quarantineRecord(record, headerId, invalid.getMessage());
             return;
         }
         try {
             boolean applied = service.apply(event);
             log.info("Supplier payment {}: eventId={} on {}", applied ? "recorded as an expense" : "duplicate, ignored",
-                event.eventId(), coordinates(record));
-        } catch (DataIntegrityViolationException e) {
+                event.eventId(), coordinatesOf(record));
+        } catch (DataIntegrityViolationException exception) {
             // Database constraint violated deterministically: retrying would not solve it.
-            quarantine(record, event.id(), "PERSISTENCE_REJECTED");
-        } catch (DateTimeException | NumberFormatException e) {
-            quarantine(record, event.id(), "INVALID_PAYLOAD");
-        } catch (RuntimeException e) {
+            quarantineRecord(record, event.id(), "PERSISTENCE_REJECTED");
+        } catch (DateTimeException | NumberFormatException exception) {
+            quarantineRecord(record, event.id(), "INVALID_PAYLOAD");
+        } catch (RuntimeException exception) {
             log.warn("Transient failure applying eventId={} on {} ({}); offset not committed, it will be retried",
-                event.eventId(), coordinates(record), e.getClass().getSimpleName());
-            throw e;
+                event.eventId(), coordinatesOf(record), exception.getClass().getSimpleName());
+            throw exception;
         }
     }
 
@@ -73,7 +73,7 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         SupplierPaymentRegisteredEvent event;
         try {
             event = mapper.readValue(value, SupplierPaymentRegisteredEvent.class);
-        } catch (JacksonException e) {
+        } catch (JacksonException exception) {
             throw new InvalidMessage("INVALID_PAYLOAD");
         }
         // A supplier note's money has its own type, and has to state its direction: in or out.
@@ -89,13 +89,13 @@ public class SupplierPaymentConsumer implements SmartLifecycle {
         return event;
     }
 
-    private void quarantine(IncomingRecord record, String eventId, String reason) {
-        service.quarantine(record.topic(), record.partition(), record.offset(), eventId, reason);
-        log.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", coordinates(record), reason,
+    private void quarantineRecord(IncomingRecord record, String eventId, String reason) {
+        service.quarantineMessage(record.topic(), record.partition(), record.offset(), eventId, reason);
+        log.warn("Message rejected on {}: {} (eventId {}). Recorded in quarantine", coordinatesOf(record), reason,
             eventId);
     }
 
-    private static String coordinates(IncomingRecord record) {
+    private static String coordinatesOf(IncomingRecord record) {
         return record.topic() + "-" + record.partition() + "@" + record.offset();
     }
 

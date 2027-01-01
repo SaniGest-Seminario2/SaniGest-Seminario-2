@@ -15,10 +15,10 @@ const common = translator('common')
 const monthLabel = (month: string) => `${monthName(Number(month.slice(5)))} ${month.slice(0, 4)}`
 
 const COLUMNS: readonly Column<PlatformMonth>[] = [
-  { key: 'month', header: t('month'), render: (m) => monthLabel(m.month) },
-  { key: 'new', header: t('newCompanies'), render: (m) => m.newCompanies },
-  { key: 'cancellations', header: t('cancellations'), render: (m) => m.cancellations },
-  { key: 'collected', header: t('collected'), align: 'end', render: (m) => formatMoney(m.collected) },
+  { key: 'month', header: t('month'), render: (month) => monthLabel(month.month) },
+  { key: 'new', header: t('newCompanies'), render: (month) => month.newCompanies },
+  { key: 'cancellations', header: t('cancellations'), render: (month) => month.cancellations },
+  { key: 'collected', header: t('collected'), align: 'end', render: (month) => formatMoney(month.collected) },
 ]
 
 export function PlatformSummaryPage() {
@@ -38,22 +38,22 @@ export function PlatformSummaryPage() {
   )
 }
 
-function SummaryView({ summary: s }: { summary: PlatformSummary }) {
-  const current = s.months[s.months.length - 1]
+function SummaryView({ summary: text }: { summary: PlatformSummary }) {
+  const current = text.months[text.months.length - 1]
   return (
     <>
       <section className={styles.cards} aria-label={t('companies')}>
-        <StatusCard to="ACTIVE" label={t('activeOnes')} value={s.statuses.ACTIVE} />
-        <StatusCard to="TRIAL" label={t('inTrial')} value={s.statuses.TRIAL} />
-        <StatusCard to="PAST_DUE" label={t('pastDue')} value={s.statuses.PAST_DUE} />
-        <StatusCard to="READ_ONLY" label={t('expiredOnes')} value={s.statuses.READ_ONLY} />
-        <StatusCard to="CANCELED" label={t('canceledOnes')} value={s.statuses.CANCELED} />
-        <StatusCard to="SUSPENDED" label={t('suspendedOnes')} value={s.statuses.SUSPENDED} />
+        <StatusCard to="ACTIVE" label={t('activeOnes')} value={text.statuses.ACTIVE} />
+        <StatusCard to="TRIAL" label={t('inTrial')} value={text.statuses.TRIAL} />
+        <StatusCard to="PAST_DUE" label={t('pastDue')} value={text.statuses.PAST_DUE} />
+        <StatusCard to="READ_ONLY" label={t('expiredOnes')} value={text.statuses.READ_ONLY} />
+        <StatusCard to="CANCELED" label={t('canceledOnes')} value={text.statuses.CANCELED} />
+        <StatusCard to="SUSPENDED" label={t('suspendedOnes')} value={text.statuses.SUSPENDED} />
       </section>
       <section className={styles.cards} aria-label={t('incomeAndTrials')}>
         <div>
           <small>{t('expectedMonthly')}</small>
-          <strong>{formatMoney(s.expectedMonthly)}</strong>
+          <strong>{formatMoney(text.expectedMonthly)}</strong>
           <span>{t('expectedText')}</span>
         </div>
         <div>
@@ -62,23 +62,23 @@ function SummaryView({ summary: s }: { summary: PlatformSummary }) {
         </div>
         <div>
           <small>{t('convertedTrials')}</small>
-          <strong>{s.finishedTrials === 0 ? '—' : `${Math.round((s.convertedTrials * 100) / s.finishedTrials)}%`}</strong>
-          <span>{s.finishedTrials === 0 ? t('noneFinished') : t('convertedOf', { converted: s.convertedTrials, finished: s.finishedTrials })}</span>
+          <strong>{text.finishedTrials === 0 ? '—' : `${Math.round((text.convertedTrials * 100) / text.finishedTrials)}%`}</strong>
+          <span>{text.finishedTrials === 0 ? t('noneFinished') : t('convertedOf', { converted: text.convertedTrials, finished: text.finishedTrials })}</span>
         </div>
         <Link to="/platform/subscriptions?view=TRIAL_ENDING">
           <small>{t('endingTrials')}</small>
-          <strong>{s.endingTrials}</strong>
+          <strong>{text.endingTrials}</strong>
           <span>{t('next7Days')}</span>
         </Link>
         <Link to="/platform/subscriptions?view=RENEWAL_FAILED">
           <small>{t('failedRenewals')}</small>
-          <strong className={s.failedRenewals > 0 ? styles.danger : undefined}>{s.failedRenewals}</strong>
+          <strong className={text.failedRenewals > 0 ? styles.danger : undefined}>{text.failedRenewals}</strong>
           <span>{t('declinedUnpaid')}</span>
         </Link>
       </section>
       <Panel>
         <h2 className={styles.heading}>{t('lastSixMonths')}</h2>
-        <DataTable caption={t('lastSixMonths')} columns={COLUMNS} rows={[...s.months].reverse()} rowKey={(m) => m.month} />
+        <DataTable caption={t('lastSixMonths')} columns={COLUMNS} rows={[...text.months].reverse()} rowKey={(month) => month.month} />
       </Panel>
     </>
   )

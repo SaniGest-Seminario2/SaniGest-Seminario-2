@@ -34,7 +34,7 @@ class ServiceTokenProvider:
         self._token: str | None = None
         self._expires_at = 0.0
 
-    async def token(self) -> str:
+    async def get_token(self) -> str:
         if self._token and time.monotonic() < self._expires_at:
             return self._token
         async with self._lock:
@@ -45,8 +45,8 @@ class ServiceTokenProvider:
                 response.raise_for_status()
                 body = response.json()
                 token, expires_in = body["access_token"], int(body.get("expires_in", 60))
-            except (httpx.HTTPError, KeyError, ValueError) as e:
-                raise ServiceTokenError(f"Could not obtain the service credential ({type(e).__name__})") from None
+            except (httpx.HTTPError, KeyError, ValueError) as error:
+                raise ServiceTokenError(f"Could not obtain the service credential ({type(error).__name__})") from None
             self._token = token
             self._expires_at = time.monotonic() + max(expires_in - _RENEW_BEFORE_SECONDS, 1)
             return token

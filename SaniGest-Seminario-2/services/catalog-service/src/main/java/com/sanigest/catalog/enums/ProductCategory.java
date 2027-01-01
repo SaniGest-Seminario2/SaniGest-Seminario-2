@@ -35,6 +35,6 @@ public enum ProductCategory {
 
     /** Categories whose name in any language contains the text ("consultoria" and "consulting" find the same one). */
     public static Set<ProductCategory> matching(String text) {
-        return TEXTS.matching(ProductCategory.class, "category_", text);
+        return TEXTS.findMatching(ProductCategory.class, "category_", text);
     }
 }

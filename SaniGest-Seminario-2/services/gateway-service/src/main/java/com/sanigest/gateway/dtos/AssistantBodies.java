@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.assistant.v1.AnswerOutcome;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -21,7 +21,7 @@ public final class AssistantBodies {
 
     public record Answer(
         String answer,
-        @Values(of = AnswerOutcome.class) String outcome,
+        @AllowedValues(of = AnswerOutcome.class) String outcome,
         List<Link> links,
         List<Suggestion> suggestions
     ) {}

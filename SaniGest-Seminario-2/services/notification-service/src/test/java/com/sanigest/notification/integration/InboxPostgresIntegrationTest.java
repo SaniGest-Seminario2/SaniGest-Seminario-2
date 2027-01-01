@@ -83,7 +83,7 @@ class InboxPostgresIntegrationTest {
     @Autowired InboxEventRepository inboxEvents;
     @Autowired RejectedKafkaMessageRepository rejected;
     @MockitoSpyBean NotificationRepository notifications;
-    @Autowired TransactionTemplate tx;
+    @Autowired TransactionTemplate transactions;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
     @MockitoSpyBean NotificationPayloadRepository payloads;
@@ -139,11 +139,12 @@ class InboxPostgresIntegrationTest {
     // TC-01
     @Test
     void tc01ValidEventCreatesInboxNotificationAndPayloadPreservingEncryptedMaterial() {
-        var f = fresh();
-        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json(), 3));
+        var fixture = fresh();
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(fixture.json(), 3));
         assertCounts(1, 1, 1, 0);
 
-        InboxEvent row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId())
+        InboxEvent row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId())
             .orElseThrow();
         assertEquals(InboxStatus.PROCESSED, row.getStatus());
         assertNotNull(row.getProcessedAt());
@@ -152,58 +153,64 @@ class InboxPostgresIntegrationTest {
         assertEquals(1, row.getEventVersion());
         assertEquals("company-service", row.getSourceService());
         assertEquals("COMPANY_INVITATION", row.getAggregateType());
-        assertEquals(f.invitationId().toString(), row.getAggregateId());
+        assertEquals(fixture.invitationId().toString(), row.getAggregateId());
         assertEquals(TOPIC, row.getTopic());
         assertEquals(3, row.getPartitionNumber());
         assertTrue(row.getPayloadFingerprint().matches("[0-9a-f]{64}"));
 
-        var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertEquals("ana@example.com", n.getRecipient());
-        assertEquals(42L, n.getCompanyId());
-        assertEquals(f.invitationId().toString(), n.getReferenceId());
-        assertEquals(f.event().data().expiresAt(), n.getExpiresAt());
+        var notification = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(fixture.eventId()).getFirst();
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        assertEquals("ana@example.com", notification.getRecipient());
+        assertEquals(42L, notification.getCompanyId());
+        assertEquals(fixture.invitationId().toString(), notification.getReferenceId());
+        assertEquals(fixture.event().data().expiresAt(), notification.getExpiresAt());
 
-        NotificationPayload p = payloads.findById(n.getId()).orElseThrow();
-        assertEquals(NotificationPayload.CURRENT_VERSION, p.getPayloadVersion());
-        JsonNode template = JSON.readTree(p.getTemplateData());
+        NotificationPayload payload = payloads.findById(notification.getId()).orElseThrow();
+        assertEquals(NotificationPayload.CURRENT_VERSION, payload.getPayloadVersion());
+        JsonNode template = JSON.readTree(payload.getTemplateData());
         assertEquals("Comercial del Caribe", template.get("companyName").asString());
         assertEquals("CASHIER", template.get("role").asString());
         assertFalse(template.has("invitedBy"), "without invitedBy");
 
         // The encrypted material is kept unchanged: with the TEST ONLY key the dummy token is recovered.
-        JsonNode protectedData = JSON.readTree(p.getProtectedData());
-        JsonNode t = protectedData.get("token");
-        var original = f.event().protectedToken();
-        assertEquals(original.nonce(), t.get("nonce").asString());
-        assertEquals(original.ciphertext(), t.get("ciphertext").asString());
-        JsonNode aad = protectedData.get("aad");
-        var context = new InvitationEncryptionContext(UUID.fromString(aad.get("eventId").asString()),
-            UUID.fromString(aad.get("invitationId").asString()), aad.get("companyId").asLong(),
-            aad.get("recipientEmail").asString(), aad.get("eventType").asString(), aad.get("eventVersion").asInt(),
-            aad.get("role").asString(), Instant.parse(aad.get("expiresAt").asString()));
-        var token = new EncryptedInvitationToken(t.get("algorithm").asString(), t.get("keyId").asString(),
-            t.get("nonce").asString(), t.get("ciphertext").asString());
-        assertEquals(f.rawToken(), InvitationTokenCipher.decrypt(InvitationEventFixtures.TEST_KEY, token, context));
+        JsonNode protectedData = JSON.readTree(payload.getProtectedData());
+        JsonNode recipient = protectedData.get("token");
+        var original = fixture.event().protectedToken();
+        assertEquals(original.nonce(), recipient.get("nonce").asString());
+        assertEquals(original.ciphertext(), recipient.get("ciphertext").asString());
+        JsonNode authenticatedData = protectedData.get("aad");
+        var context = new InvitationEncryptionContext(UUID.fromString(authenticatedData.get("eventId").asString()),
+            UUID.fromString(authenticatedData.get("invitationId").asString()),
+            authenticatedData.get("companyId").asLong(),
+            authenticatedData.get("recipientEmail").asString(), authenticatedData.get("eventType").asString(),
+            authenticatedData.get("eventVersion").asInt(),
+            authenticatedData.get("role").asString(), Instant.parse(authenticatedData.get("expiresAt").asString()));
+        var token = new EncryptedInvitationToken(recipient.get("algorithm").asString(),
+            recipient.get("keyId").asString(),
+            recipient.get("nonce").asString(), recipient.get("ciphertext").asString());
+        assertEquals(fixture.rawToken(),
+            InvitationTokenCipher.decrypt(InvitationEventFixtures.TEST_KEY, token, context));
 
         // No table contains the token in clear text.
         for (String table : List.of("inbox_events", "notifications", "notification_payloads", "rejected_kafka_messages")) {
             assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM " + table + " t WHERE t::text LIKE ?",
-                Integer.class, "%" + f.rawToken() + "%"), table);
+                Integer.class, "%" + fixture.rawToken() + "%"), table);
         }
     }
 
     // TC-02
     @Test
     void tc02RedeliveryOnOtherCoordinatesIsDuplicateWithoutNewRows() {
-        var f = fresh();
-        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json(), 0));
-        var first = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var fixture = fresh();
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(fixture.json(), 0));
+        var first = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
         for (int i = 0; i < 3; i++) {
-            assertEquals(InboxProcessingResult.DUPLICATE, deliver(f.json(), 1 + i));
+            assertEquals(InboxProcessingResult.DUPLICATE, deliver(fixture.json(), 1 + i));
         }
         assertCounts(1, 1, 1, 0);
-        var after = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var after = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
         assertEquals(first.getKafkaOffset(), after.getKafkaOffset(), "the original coordinates are kept");
         assertEquals(first.getVersion(), after.getVersion(), "the duplicate does not modify the row");
     }
@@ -211,19 +218,19 @@ class InboxPostgresIntegrationTest {
     // TC-03
     @Test
     void tc03DuplicateAfterNotificationChangedDoesNotRecreateOrResetIt() {
-        var f = fresh();
-        deliver(f.json());
-        tx.executeWithoutResult(s -> {
-            var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
-            n.cancel(now());
-            notifications.saveAndFlush(n);
+        var fixture = fresh();
+        deliver(fixture.json());
+        transactions.executeWithoutResult(transaction -> {
+            var notification = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(fixture.eventId()).getFirst();
+            notification.cancel(now());
+            notifications.saveAndFlush(notification);
         });
 
-        var before = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
+        var before = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(fixture.eventId()).getFirst();
 
-        assertEquals(InboxProcessingResult.DUPLICATE, deliver(f.json()));
+        assertEquals(InboxProcessingResult.DUPLICATE, deliver(fixture.json()));
         assertCounts(1, 1, 1, 0);
-        var after = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
+        var after = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(fixture.eventId()).getFirst();
         assertEquals(NotificationStatus.CANCELLED, after.getStatus());
         assertEquals(before.getAttempts(), after.getAttempts());
         assertEquals(before.getNextAttemptAt(), after.getNextAttemptAt());
@@ -234,8 +241,8 @@ class InboxPostgresIntegrationTest {
     // TC-04a: real race of N transactions with the same eventId.
     @Test
     void tc04ConcurrentDeliveriesProduceExactlyOneNotification() throws Exception {
-        var f = fresh();
-        var event = validator.validate(f.json(), null);
+        var fixture = fresh();
+        var event = validator.validate(fixture.json(), null);
         int threads = 8;
         var start = new CountDownLatch(1);
         List<Future<InboxProcessingResult>> futures = new ArrayList<>();
@@ -243,15 +250,18 @@ class InboxPostgresIntegrationTest {
             int partition = i;
             futures.add(pool.submit(() -> {
                 start.await();
-                return inbox.process(event, metadata(f.json(), partition));
+                return inbox.process(event, metadata(fixture.json(), partition));
             }));
         }
         start.countDown();
         List<InboxProcessingResult> results = new ArrayList<>();
         for (var future : futures) results.add(future.get(30, TimeUnit.SECONDS));
 
-        assertEquals(1, results.stream().filter(r -> r == InboxProcessingResult.PROCESSED).count(), results.toString());
-        assertEquals(threads - 1, results.stream().filter(r -> r == InboxProcessingResult.DUPLICATE).count());
+        assertEquals(1, results.stream()
+            .filter(inboxProcessingResult -> inboxProcessingResult == InboxProcessingResult.PROCESSED).count(),
+            results.toString());
+        assertEquals(threads - 1, results.stream()
+            .filter(inboxProcessingResult -> inboxProcessingResult == InboxProcessingResult.DUPLICATE).count());
         assertCounts(1, 1, 1, 0);
     }
 
@@ -260,20 +270,20 @@ class InboxPostgresIntegrationTest {
     void tc04SecondTransactionWaitsForTheFirstAndSeesItsOutcome() throws Exception {
         for (boolean firstCommits : new boolean[] {true, false}) {
             clean();
-            var f = fresh();
-            var event = validator.validate(f.json(), null);
+            var fixture = fresh();
+            var event = validator.validate(fixture.json(), null);
             var firstInserted = new CountDownLatch(1);
             var release = new CountDownLatch(1);
 
-            Future<InboxProcessingResult> first = pool.submit(() -> tx.execute(status -> {
-                var r = inbox.process(event, metadata(f.json(), 0));
+            Future<InboxProcessingResult> first = pool.submit(() -> transactions.execute(status -> {
+                var inboxProcessingResult = inbox.process(event, metadata(fixture.json(), 0));
                 firstInserted.countDown();
                 await(release);
                 if (!firstCommits) status.setRollbackOnly();
-                return r;
+                return inboxProcessingResult;
             }));
             assertTrue(firstInserted.await(10, TimeUnit.SECONDS));
-            Future<InboxProcessingResult> second = pool.submit(() -> inbox.process(event, metadata(f.json(), 1)));
+            Future<InboxProcessingResult> second = pool.submit(() -> inbox.process(event, metadata(fixture.json(), 1)));
 
             assertThrows(TimeoutException.class, () -> second.get(500, TimeUnit.MILLISECONDS),
                 "the second transaction is blocked by the uncommitted row");
@@ -288,99 +298,106 @@ class InboxPostgresIntegrationTest {
     private static void await(CountDownLatch latch) {
         try {
             assertTrue(latch.await(10, TimeUnit.SECONDS));
-        } catch (InterruptedException e) {
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
+            throw new IllegalStateException(exception);
         }
     }
 
     // TC-05
     @Test
     void tc05FailureWritingNotificationRollsBackInboxThenRetrySucceeds() {
-        var f = fresh();
+        var fixture = fresh();
         doThrow(new QueryTimeoutException("timeout simulado")).when(notifications).saveAndFlush(any());
 
-        assertThrows(QueryTimeoutException.class, () -> deliver(f.json()));
+        assertThrows(QueryTimeoutException.class, () -> deliver(fixture.json()));
         assertCounts(0, 0, 0, 0);
 
         reset(notifications); // the database responds again
-        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json()), "the redelivery is processed normally");
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(fixture.json()), "the redelivery is processed normally");
         assertCounts(1, 1, 1, 0);
     }
 
     // TC-06
     @Test
     void tc06FailureWritingPayloadRollsBackEverything() {
-        var f = fresh();
+        var fixture = fresh();
         // The transaction's last write fails, when Inbox and Notification have already been inserted.
         doThrow(new IllegalStateException("failure after writing")).when(payloads).saveAndFlush(any());
-        var event = validator.validate(f.json(), null);
-        assertThrows(IllegalStateException.class, () -> inbox.process(event, metadata(f.json(), 0)));
+        var event = validator.validate(fixture.json(), null);
+        assertThrows(IllegalStateException.class, () -> inbox.process(event, metadata(fixture.json(), 0)));
         assertCounts(0, 0, 0, 0);
-        assertTrue(inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).isEmpty(),
+        assertTrue(inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).isEmpty(),
             "without Inbox there is no false deduplication: the event can still be processed");
         reset(payloads);
-        assertEquals(InboxProcessingResult.PROCESSED, inbox.process(event, metadata(f.json(), 0)));
+        assertEquals(InboxProcessingResult.PROCESSED, inbox.process(event, metadata(fixture.json(), 0)));
     }
 
     // TC-07
     @Test
     void tc07SameEventIdWithDifferentContentIsConflictAndOriginalIsUntouched() {
-        var f = fresh();
-        deliver(f.json());
-        String altered = InvitationEventFixtures.mutate(f.json(),
-            r -> InvitationEventFixtures.data(r).put("companyName", "Otra Empresa"));
+        var fixture = fresh();
+        deliver(fixture.json());
+        String altered = InvitationEventFixtures.mutate(fixture.json(),
+            node -> InvitationEventFixtures.data(node).put("companyName", "Otra Empresa"));
 
         assertEquals(InboxProcessingResult.CONFLICT, deliver(altered, 5));
         assertCounts(1, 1, 1, 1);
-        var conflict = rejected.findByEventIdOrderByRejectedAtAsc(f.eventId(), PageRequest.of(0, 10)).getFirst();
+        var conflict = rejected.findByEventIdOrderByRejectedAtAsc(fixture.eventId(), PageRequest.of(0, 10)).getFirst();
         assertEquals(InboxErrors.EVENT_ID_CONFLICT, conflict.getErrorCode());
         assertEquals(5, conflict.getPartitionNumber());
         assertEquals(EventFingerprint.sha256Hex(altered), conflict.getRawPayloadSha256());
-        var original = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var original = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
         assertEquals(InboxStatus.PROCESSED, original.getStatus());
         assertNotEquals(conflict.getPayloadFingerprint(), original.getPayloadFingerprint());
         assertEquals("Comercial del Caribe", JSON.readTree(payloads.findAll().getFirst().getTemplateData())
             .get("companyName").asString());
 
         // Redelivery of the same conflicting message (same offset): it does not duplicate the quarantine.
-        var m = new KafkaRecordMetadata(conflict.getConsumerName(), TOPIC, 5, conflict.getKafkaOffset(), now(), now(),
+        var kafkaRecordMetadata = new KafkaRecordMetadata(conflict.getConsumerName(), TOPIC, 5,
+            conflict.getKafkaOffset(), now(), now(),
             EventFingerprint.sha256Hex(altered), altered.length());
-        assertEquals(InboxProcessingResult.CONFLICT, inbox.process(validator.validate(altered, null), m));
+        assertEquals(InboxProcessingResult.CONFLICT,
+            inbox.process(validator.validate(altered, null), kafkaRecordMetadata));
         assertCounts(1, 1, 1, 1);
     }
 
     // TC-08
     @Test
     void tc08ExpiredEventIsRecordedAsExpiredWithoutProtectedMaterial() {
-        var f = InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), "ana@example.com",
+        var fixture = InvitationEventFixtures.valid(UUID.randomUUID(), UUID.randomUUID(), "ana@example.com",
             now().minus(Duration.ofDays(3)), Duration.ofHours(48));
-        assertEquals(InboxProcessingResult.PROCESSED, deliver(f.json()));
+        assertEquals(InboxProcessingResult.PROCESSED, deliver(fixture.json()));
         assertCounts(1, 1, 0, 0);
-        var n = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(f.eventId()).getFirst();
-        assertEquals(NotificationStatus.EXPIRED, n.getStatus());
-        assertFalse(n.isPending(), "it does not become available for sending");
+        var notification = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(fixture.eventId()).getFirst();
+        assertEquals(NotificationStatus.EXPIRED, notification.getStatus());
+        assertFalse(notification.isPending(), "it does not become available for sending");
         assertTrue(notifications.findByStatus(NotificationStatus.PENDING, PageRequest.of(0, 10)).isEmpty());
-        assertTrue(payloads.findById(n.getId()).isEmpty(), "no encrypted material");
+        assertTrue(payloads.findById(notification.getId()).isEmpty(), "no encrypted material");
         assertEquals(InboxStatus.PROCESSED, inboxEvents
-            .findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow().getStatus());
-        assertEquals(f.event().data().expiresAt(), n.getExpiresAt());
-        assertEquals(InboxProcessingResult.DUPLICATE, deliver(f.json()));
+            .findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, fixture.eventId()).orElseThrow()
+            .getStatus());
+        assertEquals(fixture.event().data().expiresAt(), notification.getExpiresAt());
+        assertEquals(InboxProcessingResult.DUPLICATE, deliver(fixture.json()));
         assertCounts(1, 1, 0, 0);
     }
 
     // Identifiable rejection (OWNER role): Inbox REJECTED + quarantine, stable against redeliveries.
     @Test
     void identifiableInvalidEventIsRejectedOnceAndCreatesNoNotification() {
-        var f = fresh();
-        String owner = InvitationEventFixtures.mutate(f.json(), r -> InvitationEventFixtures.data(r).put("role", "OWNER"));
+        var fixture = fresh();
+        String owner = InvitationEventFixtures.mutate(fixture.json(),
+            node -> InvitationEventFixtures.data(node).put("role", "OWNER"));
         var invalid = assertThrows(InvalidEventException.class, () -> validator.validate(owner, null));
         assertEquals("ROLE_NOT_INVITABLE", invalid.code());
 
         assertEquals(InboxProcessingResult.REJECTED, inbox.reject(invalid.identified(), invalid.code(), metadata(owner, 0)));
         assertEquals(InboxProcessingResult.REJECTED, inbox.reject(invalid.identified(), invalid.code(), metadata(owner, 1)));
         assertCounts(1, 0, 0, 1);
-        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
         assertEquals(InboxStatus.REJECTED, row.getStatus());
         assertEquals("ROLE_NOT_INVITABLE", row.getLastErrorCode());
     }
@@ -396,9 +413,10 @@ class InboxPostgresIntegrationTest {
             SELECT count(*) FROM pg_constraint WHERE conname = 'fk_notification_payloads_notification' AND confdeltype = 'c'
             """, Integer.class), "FK with ON DELETE CASCADE");
 
-        var f = fresh();
-        deliver(f.json());
-        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var fixture = fresh();
+        deliver(fixture.json());
+        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
 
         // Uniqueness (consumer_name, event_id) enforced by the database, not only by the code.
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
@@ -451,7 +469,8 @@ class InboxPostgresIntegrationTest {
         assertFalse(duplicate.getMessage().contains("Key ("), "no server Detail in the exception");
         List<String> columns = jdbc.queryForList("""
             SELECT column_name FROM information_schema.columns WHERE table_name = 'rejected_kafka_messages'""", String.class);
-        assertFalse(columns.stream().anyMatch(c -> c.equals("payload") || c.contains("raw_payload") && !c.endsWith("sha256")),
+        assertFalse(columns.stream().anyMatch(column -> column.equals("payload") || column.contains("raw_payload")
+            && !column.endsWith("sha256")),
             columns.toString());
         // Deleting the notification deletes its payload (without orphans holding encrypted material).
         jdbc.update("DELETE FROM notifications");

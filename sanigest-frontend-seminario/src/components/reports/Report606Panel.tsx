@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { advanceOf, ITBIS_PARTS } from '@/services/purchases/taxes'
+import { advanceOf, ITBIS_PARTS } from '@/services/purchases/purchaseTaxes'
 import { ADDED_TAXES, addedTaxes } from '@/services/shared-ledger/addedTaxes'
 import { CONCEPT_LABELS } from '@/services/shared-ledger/withholding'
 import { StrongText } from '@/components/common/StrongText'
@@ -28,48 +28,48 @@ export const REPORT_606 = '606'
 const KIND_LABELS = { NOTE: t('kind606_NOTE'), WITHHOLDING: t('kind606_WITHHOLDING') } as const
 
 /** The amounts the row carries, one per line. */
-const parts = (r: Row606, names: typeof ADDED_TAXES | typeof ITBIS_PARTS) => names.filter((t) => toCents(r.taxes[t.name]) > 0n)
-  .map((t) => <small key={t.name} className={styles.detail}>{t.short}: {formatMoneyAmount(r.taxes[t.name])}</small>)
+const nonZeroTaxes = (reportRow: Row606, names: typeof ADDED_TAXES | typeof ITBIS_PARTS) => names.filter((tax) => toCents(reportRow.taxes[tax.name]) > 0n)
+  .map((tax) => <small key={tax.name} className={styles.detail}>{tax.short}: {formatMoneyAmount(reportRow.taxes[tax.name])}</small>)
 
 const ROWS: readonly Column<Row606>[] = [
   {
     key: 'ncf', header: 'NCF',
-    render: (r) => (
+    render: (reportRow) => (
       <>
-        <Link to={`/purchases/${r.purchaseId}`}>{r.ncf}</Link>
-        {r.kind !== 'PURCHASE' && <small className={styles.detail}>{KIND_LABELS[r.kind]}</small>}
-        {r.modifiedNcf && <small className={styles.detail}>{t('modifies', { ncf: r.modifiedNcf })}</small>}
-        {r.problems.length > 0 && <Badge tone="warning">{t('notInFile')}</Badge>}
+        <Link to={`/purchases/${reportRow.purchaseId}`}>{reportRow.ncf}</Link>
+        {reportRow.kind !== 'PURCHASE' && <small className={styles.detail}>{KIND_LABELS[reportRow.kind]}</small>}
+        {reportRow.modifiedNcf && <small className={styles.detail}>{t('modifies', { ncf: reportRow.modifiedNcf })}</small>}
+        {reportRow.problems.length > 0 && <Badge tone="warning">{t('notInFile')}</Badge>}
       </>
     ),
   },
-  { key: 'supplier', header: doc('supplier'), render: (r) => <>{r.supplierName}<small className={styles.detail}>{r.taxId ?? t('noRnc')}</small></> },
-  { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.documentDate) },
-  { key: 'type', header: t('costType'), render: (r) => costTypeLabel(r.costType) },
-  { key: 'services', header: t('services'), align: 'end', render: (r) => formatMoneyAmount(r.services) },
-  { key: 'goods', header: t('goods'), align: 'end', render: (r) => formatMoneyAmount(r.goods) },
-  { key: 'itbis', header: 'ITBIS', render: (r) => <>{formatMoneyAmount(r.itbis)}{parts(r, ITBIS_PARTS)}</> },
-  { key: 'taxes', header: t('otherTaxes'), render: (r) => <>{formatMoneyAmount(addedTaxes(r.taxes))}{parts(r, ADDED_TAXES)}</> },
-  { key: 'itbisWithheld', header: doc('itbisWithheld'), align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
-  { key: 'isrWithheld', header: doc('isrWithheld'), align: 'end', render: (r) => formatMoneyAmount(r.isrWithheld) },
+  { key: 'supplier', header: doc('supplier'), render: (reportRow) => <>{reportRow.supplierName}<small className={styles.detail}>{reportRow.taxId ?? t('noRnc')}</small></> },
+  { key: 'date', header: doc('date'), render: (reportRow) => formatBusinessDate(reportRow.documentDate) },
+  { key: 'type', header: t('costType'), render: (reportRow) => costTypeLabel(reportRow.costType) },
+  { key: 'services', header: t('services'), align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.services) },
+  { key: 'goods', header: t('goods'), align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.goods) },
+  { key: 'itbis', header: 'ITBIS', render: (reportRow) => <>{formatMoneyAmount(reportRow.itbis)}{nonZeroTaxes(reportRow, ITBIS_PARTS)}</> },
+  { key: 'taxes', header: t('otherTaxes'), render: (reportRow) => <>{formatMoneyAmount(addedTaxes(reportRow.taxes))}{nonZeroTaxes(reportRow, ADDED_TAXES)}</> },
+  { key: 'itbisWithheld', header: doc('itbisWithheld'), align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.itbisWithheld) },
+  { key: 'isrWithheld', header: doc('isrWithheld'), align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.isrWithheld) },
   {
     key: 'payment', header: t('payment'),
-    render: (r) => <>{paymentFormLabel(r.paymentForm)}{r.paidOn && <small className={styles.detail}>{formatBusinessDate(r.paidOn)}</small>}</>,
+    render: (reportRow) => <>{paymentFormLabel(reportRow.paymentForm)}{reportRow.paidOn && <small className={styles.detail}>{formatBusinessDate(reportRow.paidOn)}</small>}</>,
   },
 ]
 const EXCLUDED: readonly Column<Excluded606>[] = [
-  { key: 'number', header: doc('number'), render: (e) => <Link to={`/${e.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${e.purchaseId}`}>{e.number}</Link> },
-  { key: 'supplier', header: doc('supplier'), render: (e) => e.supplierName },
-  { key: 'date', header: doc('date'), render: (e) => formatBusinessDate(e.documentDate) },
-  { key: 'total', header: doc('total'), align: 'end', render: (e) => formatMoney(e.total) },
-  { key: 'reason', header: doc('reason'), render: (e) => REASON_LABELS[e.reason] },
+  { key: 'number', header: doc('number'), render: (purchase) => <Link to={`/${purchase.reason === 'OPENING_BALANCE' ? 'payables' : 'purchases'}/${purchase.purchaseId}`}>{purchase.number}</Link> },
+  { key: 'supplier', header: doc('supplier'), render: (purchase) => purchase.supplierName },
+  { key: 'date', header: doc('date'), render: (purchase) => formatBusinessDate(purchase.documentDate) },
+  { key: 'total', header: doc('total'), align: 'end', render: (purchase) => formatMoney(purchase.total) },
+  { key: 'reason', header: doc('reason'), render: (purchase) => REASON_LABELS[purchase.reason] },
 ]
 const WITHHELD: readonly Column<Withheld606>[] = [
-  { key: 'concept', header: doc('concept'), render: (w) => `${w.concept.startsWith('ISR') ? 'ISR' : 'ITBIS'} · ${CONCEPT_LABELS[w.concept]}` },
-  { key: 'form', header: t('filedIn'), render: (w) => (w.concept.startsWith('ISR') ? 'IR-17' : 'IT-1') },
-  { key: 'rate', header: t('rate'), align: 'end', render: (w) => `${trimPercent(w.rate)} %` },
-  { key: 'base', header: t('base'), align: 'end', render: (w) => formatMoney(w.base) },
-  { key: 'amount', header: t('withheld'), align: 'end', render: (w) => formatMoney(w.amount) },
+  { key: 'concept', header: doc('concept'), render: (withholding) => `${withholding.concept.startsWith('ISR') ? 'ISR' : 'ITBIS'} · ${CONCEPT_LABELS[withholding.concept]}` },
+  { key: 'form', header: t('filedIn'), render: (withholding) => (withholding.concept.startsWith('ISR') ? 'IR-17' : 'IT-1') },
+  { key: 'rate', header: t('rate'), align: 'end', render: (withholding) => `${trimPercent(withholding.rate)} %` },
+  { key: 'base', header: t('base'), align: 'end', render: (withholding) => formatMoney(withholding.base) },
+  { key: 'amount', header: t('withheld'), align: 'end', render: (withholding) => formatMoney(withholding.amount) },
 ]
 
 /** It also requires `PURCHASES_READ` and `EXPENSES_READ`. */
@@ -81,16 +81,16 @@ export function Report606Panel({ companyId }: { companyId: number }) {
       <MonthPicker month={month} onChange={selectMonth} />
       <FilingPanel key={month} companyId={companyId} month={month} form="606" />
       <TaxReportResult format={REPORT_606} query={query}>
-        {(report) => <Report key={month} companyId={companyId} report={report} />}
+        {(report) => <Report606Content key={month} companyId={companyId} report={report} />}
       </TaxReportResult>
     </>
   )
 }
 
-function Report({ companyId, report }: { companyId: number; report: Report606 }) {
+function Report606Content({ companyId, report }: { companyId: number; report: Report606 }) {
   const [fetchFile] = useLazyGetFile606Query()
   const { month, rows, totals, excluded, drafts, withheld } = report
-  const problems = rows.filter((r) => r.problems.length > 0)
+  const problems = rows.filter((row) => row.problems.length > 0)
   const ready = rows.length - problems.length
   // A month can be negative if it only has credit notes.
   const advance = advanceOf(totals.itbis, totals.taxes)
@@ -111,12 +111,12 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
         <Alert variant="error" title={t('problems', { count: problems.length })}>
           <p>{t('problems606')}</p>
           <ul className={styles.problems}>
-            {problems.map((r, i) => (
-              <li key={i}>
-                {t('problemOf', { ncf: r.ncf, name: r.supplierName, problems: r.problems.map((p) => PROBLEM_LABELS[p]).join('. ') })}{' '}
-                {r.problems.includes('TAX_ID')
-                  ? <Link to={`/suppliers/${r.supplierId}/edit`}>{t('completeSupplier')}</Link>
-                  : <Link to={`/purchases/${r.purchaseId}`}>{t('viewReceipt')}</Link>}
+            {problems.map((problem, index) => (
+              <li key={index}>
+                {t('problemOf', { ncf: problem.ncf, name: problem.supplierName, problems: problem.problems.map((part) => PROBLEM_LABELS[part]).join('. ') })}{' '}
+                {problem.problems.includes('TAX_ID')
+                  ? <Link to={`/suppliers/${problem.supplierId}/edit`}>{t('completeSupplier')}</Link>
+                  : <Link to={`/purchases/${problem.purchaseId}`}>{t('viewReceipt')}</Link>}
               </li>
             ))}
           </ul>
@@ -125,17 +125,17 @@ function Report({ companyId, report }: { companyId: number; report: Report606 })
       <TaxReportFilePanel companyId={companyId} month={month} format={REPORT_606} taxId={report.taxId} ready={ready} fetchFile={fetchFile}>
         {(due) => (rows.length === 0 ? `${NO_ROWS}. ${t('zero606', { due })}` : t('fileLine', { ready, total: rows.length, due }))}
       </TaxReportFilePanel>
-      {rows.length > 0 && <DataTable caption={t('rows606')} columns={ROWS} rows={rows} rowKey={(r) => `${r.kind}${r.purchaseId}${r.number}`} />}
+      {rows.length > 0 && <DataTable caption={t('rows606')} columns={ROWS} rows={rows} rowKey={(reportRow) => `${reportRow.kind}${reportRow.purchaseId}${reportRow.number}`} />}
       {excluded.length > 0 && (
         <section className={styles.page}>
           <h2 className={styles.title}>{t('outside606')}</h2>
-          <DataTable caption={t('outside606')} columns={EXCLUDED} rows={excluded} rowKey={(e) => e.purchaseId} />
+          <DataTable caption={t('outside606')} columns={EXCLUDED} rows={excluded} rowKey={(purchase) => purchase.purchaseId} />
         </section>
       )}
       {withheld.length > 0 && (
         <section className={styles.page}>
           <h2 className={styles.title}>{t('withheldMonth')}</h2>
-          <DataTable caption={t('withheldMonth')} columns={WITHHELD} rows={withheld} rowKey={(w) => `${w.concept}${w.rate}`} />
+          <DataTable caption={t('withheldMonth')} columns={WITHHELD} rows={withheld} rowKey={(withholding) => `${withholding.concept}${withholding.rate}`} />
         </section>
       )}
       <p className={styles.note}>

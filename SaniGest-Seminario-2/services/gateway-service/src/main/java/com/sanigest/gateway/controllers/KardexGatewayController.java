@@ -1,6 +1,6 @@
 package com.sanigest.gateway.controllers;
 
-import static com.sanigest.gateway.grpc.GatewayGrpcCalls.file;
+import static com.sanigest.gateway.grpc.GatewayGrpcCalls.fileResponse;
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 
 import com.sanigest.contract.catalog.v1.ExportKardexRequest;
@@ -14,8 +14,8 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls.FileBody;
 import com.sanigest.gateway.mappers.InventoryRestMapper;
 import com.sanigest.gateway.mappers.ProductRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.Languages;
@@ -65,8 +65,8 @@ public class KardexGatewayController {
      * balances count every movement. 404 as in the product's record. Safe to retry.
      */
     @GetMapping("/products/{productId}/kardex")
-    @Returns(KardexPageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> kardex(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(KardexPageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getKardex(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
@@ -75,15 +75,15 @@ public class KardexGatewayController {
             @RequestParam(value = "kind", required = false) String kind,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = filter(shape, companyId, productId, from, to, warehouseId, kind)
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = filter(validator, companyId, productId, from, to, warehouseId, kind)
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetKardex", observer -> client.getKardex(request, authorization, observer), HttpStatus.OK, READ_MESSAGE,
-            InventoryRestMapper::kardex);
+            InventoryRestMapper::toKardex);
     }
 
     /**
@@ -91,7 +91,7 @@ public class KardexGatewayController {
      * maximum number of rows. The errors arrive as {@link ApiResponse}.
      */
     @GetMapping("/products/{productId}/kardex/export")
-    @Returns(byte[].class)
+    @ResponseBodyType(byte[].class)
     public Mono<ResponseEntity<?>> export(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
@@ -100,17 +100,19 @@ public class KardexGatewayController {
             @RequestParam(value = "warehouseId", required = false) String warehouseId,
             @RequestParam(value = "kind", required = false) String kind,
             @RequestParam(value = "language", required = false) String language) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        if (language == null || language.isBlank()) shape.add("language: required");
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        if (language == null || language.isBlank()) validator.add("language: required");
         var request = ExportKardexRequest.newBuilder()
-            .setFilter(filter(shape, companyId, productId, from, to, warehouseId, kind))
-            .setLanguage(shape.enumParam("language", language, v -> Languages.SUPPORTED.contains(v) ? v : null, "",
+            .setFilter(filter(validator, companyId, productId, from, to, warehouseId, kind))
+            .setLanguage(validator.enumParam("language", language,
+                candidate -> Languages.SUPPORTED.contains(candidate) ? candidate : null, "",
                 String.join(", ", Languages.SUPPORTED)))
             .build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
-        return file("ExportKardex", observer -> client.exportKardex(request, authorization, observer),
-            (KardexExport r) -> new FileBody(EXPORT_FILE, "text/csv;charset=UTF-8", r.getContent().toByteArray()));
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
+        return fileResponse("ExportKardex", observer -> client.exportKardex(request, authorization, observer),
+            (KardexExport kardexExport) -> new FileBody(EXPORT_FILE, "text/csv;charset=UTF-8",
+                kardexExport.getContent().toByteArray()));
     }
 
     /**
@@ -118,41 +120,43 @@ public class KardexGatewayController {
      * {@code PRODUCTS_COST_READ} and {@code Idempotency-Key}. 400 in {@code unitCost} if there are no units or it changes nothing.
      */
     @PostMapping("/inventory/revaluations")
-    @Returns(StockRevaluationBody.class)
+    @ResponseBodyType(StockRevaluationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> revalue(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, REVALUATION_PROPERTIES);
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, REVALUATION_PROPERTIES);
             var builder = RevalueStockRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setProductId(shape.requiredUuid(json, "productId"))
-                .setUnitCost(orEmpty(shape.requiredText(json, "unitCost")))
-                .setReason(orEmpty(shape.requiredText(json, "reason")));
+                .setCompanyId(validator.companyId(companyId))
+                .setProductId(validator.requiredUuid(json, "productId"))
+                .setUnitCost(orEmpty(validator.requiredText(json, "unitCost")))
+                .setReason(orEmpty(validator.requiredText(json, "reason")));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": required");
+                validator.add(IDEMPOTENCY_KEY + ": required");
             } else {
-                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                builder.setIdempotencyKey(validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = builder.build();
             return unary("RevalueStock", observer -> client.revalueStock(request, authorization, observer), HttpStatus.CREATED,
-                REVALUED_MESSAGE, InventoryRestMapper::revaluation);
+                REVALUED_MESSAGE, InventoryRestMapper::toRevaluation);
         });
     }
 
-    private static GetKardexRequest.Builder filter(RequestShape shape, String companyId, String productId, String from,
+    private static GetKardexRequest.Builder filter(RequestValidator validator, String companyId, String productId,
+        String from,
             String to, String warehouseId, String kind) {
         return GetKardexRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setProductId(productId)
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? "" : shape.uuid("warehouseId", warehouseId.strip()))
-            .setKind(shape.enumParam("kind", kind, ProductRestMapper::parseMovementKind,
+            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? ""
+                : validator.requireUuid("warehouseId", warehouseId.strip()))
+            .setKind(validator.enumParam("kind", kind, ProductRestMapper::parseMovementKind,
                 StockMovementKind.STOCK_MOVEMENT_KIND_UNSPECIFIED, ProductRestMapper.MOVEMENT_KINDS));
     }
 
@@ -162,7 +166,7 @@ public class KardexGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

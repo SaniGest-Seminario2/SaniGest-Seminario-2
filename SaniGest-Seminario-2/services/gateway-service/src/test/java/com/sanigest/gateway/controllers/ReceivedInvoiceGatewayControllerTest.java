@@ -37,13 +37,13 @@ class ReceivedInvoiceGatewayControllerTest {
     private final List<Object> requests = Collections.synchronizedList(new ArrayList<>());
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new ReceivedInvoiceGatewayController(
+        webClient = WebTestClient.bindToController(new ReceivedInvoiceGatewayController(
                 new ReceivedInvoiceServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).build();
     }
@@ -55,22 +55,23 @@ class ReceivedInvoiceGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec post(String path, Object body) {
-        return web.post().uri(BASE + path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        return webClient.post().uri(BASE + path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri(BASE).exchange().expectStatus().isUnauthorized();
-        web.get().uri(BASE + "/" + ID).exchange().expectStatus().isUnauthorized();
-        web.post().uri(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of()).exchange()
+        webClient.get().uri(BASE).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(BASE + "/" + ID).exchange().expectStatus().isUnauthorized();
+        webClient.post().uri(BASE + "/simulation").contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
+            .exchange()
             .expectStatus().isUnauthorized();
         assertTrue(requests.isEmpty());
     }
 
     @Test
     void listsWithFiltersAndLeavesOutWhatDoesNotExist() {
-        web.get().uri(BASE + "?status=PENDING&search=sol&page=1&size=5").header("Authorization", TOKEN).exchange()
+        webClient.get().uri(BASE + "?status=PENDING&search=sol&page=1&size=5").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data.simulated").isEqualTo(true)
             .jsonPath("$.data.totalElements").isEqualTo(1)
@@ -82,7 +83,8 @@ class ReceivedInvoiceGatewayControllerTest {
             .jsonPath("$.data.items[0].respondedAt").doesNotExist();
         assertEquals(ListReceivedInvoicesRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("sol")
             .setStatus(ReceivedInvoiceStatus.RECEIVED_INVOICE_STATUS_PENDING).build(), requests.getFirst());
-        web.get().uri(BASE + "?status=pending").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
+        webClient.get().uri(BASE + "?status=pending").header("Authorization", TOKEN).exchange().expectStatus()
+            .isBadRequest();
         assertEquals(1, requests.size());
     }
 
@@ -111,7 +113,7 @@ class ReceivedInvoiceGatewayControllerTest {
         assertEquals(SimulatedInvoiceKind.SIMULATED_INVOICE_KIND_TELECOM,
             ((SimulateReceivedInvoiceRequest) requests.removeLast()).getKind());
         assertEquals(List.of("", SUPPLIER),
-            requests.stream().map(r -> ((SimulateReceivedInvoiceRequest) r).getSupplierId()).toList());
+            requests.stream().map(simulated -> ((SimulateReceivedInvoiceRequest) simulated).getSupplierId()).toList());
     }
 
     private static ReceivedInvoiceResponse.Builder invoice() {
@@ -131,22 +133,28 @@ class ReceivedInvoiceGatewayControllerTest {
         }
 
         @Override
-        public void listReceivedInvoices(ListReceivedInvoicesRequest r, StreamObserver<ListReceivedInvoicesResponse> o) {
-            reply(r, ListReceivedInvoicesResponse.newBuilder().addInvoices(invoice()).setAvailable(true).setSimulated(true)
-                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(1).setTotalPages(1)).build(), o);
+        public void listReceivedInvoices(ListReceivedInvoicesRequest simulated,
+            StreamObserver<ListReceivedInvoicesResponse> other) {
+            reply(simulated, ListReceivedInvoicesResponse.newBuilder().addInvoices(invoice()).setAvailable(true)
+                .setSimulated(true)
+                .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(1).setTotalPages(1)).build(),
+                other);
         }
 
         @Override
-        public void respondReceivedInvoice(RespondReceivedInvoiceRequest r, StreamObserver<ReceivedInvoiceResponse> o) {
-            reply(r, invoice().setStatus(r.getDecision()).setReason(r.getReason()).setPurchaseId(ID)
+        public void respondReceivedInvoice(RespondReceivedInvoiceRequest simulated,
+            StreamObserver<ReceivedInvoiceResponse> other) {
+            reply(simulated, invoice().setStatus(simulated.getDecision()).setReason(simulated.getReason())
+                .setPurchaseId(ID)
                 .setPurchaseNumber("CMP-000001").addLines(ReceivedInvoiceLine.newBuilder().setDescription("Papel")
                     .setQuantity("1").setUnitPrice("285.00").setDiscountPercent("0.00").setItbisRate("18.00")
-                    .setTotal("336.30")).build(), o);
+                    .setTotal("336.30")).build(), other);
         }
 
         @Override
-        public void simulateReceivedInvoice(SimulateReceivedInvoiceRequest r, StreamObserver<ReceivedInvoiceResponse> o) {
-            reply(r, invoice().build(), o);
+        public void simulateReceivedInvoice(SimulateReceivedInvoiceRequest simulated,
+            StreamObserver<ReceivedInvoiceResponse> other) {
+            reply(simulated, invoice().build(), other);
         }
     }
 }

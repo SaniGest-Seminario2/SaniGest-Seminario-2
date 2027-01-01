@@ -88,7 +88,10 @@ class OutboxRelayIntegrationTest {
         }
         @Override public CompletionStage<Void> publish(String topic, DomainEvent event) { throw new UnsupportedOperationException(); }
         @Override public CompletionStage<Void> publish(String topic, String key, DomainEvent event) { throw new UnsupportedOperationException(); }
-        @Override public <T extends DomainEvent> Subscription subscribe(String t, Class<T> c, EventHandler<T> h) { throw new UnsupportedOperationException(); }
+        @Override public <T extends DomainEvent> Subscription subscribe(String topic, Class<T> eventType,
+            EventHandler<T> eventHandler) {
+            throw new UnsupportedOperationException();
+        }
         @Override public void close() {}
     }
 
@@ -107,13 +110,13 @@ class OutboxRelayIntegrationTest {
 
     private final TestClock clock = new TestClock();
     private final ExecutorService pool = Executors.newFixedThreadPool(4);
-    private TransactionTemplate tx;
+    private TransactionTemplate transactions;
     private OutboxWriter writer;
 
     @BeforeEach
     void setUp() {
         jdbc.update("TRUNCATE outbox_events");
-        tx = new TransactionTemplate(transactionManager);
+        transactions = new TransactionTemplate(transactionManager);
         writer = new OutboxWriter(repository, tools.jackson.databind.json.JsonMapper.builder().build(), clock);
     }
 
@@ -133,14 +136,16 @@ class OutboxRelayIntegrationTest {
     @Test
     void repeatedEventIdIsRejected() {
         UUID id = append();
-        assertThrows(DuplicateKeyException.class, () -> tx.executeWithoutResult(s -> writer.append(message(new SampleEvent(id), id))));
+        assertThrows(DuplicateKeyException.class,
+            () -> transactions.executeWithoutResult(transaction -> writer.append(message(new SampleEvent(id), id))));
         assertEquals("PENDING", row(id).get("status"));
     }
 
     @Test
     void payloadMustBeAnObjectWithTheEventId() {
         UUID id = UUID.randomUUID();
-        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> writer.append(message(new TextEvent(id), id))));
+        assertThrows(IllegalStateException.class,
+            () -> transactions.executeWithoutResult(transaction -> writer.append(message(new TextEvent(id), id))));
         assertThrows(IllegalArgumentException.class, () -> message(new SampleEvent(UUID.randomUUID()), id));
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM outbox_events", Integer.class));
     }
@@ -154,14 +159,15 @@ class OutboxRelayIntegrationTest {
         var releaseA = new CountDownLatch(1);
         var claimedByA = new AtomicReference<List<UUID>>();
         // Worker A claims two events and keeps its transaction, and therefore the locks, open.
-        Future<?> workerA = pool.submit(() -> tx.executeWithoutResult(status -> {
+        Future<?> workerA = pool.submit(() -> transactions.executeWithoutResult(status -> {
             claimedByA.set(claim("a", 2));
             lockedByA.countDown();
             await(releaseA);
         }));
         assertTrue(lockedByA.await(10, TimeUnit.SECONDS));
 
-        List<UUID> claimedByB = pool.submit(() -> tx.execute(s -> claim("b", 10))).get(10, TimeUnit.SECONDS);
+        List<UUID> claimedByB = pool.submit(() -> transactions.execute(transaction -> claim("b", 10)))
+            .get(10, TimeUnit.SECONDS);
         releaseA.countDown();
         workerA.get(10, TimeUnit.SECONDS);
 
@@ -173,19 +179,19 @@ class OutboxRelayIntegrationTest {
     @Test
     void parallelWorkersClaimEachEventExactlyOnce() throws Exception {
         for (int i = 0; i < 40; i++) append();
-        var go = new CountDownLatch(1);
+        var startSignal = new CountDownLatch(1);
         List<Future<List<UUID>>> workers = new ArrayList<>();
-        for (int w = 0; w < 4; w++) {
-            String worker = "w" + w;
+        for (int attempt = 0; attempt < 4; attempt++) {
+            String worker = "w" + attempt;
             workers.add(pool.submit(() -> {
-                await(go);
+                await(startSignal);
                 List<UUID> mine = new ArrayList<>();
                 List<UUID> batch;
-                while (!(batch = tx.execute(s -> claim(worker, 3))).isEmpty()) mine.addAll(batch);
+                while (!(batch = transactions.execute(transaction -> claim(worker, 3))).isEmpty()) mine.addAll(batch);
                 return mine;
             }));
         }
-        go.countDown();
+        startSignal.countDown();
         List<UUID> all = new ArrayList<>();
         for (var worker : workers) all.addAll(worker.get(30, TimeUnit.SECONDS));
 
@@ -199,11 +205,11 @@ class OutboxRelayIntegrationTest {
     void expiredLeaseOnTheLastAttemptEndsInFailedInsteadOfStayingClaimed() {
         UUID id = append();
         for (int attempt = 1; attempt <= 3; attempt++) {
-            assertEquals(List.of(id), tx.execute(s -> claim("crashed", 1)));
+            assertEquals(List.of(id), transactions.execute(transaction -> claim("crashed", 1)));
             clock.advance(LEASE); // the process dies: nobody records the result
         }
 
-        assertEquals(0, relay(id2 -> done()).publishAvailableEvents());
+        assertEquals(0, relay(ignoredId -> done()).publishAvailableEvents());
 
         assertEquals("FAILED", row(id).get("status"));
         assertEquals("LEASE_EXPIRED_MAX_ATTEMPTS", row(id).get("last_error"));
@@ -291,20 +297,20 @@ class OutboxRelayIntegrationTest {
     @Test
     void oneFailureDoesNotStopTheRestOfTheBatch() {
         UUID failing = append();
-        UUID ok = append();
+        UUID publishedId = append();
         assertEquals(2, relay(eventId -> {
             if (eventId.equals(failing.toString())) throw new IllegalStateException("synchronous failure");
             return done();
         }).publishAvailableEvents());
 
         assertEquals("PENDING", row(failing).get("status"));
-        assertEquals("PUBLISHED", row(ok).get("status"));
+        assertEquals("PUBLISHED", row(publishedId).get("status"));
     }
 
     @Test
     void withoutAProducerNoAttemptsAreUsedUp() {
         UUID id = append();
-        var relay = new OutboxRelay(() -> { throw new IllegalStateException("no DNS"); }, repository, tx,
+        var relay = new OutboxRelay(() -> { throw new IllegalStateException("no DNS"); }, repository, transactions,
             new OutboxRetryPolicy(properties(Duration.ofSeconds(5))), properties(Duration.ofSeconds(5)), clock);
 
         assertEquals(0, relay.publishAvailableEvents());
@@ -338,7 +344,8 @@ class OutboxRelayIntegrationTest {
 
     private OutboxRelay relay(OutboxRepository repository, OutboxProperties properties,
                               Function<String, CompletableFuture<Void>> reply) {
-        return new OutboxRelay(() -> new FakeMessaging(reply), repository, tx, new OutboxRetryPolicy(properties),
+        return new OutboxRelay(() -> new FakeMessaging(reply), repository, transactions,
+            new OutboxRetryPolicy(properties),
             properties, clock);
     }
 
@@ -359,7 +366,7 @@ class OutboxRelayIntegrationTest {
 
     private UUID append() {
         UUID id = UUID.randomUUID();
-        tx.executeWithoutResult(s -> writer.append(message(new SampleEvent(id), id)));
+        transactions.executeWithoutResult(transaction -> writer.append(message(new SampleEvent(id), id)));
         return id;
     }
 
@@ -374,8 +381,8 @@ class OutboxRelayIntegrationTest {
     private static void await(CountDownLatch latch) {
         try {
             assertTrue(latch.await(10, TimeUnit.SECONDS));
-        } catch (InterruptedException e) {
-            throw new IllegalStateException(e);
+        } catch (InterruptedException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 }

@@ -23,7 +23,7 @@ export type PlatformActionCode = PlatformAccessEntry['action']
 export type PlatformAccessEntry = Schemas['PlatformBodies.Access']
 
 export const SITUATIONS = ['TRIAL_ENDING', 'RENEWAL_FAILED', 'CANCELLATION', 'COMPLIMENTARY'] as const
-export type Situation = (typeof SITUATIONS)[number]
+export type SubscriptionSituation = (typeof SITUATIONS)[number]
 
 export const PLATFORM_STATUSES = ['ACTIVE', 'TRIAL', 'PAST_DUE', 'READ_ONLY', 'CANCELED', 'SUSPENDED'] as const satisfies readonly SubscriptionStatus[]
 

@@ -42,7 +42,7 @@ export const ITBIS_OPTIONS = [
 ] as const
 
 export const ITBIS_MESSAGE = t('itbisInvalid')
-const isItbisOption = (value: string) => ITBIS_OPTIONS.some((o) => o.value === value)
+const isItbisOption = (value: string) => ITBIS_OPTIONS.some((option) => option.value === value)
 
 /** Dropdown rate → the one used in the calculation. */
 export const rateOf = (itbis: string) => (itbis === EXEMPT ? '0.00' : itbis)
@@ -85,7 +85,7 @@ export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
   quantity: quantityField(quantityDecimals),
   unitPrice: moneyField(),
   // Empty = without a discount: the payload omits it (the server takes it as 0).
-  discountPercent: z.string().trim().refine((v) => v === '' || isPercent(v), PERCENT_MESSAGE),
+  discountPercent: z.string().trim().refine((value) => value === '' || isPercent(value), PERCENT_MESSAGE),
   itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
   lot: z.string().optional(),
   serials: z.array(z.string()).optional(),
@@ -108,23 +108,23 @@ export const invoiceSchema = (quantityDecimals: number) => z.object({
   taxes: z.object(addedTaxesShape),
   warehouseId: z.string(),
   lines: saleLinesField(quantityDecimals),
-}).superRefine((v, ctx) => {
-  const fail = (path: string, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
-  if (v.paymentCondition === 'CREDIT') {
-    if (v.dueDate === '') fail('dueDate', DUE_DATE_REQUIRED)
-    else if (!isIsoDate(v.dueDate)) fail('dueDate', DATE_MESSAGE)
-    else if (isIsoDate(v.issueDate) && v.dueDate < v.issueDate) fail('dueDate', DUE_BEFORE_ISSUE)
-  } else if (v.dueDate !== '') fail('dueDate', DUE_NOT_ALLOWED)
-  if (v.receiptType === 'REGIMEN_ESPECIAL') {
-    v.lines.forEach((line, i) => {
-      if (rateOf(line.itbis) !== '0.00') ctx.addIssue({ code: 'custom', path: ['lines', i, 'itbis'], message: SPECIAL_REGIME_RATE })
+}).superRefine((values, context) => {
+  const addProblem = (path: string, message: string) => context.addIssue({ code: 'custom', path: [path], message })
+  if (values.paymentCondition === 'CREDIT') {
+    if (values.dueDate === '') addProblem('dueDate', DUE_DATE_REQUIRED)
+    else if (!isIsoDate(values.dueDate)) addProblem('dueDate', DATE_MESSAGE)
+    else if (isIsoDate(values.issueDate) && values.dueDate < values.issueDate) addProblem('dueDate', DUE_BEFORE_ISSUE)
+  } else if (values.dueDate !== '') addProblem('dueDate', DUE_NOT_ALLOWED)
+  if (values.receiptType === 'REGIMEN_ESPECIAL') {
+    values.lines.forEach((line, index) => {
+      if (rateOf(line.itbis) !== '0.00') context.addIssue({ code: 'custom', path: ['lines', index, 'itbis'], message: SPECIAL_REGIME_RATE })
     })
   }
-  if (v.receiptType !== 'CONSUMIDOR_FINAL' && v.customerId !== '' && v.customerTaxId.trim() === '') fail('receiptType', TAX_ID_REQUIRED)
-  const hasNet = v.lines.some((line) => toCents(taxableOf(calculateLineAmounts({
+  if (values.receiptType !== 'CONSUMIDOR_FINAL' && values.customerId !== '' && values.customerTaxId.trim() === '') addProblem('receiptType', TAX_ID_REQUIRED)
+  const hasNet = values.lines.some((line) => toCents(taxableOf(calculateLineAmounts({
     quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent || '0', itbisRate: '0',
   }))) > 0n)
-  if (hasAddedTaxes(addedTaxesOf(v.taxes)) && !hasNet) ctx.addIssue({ code: 'custom', path: ['taxes', 'added'], message: TAXES_WITHOUT_NET })
+  if (hasAddedTaxes(addedTaxesOf(values.taxes)) && !hasNet) context.addIssue({ code: 'custom', path: ['taxes', 'added'], message: TAXES_WITHOUT_NET })
 })
 
 export type InvoiceFormOutput = z.output<ReturnType<typeof invoiceSchema>>
@@ -149,7 +149,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
 const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
 
 export const LINE_FORM_FIELDS = [
-  'lines', ...Array.from({ length: MAX_LINES }, (_, i) => LINE_KEYS.map((key) => `lines.${i}.${key}`)).flat(),
+  'lines', ...Array.from({ length: MAX_LINES }, (_, index) => LINE_KEYS.map((key) => `lines.${index}.${key}`)).flat(),
 ]
 
 /** Fields that can receive a server error; the rest goes to the general notice. */

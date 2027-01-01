@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.MoneyAccountType;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -12,7 +12,7 @@ import org.jspecify.annotations.Nullable;
 public record AccountBalanceBody(
     String id,
     String name,
-    @Values(of = MoneyAccountType.class) String type,
+    @AllowedValues(of = MoneyAccountType.class) String type,
     boolean active,
     @Nullable String startingBalance,
     @Nullable String startingDate,

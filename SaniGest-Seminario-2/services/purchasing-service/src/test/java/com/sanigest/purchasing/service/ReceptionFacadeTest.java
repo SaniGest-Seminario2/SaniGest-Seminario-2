@@ -86,7 +86,7 @@ class ReceptionFacadeTest {
         closedThrough(null);
         when(calendar.today()).thenReturn(TODAY);
         when(service.warehouseOf(10, ID)).thenReturn(java.util.Optional.of(WAREHOUSE));
-        when(products.warehouse(anyLong(), any(), any())).thenAnswer(call -> call.getArgument(1));
+        when(products.requireWarehouse(anyLong(), any(), any())).thenAnswer(call -> call.getArgument(1));
 
         facade.register(command(), TOKEN);
         verify(service).register(eq(command().withWarehouse(WAREHOUSE)), any(), any(), any());
@@ -142,7 +142,7 @@ class ReceptionFacadeTest {
     void aWarehouseOfAnotherCompanyRegistersNothing() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);
-        when(products.warehouse(10, WAREHOUSE, TOKEN))
+        when(products.requireWarehouse(10, WAREHOUSE, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
 
         assertThrows(ServiceException.class, () -> facade.register(command().withWarehouse(WAREHOUSE), TOKEN));

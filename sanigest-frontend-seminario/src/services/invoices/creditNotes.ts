@@ -3,12 +3,12 @@ import { z } from 'zod'
 import { ADDED_TAXES, NO_ADDED_TAXES, withTaxes } from '@/services/shared-ledger/addedTaxes'
 import { type AddedTaxes, type PaymentMethod, METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference } from '@/types/sharedLedger'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/schemas/sharedLedger'
-import { refundable } from '@/services/shared-ledger/withholding'
+import { refundableAmount } from '@/services/shared-ledger/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
 import {
-  addMoney, amountsOf, calculateLineAmounts, divideHalfUp, fromCents, subtractMoney, sumAmounts, taxableOf, toCents, type Amounts,
+  addMoney, amountsOf, calculateLineAmounts, divideHalfUp, fromCents, subtractMoney, sumAmounts, taxableOf, toCents, type LineAmounts,
 } from '@/shared/lib/decimal'
 import { addQuantities, compareQuantities, formatQuantity, normalizeQuantity, subtractQuantities } from '@/shared/lib/quantity'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
@@ -41,30 +41,30 @@ export const onlyLeft = (quantity: string) => t('onlyLeft', { quantity: formatQu
 export const ITBIS_DAYS = 30
 export const excludesItbis = (invoice: Pick<InvoiceDetail, 'issueDate'>) => addDays(invoice.issueDate, ITBIS_DAYS) < todayIso()
 /** If there is ITBIS to lose: an exempt invoice or one at 0 % does not change. */
-export const hasItbis = (lines: readonly Pick<InvoiceLine, 'itbisRate'>[]) => lines.some((l) => toCents(l.itbisRate) > 0n)
+export const hasItbis = (lines: readonly Pick<InvoiceLine, 'itbisRate'>[]) => lines.some((line) => toCents(line.itbisRate) > 0n)
 
-export const creditNotePath = (n: Pick<CreditNote, 'id' | 'invoiceId'>) => `/invoices/${n.invoiceId}/credit-notes/${n.id}`
+export const creditNotePath = (count: Pick<CreditNote, 'id' | 'invoiceId'>) => `/invoices/${count.invoiceId}/credit-notes/${count.id}`
 
-type Credited = { credited: string; total: string }
+type CreditedInvoice = { credited: string; total: string }
 /** Fully credited: it is no longer worth anything, it is shown as "Anulada". */
-export const isAnnulled = ({ credited, total }: Credited) => toCents(credited) > 0n && toCents(credited) === toCents(total)
+export const isAnnulled = ({ credited, total }: CreditedInvoice) => toCents(credited) > 0n && toCents(credited) === toCents(total)
 
 /** What is left of an issued one can be credited; of an electronic one, once the DGII accepted it. */
-export const canBeCredited = (i: InvoiceDetail) =>
-  i.status === 'ISSUED' && !isAnnulled({ credited: i.credited, total: i.totals.total })
-  && (i.electronic === null || i.electronic.status === 'ACCEPTED' || i.electronic.status === 'ACCEPTED_CONDITIONAL')
+export const canBeCredited = (invoiceDetail: InvoiceDetail) =>
+  invoiceDetail.status === 'ISSUED' && !isAnnulled({ credited: invoiceDetail.credited, total: invoiceDetail.totals.total })
+  && (invoiceDetail.electronic === null || invoiceDetail.electronic.status === 'ACCEPTED' || invoiceDetail.electronic.status === 'ACCEPTED_CONDITIONAL')
 
 /** What is left to credit of each line. */
 export function quantitiesLeft(lines: readonly InvoiceLine[], notes: readonly CreditNote[]): string[] {
-  return lines.map((line, i) => {
-    const credited = notes.flatMap((n) => n.lines).filter((l) => l.line === i).map((l) => normalizeQuantity(l.quantity) ?? '0')
+  return lines.map((line, index) => {
+    const credited = notes.flatMap((note) => note.lines).filter((line) => line.line === index).map((line) => normalizeQuantity(line.quantity) ?? '0')
     return subtractQuantities(normalizeQuantity(line.quantity) ?? '0', addQuantities(...credited))
   })
 }
 
 /** Serial numbers left to credit of each line. Empty if the line has none. */
-export const serialsLeft = (lines: readonly InvoiceLine[], notes: readonly CreditNote[]): string[][] => lines.map((line, i) => {
-  const credited = new Set(notes.flatMap((n) => n.lines).filter((l) => l.line === i).flatMap((l) => l.serials))
+export const serialsLeft = (lines: readonly InvoiceLine[], notes: readonly CreditNote[]): string[][] => lines.map((line, index) => {
+  const credited = new Set(notes.flatMap((note) => note.lines).filter((line) => line.line === index).flatMap((line) => line.serials))
   return line.serials.filter((serial) => !credited.has(serial))
 })
 
@@ -72,12 +72,12 @@ export const serialsLeft = (lines: readonly InvoiceLine[], notes: readonly Credi
  * Amounts of crediting `quantity` of a line: the difference between what is credited after and before. That way
  * several partial notes add up exactly to what was invoiced, without carrying roundings (same rule as the server).
  */
-export function creditAmounts(line: InvoiceLine, left: string, quantity: string, withoutItbis = false): Amounts {
+export function creditAmounts(line: InvoiceLine, left: string, quantity: string, withoutItbis = false): LineAmounts {
   const before = subtractQuantities(normalizeQuantity(line.quantity) ?? '0', left)
-  const a = calculateLineAmounts({ ...line, quantity: before })
-  const b = calculateLineAmounts({ ...line, quantity: addQuantities(before, quantity) })
-  const minus = (key: keyof Amounts) => toCents(b[key]) - toCents(a[key])
-  return amountsOf(minus('subtotal'), minus('discount'), withoutItbis ? 0n : minus('itbis'))
+  const amounts = calculateLineAmounts({ ...line, quantity: before })
+  const right = calculateLineAmounts({ ...line, quantity: addQuantities(before, quantity) })
+  const centsDifference = (key: keyof LineAmounts) => toCents(right[key]) - toCents(amounts[key])
+  return amountsOf(centsDifference('subtotal'), centsDifference('discount'), withoutItbis ? 0n : centsDifference('itbis'))
 }
 
 const isQuantity = (value: string, left: string) => {
@@ -101,17 +101,17 @@ export function creditedTaxes(taxes: AddedTaxes, before: string, credited: strin
 export function creditPreview(invoice: InvoiceDetail, left: readonly string[], quantities: readonly string[]) {
   const withoutItbis = excludesItbis(invoice)
   /** Per invoice line; `null` if it is not credited. */
-  const lines = invoice.lines.map((line, i) =>
-    (isQuantity(quantities[i] ?? '', left[i]) ? creditAmounts(line, left[i], normalizeQuantity(quantities[i]) as string, withoutItbis) : null))
+  const lines = invoice.lines.map((line, index) =>
+    (isQuantity(quantities[index] ?? '', left[index]) ? creditAmounts(line, left[index], normalizeQuantity(quantities[index]) as string, withoutItbis) : null))
   const amounts = sumAmounts(lines.filter((line) => line !== null))
-  const before = addMoney(...invoice.lines.map((line, i) =>
-    taxableOf(calculateLineAmounts({ ...line, quantity: subtractQuantities(normalizeQuantity(line.quantity) ?? '0', left[i]) }))))
+  const before = addMoney(...invoice.lines.map((line, index) =>
+    taxableOf(calculateLineAmounts({ ...line, quantity: subtractQuantities(normalizeQuantity(line.quantity) ?? '0', left[index]) }))))
   const taxes = creditedTaxes(invoice.taxes, before, taxableOf(amounts), taxableOf(invoice.totals))
   const totals = withTaxes(amounts, taxes)
   const over = toCents(totals.total) - toCents(invoice.balance)
   const settled = subtractMoney(subtractMoney(invoice.totals.total, invoice.credited), invoice.balance)
   return {
-    lines, taxes, totals, refund: over > 0n ? refundable(fromCents(over), settled, invoice) : '0.00', applied: over > 0n ? invoice.balance : totals.total,
+    lines, taxes, totals, refund: over > 0n ? refundableAmount(fromCents(over), settled, invoice) : '0.00', applied: over > 0n ? invoice.balance : totals.total,
   }
 }
 
@@ -132,30 +132,30 @@ export const creditNoteSchema = (invoice: InvoiceDetail, left: readonly string[]
   refundMethod: z.enum(PAYMENT_METHODS, { error: REQUIRED }),
   refundAccount: z.string(),
   refundReference: optionalText(REFERENCE_MAX),
-}).superRefine((v, ctx) => {
-  const fail = (path: PropertyKey[], message: string) => ctx.addIssue({ code: 'custom', path, message })
-  v.lines.forEach(({ quantity }, i) => {
+}).superRefine((values, context) => {
+  const addProblem = (path: PropertyKey[], message: string) => context.addIssue({ code: 'custom', path, message })
+  values.lines.forEach(({ quantity }, index) => {
     if (quantity === '') return
     const normalized = normalizeQuantity(quantity)
-    if (normalized === null || compareQuantities(normalized, '0') === 0) fail(['lines', i, 'quantity'], QUANTITY_MESSAGE)
-    else if (compareQuantities(normalized, left[i]) > 0) fail(['lines', i, 'quantity'], onlyLeft(left[i]))
+    if (normalized === null || compareQuantities(normalized, '0') === 0) addProblem(['lines', index, 'quantity'], QUANTITY_MESSAGE)
+    else if (compareQuantities(normalized, left[index]) > 0) addProblem(['lines', index, 'quantity'], onlyLeft(left[index]))
   })
-  if (toCents(creditPreview(invoice, left, v.lines.map((l) => l.quantity)).refund) === 0n) return
-  if (v.refundAccount === '') fail(['refundAccount'], REQUIRED)
-  if (METHODS_WITH_REFERENCE.includes(v.refundMethod) && v.refundReference === '') fail(['refundReference'], REFERENCE_REQUIRED)
+  if (toCents(creditPreview(invoice, left, values.lines.map((line) => line.quantity)).refund) === 0n) return
+  if (values.refundAccount === '') addProblem(['refundAccount'], REQUIRED)
+  if (METHODS_WITH_REFERENCE.includes(values.refundMethod) && values.refundReference === '') addProblem(['refundReference'], REFERENCE_REQUIRED)
 })
 
-export function toCreditNoteRequest(invoice: InvoiceDetail, left: readonly string[], v: CreditNoteFormValues): CreateCreditNoteRequest {
-  const { refund } = creditPreview(invoice, left, v.lines.map((l) => l.quantity))
-  const lines = v.lines.flatMap(({ quantity, serials }, line) =>
+export function toCreditNoteRequest(invoice: InvoiceDetail, left: readonly string[], creditNoteFormValues: CreditNoteFormValues): CreateCreditNoteRequest {
+  const { refund } = creditPreview(invoice, left, creditNoteFormValues.lines.map((line) => line.quantity))
+  const lines = creditNoteFormValues.lines.flatMap(({ quantity, serials }, line) =>
     (quantity === '' ? [] : [{ line, quantity: normalizeQuantity(quantity) ?? quantity, ...(serials.length > 0 && { serials }) }]))
   return {
-    invoiceVersion: invoice.version, reason: v.reason, lines,
+    invoiceVersion: invoice.version, reason: creditNoteFormValues.reason, lines,
     // A service has no stock to return.
-    restock: v.restock && lines.some(({ line }) => invoice.lines[line].productType === 'PRODUCT'),
+    restock: creditNoteFormValues.restock && lines.some(({ line }) => invoice.lines[line].productType === 'PRODUCT'),
     ...(toCents(refund) > 0n ? {
-      refundMethod: v.refundMethod, refundAccount: v.refundAccount,
-      ...(takesReference(v.refundMethod) && v.refundReference ? { refundReference: v.refundReference } : {}),
+      refundMethod: creditNoteFormValues.refundMethod, refundAccount: creditNoteFormValues.refundAccount,
+      ...(takesReference(creditNoteFormValues.refundMethod) && creditNoteFormValues.refundReference ? { refundReference: creditNoteFormValues.refundReference } : {}),
     } : {}),
   }
 }

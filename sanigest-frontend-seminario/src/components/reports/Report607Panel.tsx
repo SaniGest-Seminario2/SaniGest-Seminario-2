@@ -26,40 +26,40 @@ const KIND_LABELS = { CREDIT_NOTE: doc('creditNote'), WITHHOLDING: t('kind606_WI
 const ROWS: readonly Column<Row607>[] = [
   {
     key: 'ncf', header: 'NCF',
-    render: (r) => (
+    render: (reportRow) => (
       <>
-        <Link to={`/invoices/${r.invoiceId}`}>{r.ncf}</Link>
-        {r.kind !== 'INVOICE' && <small className={styles.detail}>{KIND_LABELS[r.kind]}</small>}
-        {r.modifiedNcf && <small className={styles.detail}>{t('modifies', { ncf: r.modifiedNcf })}</small>}
-        {r.problems.length > 0 && <Badge tone="warning">{t('notInFile')}</Badge>}
+        <Link to={`/invoices/${reportRow.invoiceId}`}>{reportRow.ncf}</Link>
+        {reportRow.kind !== 'INVOICE' && <small className={styles.detail}>{KIND_LABELS[reportRow.kind]}</small>}
+        {reportRow.modifiedNcf && <small className={styles.detail}>{t('modifies', { ncf: reportRow.modifiedNcf })}</small>}
+        {reportRow.problems.length > 0 && <Badge tone="warning">{t('notInFile')}</Badge>}
       </>
     ),
   },
-  { key: 'customer', header: doc('customer'), render: (r) => <>{r.customerName}<small className={styles.detail}>{r.taxId ?? t('noDocument')}</small></> },
-  { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.issueDate) },
+  { key: 'customer', header: doc('customer'), render: (reportRow) => <>{reportRow.customerName}<small className={styles.detail}>{reportRow.taxId ?? t('noDocument')}</small></> },
+  { key: 'date', header: doc('date'), render: (reportRow) => formatBusinessDate(reportRow.issueDate) },
   {
     key: 'amount', header: t('netAmount'),
-    render: (r) => <>{formatMoneyAmount(r.amount)}{r.incomeType !== 'OPERATIONS' && <small className={styles.detail}>{INCOME_TYPE_LABELS[r.incomeType]}</small>}</>,
+    render: (reportRow) => <>{formatMoneyAmount(reportRow.amount)}{reportRow.incomeType !== 'OPERATIONS' && <small className={styles.detail}>{INCOME_TYPE_LABELS[reportRow.incomeType]}</small>}</>,
   },
-  { key: 'itbis', header: 'ITBIS', align: 'end', render: (r) => formatMoneyAmount(r.itbis) },
-  { key: 'itbisWithheld', header: doc('itbisWithheld'), align: 'end', render: (r) => formatMoneyAmount(r.itbisWithheld) },
+  { key: 'itbis', header: 'ITBIS', align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.itbis) },
+  { key: 'itbisWithheld', header: doc('itbisWithheld'), align: 'end', render: (reportRow) => formatMoneyAmount(reportRow.itbisWithheld) },
   {
     key: 'isrWithheld', header: doc('isrWithheld'),
-    render: (r) => <>{formatMoneyAmount(r.isrWithheld)}{r.withheldOn && <small className={styles.detail}>{formatBusinessDate(r.withheldOn)}</small>}</>,
+    render: (reportRow) => <>{formatMoneyAmount(reportRow.isrWithheld)}{reportRow.withheldOn && <small className={styles.detail}>{formatBusinessDate(reportRow.withheldOn)}</small>}</>,
   },
   {
     key: 'taxes', header: t('otherTaxes'),
-    render: (r) => (
+    render: (reportRow) => (
       <>
-        {formatMoneyAmount(addedTaxes(r.taxes))}
-        {usedTaxes(r.taxes).map((t) => <small key={t.name} className={styles.detail}>{t.short}: {formatMoneyAmount(r.taxes[t.name])}</small>)}
+        {formatMoneyAmount(addedTaxes(reportRow.taxes))}
+        {usedTaxes(reportRow.taxes).map((usedTax) => <small key={usedTax.name} className={styles.detail}>{usedTax.short}: {formatMoneyAmount(reportRow.taxes[usedTax.name])}</small>)}
       </>
     ),
   },
   {
     key: 'payment', header: t('paymentForm'),
-    render: (r) => usedPaymentForms(r.paymentForms).map((form) => (
-      <div key={form}>{PAYMENT_FORM_LABELS[form]}<small className={styles.detail}>{formatMoneyAmount(r.paymentForms[form])}</small></div>
+    render: (reportRow) => usedPaymentForms(reportRow.paymentForms).map((form) => (
+      <div key={form}>{PAYMENT_FORM_LABELS[form]}<small className={styles.detail}>{formatMoneyAmount(reportRow.paymentForms[form])}</small></div>
     )),
   },
 ]
@@ -73,7 +73,7 @@ export function Report607Panel({ companyId }: { companyId: number }) {
       <MonthPicker month={month} onChange={selectMonth} />
       <FilingPanel key={month} companyId={companyId} month={month} form="607" />
       <TaxReportResult format={REPORT_607} query={query}>
-        {(report) => <Report key={month} companyId={companyId} report={report} />}
+        {(report) => <Report607Content key={month} companyId={companyId} report={report} />}
       </TaxReportResult>
     </>
   )
@@ -86,10 +86,10 @@ function whatToSend(total: number, ready: number, consumer: number, electronic: 
   return t(electronic > 0 ? 'onlyElectronic' : 'nothing607', { due })
 }
 
-function Report({ companyId, report }: { companyId: number; report: Report607 }) {
+function Report607Content({ companyId, report }: { companyId: number; report: Report607 }) {
   const [fetchFile] = useLazyGetFile607Query()
   const { month, rows, totals, consumer, electronic, drafts, withheld } = report
-  const problems = rows.filter((r) => r.problems.length > 0)
+  const problems = rows.filter((row) => row.problems.length > 0)
   const ready = rows.length - problems.length
   return (
     <>
@@ -114,10 +114,10 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
         <Alert variant="error" title={t('problems', { count: problems.length })}>
           <p>{t('problems607')}</p>
           <ul className={styles.problems}>
-            {problems.map((r) => (
-              <li key={r.ncf}>
-                {t('problemOf', { ncf: r.ncf, name: r.customerName, problems: r.problems.map((p) => PROBLEM_607_LABELS[p]).join('. ') })}{' '}
-                <Link to={`/invoices/${r.invoiceId}`}>{t('viewInvoice')}</Link>
+            {problems.map((problem) => (
+              <li key={problem.ncf}>
+                {t('problemOf', { ncf: problem.ncf, name: problem.customerName, problems: problem.problems.map((part) => PROBLEM_607_LABELS[part]).join('. ') })}{' '}
+                <Link to={`/invoices/${problem.invoiceId}`}>{t('viewInvoice')}</Link>
               </li>
             ))}
           </ul>
@@ -126,7 +126,7 @@ function Report({ companyId, report }: { companyId: number; report: Report607 })
       <TaxReportFilePanel companyId={companyId} month={month} format={REPORT_607} taxId={report.taxId} ready={ready} fetchFile={fetchFile}>
         {(due) => whatToSend(rows.length, ready, consumer.count, electronic, due)}
       </TaxReportFilePanel>
-      {rows.length > 0 && <DataTable caption={t('rows607')} columns={ROWS} rows={rows} rowKey={(r) => r.ncf} />}
+      {rows.length > 0 && <DataTable caption={t('rows607')} columns={ROWS} rows={rows} rowKey={(reportRow) => reportRow.ncf} />}
       {consumer.count > 0 && (
         <Panel className={styles.report}>
           <div className={styles.head}><h2>{CONSUMER_SUMMARY}</h2></div>

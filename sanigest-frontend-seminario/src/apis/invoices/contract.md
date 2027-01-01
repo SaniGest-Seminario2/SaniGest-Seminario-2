@@ -27,7 +27,7 @@ navegador). Si el backend cambia, actualizar `types/invoices.ts`, el mock y esta
   `itbisExempt: true`; 0% no envía `itbisExempt`.
 - **Tipo de comprobante**: se ofrecen los de `enabledReceiptTypes` (todos si está vacía) y se propone el habitual del cliente (su ficha). Al
   elegir régimen especial, las líneas pasan a 0 %; al volver, recuperan la tasa del producto.
-- **Payload** (`services/invoices/mappers.ts#toInvoiceRequest`): nunca envía `ncf`; no envía `dueDate` con `CASH`, ni `notes`
+- **Payload** (`services/invoices/invoiceMappers.ts#toInvoiceRequest`): nunca envía `ncf`; no envía `dueDate` con `CASH`, ni `notes`
   vacías, ni un `discountPercent` vacío.
 - **Borradores con datos inactivos**: si el cliente o un producto guardados ya no están activos (o ya no existen), el
   formulario muestra el nombre guardado y avisa de que hay que cambiarlo antes de emitir.

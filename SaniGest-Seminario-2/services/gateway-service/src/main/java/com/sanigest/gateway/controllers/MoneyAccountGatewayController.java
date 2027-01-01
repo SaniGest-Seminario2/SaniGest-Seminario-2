@@ -12,8 +12,8 @@ import com.sanigest.gateway.dtos.AccountBalanceBody;
 import com.sanigest.gateway.dtos.MoneyAccountBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.MovementRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.MovementServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -59,104 +59,105 @@ public class MoneyAccountGatewayController {
 
     /** All of them, active and inactive, by name. */
     @GetMapping
-    @Returns(value = MoneyAccountBody.class, in = List.class)
+    @ResponseBodyType(value = MoneyAccountBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = ListMoneyAccountsRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = ListMoneyAccountsRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListMoneyAccounts", observer -> client.listMoneyAccounts(request, authorization, observer),
-            HttpStatus.OK, "Accounts retrieved", MovementRestMapper::accounts);
+            HttpStatus.OK, "Accounts retrieved", MovementRestMapper::toAccounts);
     }
 
     /** 201 with the account, active; 409 if the name already exists. */
     @PostMapping
-    @Returns(MoneyAccountBody.class)
+    @ResponseBodyType(MoneyAccountBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, CREATE_PROPERTIES);
-            var request = CreateMoneyAccountRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setName(required(shape, json, "name")).setType(type(shape, json)).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, CREATE_PROPERTIES);
+            var request = CreateMoneyAccountRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setName(requireText(validator, json, "name")).setType(parseType(validator, json)).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("CreateMoneyAccount", observer -> client.createMoneyAccount(request, authorization, observer),
-                HttpStatus.CREATED, "Account created", MovementRestMapper::account);
+                HttpStatus.CREATED, "Account created", MovementRestMapper::toAccount);
         });
     }
 
     /** Replaces name, type and status. It is not deleted: {@code active: false} withdraws it from new movements. */
     @PutMapping("/{accountId}")
-    @Returns(MoneyAccountBody.class)
+    @ResponseBodyType(MoneyAccountBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, UPDATE_PROPERTIES);
-            var request = UpdateMoneyAccountRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setAccountId(accountId).setName(required(shape, json, "name")).setType(type(shape, json))
-                .setActive(shape.requiredBoolean(json, "active")).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, UPDATE_PROPERTIES);
+            var request = UpdateMoneyAccountRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setAccountId(accountId).setName(requireText(validator, json, "name"))
+                .setType(parseType(validator, json))
+                .setActive(validator.requiredBoolean(json, "active")).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("UpdateMoneyAccount", observer -> client.updateMoneyAccount(request, authorization, observer),
-                HttpStatus.OK, "Account updated", MovementRestMapper::account);
+                HttpStatus.OK, "Account updated", MovementRestMapper::toAccount);
         });
     }
 
     /** All the accounts with their balances between {@code from} and {@code to}, both optional and inclusive. */
     @GetMapping("/balances")
-    @Returns(value = AccountBalanceBody.class, in = List.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> balances(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(value = AccountBalanceBody.class, in = List.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = ListAccountBalancesRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = ListAccountBalancesRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setFrom(from == null ? "" : from.strip()).setTo(to == null ? "" : to.strip()).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListAccountBalances", observer -> client.listAccountBalances(request, authorization, observer),
-            HttpStatus.OK, "Balances retrieved", MovementRestMapper::balances);
+            HttpStatus.OK, "Balances retrieved", MovementRestMapper::toBalances);
     }
 
     /** Sets or corrects the opening balance. Repeating it gives the same result. */
     @PutMapping("/{accountId}/starting-balance")
-    @Returns(AccountBalanceBody.class)
+    @ResponseBodyType(AccountBalanceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> startWith(@PathVariable("companyId") String companyId,
             @PathVariable("accountId") String accountId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, STARTING_BALANCE_PROPERTIES);
-            var request = SetStartingBalanceRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setAccountId(accountId).setAmount(required(shape, json, "amount"))
-                .setDate(required(shape, json, "date")).build();
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, STARTING_BALANCE_PROPERTIES);
+            var request = SetStartingBalanceRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setAccountId(accountId).setAmount(requireText(validator, json, "amount"))
+                .setDate(requireText(validator, json, "date")).build();
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             return unary("SetStartingBalance", observer -> client.setStartingBalance(request, authorization, observer),
-                HttpStatus.OK, "Starting balance saved", MovementRestMapper::balance);
+                HttpStatus.OK, "Starting balance saved", MovementRestMapper::toBalance);
         });
     }
 
-    private static MoneyAccountType type(RequestShape shape, Map<String, Object> json) {
-        return shape.enumParam("type", required(shape, json, "type"), MovementRestMapper::parseAccountType,
+    private static MoneyAccountType parseType(RequestValidator validator, Map<String, Object> json) {
+        return validator.enumParam("type", requireText(validator, json, "type"), MovementRestMapper::parseAccountType,
             MoneyAccountType.MONEY_ACCOUNT_TYPE_UNSPECIFIED, MovementRestMapper.ACCOUNT_TYPES);
     }
 
-    private static String required(RequestShape shape, Map<String, Object> json, String field) {
-        String value = shape.requiredText(json, field);
+    private static String requireText(RequestValidator validator, Map<String, Object> json, String field) {
+        String value = validator.requiredText(json, field);
         return value == null ? "" : value;
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

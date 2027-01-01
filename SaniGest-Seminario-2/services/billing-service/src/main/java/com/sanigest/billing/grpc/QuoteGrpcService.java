@@ -48,38 +48,39 @@ public class QuoteGrpcService extends QuoteServiceGrpc.QuoteServiceImplBase {
     @Override
     public void listQuotes(ListQuotesRequest request, StreamObserver<ListQuotesResponse> observer) {
         unary("ListQuotes", observer,
-            () -> mapper.toListResponse(quotes.list(mapper.toQuery(request), bearer(), mapper::toSummary)));
+            () -> mapper.toListResponse(quotes.list(mapper.toQuery(request), currentAuthorization(),
+                mapper::toSummary)));
     }
 
     @Override
     public void getQuote(GetQuoteRequest request, StreamObserver<QuoteResponse> observer) {
         unary("GetQuote", observer, () -> mapper.toResponse(quotes.get(companyId(request.getCompanyId()),
-            mapper.toQuoteId(request.getQuoteId()), bearer())));
+            mapper.toQuoteId(request.getQuoteId()), currentAuthorization())));
     }
 
     @Override
     public void createQuote(CreateQuoteRequest request, StreamObserver<QuoteResponse> observer) {
         unary("CreateQuote", observer, () -> mapper.toResponse(quotes.create(mapper.toCommand(request.getQuote()),
-            mapper.toIdempotencyKey(request.getIdempotencyKey()), bearer())));
+            mapper.toIdempotencyKey(request.getIdempotencyKey()), currentAuthorization())));
     }
 
     @Override
     public void updateQuote(UpdateQuoteRequest request, StreamObserver<QuoteResponse> observer) {
         unary("UpdateQuote", observer, () -> mapper.toResponse(quotes.update(mapper.toQuoteId(request.getQuoteId()),
-            request.getVersion(), mapper.toCommand(request.getQuote()), bearer())));
+            request.getVersion(), mapper.toCommand(request.getQuote()), currentAuthorization())));
     }
 
     @Override
     public void changeQuoteStatus(ChangeQuoteStatusRequest request, StreamObserver<QuoteResponse> observer) {
         unary("ChangeQuoteStatus", observer, () -> mapper.toResponse(quotes.changeStatus(
             companyId(request.getCompanyId()), mapper.toQuoteId(request.getQuoteId()), request.getVersion(),
-            mapper.toRejected(request), bearer())));
+            mapper.toRejected(request), currentAuthorization())));
     }
 
     @Override
     public void convertQuote(ConvertQuoteRequest request, StreamObserver<QuoteResponse> observer) {
         unary("ConvertQuote", observer, () -> mapper.toResponse(quotes.convert(companyId(request.getCompanyId()),
-            mapper.toQuoteId(request.getQuoteId()), request.getVersion(), bearer())));
+            mapper.toQuoteId(request.getQuoteId()), request.getVersion(), currentAuthorization())));
     }
 
     private static long companyId(long value) {
@@ -87,20 +88,20 @@ public class QuoteGrpcService extends QuoteServiceGrpc.QuoteServiceImplBase {
         return value;
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
     private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> call) {
         GrpcUnaryHandler.unary(log, operation, observer, call::get, new GrpcUnaryHandler.Listener<T>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         });
     }

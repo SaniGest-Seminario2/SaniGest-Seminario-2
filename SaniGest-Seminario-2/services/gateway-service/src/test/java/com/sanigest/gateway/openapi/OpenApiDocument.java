@@ -37,10 +37,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The gateway's OpenAPI document, built from the controllers and their {@link Returns}. The frontend generates its types
+ * The gateway's OpenAPI document, built from the controllers and their {@link ResponseBodyType}. The frontend generates its types
  * from it.
  * <p>
- * It describes the responses. The request bodies are read property by property ({@code RequestShape}), so here they are
+ * It describes the responses. The request bodies are read property by property ({@code RequestValidator}), so here they are
  * only an object.
  */
 final class OpenApiDocument {
@@ -102,15 +102,17 @@ final class OpenApiDocument {
     }
 
     private Map<String, Object> operation(Class<?> controller, Method method) {
-        var returns = method.getAnnotation(Returns.class);
-        if (returns == null) throw new IllegalStateException(method + " has no @Returns");
+        var returns = method.getAnnotation(ResponseBodyType.class);
+        if (returns == null) throw new IllegalStateException(method + " has no @ResponseBodyType");
         String name = controller.getSimpleName().replace("GatewayController", "");
         var operation = new LinkedHashMap<String, Object>();
         operation.put("operationId", name + "." + method.getName());
         operation.put("tags", List.of(name));
-        var parameters = Arrays.stream(method.getParameters()).map(OpenApiDocument::parameter).filter(p -> p != null).toList();
+        var parameters = Arrays.stream(method.getParameters()).map(OpenApiDocument::parameter)
+            .filter(parameter -> parameter != null).toList();
         if (!parameters.isEmpty()) operation.put("parameters", parameters);
-        if (Arrays.stream(method.getParameters()).anyMatch(p -> p.isAnnotationPresent(RequestBody.class))) {
+        if (Arrays.stream(method.getParameters())
+            .anyMatch(parameter -> parameter.isAnnotationPresent(RequestBody.class))) {
             operation.put("requestBody", content("application/json", type("object")));
         }
         operation.put("responses", properties("2XX", success(returns), "default", error()));
@@ -128,12 +130,12 @@ final class OpenApiDocument {
             : parameter(header.name(), "header", header.required());
     }
 
-    private static Map<String, Object> parameter(String name, String in, boolean required) {
-        if (name.isEmpty()) throw new IllegalStateException("A parameter in " + in + " has no name");
-        return properties("name", name, "in", in, "required", required, "schema", type("string"));
+    private static Map<String, Object> parameter(String name, String location, boolean required) {
+        if (name.isEmpty()) throw new IllegalStateException("A parameter in " + location + " has no name");
+        return properties("name", name, "in", location, "required", required, "schema", type("string"));
     }
 
-    private Map<String, Object> success(Returns returns) {
+    private Map<String, Object> success(ResponseBodyType returns) {
         if (returns.value() == byte[].class) {
             return described("A file", content("application/octet-stream", properties("type", "string", "format", "binary")));
         }
@@ -197,11 +199,12 @@ final class OpenApiDocument {
     }
 
     private Map<String, Object> property(RecordComponent component, @Nullable Class<?> argument) {
-        var schema = schema(component.getAnnotatedType(), component.getAnnotation(Values.class), argument);
+        var schema = schema(component.getAnnotatedType(), component.getAnnotation(AllowedValues.class), argument);
         return isNullable(component.getAnnotatedType()) ? nullable(schema) : schema;
     }
 
-    private Map<String, Object> schema(AnnotatedType annotated, @Nullable Values values, @Nullable Class<?> argument) {
+    private Map<String, Object> schema(AnnotatedType annotated, @Nullable AllowedValues values,
+        @Nullable Class<?> argument) {
         var type = annotated.getType();
         if (type instanceof TypeVariable<?>) return argument == null ? Map.of() : schema(argument);
         if (type instanceof ParameterizedType generic) {
@@ -220,7 +223,7 @@ final class OpenApiDocument {
         return allowed;
     }
 
-    private static List<?> allowed(Values values, boolean numbers) {
+    private static List<?> allowed(AllowedValues values, boolean numbers) {
         if (values.of() == ProtocolMessageEnum.class) {
             return numbers ? Stream.of(values.value()).map(Integer::valueOf).toList() : List.of(values.value());
         }

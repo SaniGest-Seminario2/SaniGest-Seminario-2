@@ -21,7 +21,7 @@ const BAD_LINK = t('linkDamaged')
 const UNCERTAIN = t('acceptUncertain')
 const CONSENT_REQUIRED = t('consentRequired')
 
-type Outcome =
+type AcceptanceOutcome =
   | { kind: 'accepted'; result: AcceptedInvitationBody }
   | { kind: 'declined' }
   | { kind: 'error'; message: string; retry: boolean; toCompanies: boolean }
@@ -32,7 +32,7 @@ export function AcceptInvitationPage() {
   // deleted from storage when it is taken. The token only lives in this page's state.
   const [fromState] = useState(() => asPendingInvitation((location.state as { invitation?: unknown } | null)?.invitation))
   const [invitation] = useState<PendingInvitation | null>(() => fromState ?? takePendingInvitation())
-  const [outcome, setOutcome] = useState<Outcome | null>(null)
+  const [outcome, setOutcome] = useState<AcceptanceOutcome | null>(null)
   const [consent, setConsent] = useState(false)
   const [consentError, setConsentError] = useState(false)
   const consentId = useId()
@@ -59,7 +59,7 @@ export function AcceptInvitationPage() {
   const pending = invitation
   // The company's data by matching it with my invitations; if it does not appear (e.g. already expired), the card goes without
   // it.
-  const details = myInvitations?.find((i) => i.invitationId === pending.invitationId)
+  const details = myInvitations?.find((myInvitation) => myInvitation.invitationId === pending.invitationId)
 
   async function onAccept(event?: FormEvent) {
     event?.preventDefault()
@@ -156,7 +156,7 @@ export function AcceptInvitationPage() {
   )
 }
 
-function acceptError(error: unknown): Outcome {
+function acceptError(error: unknown): AcceptanceOutcome {
   // Accepting is idempotent for the same user: after a 504 it can be repeated without risk.
   if (isUncertainWrite(error)) return { kind: 'error', message: UNCERTAIN, retry: true, toCompanies: false }
   if (isApiError(error)) {

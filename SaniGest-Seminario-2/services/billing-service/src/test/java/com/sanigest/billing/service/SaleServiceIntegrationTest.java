@@ -102,7 +102,7 @@ class SaleServiceIntegrationTest {
         var partial = create(cash(10, InvoiceStatus.ISSUED));
         jdbc.update("UPDATE invoices SET credited = 624 WHERE id = ?", partial.getId());
 
-        var totals = service.list(query(), i -> i).totals();
+        var totals = service.list(query(), invoice -> invoice).totals();
         assertEquals(new BigDecimal("4624.00"), totals.total());
         assertEquals(new BigDecimal("4624.00"), totals.cash());
         assertEquals(2, totals.count());
@@ -112,15 +112,15 @@ class SaleServiceIntegrationTest {
     @Test
     void onlyIssuedInvoicesOfTheCompanyWithTotalsOverTheWholeFilter() {
         seed();
-        var result = service.list(query(), i -> i);
+        var result = service.list(query(), invoice -> invoice);
         assertEquals(3, result.page().totalElements());
-        assertTrue(result.page().items().stream().allMatch(i -> i.getStatus() == InvoiceStatus.ISSUED));
-        assertTrue(result.page().items().stream().allMatch(i -> i.getCompanyId() == 10));
+        assertTrue(result.page().items().stream().allMatch(invoice -> invoice.getStatus() == InvoiceStatus.ISSUED));
+        assertTrue(result.page().items().stream().allMatch(invoice -> invoice.getCompanyId() == 10));
         assertEquals(new SaleTotals(new BigDecimal("7872.00"), new BigDecimal("2624.00"), new BigDecimal("5248.00"), 3,
             new BigDecimal("2624.00"), new BigDecimal("4248.00")), result.totals());
 
         // The page has 1 row; the summary still covers all 3.
-        var small = service.list(new SaleQuery(10, 0, 1, null, null, null, null, null, null, null), i -> i);
+        var small = service.list(new SaleQuery(10, 0, 1, null, null, null, null, null, null, null), invoice -> invoice);
         assertEquals(1, small.page().items().size());
         assertEquals(3, small.totals().count());
     }
@@ -129,7 +129,7 @@ class SaleServiceIntegrationTest {
     void filtersByConditionStatusDatesCustomerAndText() {
         var created = seed();
         var credit = service.list(new SaleQuery(10, 0, 20, null, null, null, PaymentCondition.CREDIT, null, null, null),
-            i -> i);
+            invoice -> invoice);
         assertEquals(2, credit.page().totalElements());
         assertEquals(new BigDecimal("5248.00"), credit.totals().credit());
         assertEquals(new BigDecimal("0.00"), credit.totals().cash());
@@ -139,20 +139,23 @@ class SaleServiceIntegrationTest {
         assertEquals(java.util.List.of(created[1].getId()), partial.page().items());
 
         var outside = service.list(new SaleQuery(10, 0, 20, null, ISSUE_DATE.plusDays(1), null, null, null, null, null),
-            i -> i);
+            invoice -> invoice);
         assertEquals(0, outside.page().totalElements());
         assertEquals(new BigDecimal("0.00"), outside.totals().averageTicket());
-        var inside = service.list(new SaleQuery(10, 0, 20, null, ISSUE_DATE, ISSUE_DATE, null, null, null, null), i -> i);
+        var inside = service.list(new SaleQuery(10, 0, 20, null, ISSUE_DATE, ISSUE_DATE, null, null, null, null),
+            invoice -> invoice);
         assertEquals(3, inside.page().totalElements());
 
-        assertEquals(3, service.list(new SaleQuery(10, 0, 20, null, null, null, null, null, CUSTOMER, null), i -> i)
+        assertEquals(3, service.list(new SaleQuery(10, 0, 20, null, null, null, null, null, CUSTOMER, null),
+            invoice -> invoice)
             .page().totalElements());
         assertEquals(0, service.list(new SaleQuery(10, 0, 20, null, null, null, null, null, UUID.randomUUID(), null),
-            i -> i).page().totalElements());
-        assertEquals(3, service.list(new SaleQuery(10, 0, 20, "DUARTE", null, null, null, null, null, null), i -> i)
+            invoice -> invoice).page().totalElements());
+        assertEquals(3, service.list(new SaleQuery(10, 0, 20, "DUARTE", null, null, null, null, null, null),
+            invoice -> invoice)
             .page().totalElements());
         assertEquals(1, service.list(new SaleQuery(10, 0, 20, created[2].getNumber(), null, null, null, null, null,
-            null), i -> i).page().totalElements());
+            null), invoice -> invoice).page().totalElements());
     }
 
     @Test
@@ -174,9 +177,9 @@ class SaleServiceIntegrationTest {
 
         assertEquals(sale.getId(), service.get(10, sale.getId(), Invoice::getId));
         for (var id : new UUID[] {draft.getId(), foreign.getId(), UUID.randomUUID()}) {
-            var e = assertThrows(ServiceException.class, () -> service.get(10, id, i -> i));
-            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
-            assertEquals(SaleErrors.NOT_FOUND, e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> service.get(10, id, invoice -> invoice));
+            assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
+            assertEquals(SaleErrors.NOT_FOUND, exception.getMessage());
         }
     }
 }

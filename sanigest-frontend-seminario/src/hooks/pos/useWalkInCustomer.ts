@@ -1,6 +1,6 @@
 import { useImportCustomersMutation, useLazyGetCustomersQuery } from '@/apis/customers/customersApi'
 import { translator } from '@/shared/i18n'
-import { WALK_IN_NAME } from '@/services/pos/walkIn'
+import { WALK_IN_NAME } from '@/services/pos/walkInCustomer'
 
 const t = translator('pos')
 
@@ -14,7 +14,7 @@ function useFindByName(companyId: number) {
   const [search] = useLazyGetCustomersQuery()
   return async (name: string) => {
     const page = await search({ companyId, q: name, status: 'ACTIVE', size: 100, sort: 'name,asc' }).unwrap()
-    return page.items.find((c) => c.fullName.trim().toLowerCase() === name.trim().toLowerCase())?.id ?? null
+    return page.items.find((customer) => customer.fullName.trim().toLowerCase() === name.trim().toLowerCase())?.id ?? null
   }
 }
 
@@ -26,13 +26,13 @@ function useFindByName(companyId: number) {
 export function useWalkInCustomer(companyId: number): () => Promise<string | null> {
   const findByName = useFindByName(companyId)
   const [importCustomers] = useImportCustomersMutation()
-  const find = () => findByName(WALK_IN_NAME)
+  const findWalkInCustomer = () => findByName(WALK_IN_NAME)
   /** `null` if it exists but is inactive. */
   return async () => {
-    const existing = await find()
+    const existing = await findWalkInCustomer()
     if (existing) return existing
     await importCustomers({ companyId, validateOnly: false, rows: [{ customerType: 'INDIVIDUAL', fullName: WALK_IN_NAME }] }).unwrap()
-    return find()
+    return findWalkInCustomer()
   }
 }
 

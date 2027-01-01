@@ -61,7 +61,7 @@ class PayableFacadeTest {
     private com.sanigest.grpc.company.ClosedMonths closed = com.sanigest.grpc.company.ClosedMonths.NONE;
 
     private void grant(String... granted) {
-        when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
+        when(permissions.requestGrant(eq(10L), anyCollection(), eq(TOKEN)))
             .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed, 0, false));
     }
 
@@ -96,11 +96,12 @@ class PayableFacadeTest {
     void listIsLimitedToTheReadableTypes() {
         grant("PAYABLES_READ", "PURCHASES_READ");
 
-        facade.list(query(null), TOKEN, p -> p);
+        facade.list(query(null), TOKEN, purchase -> purchase);
 
-        verify(service).list(argThat(q -> q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))
-            && q.today().equals(TODAY)), any());
-        verify(permissions, times(1)).grant(eq(10L), argThat(c -> c.containsAll(
+        verify(service).list(argThat(query -> query.visibleTypes()
+            .equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))
+            && query.today().equals(TODAY)), any());
+        verify(permissions, times(1)).requestGrant(eq(10L), argThat(types -> types.containsAll(
             Set.of("PAYABLES_READ", "PURCHASES_READ", "EXPENSES_READ"))), eq(TOKEN));
     }
 
@@ -108,8 +109,8 @@ class PayableFacadeTest {
     void agingIsLimitedToTheReadableTypes() {
         grant("PAYABLES_READ", "PURCHASES_READ");
         facade.bySupplier(query(null), TOKEN);
-        verify(service).bySupplier(argThat(q ->
-            q.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))));
+        verify(service).bySupplier(argThat(query ->
+            query.visibleTypes().equals(EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET))));
 
         reset(permissions);
         grant("PURCHASES_READ");
@@ -119,11 +120,11 @@ class PayableFacadeTest {
     @Test
     void readingRequiresPayablesReadAndSomeReadableType() {
         grant("PURCHASES_READ", "EXPENSES_READ");
-        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(null), TOKEN, p -> p)));
+        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(null), TOKEN, purchase -> purchase)));
 
         reset(permissions);
         grant("PAYABLES_READ");
-        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(null), TOKEN, p -> p)));
+        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(null), TOKEN, purchase -> purchase)));
         verify(service, never()).list(any(), any());
     }
 
@@ -131,7 +132,8 @@ class PayableFacadeTest {
     void filteringByAnUnreadableTypeIsDenied() {
         grant("PAYABLES_READ", "PURCHASES_READ");
 
-        assertEquals(ErrorCode.PERMISSION_DENIED, code(() -> facade.list(query(PurchaseType.EXPENSE), TOKEN, p -> p)));
+        assertEquals(ErrorCode.PERMISSION_DENIED,
+            code(() -> facade.list(query(PurchaseType.EXPENSE), TOKEN, purchase -> purchase)));
     }
 
     @Test

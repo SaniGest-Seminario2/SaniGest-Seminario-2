@@ -64,25 +64,25 @@ def check_sales(today: date, totals: Mapping[date, Decimal], first_sale: date | 
     if baseline_days < MIN_BASELINE_DAYS:
         return SalesCheck(evaluated=False)
     baseline_start = recent.start - timedelta(days=baseline_days)
-    total = sum((t for day, t in totals.items() if recent.start <= day <= recent.end), ZERO)
-    baseline = sum((t for day, t in totals.items() if baseline_start <= day < recent.start), ZERO)
+    total = sum((day_total for day, day_total in totals.items() if recent.start <= day <= recent.end), ZERO)
+    baseline = sum((day_total for day, day_total in totals.items() if baseline_start <= day < recent.start), ZERO)
     expected = baseline * RECENT_DAYS / baseline_days
     if expected > 0 and total <= expected * (1 - DROP_THRESHOLD):
         return SalesCheck(True, SalesDrop(recent, total, expected))
     return SalesCheck(True)
 
 
-async def sales_check(conn: AsyncConnection, company_id: int, today: date) -> SalesCheck:
-    cur = await conn.execute("SELECT min(issue_date) FROM sales WHERE company_id = %s", (company_id,))
-    (first_sale,) = await cur.fetchone()
+async def sales_check(connection: AsyncConnection, company_id: int, today: date) -> SalesCheck:
+    cursor = await connection.execute("SELECT min(issue_date) FROM sales WHERE company_id = %s", (company_id,))
+    (first_sale,) = await cursor.fetchone()
     start = today - timedelta(days=RECENT_DAYS + BASELINE_DAYS)
-    days = await daily_sales(conn, company_id, DateRange(start, today))
-    return check_sales(today, {d.day: d.total for d in days}, first_sale)
+    days = await daily_sales(connection, company_id, DateRange(start, today))
+    return check_sales(today, {day.day: day.total for day in days}, first_sale)
 
 
-async def inactive_customers(conn: AsyncConnection, company_id: int, today: date) -> InactiveCustomers:
+async def inactive_customers(connection: AsyncConnection, company_id: int, today: date) -> InactiveCustomers:
     """Those who bought the most first. Several invoices on the same day count as a single purchase day."""
-    cur = await conn.execute(
+    cursor = await connection.execute(
         """
         WITH habits AS (
             SELECT customer_id, max(issue_date) AS last_purchase, sum(total) AS total,
@@ -103,5 +103,5 @@ async def inactive_customers(conn: AsyncConnection, company_id: int, today: date
          "min_days": MIN_PURCHASE_DAYS, "min_silence": MIN_SILENCE_DAYS, "factor": SILENCE_FACTOR,
          "limit": MAX_CUSTOMERS},
     )
-    rows = await cur.fetchall()
+    rows = await cursor.fetchall()
     return InactiveCustomers(rows[0][0] if rows else 0, [InactiveCustomer(*row[1:]) for row in rows])

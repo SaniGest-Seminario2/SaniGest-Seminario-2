@@ -1,7 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.authorization.CurrentUserResolver;
-import com.sanigest.billing.repository.InvoiceQuota;
+import com.sanigest.billing.repository.InvoiceQuotaRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
 import com.sanigest.security.jwt.PlatformAccess;
@@ -21,17 +21,17 @@ public class PlatformUsageFacade {
 
     private static final int MAX_COMPANIES = 100;
 
-    private final InvoiceQuota quota;
+    private final InvoiceQuotaRepository quota;
     private final CurrentUserResolver currentUser;
 
-    public PlatformUsageFacade(InvoiceQuota quota, CurrentUserResolver currentUser) {
+    public PlatformUsageFacade(InvoiceQuotaRepository quota, CurrentUserResolver currentUser) {
         this.quota = quota;
         this.currentUser = currentUser;
     }
 
     /** Issued this month by each company; those that issued none do not appear. */
     public Map<Long, Integer> issuedThisMonth(Jwt jwt, List<Long> companyIds) {
-        PlatformAccess.denial(jwt).ifPresent(reason -> {
+        PlatformAccess.findDenialReason(jwt).ifPresent(reason -> {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, reason);
         });
         currentUser.resolve("Bearer " + jwt.getTokenValue());

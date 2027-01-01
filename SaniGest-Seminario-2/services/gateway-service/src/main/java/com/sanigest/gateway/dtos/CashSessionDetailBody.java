@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.CashSessionStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,7 +18,7 @@ public record CashSessionDetailBody(
     @Nullable Instant expiresAt,
     boolean expired,
     String openingFloat,
-    @Values(of = CashSessionStatus.class) String status,
+    @AllowedValues(of = CashSessionStatus.class) String status,
     long version,
     CashSessionTotalsBody totals,
     @Nullable String countedCash,

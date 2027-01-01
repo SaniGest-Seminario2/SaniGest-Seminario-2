@@ -26,32 +26,32 @@ const inventory = translator('inventory')
 
 const PAGE_SIZE = 20
 const EMPTY = '—'
-const money = (value: string | null) => (value === null ? EMPTY : formatMoney(value))
-const amount = (value: string | null) => <span className={styles.nowrap}>{money(value)}</span>
-const units = (value: string) => formatQuantity(value.replace('-', ''))
+const formatOptionalMoney = (value: string | null) => (value === null ? EMPTY : formatMoney(value))
+const renderMoney = (value: string | null) => <span className={styles.nowrap}>{formatOptionalMoney(value)}</span>
+const formatUnsignedQuantity = (value: string) => formatQuantity(value.replace('-', ''))
 
-function MovementCell({ entry: e, warehouse }: { entry: KardexEntry; warehouse: string | null }) {
+function MovementCell({ entry, warehouse }: { entry: KardexEntry; warehouse: string | null }) {
   return (
     <>
-      {STOCK_MOVEMENT_LABELS[e.kind]}{e.partNumber && ` · ${e.partNumber}`}{e.notes && ` — ${e.notes}`}
-      {e.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(e.missing) })}</Badge></>}
-      {e.costDifference !== null && <> <Badge tone="info">{t('costDifference', { amount: formatMoney(e.costDifference) })}</Badge></>}
+      {STOCK_MOVEMENT_LABELS[entry.kind]}{entry.partNumber && ` · ${entry.partNumber}`}{entry.notes && ` — ${entry.notes}`}
+      {entry.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(entry.missing) })}</Badge></>}
+      {entry.costDifference !== null && <> <Badge tone="info">{t('costDifference', { amount: formatMoney(entry.costDifference) })}</Badge></>}
       {warehouse && <span className={styles.warehouse}>{warehouse}</span>}
     </>
   )
 }
 
 const QUANTITIES: readonly Column<KardexEntry>[] = [
-  { key: 'in', header: t('kardexIn'), align: 'end', render: (e) => (compareQuantities(e.quantity, '0') > 0 ? units(e.quantity) : EMPTY) },
-  { key: 'out', header: t('kardexOut'), align: 'end', render: (e) => (compareQuantities(e.quantity, '0') < 0 ? units(e.quantity) : EMPTY) },
-  { key: 'balance', header: t('stock'), align: 'end', render: (e) => formatQuantity(e.balance.quantity) },
+  { key: 'in', header: t('kardexIn'), align: 'end', render: (entry) => (compareQuantities(entry.quantity, '0') > 0 ? formatUnsignedQuantity(entry.quantity) : EMPTY) },
+  { key: 'out', header: t('kardexOut'), align: 'end', render: (entry) => (compareQuantities(entry.quantity, '0') < 0 ? formatUnsignedQuantity(entry.quantity) : EMPTY) },
+  { key: 'balance', header: t('stock'), align: 'end', render: (entry) => formatQuantity(entry.balance.quantity) },
 ]
 const COSTS: readonly Column<KardexEntry>[] = [
-  { key: 'unitCost', header: t('unitCost'), align: 'end', render: (e) => amount(e.unitCost) },
-  { key: 'value', header: t('kardexValue'), align: 'end', render: (e) => amount(e.value) },
+  { key: 'unitCost', header: t('unitCost'), align: 'end', render: (entry) => renderMoney(entry.unitCost) },
+  { key: 'value', header: t('kardexValue'), align: 'end', render: (entry) => renderMoney(entry.value) },
 ]
 const BALANCE_VALUE: Column<KardexEntry> = {
-  key: 'balanceValue', header: t('stockValue'), align: 'end', render: (e) => amount(e.balance.value),
+  key: 'balanceValue', header: t('stockValue'), align: 'end', render: (entry) => renderMoney(entry.balance.value),
 }
 
 /** What went in and out by date of the document, with its cost, and what there was before and after. */
@@ -72,7 +72,7 @@ export function StockKardex({ product }: { product: ProductDetail }) {
     rangeError ? skipToken : { ...params, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
 
-  function filter(change: Partial<typeof filters>) {
+  function applyFilters(change: Partial<typeof filters>) {
     setFilters((current) => ({ ...current, ...change }))
     setPage(0)
   }
@@ -85,9 +85,9 @@ export function StockKardex({ product }: { product: ProductDetail }) {
   // The average is of the whole company: a warehouse has units, not a value of its own.
   const showValue = canSeeCosts && !warehouseId
   const columns: readonly Column<KardexEntry>[] = [
-    { key: 'date', header: doc('date'), render: (e) => <span className={styles.nowrap}>{formatBusinessDate(e.date)}</span> },
-    { key: 'kind', header: t('movement'), render: (e) => <MovementCell entry={e} warehouse={several ? nameOf(e.warehouseId) ?? null : null} /> },
-    { key: 'document', header: t('document'), render: (e) => <span className={styles.nowrap}><DocumentLink movement={e} /></span> },
+    { key: 'date', header: doc('date'), render: (entry) => <span className={styles.nowrap}>{formatBusinessDate(entry.date)}</span> },
+    { key: 'kind', header: t('movement'), render: (entry) => <MovementCell entry={entry} warehouse={several ? nameOf(entry.warehouseId) ?? null : null} /> },
+    { key: 'document', header: t('document'), render: (entry) => <span className={styles.nowrap}><DocumentLink movement={entry} /></span> },
     ...QUANTITIES,
     ...(canSeeCosts ? COSTS : []),
     ...(showValue ? [BALANCE_VALUE] : []),
@@ -103,28 +103,28 @@ export function StockKardex({ product }: { product: ProductDetail }) {
         { label: t('openingStockBalance'), value: shown && formatQuantity(shown.opening.quantity) },
         { label: t('closingStockBalance'), value: shown && formatQuantity(shown.closing.quantity) },
         ...(showValue ? [
-          { label: t('openingValue'), value: shown && money(shown.opening.value) },
-          { label: t('closingValue'), value: shown && money(shown.closing.value) },
+          { label: t('openingValue'), value: shown && formatOptionalMoney(shown.opening.value) },
+          { label: t('closingValue'), value: shown && formatOptionalMoney(shown.closing.value) },
         ] : []),
       ]} />
-      <ListPanel caption={t('kardex')} filter={[]} columns={columns} rowKey={(e) => e.id} data={shown} loading={isFetching}
+      <ListPanel caption={t('kardex')} filter={[]} columns={columns} rowKey={(entry) => entry.id} data={shown} loading={isFetching}
         extraFilters={(
           <>
             <label>{common('from')} <input type="date" value={from ?? ''} max={to}
-              onChange={(event) => filter({ from: event.target.value || undefined })} /></label>
+              onChange={(event) => applyFilters({ from: event.target.value || undefined })} /></label>
             <label>{common('to')} <input type="date" value={to ?? ''} min={from}
-              onChange={(event) => filter({ to: event.target.value || undefined })} /></label>
+              onChange={(event) => applyFilters({ to: event.target.value || undefined })} /></label>
             {several && (
               <select aria-label={inventory('warehouse')} value={warehouseId ?? ''}
-                onChange={(event) => filter({ warehouseId: event.target.value || undefined })}>
+                onChange={(event) => applyFilters({ warehouseId: event.target.value || undefined })}>
                 <option value="">{inventory('allWarehouses')}</option>
-                {warehouses.map((w) => <option key={w.id} value={w.id}>{warehouseName(w)}</option>)}
+                {warehouses.map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouseName(warehouse)}</option>)}
               </select>
             )}
             <select aria-label={t('movement')} value={kind ?? ''}
-              onChange={(event) => filter({ kind: (event.target.value || undefined) as StockMovementKind | undefined })}>
+              onChange={(event) => applyFilters({ kind: (event.target.value || undefined) as StockMovementKind | undefined })}>
               <option value="">{t('allMovements')}</option>
-              {STOCK_MOVEMENT_KINDS.map((k) => <option key={k} value={k}>{STOCK_MOVEMENT_LABELS[k]}</option>)}
+              {STOCK_MOVEMENT_KINDS.map((key) => <option key={key} value={key}>{STOCK_MOVEMENT_LABELS[key]}</option>)}
             </select>
           </>
         )}

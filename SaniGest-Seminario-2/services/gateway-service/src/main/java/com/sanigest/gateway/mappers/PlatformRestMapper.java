@@ -1,7 +1,7 @@
 package com.sanigest.gateway.mappers;
 
 import static com.sanigest.gateway.mappers.SubscriptionRestMapper.blankToNull;
-import static com.sanigest.gateway.mappers.SubscriptionRestMapper.instant;
+import static com.sanigest.gateway.mappers.SubscriptionRestMapper.formatInstant;
 
 import com.sanigest.contract.company.v1.ListPlatformAccessesResponse;
 import com.sanigest.contract.company.v1.ListPlatformCompaniesResponse;
@@ -29,48 +29,63 @@ public final class PlatformRestMapper {
 
     private PlatformRestMapper() {}
 
-    public static Summary summary(PlatformSummaryResponse s) {
-        return new Summary(s.getCurrency(),
-            s.getStatusesList().stream().collect(Collectors.toMap(PlatformStatusCount::getStatus,
+    public static Summary toSummary(PlatformSummaryResponse response) {
+        return new Summary(response.getCurrency(),
+            response.getStatusesList().stream().collect(Collectors.toMap(PlatformStatusCount::getStatus,
                 PlatformStatusCount::getCompanies)),
-            s.getExpectedMonthly(),
-            s.getMonthsList().stream().map(m -> new Month(m.getMonth(), m.getNewCompanies(), m.getCancellations(),
-                m.getCollected())).toList(),
-            s.getFinishedTrials(), s.getConvertedTrials(), s.getEndingTrials(), s.getFailedRenewals());
+            response.getExpectedMonthly(),
+            response.getMonthsList().stream()
+            .map(platformMonth -> new Month(platformMonth.getMonth(), platformMonth.getNewCompanies(),
+                platformMonth.getCancellations(),
+                platformMonth.getCollected())).toList(),
+            response.getFinishedTrials(), response.getConvertedTrials(), response.getEndingTrials(),
+            response.getFailedRenewals());
     }
 
     /** {@code invoices}: issued in the month per company; empty if they could not be queried. */
-    public static PageBody<Company> companies(ListPlatformCompaniesResponse r, Optional<Map<Long, Integer>> invoices) {
-        return page(r.getCompaniesList().stream().map(c -> company(c, invoices)).toList(), r.getPage());
+    public static PageBody<Company> toCompanies(ListPlatformCompaniesResponse response,
+        Optional<Map<Long, Integer>> invoices) {
+        return toPage(response.getCompaniesList().stream().map(platformCompany -> toCompany(platformCompany, invoices))
+            .toList(), response.getPage());
     }
 
-    public static CompanyDetail detail(PlatformCompanyDetailResponse d, Optional<Map<Long, Integer>> invoices) {
-        return new CompanyDetail(company(d.getCompany(), invoices), d.getLegalName(), d.getEmail(),
-            d.getPaymentsList().stream().map(SubscriptionRestMapper::payment).toList());
+    public static CompanyDetail toDetail(PlatformCompanyDetailResponse response,
+        Optional<Map<Long, Integer>> invoices) {
+        return new CompanyDetail(toCompany(response.getCompany(), invoices), response.getLegalName(),
+            response.getEmail(),
+            response.getPaymentsList().stream().map(SubscriptionRestMapper::toPayment).toList());
     }
 
-    public static PageBody<CompanyPayment> payments(ListPlatformPaymentsResponse r) {
-        return page(r.getPaymentsList().stream().map(p -> new CompanyPayment(p.getCompanyId(), p.getCompanyName(),
-            SubscriptionRestMapper.payment(p.getPayment()))).toList(), r.getPage());
+    public static PageBody<CompanyPayment> toPayments(ListPlatformPaymentsResponse response) {
+        return toPage(response.getPaymentsList().stream()
+            .map(platformPayment -> new CompanyPayment(platformPayment.getCompanyId(), platformPayment.getCompanyName(),
+            SubscriptionRestMapper.toPayment(platformPayment.getPayment()))).toList(), response.getPage());
     }
 
-    public static PageBody<Access> accesses(ListPlatformAccessesResponse r) {
-        return page(r.getAccessesList().stream().map(a -> new Access(a.getId(), instant(a.getOccurredAt()),
-            a.getActorEmail(), a.getAction(), a.getCompanyId() == 0 ? null : a.getCompanyId(),
-            blankToNull(a.getCompanyName()), blankToNull(a.getReason()))).toList(), r.getPage());
+    public static PageBody<Access> toAccesses(ListPlatformAccessesResponse response) {
+        return toPage(response.getAccessesList().stream()
+            .map(platformAccess -> new Access(platformAccess.getId(), formatInstant(platformAccess.getOccurredAt()),
+            platformAccess.getActorEmail(), platformAccess.getAction(),
+            platformAccess.getCompanyId() == 0 ? null : platformAccess.getCompanyId(),
+            blankToNull(platformAccess.getCompanyName()), blankToNull(platformAccess.getReason()))).toList(),
+            response.getPage());
     }
 
-    private static Company company(PlatformCompany c, Optional<Map<Long, Integer>> invoices) {
-        return new Company(c.getCompanyId(), c.getName(), c.getTaxId(), c.getPlan(), c.getStatus(),
-            instant(c.getPeriodEnd()), instant(c.getBlockedAt()), c.getAutoRenew(), c.getFailedRenewals(),
-            new Usage(c.getActiveUsers(), c.getMaxUsers()),
-            new Usage(invoices.map(issued -> issued.getOrDefault(c.getCompanyId(), 0)).orElse(null), c.getMaxInvoices()),
-            new Usage(c.getAssistantQuestions(), c.getMaxAssistantQuestions()),
-            c.hasLastActivity() ? instant(c.getLastActivity()) : null, instant(c.getCreatedAt()), c.getComplimentary(),
-            c.getPaid());
+    private static Company toCompany(PlatformCompany platformCompany, Optional<Map<Long, Integer>> invoices) {
+        return new Company(platformCompany.getCompanyId(), platformCompany.getName(), platformCompany.getTaxId(),
+            platformCompany.getPlan(), platformCompany.getStatus(),
+            formatInstant(platformCompany.getPeriodEnd()), formatInstant(platformCompany.getBlockedAt()),
+            platformCompany.getAutoRenew(), platformCompany.getFailedRenewals(),
+            new Usage(platformCompany.getActiveUsers(), platformCompany.getMaxUsers()),
+            new Usage(invoices.map(issued -> issued.getOrDefault(platformCompany.getCompanyId(), 0)).orElse(null),
+                platformCompany.getMaxInvoices()),
+            new Usage(platformCompany.getAssistantQuestions(), platformCompany.getMaxAssistantQuestions()),
+            platformCompany.hasLastActivity() ? formatInstant(platformCompany.getLastActivity()) : null,
+            formatInstant(platformCompany.getCreatedAt()), platformCompany.getComplimentary(),
+            platformCompany.getPaid());
     }
 
-    private static <T> PageBody<T> page(List<T> items, PageInfo page) {
+    private static <T> PageBody<T> toPage(List<T> items, PageInfo page) {
         return new PageBody<>(items, page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 }

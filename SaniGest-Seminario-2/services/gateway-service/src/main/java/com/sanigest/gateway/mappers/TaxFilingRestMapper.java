@@ -1,7 +1,7 @@
 package com.sanigest.gateway.mappers;
 
 import static com.sanigest.gateway.mappers.SubscriptionRestMapper.blankToNull;
-import static com.sanigest.gateway.mappers.SubscriptionRestMapper.instant;
+import static com.sanigest.gateway.mappers.SubscriptionRestMapper.formatInstant;
 
 import com.sanigest.contract.company.v1.TaxFilingEvent;
 import com.sanigest.contract.company.v1.TaxFilingsResponse;
@@ -11,14 +11,15 @@ public final class TaxFilingRestMapper {
 
     private TaxFilingRestMapper() {}
 
-    public static TaxFilingsBody filings(TaxFilingsResponse r) {
-        return new TaxFilingsBody(r.getCompanyId(), r.getMonth(),
-            r.getFilingsList().stream().map(TaxFilingRestMapper::event).toList(),
-            r.getEventsList().stream().map(TaxFilingRestMapper::event).toList());
+    public static TaxFilingsBody toFilings(TaxFilingsResponse response) {
+        return new TaxFilingsBody(response.getCompanyId(), response.getMonth(),
+            response.getFilingsList().stream().map(TaxFilingRestMapper::toEvent).toList(),
+            response.getEventsList().stream().map(TaxFilingRestMapper::toEvent).toList());
     }
 
-    private static TaxFilingsBody.Event event(TaxFilingEvent e) {
-        return new TaxFilingsBody.Event(e.getForm(), e.getFiled() ? "FILED" : "UNDONE", blankToNull(e.getFiledOn()),
-            blankToNull(e.getActorName()), instant(e.getOccurredAt()));
+    private static TaxFilingsBody.Event toEvent(TaxFilingEvent taxFilingEvent) {
+        return new TaxFilingsBody.Event(taxFilingEvent.getForm(), taxFilingEvent.getFiled() ? "FILED" : "UNDONE",
+            blankToNull(taxFilingEvent.getFiledOn()),
+            blankToNull(taxFilingEvent.getActorName()), formatInstant(taxFilingEvent.getOccurredAt()));
     }
 }

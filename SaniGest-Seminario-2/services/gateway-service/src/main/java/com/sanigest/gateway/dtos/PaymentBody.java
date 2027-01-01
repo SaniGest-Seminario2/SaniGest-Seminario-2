@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.PaymentMethod;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -18,7 +18,7 @@ public record PaymentBody(
     String number,
     String amount,
     String paymentDate,
-    @Values(of = PaymentMethod.class) @Nullable String method,
+    @AllowedValues(of = PaymentMethod.class) @Nullable String method,
     @Nullable String reference,
     @Nullable String notes,
     String createdBy,

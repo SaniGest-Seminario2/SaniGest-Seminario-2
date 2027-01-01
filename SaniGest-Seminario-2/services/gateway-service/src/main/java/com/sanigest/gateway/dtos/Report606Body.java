@@ -4,7 +4,7 @@ import com.sanigest.contract.purchasing.v1.Excluded606Reason;
 import com.sanigest.contract.purchasing.v1.Problem606;
 import com.sanigest.contract.purchasing.v1.Row606Kind;
 import com.sanigest.contract.purchasing.v1.WithholdingConcept;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -26,7 +26,7 @@ public record Report606Body(
 
     /** The codes ({@code costType}, {@code isrType}, {@code paymentForm}) are the DGII's. */
     public record Row(
-        @Values(of = Row606Kind.class) String kind,
+        @AllowedValues(of = Row606Kind.class) String kind,
         String purchaseId,
         String number,
         String supplierId,
@@ -44,7 +44,7 @@ public record Report606Body(
         @Nullable String isrType,
         String isrWithheld,
         String paymentForm,
-        @Values(of = Problem606.class) List<String> problems,
+        @AllowedValues(of = Problem606.class) List<String> problems,
         PurchaseTaxesBody taxes
     ) {}
 
@@ -52,10 +52,10 @@ public record Report606Body(
         PurchaseTaxesBody taxes) {}
 
     public record Excluded(String purchaseId, String number, String supplierName, String documentDate, String total,
-        @Values(of = Excluded606Reason.class) String reason) {}
+        @AllowedValues(of = Excluded606Reason.class) String reason) {}
 
     public record Withheld(
-        @Values(of = WithholdingConcept.class) String concept,
+        @AllowedValues(of = WithholdingConcept.class) String concept,
         String rate,
         String base,
         String amount

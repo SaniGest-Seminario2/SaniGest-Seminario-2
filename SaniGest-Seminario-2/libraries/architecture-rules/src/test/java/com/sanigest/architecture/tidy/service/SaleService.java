@@ -9,5 +9,5 @@ public class SaleService {
 
     SaleTotals totals;
 
-    void translate(DataIntegrityViolationException e) {}
+    void translate(DataIntegrityViolationException exception) {}
 }

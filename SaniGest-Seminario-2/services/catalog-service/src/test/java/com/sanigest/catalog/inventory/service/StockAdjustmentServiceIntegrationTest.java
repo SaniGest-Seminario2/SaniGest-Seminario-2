@@ -73,7 +73,7 @@ class StockAdjustmentServiceIntegrationTest {
 
         assertStock(ink, "17");
         assertEquals(0, StockChecks.onHand(jdbc, ink, other).compareTo(dec("15")));
-        var movement = movements.history(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
+        var movement = movements.listHistory(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
         assertEquals(0, movement.quantity().compareTo(dec("-1")));
         assertEquals(0, movement.stockAfter().compareTo(dec("17")));
     }
@@ -91,21 +91,21 @@ class StockAdjustmentServiceIntegrationTest {
         assertEquals(2, rows("stock_adjustment_lines"));
         assertEquals(ACTOR, jdbc.queryForObject("SELECT created_by FROM stock_adjustments", UUID.class));
 
-        var movement = movements.history(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
+        var movement = movements.listHistory(new StockMovementQuery(10, ink, 0, 20)).items().getFirst();
         assertEquals(StockMovementKind.ADJUSTMENT, movement.kind());
         assertEquals(0, movement.quantity().compareTo(dec("-0.5")));
         assertEquals(0, movement.stockAfter().compareTo(dec("2.5")));
         assertEquals("AJU-000001", movement.documentNumber());
         assertEquals(StockAdjustmentReason.COUNT, movement.reason());
         assertEquals("Pasillo 1", movement.notes());
-        assertEquals(1, movements.history(new StockMovementQuery(10, paper, 0, 20)).totalElements());
+        assertEquals(1, movements.listHistory(new StockMovementQuery(10, paper, 0, 20)).totalElements());
     }
 
     @Test
     void rejectsTheWholeCountWhenOneProductMovedMeanwhile() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> count(UUID.randomUUID(), line(paper, "50", "40"), line(ink, "4", "2")));
-        assertEquals("lines[1].countedStock: stockChanged(stock=3)", e.getMessage());
+        assertEquals("lines[1].countedStock: stockChanged(stock=3)", exception.getMessage());
         assertStock(paper, "50");
         assertEquals(0, rows("stock_adjustments"));
         assertEquals("AJU-000001", count(UUID.randomUUID(), line(ink, "3", "2")).number()); // the failed one did not spend a number
@@ -116,8 +116,8 @@ class StockAdjustmentServiceIntegrationTest {
     void waitsForInvoicesInProgress() {
         UUID invoice = UUID.randomUUID();
         reservations.reserve(new StockReservation(10, null, invoice, Map.of(ink, dec("1"))), false);
-        var e = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(ink, "3", "2")));
-        assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.PENDING_SALE, e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(ink, "3", "2")));
+        assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.PENDING_SALE, exception.getMessage());
 
         reservations.release(10, invoice);
         count(UUID.randomUUID(), line(ink, "3", "2"));
@@ -129,8 +129,8 @@ class StockAdjustmentServiceIntegrationTest {
         UUID untracked = products.create(untracked(10, "Folleto", "FOL-1"), ACTOR).getId();
         UUID foreign = products.create(tracked(20, "Tinta", "TIN-1", "3", "1"), ACTOR).getId();
         for (UUID id : List.of(untracked, foreign, UUID.randomUUID())) {
-            var e = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(id, "3", "2")));
-            assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.NOT_TRACKED, e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> count(UUID.randomUUID(), line(id, "3", "2")));
+            assertEquals("lines[0].countedStock: " + StockAdjustmentErrors.NOT_TRACKED, exception.getMessage());
         }
         assertStock(foreign, "3", 20);
     }

@@ -44,7 +44,7 @@ public record NotificationTemplateProperties(String defaultLocale, String defaul
                 throw new IllegalArgumentException("notification.templates.default-locale must specify a language");
             }
             return locale;
-        } catch (IllformedLocaleException e) {
+        } catch (IllformedLocaleException exception) {
             throw new IllegalArgumentException("notification.templates.default-locale is not a valid BCP 47 tag");
         }
     }
@@ -55,7 +55,7 @@ public record NotificationTemplateProperties(String defaultLocale, String defaul
         }
         try {
             return ZoneId.of(id.strip());
-        } catch (DateTimeException e) {
+        } catch (DateTimeException exception) {
             throw new IllegalArgumentException("notification.templates.default-time-zone is not a valid time zone");
         }
     }

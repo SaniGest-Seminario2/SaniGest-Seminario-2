@@ -66,11 +66,11 @@ public class ReceptionFacade {
         requireLotsAndSerials(command, authorization);
         UUID requested = command.warehouseId() != null ? command.warehouseId()
             : service.warehouseOf(command.companyId(), command.purchaseId()).orElse(null);
-        var complete = command.withWarehouse(products.warehouse(command.companyId(), requested, authorization));
+        var complete = command.withWarehouse(products.requireWarehouse(command.companyId(), requested, authorization));
         String author = actor.displayName();
         try {
             return service.register(complete, actor.userId(), author, calendar.today());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.DUPLICATE_SUBMISSION));
         }

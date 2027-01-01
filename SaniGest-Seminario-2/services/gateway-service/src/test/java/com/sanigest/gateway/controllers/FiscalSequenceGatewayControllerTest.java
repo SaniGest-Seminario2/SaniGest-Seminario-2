@@ -29,7 +29,8 @@ class FiscalSequenceGatewayControllerTest {
 
     private static final String TOKEN = "Bearer t";
     private final InvoiceServiceClient client = mock(InvoiceServiceClient.class);
-    private final WebTestClient web = WebTestClient.bindToController(new FiscalSequenceGatewayController(client)).webFilter(new ContractCheck()).build();
+    private final WebTestClient webClient = WebTestClient.bindToController(new FiscalSequenceGatewayController(client))
+        .webFilter(new ContractCheck()).build();
 
     @Test
     void setsTheRangeOfASeries() {
@@ -45,7 +46,7 @@ class FiscalSequenceGatewayControllerTest {
             return null;
         }).when(client).setFiscalSequence(any(), eq(TOKEN), any());
 
-        web.put().uri("/companies/10/fiscal-sequences/E31").header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/fiscal-sequences/E31").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("from", 1, "to", 500, "expiresOn", "2027-12-31")).exchange()
             .expectStatus().isOk().expectBody()
@@ -72,7 +73,7 @@ class FiscalSequenceGatewayControllerTest {
             return null;
         }).when(client).voidFiscalRange(any(), eq(TOKEN), any());
 
-        web.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("from", 41, "to", 50, "reason", "No se usarán")).exchange()
             .expectStatus().isCreated().expectBody()
@@ -84,22 +85,22 @@ class FiscalSequenceGatewayControllerTest {
         assertEquals("No se usarán", sent.get().getReason());
         assertEquals("", sent.get().getDgiiType());
 
-        web.post().uri("/companies/10/fiscal-sequences/B01/voids").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/fiscal-sequences/B01/voids").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("from", 41, "to", 50, "reason", "Talonario perdido", "dgiiType", "10")).exchange()
             .expectStatus().isCreated();
         assertEquals("10", sent.get().getDgiiType());
 
-        web.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
+        webClient.post().uri("/companies/10/fiscal-sequences/E31/voids").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("from", 41, "to", 50)).exchange()
             .expectStatus().isBadRequest();
     }
 
     @Test
     void rejectsAnIncompleteBodyAndRequiresASession() {
-        web.put().uri("/companies/10/fiscal-sequences/E31").header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/fiscal-sequences/E31").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("from", 1)).exchange().expectStatus().isBadRequest();
-        web.get().uri("/companies/10/fiscal-sequences").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/fiscal-sequences").exchange().expectStatus().isUnauthorized();
         verifyNoInteractions(client);
     }
 }

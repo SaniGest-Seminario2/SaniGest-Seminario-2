@@ -58,7 +58,7 @@ public class VoidedRangeService {
 
     @Transactional
     public void resend(long companyId, UUID id) {
-        var row = repository.findForUpdate(id).filter(v -> v.getCompanyId() == companyId)
+        var row = repository.findForUpdate(id).filter(voidedRange -> voidedRange.getCompanyId() == companyId)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeErrors.NOT_FOUND));
         if (row.getStatus() != ElectronicStatus.REJECTED) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, VoidedRangeErrors.NOT_REJECTED);
@@ -67,7 +67,7 @@ public class VoidedRangeService {
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> due(int limit) {
+    public List<UUID> findDue(int limit) {
         return repository.findDue(now(), Limit.of(limit));
     }
 
@@ -75,8 +75,9 @@ public class VoidedRangeService {
     @Transactional
     public Optional<VoidedRange> claim(UUID id) {
         var row = repository.findForUpdate(id)
-            .filter(v -> v.getNextAttemptAt() != null && !v.getNextAttemptAt().isAfter(now()));
-        row.ifPresent(v -> v.claim(now().plus(LEASE)));
+            .filter(voidedRange -> voidedRange.getNextAttemptAt() != null && !voidedRange.getNextAttemptAt()
+                .isAfter(now()));
+        row.ifPresent(voidedRange -> voidedRange.claim(now().plus(LEASE)));
         return row;
     }
 
@@ -88,7 +89,7 @@ public class VoidedRangeService {
 
     /** No answer: it is retried a minute later. */
     @Transactional
-    public void postpone(UUID id) {
+    public void postponeDelivery(UUID id) {
         var row = repository.findForUpdate(id).orElseThrow();
         if (!row.getStatus().isFinal()) row.record(ElectronicStatus.PENDING, ElectronicInvoiceService.NOT_RESPONDING, now().plus(RETRY));
     }

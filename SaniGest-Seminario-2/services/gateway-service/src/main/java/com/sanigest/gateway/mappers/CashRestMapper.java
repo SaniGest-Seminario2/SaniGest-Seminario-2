@@ -43,66 +43,83 @@ public final class CashRestMapper {
         try {
             var parsed = CashSessionStatus.valueOf(STATUS + value);
             return parsed == CashSessionStatus.CASH_SESSION_STATUS_UNSPECIFIED ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
 
-    public static CashSessionBody session(CashSessionResponse r) {
-        return session(r.getSession());
+    public static CashSessionBody toSession(CashSessionResponse response) {
+        return toSession(response.getSession());
     }
 
-    public static CashSessionBody session(CashSession s) {
-        return new CashSessionBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(), instant(s.getOpenedAt()),
-            s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(), s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(), totals(s.getTotals()),
-            emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
-            s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()));
+    public static CashSessionBody toSession(CashSession cashSession) {
+        return new CashSessionBody(cashSession.getId(), cashSession.getNumber(), cashSession.getCashierId(),
+            cashSession.getOpenedBy(), toInstant(cashSession.getOpenedAt()),
+            cashSession.hasExpiresAt() ? toInstant(cashSession.getExpiresAt()) : null, cashSession.getExpired(),
+            cashSession.getOpeningFloat(), domainName(cashSession.getStatus(), STATUS), cashSession.getVersion(),
+            toTotals(cashSession.getTotals()),
+            emptyToNull(cashSession.getCountedCash()), emptyToNull(cashSession.getDifference()),
+            cashSession.hasClosedAt() ? toInstant(cashSession.getClosedAt()) : null,
+            emptyToNull(cashSession.getClosedBy()), emptyToNull(cashSession.getNotes()));
     }
 
-    public static CashSessionDetailBody detail(CashSessionDetailResponse r) {
-        var s = r.getSession();
-        return new CashSessionDetailBody(s.getId(), s.getNumber(), s.getCashierId(), s.getOpenedBy(),
-            instant(s.getOpenedAt()), s.hasExpiresAt() ? instant(s.getExpiresAt()) : null, s.getExpired(),
-            s.getOpeningFloat(), domainName(s.getStatus(), STATUS), s.getVersion(),
-            totals(s.getTotals()), emptyToNull(s.getCountedCash()), emptyToNull(s.getDifference()),
-            s.hasClosedAt() ? instant(s.getClosedAt()) : null, emptyToNull(s.getClosedBy()), emptyToNull(s.getNotes()),
-            r.getCollectionsList().stream().map(CashRestMapper::collection).toList(),
-            r.getSalesList().stream().map(CashRestMapper::document).toList(),
-            r.getRefundsList().stream().map(CashRestMapper::document).toList());
+    public static CashSessionDetailBody toDetail(CashSessionDetailResponse response) {
+        var cashSession = response.getSession();
+        return new CashSessionDetailBody(cashSession.getId(), cashSession.getNumber(), cashSession.getCashierId(),
+            cashSession.getOpenedBy(),
+            toInstant(cashSession.getOpenedAt()),
+            cashSession.hasExpiresAt() ? toInstant(cashSession.getExpiresAt()) : null, cashSession.getExpired(),
+            cashSession.getOpeningFloat(), domainName(cashSession.getStatus(), STATUS), cashSession.getVersion(),
+            toTotals(cashSession.getTotals()), emptyToNull(cashSession.getCountedCash()),
+            emptyToNull(cashSession.getDifference()),
+            cashSession.hasClosedAt() ? toInstant(cashSession.getClosedAt()) : null,
+            emptyToNull(cashSession.getClosedBy()), emptyToNull(cashSession.getNotes()),
+            response.getCollectionsList().stream().map(CashRestMapper::toCollection).toList(),
+            response.getSalesList().stream().map(CashRestMapper::toDocument).toList(),
+            response.getRefundsList().stream().map(CashRestMapper::toDocument).toList());
     }
 
-    public static PageBody<CashSessionBody> sessions(ListSessionsResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getSessionsList().stream().map(CashRestMapper::session).toList(), page.getPage(),
+    public static PageBody<CashSessionBody> toSessions(ListSessionsResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getSessionsList().stream().map(CashRestMapper::toSession).toList(),
+            page.getPage(),
             page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    public static RegisteredCollectionBody registered(RegisterCollectionResponse r) {
-        return new RegisteredCollectionBody(collection(r.getCollection()),
-            new RegisteredCollectionBody.Invoice(r.getBalance(), domainName(r.getPaymentStatus(), PAYMENT_STATUS),
-                r.getInvoiceVersion()),
-            new RegisteredCollectionBody.Session(totals(r.getTotals()), r.getSessionVersion()));
+    public static RegisteredCollectionBody toRegistered(RegisterCollectionResponse response) {
+        return new RegisteredCollectionBody(toCollection(response.getCollection()),
+            new RegisteredCollectionBody.Invoice(response.getBalance(),
+                domainName(response.getPaymentStatus(), PAYMENT_STATUS),
+                response.getInvoiceVersion()),
+            new RegisteredCollectionBody.Session(toTotals(response.getTotals()), response.getSessionVersion()));
     }
 
-    private static CashSessionTotalsBody totals(CashSessionTotals t) {
-        return new CashSessionTotalsBody(t.getCollected(), t.getCash(), t.getCashChange(), t.getNetCash(),
-            t.getOtherMethods(), t.getExpectedCash(), t.getCount(), t.getCashSales(), t.getCashRefunds());
+    private static CashSessionTotalsBody toTotals(CashSessionTotals cashSessionTotals) {
+        return new CashSessionTotalsBody(cashSessionTotals.getCollected(), cashSessionTotals.getCash(),
+            cashSessionTotals.getCashChange(), cashSessionTotals.getNetCash(),
+            cashSessionTotals.getOtherMethods(), cashSessionTotals.getExpectedCash(), cashSessionTotals.getCount(),
+            cashSessionTotals.getCashSales(), cashSessionTotals.getCashRefunds());
     }
 
-    private static CashSessionDetailBody.Document document(CashDocument d) {
-        return new CashSessionDetailBody.Document(d.getInvoiceId(), d.getNumber(), d.getCustomerName(), d.getAmount());
+    private static CashSessionDetailBody.Document toDocument(CashDocument cashDocument) {
+        return new CashSessionDetailBody.Document(cashDocument.getInvoiceId(), cashDocument.getNumber(),
+            cashDocument.getCustomerName(), cashDocument.getAmount());
     }
 
-    private static CashCollectionBody collection(CashCollection c) {
-        return new CashCollectionBody(c.getId(), c.getNumber(), c.getInvoiceId(), c.getInvoiceNumber(),
-            c.getCustomerName(), c.getReceived(), c.getApplied(), c.getChange(),
-            c.getTendersList().stream().map(CashRestMapper::tender).toList(), emptyToNull(c.getNotes()),
-            c.hasCreatedAt() ? instant(c.getCreatedAt()) : null);
+    private static CashCollectionBody toCollection(CashCollection cashCollection) {
+        return new CashCollectionBody(cashCollection.getId(), cashCollection.getNumber(), cashCollection.getInvoiceId(),
+            cashCollection.getInvoiceNumber(),
+            cashCollection.getCustomerName(), cashCollection.getReceived(), cashCollection.getApplied(),
+            cashCollection.getChange(),
+            cashCollection.getTendersList().stream().map(CashRestMapper::toTender).toList(),
+            emptyToNull(cashCollection.getNotes()),
+            cashCollection.hasCreatedAt() ? toInstant(cashCollection.getCreatedAt()) : null);
     }
 
-    private static CashTenderBody tender(CashTender t) {
-        return new CashTenderBody(domainName(t.getMethod(), METHOD), t.getAmount(), emptyToNull(t.getReference()),
-            emptyToNull(t.getPaymentId()));
+    private static CashTenderBody toTender(CashTender cashTender) {
+        return new CashTenderBody(domainName(cashTender.getMethod(), METHOD), cashTender.getAmount(),
+            emptyToNull(cashTender.getReference()),
+            emptyToNull(cashTender.getPaymentId()));
     }
 
     private static String domainName(Enum<?> value, String prefix) {
@@ -117,7 +134,7 @@ public final class CashRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 }

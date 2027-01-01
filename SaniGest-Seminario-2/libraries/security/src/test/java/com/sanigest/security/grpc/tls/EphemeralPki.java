@@ -20,11 +20,11 @@ final class EphemeralPki {
 
     private static final String PASSWORD = "ephemeral-test";
 
-    private final Path dir;
+    private final Path workDirectory;
     private final String caAlias;
 
-    EphemeralPki(Path dir, String caName) throws Exception {
-        this.dir = dir;
+    EphemeralPki(Path workDirectory, String caName) throws Exception {
+        this.workDirectory = workDirectory;
         this.caAlias = caName;
         keytool("-genkeypair", "-alias", caAlias, "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=" + caName,
             "-ext", "bc:c", "-validity", "1", "-keystore", store(caAlias).toString(), "-storetype", "PKCS12",
@@ -34,7 +34,7 @@ final class EphemeralPki {
     }
 
     Path caCertificate() {
-        return dir.resolve(caAlias + "-ca.pem");
+        return workDirectory.resolve(caAlias + "-ca.pem");
     }
 
     /** Leaf certificate signed by this CA, with the given SANs; returns {PEM chain, PEM key}. */
@@ -43,32 +43,34 @@ final class EphemeralPki {
         keytool("-genkeypair", "-alias", name, "-keyalg", "RSA", "-keysize", "2048", "-dname", "CN=" + name,
             "-validity", "1", "-keystore", keystore.toString(), "-storetype", "PKCS12", "-storepass", PASSWORD,
             "-keypass", PASSWORD);
-        Path csr = dir.resolve(name + ".csr");
-        keytool("-certreq", "-alias", name, "-keystore", keystore.toString(), "-storepass", PASSWORD, "-file", csr.toString());
-        Path signed = dir.resolve(name + ".pem");
+        Path signingRequest = workDirectory.resolve(name + ".csr");
+        keytool("-certreq", "-alias", name, "-keystore", keystore.toString(), "-storepass", PASSWORD, "-file",
+            signingRequest.toString());
+        Path signed = workDirectory.resolve(name + ".pem");
         keytool("-gencert", "-rfc", "-alias", caAlias, "-keystore", store(caAlias).toString(), "-storepass", PASSWORD,
-            "-infile", csr.toString(), "-outfile", signed.toString(), "-validity", "1", "-ext", "SAN=" + subjectAltNames,
+            "-infile", signingRequest.toString(), "-outfile", signed.toString(), "-validity", "1", "-ext",
+            "SAN=" + subjectAltNames,
             "-ext", "EKU=serverAuth,clientAuth");
-        Path chain = dir.resolve(name + "-chain.pem");
+        Path chain = workDirectory.resolve(name + "-chain.pem");
         Files.writeString(chain, Files.readString(signed) + Files.readString(caCertificate()));
 
-        var ks = KeyStore.getInstance("PKCS12");
-        try (InputStream in = Files.newInputStream(keystore)) {
-            ks.load(in, PASSWORD.toCharArray());
+        var keyStore = KeyStore.getInstance("PKCS12");
+        try (InputStream input = Files.newInputStream(keystore)) {
+            keyStore.load(input, PASSWORD.toCharArray());
         }
-        PrivateKey key = (PrivateKey) ks.getKey(name, PASSWORD.toCharArray());
-        Path keyPem = dir.resolve(name + "-key.pem");
+        PrivateKey key = (PrivateKey) keyStore.getKey(name, PASSWORD.toCharArray());
+        Path keyPem = workDirectory.resolve(name + "-key.pem");
         Files.writeString(keyPem, pem("PRIVATE KEY", key.getEncoded()));
         return new Path[] {chain, keyPem};
     }
 
     private Path store(String alias) {
-        return dir.resolve(alias + ".p12");
+        return workDirectory.resolve(alias + ".p12");
     }
 
-    private static String pem(String type, byte[] der) {
+    private static String pem(String type, byte[] encodedKey) {
         return "-----BEGIN " + type + "-----\n"
-            + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(der)
+            + Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII)).encodeToString(encodedKey)
             + "\n-----END " + type + "-----\n";
     }
 

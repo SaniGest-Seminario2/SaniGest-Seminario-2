@@ -33,7 +33,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
     public record Sold(BigDecimal quantity, BigDecimal cost, BigDecimal returned) {}
 
     /** Units going in that cost {@code cost} in all. They first cover the ones owed. */
-    public Change in(BigDecimal units, BigDecimal cost) {
+    public Change receive(BigDecimal units, BigDecimal cost) {
         BigDecimal difference = NOTHING;
         if (quantity.signum() < 0) {
             BigDecimal owed = quantity.negate();
@@ -44,7 +44,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
     }
 
     /** Units going out. Beyond those there are, they go out at the last average. */
-    public Change out(BigDecimal units) {
+    public Change issue(BigDecimal units) {
         BigDecimal available = quantity.max(BigDecimal.ZERO);
         BigDecimal cost;
         if (units.signum() == 0) {
@@ -53,7 +53,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
             cost = share(value, units, quantity);
         } else {
             BigDecimal all = available.signum() == 0 ? NOTHING : value;
-            cost = all.add(money(units.subtract(available).multiply(average)));
+            cost = all.add(roundToCents(units.subtract(available).multiply(average)));
         }
         return change(units.negate(), cost.negate(), unitCost(cost, units), NOTHING);
     }
@@ -65,7 +65,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
      * @param onHand units of each warehouse, one at least. What is in transit is in none of them: its share goes with theirs
      */
     public List<Change> revalued(BigDecimal unitCost, List<BigDecimal> onHand) {
-        BigDecimal gained = money(quantity.multiply(unitCost)).subtract(value);
+        BigDecimal gained = roundToCents(quantity.multiply(unitCost)).subtract(value);
         var changes = new ArrayList<Change>();
         BigDecimal placed = onHand.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal units = BigDecimal.ZERO;
@@ -86,7 +86,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
 
     /** What some units cost if nobody says it: the average. */
     public BigDecimal costOf(BigDecimal units) {
-        return quantity.signum() > 0 ? share(value, units, quantity) : money(units.multiply(average));
+        return quantity.signum() > 0 ? share(value, units, quantity) : roundToCents(units.multiply(average));
     }
 
     /**
@@ -118,7 +118,7 @@ public record InventoryValue(BigDecimal quantity, BigDecimal value, BigDecimal a
         return total.multiply(part).divide(whole, MONEY_SCALE, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal money(BigDecimal amount) {
+    private static BigDecimal roundToCents(BigDecimal amount) {
         return amount.setScale(MONEY_SCALE, RoundingMode.HALF_UP);
     }
 }

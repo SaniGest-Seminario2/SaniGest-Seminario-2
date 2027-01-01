@@ -1,7 +1,7 @@
 package com.sanigest.billing.service;
 
 import com.sanigest.billing.enums.MovementCategory;
-import com.sanigest.billing.repository.SupplierPaymentMovements;
+import com.sanigest.billing.repository.SupplierPaymentMovementRepository;
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent.NoteKind;
@@ -26,10 +26,10 @@ public class SupplierPaymentMovementService {
         MovementCategory.PROFESSIONAL_SERVICES);
     static final Set<MovementCategory> ASSETS = EnumSet.range(MovementCategory.IT_EQUIPMENT, MovementCategory.VEHICLES);
 
-    private final SupplierPaymentMovements movements;
+    private final SupplierPaymentMovementRepository movements;
     private final Clock clock;
 
-    public SupplierPaymentMovementService(SupplierPaymentMovements movements, Clock clock) {
+    public SupplierPaymentMovementService(SupplierPaymentMovementRepository movements, Clock clock) {
         this.movements = movements;
         this.clock = clock;
     }
@@ -40,29 +40,29 @@ public class SupplierPaymentMovementService {
         var data = event.data();
         // What nobody wrote is said by the category of the movement and the number of the purchase.
         String concept = data.noteKind() != null || data.concept() == null || data.concept().isBlank() ? null : data.concept();
-        return movements.add(data, category(data), concept, clock.instant());
+        return movements.add(data, categorize(data), concept, clock.instant());
     }
 
     /** An unknown category (newer than this service), like the other ones, is grouped under the rest. */
-    static MovementCategory category(SupplierPaymentRegisteredEvent.Data data) {
+    static MovementCategory categorize(SupplierPaymentRegisteredEvent.Data data) {
         if (data.noteKind() == NoteKind.CREDIT) {
             return data.purchaseType() == PurchaseRecordedEvent.Type.ASSET ? MovementCategory.ASSET_REFUND
                 : MovementCategory.SUPPLIER_REFUND;
         }
         return switch (data.purchaseType()) {
             case PURCHASE -> MovementCategory.GOODS_PURCHASE;
-            case EXPENSE -> named(EXPENSES, data.expenseCategory(), MovementCategory.OTHER_OPERATING_EXPENSE);
-            case ASSET -> named(ASSETS, data.assetCategory(), MovementCategory.OTHER_ASSET);
+            case EXPENSE -> findByName(EXPENSES, data.expenseCategory(), MovementCategory.OTHER_OPERATING_EXPENSE);
+            case ASSET -> findByName(ASSETS, data.assetCategory(), MovementCategory.OTHER_ASSET);
         };
     }
 
-    private static MovementCategory named(Set<MovementCategory> known, String name, MovementCategory rest) {
+    private static MovementCategory findByName(Set<MovementCategory> known, String name, MovementCategory rest) {
         return known.stream().filter(category -> category.name().equals(name)).findFirst().orElse(rest);
     }
 
     /** Stores the coordinates of an invalid message for review. Repeating it does nothing. */
     @Transactional
-    public void quarantine(String topic, int partition, long offset, String eventId, String reason) {
+    public void quarantineMessage(String topic, int partition, long offset, String eventId, String reason) {
         movements.reject(topic, partition, offset, eventId, reason, clock.instant());
     }
 }

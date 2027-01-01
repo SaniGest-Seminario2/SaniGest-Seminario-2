@@ -40,8 +40,9 @@ public class RecurringInvoiceScheduler {
             while (service.createDueDraft(id, calendar.today())) {
                 log.info("Recurring invoice draft created: recurringInvoiceId={}", id);
             }
-        } catch (RuntimeException e) {
-            log.error("Could not create the draft: recurringInvoiceId={}, error={}", id, e.getClass().getSimpleName());
+        } catch (RuntimeException exception) {
+            log.error("Could not create the draft: recurringInvoiceId={}, error={}", id,
+                exception.getClass().getSimpleName());
         }
     }
 }

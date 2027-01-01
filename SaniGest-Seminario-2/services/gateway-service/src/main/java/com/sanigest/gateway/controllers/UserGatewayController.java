@@ -11,8 +11,8 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.UserBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -51,15 +51,15 @@ public class UserGatewayController {
     }
 
     @PostMapping("/bootstrap")
-    @Returns(UserBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> bootstrap(
+    @ResponseBodyType(UserBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> provisionCurrentUser(
         @RequestHeader(
             value = HttpHeaders.AUTHORIZATION,
             required = false
         ) String authorization
     ) {
         if (isMissingAuthorization(authorization)) {
-            return unauthorized();
+            return unauthorizedResponse();
         }
 
         return execute(
@@ -73,7 +73,7 @@ public class UserGatewayController {
     }
 
     @GetMapping
-    @Returns(UserBody.class)
+    @ResponseBodyType(UserBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> getCurrentUser(
         @RequestHeader(
             value = HttpHeaders.AUTHORIZATION,
@@ -81,7 +81,7 @@ public class UserGatewayController {
         ) String authorization
     ) {
         if (isMissingAuthorization(authorization)) {
-            return unauthorized();
+            return unauthorizedResponse();
         }
 
         return execute(
@@ -101,29 +101,29 @@ public class UserGatewayController {
      * Keycloak: here they are 400.
      */
     @PatchMapping
-    @Returns(UserBody.class)
+    @ResponseBodyType(UserBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateCurrentUser(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body
     ) {
         if (isMissingAuthorization(authorization)) {
-            return unauthorized();
+            return unauthorizedResponse();
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("phone", "locale"));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("phone", "locale"));
             var request = UpdateCurrentUserRequest.newBuilder();
             if (json.isEmpty()) {
-                shape.add("body: phoneOrLocaleRequired");
+                validator.add("body: phoneOrLocaleRequired");
             }
             if (json.containsKey("phone")) {
-                request.setPhone(shape.optionalText(json, "phone"));
+                request.setPhone(validator.optionalText(json, "phone"));
             }
             if (json.containsKey("locale")) {
-                request.setLocale(shape.optionalText(json, "locale"));
+                request.setLocale(validator.optionalText(json, "locale"));
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return GatewayGrpcCalls.unary("UpdateCurrentUser",
                 observer -> client.updateCurrentUser(request.build(), authorization, observer),
@@ -133,23 +133,23 @@ public class UserGatewayController {
 
     /** Body: {@code {currentPassword, newPassword}}. A wrong current password is 400 on that field, not 401. */
     @PostMapping("/password")
-    @Returns(Void.class)
+    @ResponseBodyType(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changePassword(
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body
     ) {
         if (isMissingAuthorization(authorization)) {
-            return unauthorized();
+            return unauthorizedResponse();
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("currentPassword", "newPassword"));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("currentPassword", "newPassword"));
             var request = ChangePasswordRequest.newBuilder()
-                .setCurrentPassword(shape.requiredPassword(json, "currentPassword"))
-                .setNewPassword(shape.requiredPassword(json, "newPassword"))
+                .setCurrentPassword(validator.requiredPassword(json, "currentPassword"))
+                .setNewPassword(validator.requiredPassword(json, "newPassword"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return GatewayGrpcCalls.unary("ChangePassword",
                 observer -> client.changePassword(request, authorization, observer),
@@ -159,7 +159,7 @@ public class UserGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 
@@ -274,7 +274,7 @@ public class UserGatewayController {
     }
 
     private static Mono<ResponseEntity<ApiResponse<?>>>
-    unauthorized() {
+    unauthorizedResponse() {
         return Mono.just(
             ResponseEntity
                 .status(HttpStatus.UNAUTHORIZED)

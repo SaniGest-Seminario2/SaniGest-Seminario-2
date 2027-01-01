@@ -7,9 +7,9 @@ import com.sanigest.catalog.inventory.exceptions.StockAdjustmentErrors;
 import com.sanigest.catalog.inventory.exceptions.StockRevaluationErrors;
 import com.sanigest.catalog.inventory.messaging.StockValueOutbox;
 import com.sanigest.catalog.inventory.policy.InventoryValue;
-import com.sanigest.catalog.inventory.repository.StockLevels;
-import com.sanigest.catalog.inventory.repository.StockRevaluations;
-import com.sanigest.catalog.inventory.repository.Warehouses;
+import com.sanigest.catalog.inventory.repository.StockLevelRepository;
+import com.sanigest.catalog.inventory.repository.StockRevaluationRepository;
+import com.sanigest.catalog.inventory.repository.WarehouseRepository;
 import com.sanigest.catalog.repository.ProductRepository;
 import com.sanigest.errors.ErrorCode;
 import com.sanigest.errors.ServiceException;
@@ -29,15 +29,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockRevaluationService {
 
-    private final StockRevaluations revaluations;
+    private final StockRevaluationRepository revaluations;
     private final ProductRepository products;
     private final StockLedger ledger;
-    private final StockLevels levels;
-    private final Warehouses warehouses;
+    private final StockLevelRepository levels;
+    private final WarehouseRepository warehouses;
     private final StockValueOutbox valued;
 
-    public StockRevaluationService(StockRevaluations revaluations, ProductRepository products, StockLedger ledger,
-            StockLevels levels, Warehouses warehouses, StockValueOutbox valued) {
+    public StockRevaluationService(StockRevaluationRepository revaluations, ProductRepository products,
+        StockLedger ledger,
+            StockLevelRepository levels, WarehouseRepository warehouses, StockValueOutbox valued) {
         this.revaluations = revaluations;
         this.products = products;
         this.ledger = ledger;
@@ -60,7 +61,7 @@ public class StockRevaluationService {
         if (levels.lock(companyId, command.productId(), defaultWarehouseId).isEmpty()) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "productId: " + StockAdjustmentErrors.NOT_TRACKED);
         }
-        InventoryValue before = levels.value(command.productId());
+        InventoryValue before = levels.findInventoryValue(command.productId());
         if (before.quantity().signum() <= 0) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, StockRevaluationErrors.NO_STOCK);
         }
@@ -73,7 +74,7 @@ public class StockRevaluationService {
         if (after.value().compareTo(before.value()) == 0) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, StockRevaluationErrors.NO_CHANGE);
         }
-        valued.recorded(posted);
+        valued.appendValuation(posted);
         var revaluation = new StockRevaluation(id, number, command.productId(), before.average(), after.average(), before.value(),
             after.value(), now);
         revaluations.insert(revaluation, command, actorId);

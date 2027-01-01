@@ -6,22 +6,22 @@ import type { Page } from '@/types/api'
 import type { Column } from '@/components/ui'
 import { ListPanel } from './ListPanel'
 
-type Row = { id: string; name: string }
-const COLUMNS: Column<Row>[] = [{ key: 'name', header: 'Nombre', render: (r) => r.name }]
-const page = (items: Row[], extra: Partial<Page<Row>> = {}): Page<Row> => ({
+type TestRow = { id: string; name: string }
+const COLUMNS: Column<TestRow>[] = [{ key: 'name', header: 'Nombre', render: (row) => row.name }]
+const createPage = (items: TestRow[], extra: Partial<Page<TestRow>> = {}): Page<TestRow> => ({
   items, page: 0, size: 20, totalElements: items.length, totalPages: items.length ? 1 : 0, ...extra,
 })
 
-function renderPanel(props: Partial<Parameters<typeof ListPanel<Row>>[0]> = {}) {
+function renderPanel(props: Partial<Parameters<typeof ListPanel<TestRow>>[0]> = {}) {
   const handlers = { search: vi.fn(), filter: vi.fn(), retry: vi.fn(), pageChange: vi.fn() }
   render(
-    <ListPanel<Row>
+    <ListPanel<TestRow>
       caption="Registros"
       search={{ value: '', onChange: handlers.search }}
       filter={{ value: '', onChange: handlers.filter, options: [{ value: '', label: 'Todos' }, { value: 'X', label: 'Equis' }] }}
       columns={COLUMNS}
-      rowKey={(r) => r.id}
-      data={page([{ id: '1', name: 'Uno' }])}
+      rowKey={(row) => row.id}
+      data={createPage([{ id: '1', name: 'Uno' }])}
       loading={false}
       errorMessage={null}
       onRetry={handlers.retry}
@@ -53,7 +53,7 @@ describe('ListPanel', () => {
   })
 
   it('Anterior/Siguiente with more than one page', async () => {
-    const handlers = renderPanel({ data: page([{ id: '1', name: 'Uno' }], { page: 1, totalPages: 3, totalElements: 41 }) })
+    const handlers = renderPanel({ data: createPage([{ id: '1', name: 'Uno' }], { page: 1, totalPages: 3, totalElements: 41 }) })
     const nav = screen.getByRole('navigation', { name: 'Paginación' })
     await userEvent.click(within(nav).getByRole('button', { name: 'Siguiente' }))
     await userEvent.click(within(nav).getByRole('button', { name: 'Anterior' }))
@@ -61,12 +61,12 @@ describe('ListPanel', () => {
   })
 
   it('initially empty and without results with filters', () => {
-    renderPanel({ data: page([]) })
+    renderPanel({ data: createPage([]) })
     expect(screen.getByText('Vacío.')).toBeTruthy()
   })
 
   it('"No hay resultados." when there are filters', () => {
-    renderPanel({ data: page([]), filtered: true })
+    renderPanel({ data: createPage([]), filtered: true })
     expect(screen.getByText('No hay resultados.')).toBeTruthy()
   })
 

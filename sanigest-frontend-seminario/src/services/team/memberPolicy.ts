@@ -12,7 +12,7 @@ export const OPERATIONAL_ROLES = ['BILLER', 'CASHIER', 'SELLER', 'PURCHASING_MAN
 
 export type MemberAction = 'changeRole' | 'suspend' | 'reactivate' | 'remove' | 'transferOwnership'
 
-export type Actor = { userId: string; role: Role; permissions: readonly string[] }
+export type MemberActor = { userId: string; role: Role; permissions: readonly string[] }
 
 /** OWNER is never assigned by delegation (only by transfer). Only the OWNER assigns ADMIN. */
 export function getAssignableRoles(actorRole: Role | null | undefined): Role[] {
@@ -31,8 +31,8 @@ function canManage(actorRole: Role, targetRole: Role): boolean {
   return false
 }
 
-export function getMemberActions(actor: Actor, target: MembershipBody): MemberAction[] {
-  const has = (permission: Permission) => actor.permissions.includes(permission)
+export function getMemberActions(actor: MemberActor, target: MembershipBody): MemberAction[] {
+  const hasPermission = (permission: Permission) => actor.permissions.includes(permission)
   // 1. Nobody manages themselves. 6. A removed member has no actions (they come back with an invitation).
   if (target.userId === actor.userId || target.status === 'INACTIVE') return []
 
@@ -40,14 +40,14 @@ export function getMemberActions(actor: Actor, target: MembershipBody): MemberAc
   // 2 and 3. The OWNER cannot be managed; the rest depends on the actor's role against the target's.
   if (canManage(actor.role, target.role)) {
     // 4. Change role only if there is a role to move them to (different from the current one).
-    if (has('MEMBERS_UPDATE_ROLE') && getAssignableRoles(actor.role).some((r) => r !== target.role)) {
+    if (hasPermission('MEMBERS_UPDATE_ROLE') && getAssignableRoles(actor.role).some((role) => role !== target.role)) {
       actions.push('changeRole')
     }
-    if (has('MEMBERS_UPDATE_STATUS')) actions.push(target.status === 'ACTIVE' ? 'suspend' : 'reactivate')
-    if (has('MEMBERS_REMOVE')) actions.push('remove')
+    if (hasPermission('MEMBERS_UPDATE_STATUS')) actions.push(target.status === 'ACTIVE' ? 'suspend' : 'reactivate')
+    if (hasPermission('MEMBERS_REMOVE')) actions.push('remove')
   }
   // 5. Transfer: OWNER actor with the permission and ACTIVE target.
-  if (actor.role === 'OWNER' && has('COMPANY_OWNERSHIP_TRANSFER') && target.status === 'ACTIVE') {
+  if (actor.role === 'OWNER' && hasPermission('COMPANY_OWNERSHIP_TRANSFER') && target.status === 'ACTIVE') {
     actions.push('transferOwnership')
   }
   return actions

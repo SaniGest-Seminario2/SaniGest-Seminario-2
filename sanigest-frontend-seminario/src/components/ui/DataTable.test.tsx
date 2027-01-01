@@ -5,23 +5,23 @@ import { describe, expect, it, vi } from 'vitest'
 import { DataTable, type Column } from './DataTable'
 import { Pagination } from './Pagination'
 
-type Row = { id: string; name: string }
-const columns: Column<Row>[] = [{ key: 'name', header: 'Nombre', render: (r) => r.name }]
+type TestRow = { id: string; name: string }
+const columns: Column<TestRow>[] = [{ key: 'name', header: 'Nombre', render: (row) => row.name }]
 
 describe('DataTable', () => {
   it('shows the empty state', () => {
-    render(<DataTable caption="Filas" columns={columns} rows={[]} rowKey={(r) => r.id} emptyState={<p>Nada aquí</p>} />)
+    render(<DataTable caption="Filas" columns={columns} rows={[]} rowKey={(row) => row.id} emptyState={<p>Nada aquí</p>} />)
     expect(screen.getByText('Nada aquí')).toBeTruthy()
   })
 
   it('shows the rows', () => {
-    render(<DataTable caption="Filas" columns={columns} rows={[{ id: '1', name: 'Ana' }]} rowKey={(r) => r.id} />)
+    render(<DataTable caption="Filas" columns={columns} rows={[{ id: '1', name: 'Ana' }]} rowKey={(row) => row.id} />)
     expect(screen.getByRole('cell', { name: 'Ana' })).toBeTruthy()
   })
 
   it('shows the error with Reintentar', async () => {
     const onRetry = vi.fn()
-    render(<DataTable caption="Filas" columns={columns} rows={undefined} rowKey={(r) => r.id}
+    render(<DataTable caption="Filas" columns={columns} rows={undefined} rowKey={(row) => row.id}
       error={{ status: 500, message: 'Falló la carga', detail: null, fieldErrors: {} }} onRetry={onRetry} />)
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(onRetry).toHaveBeenCalledTimes(1)
@@ -29,10 +29,10 @@ describe('DataTable', () => {
 })
 
 describe('Pagination', () => {
-  const page = (current: number) => ({ page: current, size: 20, totalElements: 45, totalPages: 3 })
+  const createPage = (current: number) => ({ page: current, size: 20, totalElements: 45, totalPages: 3 })
 
   it('disables Anterior on the first page', () => {
-    render(<Pagination page={page(0)} onPageChange={() => {}} />)
+    render(<Pagination page={createPage(0)} onPageChange={() => {}} />)
     expect(screen.getByText('Mostrando 1–20 de 45 registros')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Anterior' }) as HTMLButtonElement).disabled).toBe(true)
     expect((screen.getByRole('button', { name: 'Siguiente' }) as HTMLButtonElement).disabled).toBe(false)
@@ -40,7 +40,7 @@ describe('Pagination', () => {
 
   it('disables Siguiente on the last page', async () => {
     const onPageChange = vi.fn()
-    render(<Pagination page={page(2)} onPageChange={onPageChange} />)
+    render(<Pagination page={createPage(2)} onPageChange={onPageChange} />)
     expect(screen.getByText('Mostrando 41–45 de 45 registros')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Siguiente' }) as HTMLButtonElement).disabled).toBe(true)
     await userEvent.click(screen.getByRole('button', { name: 'Anterior' }))

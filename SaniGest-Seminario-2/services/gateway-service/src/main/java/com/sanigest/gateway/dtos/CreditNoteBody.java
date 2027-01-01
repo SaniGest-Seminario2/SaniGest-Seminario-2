@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.billing.v1.InvoiceProductType;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.catalog.v1.ProductUnit;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -33,7 +33,7 @@ public record CreditNoteBody(
     List<Line> lines,
     InvoiceAmountsBody totals,
     String refunded,
-    @Values(of = PaymentMethod.class) @Nullable String refundMethod,
+    @AllowedValues(of = PaymentMethod.class) @Nullable String refundMethod,
     @Nullable String refundAccount,
     @Nullable String refundReference,
     String createdBy,
@@ -48,7 +48,7 @@ public record CreditNoteBody(
     public record Line(
         int line,
         String productName,
-        @Values(of = InvoiceProductType.class) String productType,
+        @AllowedValues(of = InvoiceProductType.class) String productType,
         String quantity,
         String unitPrice,
         String discountPercent,
@@ -58,7 +58,7 @@ public record CreditNoteBody(
         String discount,
         String itbis,
         String total,
-        @Values(of = ProductUnit.class) @Nullable String unit,
+        @AllowedValues(of = ProductUnit.class) @Nullable String unit,
         @Nullable String lot,
         List<String> serials
     ) {}

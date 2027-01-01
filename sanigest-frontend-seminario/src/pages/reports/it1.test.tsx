@@ -19,22 +19,22 @@ import {
 
 const MONTH = '2026-11'
 
-const calculate = ({ sales = {}, purchases = {}, entries = {} }: {
+const calculateTestIt1 = ({ sales = {}, purchases = {}, entries = {} }: {
   sales?: Partial<SalesIt1>; purchases?: Partial<PurchasesIt1>; entries?: Partial<It1Entries>
 } = {}) => {
   const all = { ...mockSalesIt1(MONTH), ...sales }
   return calculateIt1(all, { ...mockPurchasesIt1(MONTH), ...purchases }, { ...entriesOf(entriesFormValues(all)), ...entries })
 }
-const boxes = (sections: It1['annex']) => Object.fromEntries(sections.flatMap((s) => s.boxes).map((b) => [b.box, b.amount]))
-const paid = (it1: It1) => Object.fromEntries(it1.paid.boxes.map((b) => [b.box, b.columns]))
+const boxAmounts = (sections: It1['annex']) => Object.fromEntries(sections.flatMap((section) => section.boxes).map((section) => [section.box, section.amount]))
+const paidBoxes = (it1: It1) => Object.fromEntries(it1.paid.boxes.map((box) => [box.box, box.columns]))
 
 describe('IT-1 calculation', () => {
   it("follows the form's formulas", () => {
-    const it1 = calculate()
-    const annex = boxes(it1.annex)
+    const it1 = calculateTestIt1()
+    const annex = boxAmounts(it1.annex)
     // The note of more than 30 days subtracts in box 4 and comes back in box 9.
     expect(annex).toMatchObject({ 4: '30000.00', 9: '10000.00', 11: '480000.00', 19: '560000.00', 24: '20000.00', 26: '480000.00', 33: '1080.00', 43: '10000.00' })
-    const form = boxes(it1.form)
+    const form = boxAmounts(it1.form)
     expect(form).toMatchObject({ 1: '480000.00', 4: '120000.00', 9: '120000.00', 10: '360000.00', 11: '300000.00', 12: '40000.00', 15: '20000.00' })
     expect(form).toMatchObject({ 16: '54000.00', 17: '6400.00', 20: '3600.00', 21: '64000.00', 25: '36450.00', 26: '27550.00', 27: '0.00' })
     expect(form).toMatchObject({ 30: '1080.00', 33: '26470.00', 34: '0.00', 38: '26470.00' })
@@ -43,46 +43,46 @@ describe('IT-1 calculation', () => {
   })
 
   it('splits the ITBIS paid and allows the proportional part according to the taxed sales', () => {
-    const it1 = calculate({ entries: { importItbis: '1000.00', importItbisProportional: '100.00' } })
+    const it1 = calculateTestIt1({ entries: { importItbis: '1000.00', importItbisProportional: '100.00' } })
     expect(it1.coefficient).toBe('75.00')
-    expect(paid(it1)).toMatchObject({
+    expect(paidBoxes(it1)).toMatchObject({
       48: ['0.00', '270.00', '0.00', '270.00'], 50: ['27000.00', '5400.00', '1000.00', '33400.00'], 51: ['0.00', '0.00', '0.00', '0.00'],
       53: ['3600.00', '1800.00', '100.00', '5500.00'], 55: ['2700.00', '1350.00', '75.00', '4125.00'], 56: ['29700.00', '6750.00', '1075.00', '37525.00'],
     })
-    expect(paid(calculate({ sales: { mostlyServices: true } }))[51][3]).toBe('32400.00')
+    expect(paidBoxes(calculateTestIt1({ sales: { mostlyServices: true } }))[51][3]).toBe('32400.00')
   })
 
   it('the example in the DGII instructions uses the unrounded coefficient', () => {
-    const it1 = calculate({
+    const it1 = calculateTestIt1({
       sales: {
         fiscalCredit: { count: 1, amount: '2002000.00' }, consumer: { count: 0, amount: '0.00' }, creditNotes: { count: 0, amount: '0.00' },
         lateCreditNotes: { count: 0, amount: '0.00' }, exempt: '800000.00', taxed18: '1202000.00', taxed16: '0.00', assetSales: '0.00',
       },
       purchases: { proportional: { goods: '30960.00', services: '0.00' } },
     })
-    expect(paid(it1)[55][0]).toBe('18588.37')
+    expect(paidBoxes(it1)[55][0]).toBe('18588.37')
   })
 
   it('what is sold to special regimes is exempt by destination and does not reduce the proportionality', () => {
-    const it1 = calculate({ sales: { specialRegime: { count: 2, amount: '20000.00' }, government: { count: 1, amount: '0.00' }, exemptByDestination: '20000.00' } })
-    expect(boxes(it1.annex)).toMatchObject({ 6: '20000.00', 7: '0.00', 11: '500000.00' })
-    expect(boxes(it1.form)).toMatchObject({ 1: '500000.00', 4: '120000.00', 5: '20000.00', 9: '140000.00', 10: '360000.00' })
+    const it1 = calculateTestIt1({ sales: { specialRegime: { count: 2, amount: '20000.00' }, government: { count: 1, amount: '0.00' }, exemptByDestination: '20000.00' } })
+    expect(boxAmounts(it1.annex)).toMatchObject({ 6: '20000.00', 7: '0.00', 11: '500000.00' })
+    expect(boxAmounts(it1.form)).toMatchObject({ 1: '500000.00', 4: '120000.00', 5: '20000.00', 9: '140000.00', 10: '360000.00' })
     expect(it1.coefficient).toBe('76.00')
   })
 
   it('a balance in favor carries over to the next month and the credits increase it', () => {
-    const it1 = calculate({ entries: { previousCredit: '20000.00', cardWithheld: '5000.00', compensations: '2000.00' } })
+    const it1 = calculateTestIt1({ entries: { previousCredit: '20000.00', cardWithheld: '5000.00', compensations: '2000.00' } })
     expect(it1).toMatchObject({ due: '0.00', newCredit: '530.00', total: '2160.00' })
   })
 
   it('withdrawals are taxed at 18 % and count as operations', () => {
-    const it1 = calculate({ entries: { adjustmentCount: 2, adjustmentAmount: '1000.00' } })
-    expect(boxes(it1.annex)).toMatchObject({ 9: '11000.00', 11: '481000.00', 26: '481000.00' })
-    expect(boxes(it1.form)).toMatchObject({ 11: '301000.00', 10: '361000.00', 16: '54180.00' })
+    const it1 = calculateTestIt1({ entries: { adjustmentCount: 2, adjustmentAmount: '1000.00' } })
+    expect(boxAmounts(it1.annex)).toMatchObject({ 9: '11000.00', 11: '481000.00', 26: '481000.00' })
+    expect(boxAmounts(it1.form)).toMatchObject({ 11: '301000.00', 10: '361000.00', 16: '54180.00' })
   })
 
   it('separates what the State withheld without changing the total', () => {
-    expect(boxes(calculate({ entries: { stateWithheld: '80.00' } }).annex)).toMatchObject({ 29: '1000.00', 31: '80.00', 33: '1080.00' })
+    expect(boxAmounts(calculateTestIt1({ entries: { stateWithheld: '80.00' } }).annex)).toMatchObject({ 29: '1000.00', 31: '80.00', 33: '1080.00' })
   })
 
   it('without sales nothing proportional is deducted, and it warns about negative values', () => {
@@ -91,10 +91,10 @@ describe('IT-1 calculation', () => {
       fiscalCredit: none, consumer: none, specialRegime: none, government: none, creditNotes: none, lateCreditNotes: none, income: [], taxed18: '0.00', taxed16: '0.00', assetSales: '0.00',
       exempt: '0.00', exemptByDestination: '0.00',
     }
-    const it1 = calculate({ sales: empty })
+    const it1 = calculateTestIt1({ sales: empty })
     expect(it1).toMatchObject({ coefficient: '0.00', negative: false })
-    expect(paid(it1)[55][3]).toBe('0.00')
-    expect(calculate({ sales: { ...empty, creditNotes: { count: 1, amount: '50.00' }, taxed18: '-50.00' } }).negative).toBe(true)
+    expect(paidBoxes(it1)[55][3]).toBe('0.00')
+    expect(calculateTestIt1({ sales: { ...empty, creditNotes: { count: 1, amount: '50.00' }, taxed18: '-50.00' } }).negative).toBe(true)
   })
 })
 
@@ -179,7 +179,7 @@ describe('IT-1 screen', () => {
   })
 
   it('requires seeing sales and purchases', async () => {
-    setup(ALL.filter((p) => p !== 'PURCHASES_READ'))
+    setup(ALL.filter((part) => part !== 'PURCHASES_READ'))
     expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
   })
 

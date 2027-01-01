@@ -31,8 +31,8 @@ public final class ServiceCredentialsInterceptor implements ClientInterceptor {
             protected void checkedStart(Listener<R> listener, Metadata headers) throws Exception {
                 String token;
                 try {
-                    token = tokens.token();
-                } catch (ServiceTokenException e) {
+                    token = tokens.getToken();
+                } catch (ServiceTokenException exception) {
                     throw Status.UNAVAILABLE.withDescription("The service credential could not be obtained")
                         .asRuntimeException();
                 }

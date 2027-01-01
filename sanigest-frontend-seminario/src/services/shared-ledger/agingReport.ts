@@ -17,8 +17,8 @@ export type AgingReportParams = { companyId: number; page?: number; size?: numbe
 
 /** `party`: header of the first column ("Cliente" or "Proveedor"). */
 export const agingCsv = (party: string, rows: readonly AgingRow[]): string => csvContent(
-  [party, ...AGING_BUCKETS.map((b) => AGING_LABELS[b]), t('overdueTotal'), doc('balanceDue')],
-  rows.map((r) => [
-    escapeCsv(r.name), ...AGING_BUCKETS.map((b) => csvAmount(r[AGING_SUMMARY_FIELD[b]])), csvAmount(r.overdue), csvAmount(r.outstanding),
+  [party, ...AGING_BUCKETS.map((right) => AGING_LABELS[right]), t('overdueTotal'), doc('balanceDue')],
+  rows.map((row) => [
+    escapeCsv(row.name), ...AGING_BUCKETS.map((right) => csvAmount(row[AGING_SUMMARY_FIELD[right]])), csvAmount(row.overdue), csvAmount(row.outstanding),
   ]),
 )

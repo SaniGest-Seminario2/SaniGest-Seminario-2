@@ -5,7 +5,7 @@ import { ImportPage } from '@/components/data-import/ImportPage'
 import { NoAccessPage } from '@/components/common/StatusPages'
 import { translator } from '@/shared/i18n'
 import { useImportOpeningPayablesMutation } from '@/apis/payables/payablesApi'
-import { payableImport } from '@/services/payables/importSpec'
+import { payableImport } from '@/services/payables/payableImport'
 import { usePayablesAccess } from '@/hooks/access/payablesAccess'
 import { PayablesGuard } from '@/components/payables/PayablesGuard'
 

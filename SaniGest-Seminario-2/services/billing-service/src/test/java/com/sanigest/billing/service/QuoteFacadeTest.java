@@ -76,11 +76,12 @@ class QuoteFacadeTest {
     void reportsEveryProblemTogether() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());
-        var e = assertThrows(ServiceException.class, () -> facade.create(values(ISSUE_DATE.minusDays(1)), KEY, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.create(values(ISSUE_DATE.minusDays(1)), KEY, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         for (String expected : new String[] {"customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND,
                 "lines[0].productId: " + SaleReferenceErrors.PRODUCT_NOT_FOUND, "validUntil: " + QuoteErrors.PAST_DATE}) {
-            assertTrue(e.getMessage().contains(expected), e.getMessage());
+            assertTrue(exception.getMessage().contains(expected), exception.getMessage());
         }
         verify(service, never()).create(any(), any(), any(), any(), any(), any(), any());
     }

@@ -35,8 +35,9 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     @Override
     public PaymentResult confirm(String idempotencyKey, BigDecimal amount, String currency, String paymentResult) {
         return switch (paymentResult) {
-            case APPROVED -> PaymentResult.approved(reference(idempotencyKey), new SavedCard("sim_ok", "Visa", "4242"));
-            case RENEWAL_FAILS -> PaymentResult.approved(reference(idempotencyKey),
+            case APPROVED -> PaymentResult.approved(newReference(idempotencyKey),
+                new SavedCard("sim_ok", "Visa", "4242"));
+            case RENEWAL_FAILS -> PaymentResult.approved(newReference(idempotencyKey),
                 new SavedCard(FAILING_TOKEN, "Mastercard", "0341"));
             case DECLINED -> PaymentResult.declined("Fondos insuficientes");
             default -> throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "result: simulatedCardUnknown");
@@ -47,10 +48,10 @@ public class SimulatedPaymentGateway implements PaymentGateway {
     public PaymentResult charge(String idempotencyKey, BigDecimal amount, String currency, String cardToken) {
         return FAILING_TOKEN.equals(cardToken)
             ? PaymentResult.declined("Fondos insuficientes")
-            : PaymentResult.approved(reference(idempotencyKey), new SavedCard(cardToken, "Visa", "4242"));
+            : PaymentResult.approved(newReference(idempotencyKey), new SavedCard(cardToken, "Visa", "4242"));
     }
 
-    private static String reference(String idempotencyKey) {
+    private static String newReference(String idempotencyKey) {
         return "SIM-" + UUID.nameUUIDFromBytes(idempotencyKey.getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -12,7 +12,7 @@ BILLER and SELLER (counter salesperson, who also takes payments in their shift).
   customer import, because the import does not duplicate names.
 - **No response (504)**: the sale stays locked until it is retried with the same body and the same `Idempotency-Key`.
 - **Amount received and change** are not stored: they only appear on the receipt printed at the time of the sale.
-- **Receipt** (`components/invoices/Receipt.tsx`, `shared/lib/printReceipt.ts`): the browser prints it, without ESC/POS. It does not open the
+- **Receipt** (`components/invoices/ReceiptModal.tsx`, `shared/lib/printReceipt.ts`): the browser prints it, without ESC/POS. It does not open the
   cash drawer or cut the paper by itself: the printer's driver decides that.
 - **Selling on credit** (`CreditSaleDialog.tsx`): a `CREDIT` invoice. It requires a customer other than "Consumidor final"; quick creation uses the
   import, which does not repeat names. The debt is collected per invoice in `/cash`.

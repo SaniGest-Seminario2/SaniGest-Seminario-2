@@ -4,7 +4,7 @@ import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.StockStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -13,14 +13,14 @@ public record ProductListItemBody(
     String id,
     String sku,
     String name,
-    @Values(of = ProductType.class) String type,
-    @Values(of = ProductCategory.class) @Nullable String category,
+    @AllowedValues(of = ProductType.class) String type,
+    @AllowedValues(of = ProductCategory.class) @Nullable String category,
     @Nullable String cost,
     String price,
     @Nullable String minStock,
     @Nullable String currentStock,
-    @Values(of = StockStatus.class) @Nullable String stockStatus,
-    @Values(of = ProductStatus.class) String status
+    @AllowedValues(of = StockStatus.class) @Nullable String stockStatus,
+    @AllowedValues(of = ProductStatus.class) String status
 ) {
     /** No prices or costs: an accidental log must not reveal them. */
     @Override

@@ -48,14 +48,14 @@ public final class EmailNormalizer {
      */
     public static String normalize(String email) {
         if (email == null || email.isBlank()) {
-            throw invalid("emailRequired");
+            throw invalidEmail("emailRequired");
         }
-        String normalized = canonical(email);
+        String normalized = toCanonical(email);
         if (normalized.length() > MAX_LENGTH) {
-            throw invalid("emailTooLong");
+            throw invalidEmail("emailTooLong");
         }
         if (!VALIDATOR.validate(new Candidate(normalized)).isEmpty()) {
-            throw invalid("invalidEmail");
+            throw invalidEmail("invalidEmail");
         }
         return normalized;
     }
@@ -65,11 +65,11 @@ public final class EmailNormalizer {
      * It is for comparing with emails that come already validated from another source (for example, the
      * authenticated user's verified email).
      */
-    public static String canonical(String email) {
+    public static String toCanonical(String email) {
         return email.strip().toLowerCase(Locale.ROOT);
     }
 
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidEmail(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 }

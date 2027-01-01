@@ -41,20 +41,20 @@ public class InvoiceMailOutbox {
      *
      * @param electronic its submission to the DGII; {@code null} if it is not electronic
      */
-    public void issued(Invoice invoice, InvoiceMailing mailing, ElectronicInvoice electronic) {
+    public void appendIssued(Invoice invoice, InvoiceMailing mailing, ElectronicInvoice electronic) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Only an issued invoice is sent by email");
         }
         var sender = mailing.sender();
         var data = new InvoiceIssuedEvent.Data(invoice.getId(), invoice.getCompanyId(), invoice.getNumber(),
-            invoice.getNcf(), date(invoice.getIssueDate()), date(invoice.getDueDate()),
+            invoice.getNcf(), formatDate(invoice.getIssueDate()), formatDate(invoice.getDueDate()),
             InvoiceIssuedEvent.PaymentCondition.valueOf(invoice.getPaymentCondition().name()),
-            amount(invoice.getSubtotal()), amount(invoice.getDiscount()), amount(invoice.getItbis()),
-            amount(invoice.getTotal()), invoice.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
+            formatAmount(invoice.getSubtotal()), formatAmount(invoice.getDiscount()), formatAmount(invoice.getItbis()),
+            formatAmount(invoice.getTotal()), invoice.getCustomerName(), mailing.recipientEmail(), sender.companyName(),
             sender.email(), oneLine(sender.invoiceFooter()), sender.taxId(), electronic == null ? null
                 : new InvoiceIssuedEvent.Electronic(electronic.getSecurityCode(), electronic.getQrUrl(),
                     electronic.getSignedAt(), electronic.isSimulated()),
-            invoice.getTaxes().added().signum() == 0 ? null : amount(invoice.getTaxes().added()),
+            invoice.getTaxes().added().signum() == 0 ? null : formatAmount(invoice.getTaxes().added()),
             // A tax document speaks the language of the tax authority.
             invoice.getNcf() == null ? sender.language() : Languages.SPANISH);
         var event = InvoiceIssuedEvent.of(clock.instant(), data);
@@ -71,11 +71,11 @@ public class InvoiceMailOutbox {
         return line.isEmpty() ? null : line;
     }
 
-    private static String date(LocalDate date) {
+    private static String formatDate(LocalDate date) {
         return date == null ? null : date.toString();
     }
 
-    private static String amount(BigDecimal value) {
+    private static String formatAmount(BigDecimal value) {
         return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 }

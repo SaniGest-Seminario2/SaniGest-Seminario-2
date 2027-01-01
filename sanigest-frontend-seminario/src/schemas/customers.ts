@@ -34,23 +34,23 @@ export const customerSchema = z.object({
   category: z.enum(CATEGORIES, { error: REQUIRED }),
   status: z.enum(STATUSES, { error: REQUIRED }),
   notes: optionalText(1000),
-}).superRefine((values, ctx) => {
+}).superRefine((values, context) => {
   if (values.paymentTerm !== 'CASH' && values.primaryPhone === '' && values.email === '') {
-    ctx.addIssue({ code: 'custom', path: ['primaryPhone'], message: CREDIT_CONTACT_REQUIRED })
+    context.addIssue({ code: 'custom', path: ['primaryPhone'], message: CREDIT_CONTACT_REQUIRED })
   }
   // Cross rules of `CustomerPolicy`: the receipt decides whether the document is required and the type, which one is valid.
   const taxId = normalizeTaxId(values.taxId)
   if (taxId === null) {
     if (TAX_ID_REQUIRED.has(values.fiscalReceiptType)) {
-      ctx.addIssue({ code: 'custom', path: ['taxId'], message: t('requiredForReceipt', { series: FISCAL_RECEIPT_SERIES[values.fiscalReceiptType] }) })
+      context.addIssue({ code: 'custom', path: ['taxId'], message: t('requiredForReceipt', { series: FISCAL_RECEIPT_SERIES[values.fiscalReceiptType] }) })
     }
     return
   }
   if (values.taxId.length > 20) return
   if (values.customerType === 'LEGAL_ENTITY' && !isValidRnc(taxId)) {
-    ctx.addIssue({ code: 'custom', path: ['taxId'], message: RNC_MESSAGE })
+    context.addIssue({ code: 'custom', path: ['taxId'], message: RNC_MESSAGE })
   } else if (values.customerType === 'INDIVIDUAL' && !isValidTaxId(taxId)) {
-    ctx.addIssue({ code: 'custom', path: ['taxId'], message: TAX_ID_MESSAGE })
+    context.addIssue({ code: 'custom', path: ['taxId'], message: TAX_ID_MESSAGE })
   }
 })
 

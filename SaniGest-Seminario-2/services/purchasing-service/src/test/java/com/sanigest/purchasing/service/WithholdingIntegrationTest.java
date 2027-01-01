@@ -32,7 +32,7 @@ import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.WithholdingRates;
+import com.sanigest.purchasing.repository.WithholdingRateRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
 
 import java.math.BigDecimal;
@@ -71,7 +71,7 @@ class WithholdingIntegrationTest {
     @Autowired private PurchaseService purchases;
     @Autowired private PayableService payables;
     @Autowired private SupplierNoteService notes;
-    @Autowired private WithholdingRates rates;
+    @Autowired private WithholdingRateRepository rates;
     @Autowired private PurchaseRepository purchaseRepository;
     @Autowired private SupplierPaymentRepository paymentRepository;
     @Autowired private SupplierNoteRepository noteRepository;
@@ -110,9 +110,10 @@ class WithholdingIntegrationTest {
         return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(), ACTOR);
     }
 
-    private SupplierPaymentResult pay(Purchase p, String amount, LocalDate date, WithholdingCommand withholding) {
-        long version = purchases.get(10, p.getId()).getVersion();
-        return payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), date,
+    private SupplierPaymentResult pay(Purchase purchase, String amount, LocalDate date,
+        WithholdingCommand withholding) {
+        long version = purchases.get(10, purchase.getId()).getVersion();
+        return payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount), date,
             SupplierPaymentMethod.CASH, ACCOUNT, null, null, version, UUID.randomUUID(), withholding),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Ana", TODAY);
     }
@@ -228,7 +229,7 @@ class WithholdingIntegrationTest {
     @Test
     void everyConceptHasARateToday() {
         for (var concept : WithholdingConcept.values()) {
-            assertEquals(true, rates.on(concept, TODAY).isPresent(), concept.name());
+            assertEquals(true, rates.findInForce(concept, TODAY).isPresent(), concept.name());
         }
     }
 }

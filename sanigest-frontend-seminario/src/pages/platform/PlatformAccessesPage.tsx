@@ -11,10 +11,10 @@ const t = translator('platform')
 const doc = translator('documents')
 
 const COLUMNS: readonly Column<PlatformAccessEntry>[] = [
-  { key: 'date', header: doc('date'), render: (a) => formatDateTime(a.occurredAt) },
-  { key: 'actor', header: t('who'), render: (a) => a.actorEmail },
+  { key: 'date', header: doc('date'), render: (access) => formatDateTime(access.occurredAt) },
+  { key: 'actor', header: t('who'), render: (access) => access.actorEmail },
   { key: 'action', header: t('what'), render: actionText },
-  { key: 'reason', header: doc('reason'), render: (a) => a.reason ?? '—' },
+  { key: 'reason', header: doc('reason'), render: (access) => access.reason ?? '—' },
 ]
 
 export function PlatformAccessesPage() {
@@ -30,7 +30,7 @@ export function PlatformAccessesPage() {
         filter={[]}
         note={t('accessesNote')}
         columns={COLUMNS}
-        rowKey={(a) => a.id}
+        rowKey={(access) => access.id}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

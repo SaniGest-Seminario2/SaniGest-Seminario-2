@@ -37,31 +37,34 @@ public class MovementSummaryQuery {
         this.entityManager = entityManager;
     }
 
-    public MovementSummary summary(MovementQuery query) {
+    public MovementSummary calculateSummary(MovementQuery query) {
         var byDay = byDay(query);
         return new MovementSummary(
-            byDay.stream().map(DayFlow::income).reduce(money(null), BigDecimal::add),
-            byDay.stream().map(DayFlow::expense).reduce(money(null), BigDecimal::add),
-            byDay, expensesByCategory(query), categories(query.withoutCategory()));
+            byDay.stream().map(DayFlow::income).reduce(toCents(null), BigDecimal::add),
+            byDay.stream().map(DayFlow::expense).reduce(toCents(null), BigDecimal::add),
+            byDay, expensesByCategory(query), findCategories(query.withoutCategory()));
     }
 
     /** The same money in and out as {@link #summary}, by category and section, in the order in which they are presented. */
     public List<CashFlow.Line> cashFlow(long companyId, LocalDate from, LocalDate to) {
         var query = new MovementQuery(companyId, 0, 1, "", from, to, null, null, null, null);
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Movement.class);
         Expression<MovementType> type = root.get("type");
         Expression<MovementCategory> category = root.get("category");
-        Expression<Boolean> manual = cb.<Boolean>selectCase()
-            .when(cb.equal(root.get("origin"), MovementOrigin.MANUAL), true).otherwise(false);
-        criteria.select(cb.tuple(type, category, manual, cb.sum(root.<BigDecimal>get("amount"))))
-            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.notEqual(type, MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
+        Expression<Boolean> manual = criteriaBuilder.<Boolean>selectCase()
+            .when(criteriaBuilder.equal(root.get("origin"), MovementOrigin.MANUAL), true).otherwise(false);
+        criteria.select(criteriaBuilder.tuple(type, category, manual,
+            criteriaBuilder.sum(root.<BigDecimal>get("amount"))))
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder),
+                criteriaBuilder.notEqual(type, MovementType.INTERNAL_TRANSFER),
+                criteriaBuilder.isNull(root.get("voidedAt")))
             .groupBy(type, category, manual);
         return entityManager.createQuery(criteria).getResultList().stream()
             .map(row -> new CashFlow.Line(row.get(1, MovementCategory.class).activity(),
-                row.get(0, MovementType.class), row.get(1, MovementCategory.class), money(row.get(3, BigDecimal.class)),
+                row.get(0, MovementType.class), row.get(1, MovementCategory.class),
+                toCents(row.get(3, BigDecimal.class)),
                 row.get(2, Boolean.class)))
             .sorted(Comparator.comparing(CashFlow.Line::activity).thenComparing(CashFlow.Line::type)
                 .thenComparing(CashFlow.Line::total, Comparator.reverseOrder())
@@ -70,51 +73,56 @@ public class MovementSummaryQuery {
     }
 
     private List<DayFlow> byDay(MovementQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Movement.class);
         Expression<LocalDate> day = root.get("date");
-        criteria.select(cb.tuple(day, sumOf(MovementType.INCOME, root, cb), sumOf(MovementType.EXPENSE, root, cb)))
-            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER), cb.isNull(root.get("voidedAt")))
-            .groupBy(day).orderBy(cb.asc(day));
+        criteria.select(criteriaBuilder.tuple(day, sumOf(MovementType.INCOME, root, criteriaBuilder),
+            sumOf(MovementType.EXPENSE, root, criteriaBuilder)))
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder),
+                criteriaBuilder.notEqual(root.get("type"), MovementType.INTERNAL_TRANSFER),
+                criteriaBuilder.isNull(root.get("voidedAt")))
+            .groupBy(day).orderBy(criteriaBuilder.asc(day));
         return entityManager.createQuery(criteria).getResultList().stream()
-            .map(row -> new DayFlow(row.get(0, LocalDate.class), money(row.get(1, BigDecimal.class)),
-                money(row.get(2, BigDecimal.class))))
+            .map(row -> new DayFlow(row.get(0, LocalDate.class), toCents(row.get(1, BigDecimal.class)),
+                toCents(row.get(2, BigDecimal.class))))
             .toList();
     }
 
     private List<CategoryTotal> expensesByCategory(MovementQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Movement.class);
         Expression<MovementCategory> category = root.get("category");
-        Expression<BigDecimal> total = cb.sum(root.<BigDecimal>get("amount"));
-        criteria.select(cb.tuple(category, total))
-            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.equal(root.get("type"), MovementType.EXPENSE), cb.isNull(root.get("voidedAt")))
-            .groupBy(category).orderBy(cb.desc(total), cb.asc(category));
+        Expression<BigDecimal> total = criteriaBuilder.sum(root.<BigDecimal>get("amount"));
+        criteria.select(criteriaBuilder.tuple(category, total))
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder),
+                criteriaBuilder.equal(root.get("type"), MovementType.EXPENSE),
+                criteriaBuilder.isNull(root.get("voidedAt")))
+            .groupBy(category).orderBy(criteriaBuilder.desc(total), criteriaBuilder.asc(category));
         return entityManager.createQuery(criteria).getResultList().stream()
-            .map(row -> new CategoryTotal(row.get(0, MovementCategory.class), money(row.get(1, BigDecimal.class))))
+            .map(row -> new CategoryTotal(row.get(0, MovementCategory.class), toCents(row.get(1, BigDecimal.class))))
             .toList();
     }
 
-    private List<MovementCategory> categories(MovementQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createQuery(MovementCategory.class);
+    private List<MovementCategory> findCategories(MovementQuery query) {
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createQuery(MovementCategory.class);
         var root = criteria.from(Movement.class);
         criteria.select(root.get("category")).distinct(true)
-            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, cb),
-                cb.isNotNull(root.get("category")));
+            .where(MovementSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder),
+                criteriaBuilder.isNotNull(root.get("category")));
         return entityManager.createQuery(criteria).getResultList().stream().sorted().toList();
     }
 
-    private static Expression<BigDecimal> sumOf(MovementType type, Root<Movement> root, CriteriaBuilder cb) {
-        return cb.sum(cb.<BigDecimal>selectCase().when(cb.equal(root.get("type"), type), root.<BigDecimal>get("amount"))
+    private static Expression<BigDecimal> sumOf(MovementType type, Root<Movement> root,
+        CriteriaBuilder criteriaBuilder) {
+        return criteriaBuilder.sum(criteriaBuilder.<BigDecimal>selectCase()
+            .when(criteriaBuilder.equal(root.get("type"), type), root.<BigDecimal>get("amount"))
             .otherwise(BigDecimal.ZERO));
     }
 
-    private static BigDecimal money(BigDecimal value) {
-        return InvoiceCalculator.round2(value == null ? BigDecimal.ZERO : value);
+    private static BigDecimal toCents(BigDecimal value) {
+        return InvoiceCalculator.roundToCents(value == null ? BigDecimal.ZERO : value);
     }
 }

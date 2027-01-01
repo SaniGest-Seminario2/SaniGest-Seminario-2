@@ -26,8 +26,8 @@ public final class GrpcUnaryHandler {
      * must not throw exceptions.
      */
     public interface Listener<T> {
-        default void succeeded(T response, Duration elapsed) {}
-        default void failed(ErrorCode code, Duration elapsed) {}
+        default void recordSuccess(T response, Duration elapsed) {}
+        default void recordFailure(ErrorCode code, Duration elapsed) {}
     }
 
     public static <T> void unary(Logger log, String operation, StreamObserver<T> observer, Supplier<T> call) {
@@ -40,29 +40,29 @@ public final class GrpcUnaryHandler {
         T response;
         try {
             response = call.get();
-        } catch (ServiceException e) {
-            Duration elapsed = elapsed(started);
-            listener.failed(e.getCode(), elapsed);
-            log.info("{} rejected: code={}, durationMs={}", operation, e.getCode(), elapsed.toMillis());
-            observer.onError(ErrorMapper.toGrpc(e));
+        } catch (ServiceException exception) {
+            Duration elapsed = elapsedSince(started);
+            listener.recordFailure(exception.getCode(), elapsed);
+            log.info("{} rejected: code={}, durationMs={}", operation, exception.getCode(), elapsed.toMillis());
+            observer.onError(ErrorMapper.toGrpc(exception));
             return;
-        } catch (Exception e) {
-            Duration elapsed = elapsed(started);
-            listener.failed(ErrorCode.INTERNAL, elapsed);
-            log.error("Unexpected error in {}: type={}, durationMs={}", operation, e.getClass().getName(),
+        } catch (Exception exception) {
+            Duration elapsed = elapsedSince(started);
+            listener.recordFailure(ErrorCode.INTERNAL, elapsed);
+            log.error("Unexpected error in {}: type={}, durationMs={}", operation, exception.getClass().getName(),
                 elapsed.toMillis());
-            log.debug("Details of the unexpected error in {}", operation, e);
-            observer.onError(ErrorMapper.toGrpc(e));
+            log.debug("Details of the unexpected error in {}", operation, exception);
+            observer.onError(ErrorMapper.toGrpc(exception));
             return;
         }
-        Duration elapsed = elapsed(started);
-        listener.succeeded(response, elapsed);
+        Duration elapsed = elapsedSince(started);
+        listener.recordSuccess(response, elapsed);
         log.info("{} completed: durationMs={}", operation, elapsed.toMillis());
         observer.onNext(response);
         observer.onCompleted();
     }
 
-    private static Duration elapsed(long started) {
+    private static Duration elapsedSince(long started) {
         return Duration.ofNanos(System.nanoTime() - started);
     }
 }

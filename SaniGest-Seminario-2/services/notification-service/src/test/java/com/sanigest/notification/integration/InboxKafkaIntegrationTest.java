@@ -102,12 +102,12 @@ class InboxKafkaIntegrationTest {
     @BeforeAll
     static void clients() {
         admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()));
-        var p = new Properties();
-        p.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-        p.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.ACKS_CONFIG, "all");
-        producer = new KafkaProducer<>(p);
+        var properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producer = new KafkaProducer<>(properties);
     }
 
     @AfterAll
@@ -127,32 +127,34 @@ class InboxKafkaIntegrationTest {
 
     @AfterEach
     void tearDown() throws Exception {
-        for (var r : resources.reversed()) r.close();
+        for (var release : resources.reversed()) release.close();
     }
 
     // ---------- helpers ----------
 
     /** MessagingService like the production one: forConsumers + client properties from NotificationKafkaProperties. */
     private MessagingService messaging() {
-        var m = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group, kafkaProperties.clientProperties());
-        resources.add(m);
-        return m;
+        var messaging = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group,
+            kafkaProperties.clientProperties());
+        resources.add(messaging);
+        return messaging;
     }
 
-    private CompanyInvitationKafkaConsumer consumer(MessagingService m) {
-        var c = new CompanyInvitationKafkaConsumer(m, validator, inbox, quarantine, metrics, topic, OPTIONS, clock);
-        resources.add(c::stop);
-        return c;
+    private CompanyInvitationKafkaConsumer consumer(MessagingService messaging) {
+        var consumer = new CompanyInvitationKafkaConsumer(messaging, validator, inbox, quarantine, metrics, topic,
+            OPTIONS, clock);
+        resources.add(consumer::stop);
+        return consumer;
     }
 
     private CompanyInvitationKafkaConsumer startConsumer() {
-        var c = consumer(messaging());
-        c.start();
-        return c;
+        var consumer = consumer(messaging());
+        consumer.start();
+        return consumer;
     }
 
-    private void send(int partition, InvitationEventFixtures.Fixture f) throws Exception {
-        send(partition, f.invitationId().toString(), f.json(), f.eventId().toString());
+    private void send(int partition, InvitationEventFixtures.Fixture fixture) throws Exception {
+        send(partition, fixture.invitationId().toString(), fixture.json(), fixture.eventId().toString());
     }
 
     private void send(int partition, String key, String value, String eventId) throws Exception {
@@ -168,8 +170,8 @@ class InboxKafkaIntegrationTest {
     private long committed(int partition) throws Exception {
         Map<TopicPartition, OffsetAndMetadata> offsets = admin.listConsumerGroupOffsets(group)
             .partitionsToOffsetAndMetadata().get(10, TimeUnit.SECONDS);
-        var o = offsets.get(new TopicPartition(topic, partition));
-        return o == null ? -1 : o.offset();
+        var offset = offsets.get(new TopicPartition(topic, partition));
+        return offset == null ? -1 : offset.offset();
     }
 
     private long committedTotal() throws Exception {
@@ -182,11 +184,11 @@ class InboxKafkaIntegrationTest {
 
     private InboxStatus inboxStatus(UUID eventId) {
         return inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, eventId)
-            .map(e -> e.getStatus()).orElse(null);
+            .map(inboxEvent -> inboxEvent.getStatus()).orElse(null);
     }
 
     private double counter(String name) {
-        return registry.find(name).counters().stream().mapToDouble(c -> c.count()).sum();
+        return registry.find(name).counters().stream().mapToDouble(counter -> counter.count()).sum();
     }
 
     interface Check {
@@ -214,17 +216,19 @@ class InboxKafkaIntegrationTest {
     @Test
     void tc01RealConsumptionPersistsAndCommitsOffset() throws Exception {
         startConsumer();
-        var f = fresh();
-        send(0, f);
+        var fixture = fresh();
+        send(0, fixture);
 
         await("offset committed", () -> committed(0) == 1);
-        assertEquals(InboxStatus.PROCESSED, inboxStatus(f.eventId()), "the offset is committed after the PostgreSQL commit");
+        assertEquals(InboxStatus.PROCESSED, inboxStatus(fixture.eventId()),
+            "the offset is committed after the PostgreSQL commit");
         assertEquals(1, count("notifications"));
         assertEquals(1, count("notification_payloads"));
-        assertEquals(f.eventId(), jdbc.queryForObject("SELECT source_event_id FROM notifications", UUID.class));
-        assertEquals(f.event().protectedToken().ciphertext(), jdbc.queryForObject(
+        assertEquals(fixture.eventId(), jdbc.queryForObject("SELECT source_event_id FROM notifications", UUID.class));
+        assertEquals(fixture.event().protectedToken().ciphertext(), jdbc.queryForObject(
             "SELECT protected_data->'token'->>'ciphertext' FROM notification_payloads", String.class));
-        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME, f.eventId()).orElseThrow();
+        var row = inboxEvents.findByConsumerNameAndEventId(CompanyInvitationKafkaConsumer.CONSUMER_NAME,
+            fixture.eventId()).orElseThrow();
         assertEquals(topic, row.getTopic());
         assertEquals(0, row.getPartitionNumber());
         assertEquals(0L, row.getKafkaOffset());
@@ -235,10 +239,10 @@ class InboxKafkaIntegrationTest {
     @Test
     void tc02SameEventPublishedTwiceCreatesOneNotification() throws Exception {
         startConsumer();
-        var f = fresh();
-        send(0, f);
-        send(1, f); // another partition: it arrives as another Kafka record with the same eventId
-        send(0, f);
+        var fixture = fresh();
+        send(0, fixture);
+        send(1, fixture); // another partition: it arrives as another Kafka record with the same eventId
+        send(0, fixture);
 
         await("three offsets committed", () -> committed(0) == 2 && committed(1) == 1);
         assertEquals(1, count("inbox_events"));
@@ -254,23 +258,23 @@ class InboxKafkaIntegrationTest {
         startConsumer();
         var docker = DockerClientFactory.instance().client();
         double failuresBefore = counter("sanigest.inbox.processing.failure");
-        var f = fresh();
+        var fixture = fresh();
         docker.pauseContainerCmd(POSTGRES.getContainerId()).exec();
         try {
-            send(0, f);
+            send(0, fixture);
             await("transient failure recorded", () -> counter("sanigest.inbox.processing.failure") > failuresBefore);
             during(Duration.ofSeconds(4), "sin offset confirmado mientras PostgreSQL no responde", () -> {
                 try {
                     return committed(0) == -1;
-                } catch (Exception e) {
-                    throw new IllegalStateException(e);
+                } catch (Exception exception) {
+                    throw new IllegalStateException(exception);
                 }
             });
         } finally {
             docker.unpauseContainerCmd(POSTGRES.getContainerId()).exec();
         }
         await("processed after the recovery", () -> committed(0) == 1);
-        assertEquals(InboxStatus.PROCESSED, inboxStatus(f.eventId()));
+        assertEquals(InboxStatus.PROCESSED, inboxStatus(fixture.eventId()));
         assertEquals(1, count("notifications"));
         assertEquals(0, count("rejected_kafka_messages"), "a transient failure does not go to quarantine");
         assertTrue(counter("sanigest.inbox.processing.failure") - failuresBefore >= 1);
@@ -281,22 +285,22 @@ class InboxKafkaIntegrationTest {
     @Test
     void tc04CrashAfterDatabaseCommitBeforeOffsetCommitIsDeduplicatedOnRedelivery() throws Exception {
         // Instance A: it processes and commits in PostgreSQL, but "crashes" before committing the offset.
-        var a = consumer(messaging());
+        var consumer = consumer(messaging());
         var crashed = new AtomicInteger();
         RecordHandler crashAfterCommit = record -> {
-            a.onRecord(record);
+            consumer.onRecord(record);
             crashed.incrementAndGet();
             throw new IllegalStateException("simulated crash before the offset commit");
         };
-        var mA = messaging();
-        var subA = mA.subscribeRecords(topic, OPTIONS, crashAfterCommit);
-        var f = fresh();
-        send(0, f);
+        var firstMessaging = messaging();
+        var subA = firstMessaging.subscribeRecords(topic, OPTIONS, crashAfterCommit);
+        var fixture = fresh();
+        send(0, fixture);
 
         await("A committed the transaction", () -> crashed.get() >= 1);
         subA.close();
-        mA.close();
-        assertEquals(InboxStatus.PROCESSED, inboxStatus(f.eventId()));
+        firstMessaging.close();
+        assertEquals(InboxStatus.PROCESSED, inboxStatus(fixture.eventId()));
         assertEquals(-1, committed(0), "the offset was not committed");
         double duplicatesBefore = counter("sanigest.inbox.events.duplicate");
 
@@ -313,14 +317,15 @@ class InboxKafkaIntegrationTest {
     @Test
     void tc05InvalidMessageIsQuarantinedAndDoesNotBlockThePartition() throws Exception {
         startConsumer();
-        var f = fresh();
+        var fixture = fresh();
         send(0, "k", "{no es json", null);
-        String owner = InvitationEventFixtures.mutate(fresh().json(), r -> InvitationEventFixtures.data(r).put("role", "OWNER"));
+        String owner = InvitationEventFixtures.mutate(fresh().json(),
+            node -> InvitationEventFixtures.data(node).put("role", "OWNER"));
         send(0, "k", owner, null);
-        send(0, f);
+        send(0, fixture);
 
         await("the three offsets committed", () -> committed(0) == 3);
-        assertEquals(InboxStatus.PROCESSED, inboxStatus(f.eventId()), "the later valid message is processed");
+        assertEquals(InboxStatus.PROCESSED, inboxStatus(fixture.eventId()), "the later valid message is processed");
         assertEquals(List.of("MALFORMED_JSON", "ROLE_NOT_INVITABLE"), jdbc.queryForList(
             "SELECT error_code FROM rejected_kafka_messages ORDER BY kafka_offset", String.class));
         assertEquals(1, count("notifications"), "the invalid ones create no notification");
@@ -334,22 +339,22 @@ class InboxKafkaIntegrationTest {
     @Test
     void tc06RestartDuringProcessingRecoversWithoutDuplicates() throws Exception {
         var processed = new AtomicInteger();
-        var m1 = messaging();
-        var first = consumer(m1);
-        var sub1 = m1.subscribeRecords(topic, OPTIONS, record -> {
+        var firstMessaging = messaging();
+        var first = consumer(firstMessaging);
+        var sub1 = firstMessaging.subscribeRecords(topic, OPTIONS, record -> {
             first.onRecord(record);
             processed.incrementAndGet();
             Thread.sleep(150); // slow processing: the restart happens in the middle of the batch
         });
         List<UUID> ids = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
-            var f = fresh();
-            ids.add(f.eventId());
-            send(i % 2, f);
+            var fixture = fresh();
+            ids.add(fixture.eventId());
+            send(i % 2, fixture);
         }
         await("processing in progress", () -> processed.get() >= 2);
         sub1.close(); // orderly stop: the record in progress finishes; what is pending stays uncommitted
-        m1.close();
+        firstMessaging.close();
         assertTrue(processed.get() < 8, "the restart happened during processing");
 
         startConsumer();
@@ -365,25 +370,25 @@ class InboxKafkaIntegrationTest {
     void tc07TwoInstancesInTheSameGroupShareWorkAndNeverDuplicate() throws Exception {
         List<String> byInstance = new CopyOnWriteArrayList<>();
         for (String name : List.of("A", "B")) {
-            var m = messaging();
-            var c = consumer(m);
-            var sub = m.subscribeRecords(topic, OPTIONS, record -> {
-                c.onRecord(record);
+            var messaging = messaging();
+            var consumer = consumer(messaging);
+            var subscription = messaging.subscribeRecords(topic, OPTIONS, record -> {
+                consumer.onRecord(record);
                 byInstance.add(name);
             });
-            resources.add(sub);
+            resources.add(subscription);
         }
         await("two members with one partition each", () -> {
             var description = admin.describeConsumerGroups(List.of(group)).describedGroups().get(group).get(10, TimeUnit.SECONDS);
             return description.members().size() == 2
-                && description.members().stream().allMatch(mm -> mm.assignment().topicPartitions().size() == 1);
+                && description.members().stream().allMatch(member -> member.assignment().topicPartitions().size() == 1);
         });
 
         // Each event is published to both partitions: different instances receive it at the same time.
         for (int i = 0; i < 10; i++) {
-            var f = fresh();
-            send(0, f);
-            send(1, f);
+            var fixture = fresh();
+            send(0, fixture);
+            send(1, fixture);
         }
         await("20 offsets committed", () -> committed(0) == 10 && committed(1) == 10);
         assertEquals(10, count("notifications"), "one notification per eventId");

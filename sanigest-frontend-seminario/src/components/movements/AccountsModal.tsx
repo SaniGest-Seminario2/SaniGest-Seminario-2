@@ -31,12 +31,12 @@ export function AccountsModal({ open, onClose }: { open: boolean; onClose: () =>
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={open} title={ACCOUNTS_TITLE} onClose={onClose} busy={busy} className={styles.formModal}>
-      {open && <Accounts onBusy={setBusy} />}
+      {open && <AccountsList onBusy={setBusy} />}
     </Modal>
   )
 }
 
-function Accounts({ onBusy }: { onBusy: (busy: boolean) => void }) {
+function AccountsList({ onBusy }: { onBusy: (busy: boolean) => void }) {
   const companyId = useActiveCompanyId() as number
   const { data, error, isFetching, refetch } = useGetAccountBalancesQuery({ companyId }, { refetchOnMountOrArgChange: true })
   /** `'new'`, the account being edited or `null` (the list). */

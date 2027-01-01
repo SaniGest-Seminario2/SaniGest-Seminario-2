@@ -49,9 +49,9 @@ class OpeningPayableFacadeTest {
     }
 
     private ServiceException rejected(OpeningPayable... rows) {
-        var e = assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(rows), false, TOKEN));
+        var exception = assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(rows), false, TOKEN));
         verifyNoInteractions(service);
-        return e;
+        return exception;
     }
 
     @Test

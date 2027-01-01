@@ -57,76 +57,76 @@ function ReceivedInvoicePage({ id }: { id: string }) {
 }
 
 const COLUMNS: readonly Column<ReceivedLine>[] = [
-  { key: 'description', header: common('description'), render: (l) => l.description },
-  { key: 'quantity', header: doc('quantity'), align: 'end', render: (l) => formatQuantity(l.quantity) },
-  { key: 'price', header: t('price'), align: 'end', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: doc('discount'), align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'itbis', header: 'ITBIS', align: 'end', render: (l) => `${trimPercent(l.itbisRate)}%` },
-  { key: 'total', header: doc('total'), align: 'end', render: (l) => formatMoney(l.total) },
+  { key: 'description', header: common('description'), render: (line) => line.description },
+  { key: 'quantity', header: doc('quantity'), align: 'end', render: (line) => formatQuantity(line.quantity) },
+  { key: 'price', header: t('price'), align: 'end', render: (line) => formatMoney(line.unitPrice) },
+  { key: 'discount', header: doc('discount'), align: 'end', render: (line) => `${trimPercent(line.discountPercent)}%` },
+  { key: 'itbis', header: 'ITBIS', align: 'end', render: (line) => `${trimPercent(line.itbisRate)}%` },
+  { key: 'total', header: doc('total'), align: 'end', render: (line) => formatMoney(line.total) },
 ]
 
-function ReceivedCard({ companyId, invoice: r, listPath }: { companyId: number; invoice: ReceivedInvoice; listPath: string }) {
+function ReceivedCard({ companyId, invoice: receivedInvoice, listPath }: { companyId: number; invoice: ReceivedInvoice; listPath: string }) {
   const canRespond = usePermission('PURCHASES_CREATE')
   const { canCreate } = usePurchasesAccess()
   const { canCreate: canCreateSupplier } = useSuppliersAccess()
   const [answering, setAnswering] = useState<ReceivedResponse['decision'] | null>(null)
-  const canRegister = r.status !== 'REJECTED' && r.purchase === null
+  const canRegister = receivedInvoice.status !== 'REJECTED' && receivedInvoice.purchase === null
   return (
     <Panel as="article" className={styles.panel}>
       <BackLink to={listPath} />
       <div className={styles.header}>
-        <h2>{r.ncf} · {r.issuerName}</h2>
+        <h2>{receivedInvoice.ncf} · {receivedInvoice.issuerName}</h2>
       </div>
       <div className={styles.status}>
-        <ReceivedStatusBadge status={r.status} />
-        {r.status === 'PENDING'
+        <ReceivedStatusBadge status={receivedInvoice.status} />
+        {receivedInvoice.status === 'PENDING'
           ? <span>{t('tellSupplier')}</span>
-          : <span>{r.responseSent ? t('responseSent') : t('sendingResponse')}</span>}
+          : <span>{receivedInvoice.responseSent ? t('responseSent') : t('sendingResponse')}</span>}
       </div>
-      {canRegister && r.supplierId === null && (
+      {canRegister && receivedInvoice.supplierId === null && (
         <Alert variant="info">
-          <p style={{ marginBottom: 12 }}>{t('unknownIssuer', { name: r.issuerName })}</p>
+          <p style={{ marginBottom: 12 }}>{t('unknownIssuer', { name: receivedInvoice.issuerName })}</p>
           {canCreateSupplier && (
-            <LinkButton to="/suppliers/new" state={{ supplier: { name: r.issuerName, taxId: r.issuerTaxId }, returnTo: receivedPath(r.id) }}>
+            <LinkButton to="/suppliers/new" state={{ supplier: { name: receivedInvoice.issuerName, taxId: receivedInvoice.issuerTaxId }, returnTo: receivedPath(receivedInvoice.id) }}>
               {t('addSupplier')}
             </LinkButton>
           )}
         </Alert>
       )}
       <DetailList items={[
-        { label: doc('supplier'), value: r.issuerName },
-        { label: t('taxId'), value: formatTaxId(r.issuerTaxId) },
-        { label: 'e-NCF', value: r.ncf },
-        { label: t('invoiceDate'), value: formatBusinessDate(r.issueDate) },
-        { label: doc('paymentCondition'), value: PAYMENT_CONDITION_LABELS[r.paymentCondition] },
-        ...(r.dueDate ? [{ label: doc('due'), value: formatBusinessDate(r.dueDate) }] : []),
-        { label: t('receivedOn'), value: formatDateTime(r.receivedAt) },
-        ...(r.respondedAt ? [{ label: t('respondedOn'), value: `${r.respondedBy} · ${formatDateTime(r.respondedAt)}` }] : []),
-        ...(r.reason ? [{ label: t('rejectionReason'), value: r.reason }] : []),
-        { label: t('purchase'), value: r.purchase ? <Link to={`/purchases/${r.purchase.id}`}>{r.purchase.number}</Link> : t('notRecorded') },
+        { label: doc('supplier'), value: receivedInvoice.issuerName },
+        { label: t('taxId'), value: formatTaxId(receivedInvoice.issuerTaxId) },
+        { label: 'e-NCF', value: receivedInvoice.ncf },
+        { label: t('invoiceDate'), value: formatBusinessDate(receivedInvoice.issueDate) },
+        { label: doc('paymentCondition'), value: PAYMENT_CONDITION_LABELS[receivedInvoice.paymentCondition] },
+        ...(receivedInvoice.dueDate ? [{ label: doc('due'), value: formatBusinessDate(receivedInvoice.dueDate) }] : []),
+        { label: t('receivedOn'), value: formatDateTime(receivedInvoice.receivedAt) },
+        ...(receivedInvoice.respondedAt ? [{ label: t('respondedOn'), value: `${receivedInvoice.respondedBy} · ${formatDateTime(receivedInvoice.respondedAt)}` }] : []),
+        ...(receivedInvoice.reason ? [{ label: t('rejectionReason'), value: receivedInvoice.reason }] : []),
+        { label: t('purchase'), value: receivedInvoice.purchase ? <Link to={`/purchases/${receivedInvoice.purchase.id}`}>{receivedInvoice.purchase.number}</Link> : t('notRecorded') },
       ]} />
       <div className={styles.lines}>
-        <DataTable caption={doc('lineItems')} columns={COLUMNS} rows={r.lines} rowKey={(l) => String(r.lines.indexOf(l))} />
+        <DataTable caption={doc('lineItems')} columns={COLUMNS} rows={receivedInvoice.lines} rowKey={(line) => String(receivedInvoice.lines.indexOf(line))} />
       </div>
       <dl className={styles.totals} aria-label={doc('totals')}>
-        <div><dt>{doc('subtotal')}</dt><dd>{formatMoney(r.subtotal)}</dd></div>
-        <div><dt>{doc('discounts')}</dt><dd>{formatMoney(r.discount)}</dd></div>
-        <div><dt>ITBIS</dt><dd>{formatMoney(r.itbis)}</dd></div>
-        {usedTaxes(r.taxes).map(({ name, label }) => <div key={name}><dt>{label}</dt><dd>{formatMoney(r.taxes[name])}</dd></div>)}
-        <div className={styles.total}><dt>{doc('total')}</dt><dd>{formatMoney(r.total)}</dd></div>
+        <div><dt>{doc('subtotal')}</dt><dd>{formatMoney(receivedInvoice.subtotal)}</dd></div>
+        <div><dt>{doc('discounts')}</dt><dd>{formatMoney(receivedInvoice.discount)}</dd></div>
+        <div><dt>ITBIS</dt><dd>{formatMoney(receivedInvoice.itbis)}</dd></div>
+        {usedTaxes(receivedInvoice.taxes).map(({ name, label }) => <div key={name}><dt>{label}</dt><dd>{formatMoney(receivedInvoice.taxes[name])}</dd></div>)}
+        <div className={styles.total}><dt>{doc('total')}</dt><dd>{formatMoney(receivedInvoice.total)}</dd></div>
       </dl>
       <div className={styles.actions}>
-        {r.status === 'PENDING' && canRespond && (
+        {receivedInvoice.status === 'PENDING' && canRespond && (
           <>
-            {r.purchase === null && <Button variant="secondary" onClick={() => setAnswering('REJECTED')}>{t('reject')}</Button>}
+            {receivedInvoice.purchase === null && <Button variant="secondary" onClick={() => setAnswering('REJECTED')}>{t('reject')}</Button>}
             <Button variant="secondary" onClick={() => setAnswering('APPROVED')}>{t('approve')}</Button>
           </>
         )}
-        {canRegister && r.supplierId !== null && canCreate && (
-          <LinkButton variant="primary" to={`/purchases/new?received=${r.id}`}>{t('recordPurchase')}</LinkButton>
+        {canRegister && receivedInvoice.supplierId !== null && canCreate && (
+          <LinkButton variant="primary" to={`/purchases/new?received=${receivedInvoice.id}`}>{t('recordPurchase')}</LinkButton>
         )}
       </div>
-      {answering && <ResponseDialog companyId={companyId} invoice={r} decision={answering} onClose={() => setAnswering(null)} />}
+      {answering && <ResponseDialog companyId={companyId} invoice={receivedInvoice} decision={answering} onClose={() => setAnswering(null)} />}
     </Panel>
   )
 }

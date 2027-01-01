@@ -69,8 +69,8 @@ class StockTransferServiceIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private UUID laptop;
-    private UUID a;
-    private UUID b;
+    private UUID mainWarehouse;
+    private UUID branchWarehouse;
 
     /** Golden case: 30 in A and 15 in B, at 35,400.00. */
     @BeforeEach
@@ -80,9 +80,10 @@ class StockTransferServiceIntegrationTest {
             + " stock_revaluation_sequences, stock_transfers, stock_transfer_lines, stock_transfer_actions, stock_transfer_sequences,"
             + " outbox_events CASCADE");
         laptop = products.create(withCost(tracked(10, "Laptop", "LAP-1", "30", "1"), "35400.00"), ACTOR).getId();
-        a = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
-        b = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
-        movements.apply(movement(SourceType.PURCHASE, Direction.IN, new StockMovementEvent.Line(laptop, dec("15"), b, dec("531000.00"))));
+        mainWarehouse = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
+        branchWarehouse = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        movements.apply(movement(SourceType.PURCHASE, Direction.IN,
+            new StockMovementEvent.Line(laptop, dec("15"), branchWarehouse, dec("531000.00"))));
         jdbc.update("DELETE FROM outbox_events");
     }
 
@@ -127,8 +128,9 @@ class StockTransferServiceIntegrationTest {
         // The company's balance only changes with the loss; each warehouse's, with every movement.
         assertEquals(List.of("INITIAL 30 30", "PURCHASE 15 45", "TRANSFER_OUT -10 45", "TRANSFER_IN 8 45", "TRANSFER_IN 2 45",
             "ADJUSTMENT -2 43"), rows(null));
-        assertEquals(List.of("INITIAL 30 30", "TRANSFER_OUT -10 20", "TRANSFER_IN 2 22", "ADJUSTMENT -2 20"), rows(a));
-        assertEquals(List.of("PURCHASE 15 15", "TRANSFER_IN 8 23"), rows(b));
+        assertEquals(List.of("INITIAL 30 30", "TRANSFER_OUT -10 20", "TRANSFER_IN 2 22", "ADJUSTMENT -2 20"),
+            rows(mainWarehouse));
+        assertEquals(List.of("PURCHASE 15 15", "TRANSFER_IN 8 23"), rows(branchWarehouse));
     }
 
     @Test
@@ -145,7 +147,7 @@ class StockTransferServiceIntegrationTest {
 
     @Test
     void repeatingAnActionChangesNothing() {
-        var values = values(a, b, "10");
+        var values = values(mainWarehouse, branchWarehouse, "10");
         UUID key = UUID.randomUUID();
         var draft = transfers.create(values, key, ACTOR);
         assertEquals(draft.id(), transfers.create(values, key, ACTOR).id());
@@ -165,14 +167,14 @@ class StockTransferServiceIntegrationTest {
     @Test
     void whatIsInTransitCannotBeSold() {
         transfers.send(action(draft("30")), ACTOR);
-        assertEquals(0, reserve(a, "1").get(laptop).signum());
-        assertEquals(0, reserve(b, "16").get(laptop).compareTo(dec("15")));
+        assertEquals(0, reserve(mainWarehouse, "1").get(laptop).signum());
+        assertEquals(0, reserve(branchWarehouse, "16").get(laptop).compareTo(dec("15")));
         rejected("lines[0].quantity: transferNotAvailable(available=0)", () -> transfers.send(action(draft("1")), ACTOR));
     }
 
     @Test
     void whatAnInvoiceSetAsideCannotBeSent() {
-        assertTrue(reserve(a, "25").isEmpty());
+        assertTrue(reserve(mainWarehouse, "25").isEmpty());
         var draft = draft("6");
         rejected("lines[0].quantity: transferNotAvailable(available=5)", () -> transfers.send(action(draft), ACTOR));
         assertStock("30 15 0 45 1593000.00");
@@ -183,11 +185,12 @@ class StockTransferServiceIntegrationTest {
     @Test
     void onlyADraftCanBeChangedOrCancelled() {
         var draft = draft("10");
-        var changed = transfers.update(draft.id(), values(b, a, "3"), draft.version());
-        assertEquals(b, changed.fromWarehouseId());
+        var changed = transfers.update(draft.id(), values(branchWarehouse, mainWarehouse, "3"), draft.version());
+        assertEquals(branchWarehouse, changed.fromWarehouseId());
         assertEquals(0, changed.lines().getFirst().quantity().compareTo(dec("3")));
         assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class,
-            () -> transfers.update(draft.id(), values(a, b, "4"), draft.version())).getCode());
+            () -> transfers.update(draft.id(), values(mainWarehouse, branchWarehouse, "4"), draft.version()))
+            .getCode());
 
         var other = draft("1");
         var cancelled = transfers.cancel(action(other), ACTOR);
@@ -196,21 +199,23 @@ class StockTransferServiceIntegrationTest {
 
         var sent = transfers.send(action(changed), ACTOR);
         rejected("status: transferNotDraft", () -> transfers.cancel(action(sent), ACTOR));
-        rejected("status: transferNotDraft", () -> transfers.update(sent.id(), values(a, b, "4"), sent.version()));
+        rejected("status: transferNotDraft",
+            () -> transfers.update(sent.id(), values(mainWarehouse, branchWarehouse, "4"), sent.version()));
         assertEquals(List.of("TRA-000002", "TRA-000001"), page(10, null));
         assertEquals(List.of("TRA-000001"), page(10, StockTransferStatus.IN_TRANSIT));
     }
 
     @Test
     void aDraftSaysTwoActiveWarehousesOfTheCompanyAndProductsWithStock() {
-        rejected("toWarehouseId: transferSameWarehouse", () -> create(values(a, a, "1")));
+        rejected("toWarehouseId: transferSameWarehouse", () -> create(values(mainWarehouse, mainWarehouse, "1")));
         UUID foreign = StockChecks.addWarehouse(jdbc, 20, "ALM-09", "Ajeno");
-        rejected("toWarehouseId: warehouseNotFound", () -> create(values(a, foreign, "1")));
-        jdbc.update("UPDATE warehouses SET active = FALSE WHERE id = ?", b);
-        rejected("toWarehouseId: warehouseInactive", () -> create(values(a, b, "1")));
-        jdbc.update("UPDATE warehouses SET active = TRUE WHERE id = ?", b);
+        rejected("toWarehouseId: warehouseNotFound", () -> create(values(mainWarehouse, foreign, "1")));
+        jdbc.update("UPDATE warehouses SET active = FALSE WHERE id = ?", branchWarehouse);
+        rejected("toWarehouseId: warehouseInactive", () -> create(values(mainWarehouse, branchWarehouse, "1")));
+        jdbc.update("UPDATE warehouses SET active = TRUE WHERE id = ?", branchWarehouse);
         UUID service = products.create(service(10, "Instalación", "SRV-1"), ACTOR).getId();
-        rejected("lines[1].productId: stockNotTracked", () -> create(new SaveStockTransferCommand(10, a, b, null,
+        rejected("lines[1].productId: stockNotTracked",
+            () -> create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
             List.of(new Line(laptop, dec("1")), new Line(service, dec("1"))))));
     }
 
@@ -227,7 +232,8 @@ class StockTransferServiceIntegrationTest {
     void anotherCompanyNeitherSeesNorTouchesIt() {
         var draft = draft("10");
         for (Executable attempt : List.<Executable>of(() -> transfers.get(20, draft.id()),
-                () -> transfers.update(draft.id(), new SaveStockTransferCommand(20, a, b, null, lines("1")), 0),
+                () -> transfers.update(draft.id(),
+                    new SaveStockTransferCommand(20, mainWarehouse, branchWarehouse, null, lines("1")), 0),
                 () -> transfers.send(new StockTransferAction(20, draft.id(), UUID.randomUUID(), 0), ACTOR),
                 () -> transfers.cancel(new StockTransferAction(20, draft.id(), UUID.randomUUID(), 0), ACTOR))) {
             assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, attempt).getCode());
@@ -240,13 +246,16 @@ class StockTransferServiceIntegrationTest {
     @Test
     void whatIsInTransitStillCountsInTheCompany() {
         transfers.send(action(draft("30")), ACTOR);
-        transfers.send(action(create(values(b, a, "15"))), ACTOR);
+        transfers.send(action(create(values(branchWarehouse, mainWarehouse, "15"))), ACTOR);
         assertStock("0 0 45 45 1593000.00");
 
         revaluations.revalue(new RevalueStockCommand(10, UUID.randomUUID(), laptop, dec("100.00"), "Error"), ACTOR);
         assertStock("0 0 45 45 4500.00");
-        rejected("trackInventory: itemHasStock", () -> transaction.executeWithoutResult(s -> inventory.trackingStopped(10, laptop)));
-        rejected("active: warehouseInUse", () -> warehouses.update(b, new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false), 0));
+        rejected("trackInventory: itemHasStock",
+            () -> transaction.executeWithoutResult(transaction -> inventory.trackingStopped(10, laptop)));
+        rejected("active: warehouseInUse",
+            () -> warehouses.update(branchWarehouse,
+                new SaveWarehouseCommand(10, "ALM-02", "Sucursal", null, false, false), 0));
         assertEquals(0, products.get(10, laptop).getInTransit().compareTo(dec("45")));
     }
 
@@ -254,11 +263,11 @@ class StockTransferServiceIntegrationTest {
     @Test
     void itCanBeClosedIfTheSourceOwesUnits() {
         var sent = transfers.send(action(draft("10")), ACTOR);
-        jdbc.update("UPDATE stock_levels SET on_hand = -5 WHERE warehouse_id = ?", a);
+        jdbc.update("UPDATE stock_levels SET on_hand = -5 WHERE warehouse_id = ?", mainWarehouse);
         jdbc.update("UPDATE products SET current_stock = 20 WHERE id = ?", laptop);
         jdbc.update("UPDATE stock_movements SET quantity = quantity - 25 WHERE kind = 'INITIAL'");
         assertEquals(StockTransferStatus.RECEIVED, transfers.close(action(sent), "Robo", ACTOR).status());
-        assertEquals(0, StockChecks.onHand(jdbc, laptop, a).compareTo(dec("-5")));
+        assertEquals(0, StockChecks.onHand(jdbc, laptop, mainWarehouse).compareTo(dec("-5")));
     }
 
     @Test
@@ -267,14 +276,15 @@ class StockTransferServiceIntegrationTest {
         var drafts = new ArrayList<StockTransfer>();
         for (int i = 0; i < 8; i++) {
             var both = List.of(new Line(laptop, dec("10")), new Line(paper, dec("10")));
-            drafts.add(create(new SaveStockTransferCommand(10, a, b, null, i % 2 == 0 ? both : both.reversed())));
+            drafts.add(create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
+                i % 2 == 0 ? both : both.reversed())));
         }
         try (var pool = Executors.newFixedThreadPool(8)) {
             var results = pool.invokeAll(drafts.stream().map(draft -> (Callable<Boolean>) () -> {
                 try {
                     transfers.send(action(draft), ACTOR);
                     return true;
-                } catch (ServiceException e) {
+                } catch (ServiceException entry) {
                     return false;
                 }
             }).toList());
@@ -286,7 +296,7 @@ class StockTransferServiceIntegrationTest {
     }
 
     private StockTransfer draft(String quantity) {
-        return create(values(a, b, quantity));
+        return create(values(mainWarehouse, branchWarehouse, quantity));
     }
 
     private StockTransfer create(SaveStockTransferCommand values) {
@@ -320,7 +330,8 @@ class StockTransferServiceIntegrationTest {
     }
 
     private List<String> page(long companyId, StockTransferStatus status) {
-        return transfers.page(new StockTransferQuery(companyId, status, 0, 20)).items().stream().map(StockTransfer::number).toList();
+        return transfers.listTransfers(new StockTransferQuery(companyId, status, 0, 20)).items().stream()
+            .map(StockTransfer::number).toList();
     }
 
     /** Units in A, in B, in transit and in all, and their value. */
@@ -329,12 +340,13 @@ class StockTransferServiceIntegrationTest {
             SELECT concat_ws(' ', trim_scale((SELECT on_hand FROM stock_levels WHERE product_id = p.id AND warehouse_id = ?)),
                 trim_scale((SELECT on_hand FROM stock_levels WHERE product_id = p.id AND warehouse_id = ?)),
                 trim_scale(in_transit), trim_scale(current_stock), inventory_value)
-            FROM products p WHERE id = ?""", String.class, a, b, laptop));
+            FROM products p WHERE id = ?""", String.class, mainWarehouse, branchWarehouse, laptop));
     }
 
     private List<String> rows(UUID warehouseId) {
-        return kardex.page(new KardexQuery(10, laptop, warehouseId, null, null, null, 0, 20)).page().items().stream()
-            .map(e -> e.kind() + " " + plain(e.quantity()) + " " + plain(e.balance().quantity())).toList();
+        return kardex.getPage(new KardexQuery(10, laptop, warehouseId, null, null, null, 0, 20)).page().items().stream()
+            .map(entry -> entry.kind() + " " + plain(entry.quantity()) + " " + plain(entry.balance().quantity()))
+            .toList();
     }
 
     private static StockMovementEvent movement(SourceType type, Direction direction, StockMovementEvent.Line... lines) {

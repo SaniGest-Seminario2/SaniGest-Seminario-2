@@ -21,24 +21,30 @@ public final class StockTransferRestMapper {
         return ProductRestMapper.parse(value, STATUS, StockTransferStatus.class);
     }
 
-    public static PageBody<StockTransferBody> page(ListStockTransfersResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getTransfersList().stream().map(StockTransferRestMapper::transfer).toList(), page.getPage(),
+    public static PageBody<StockTransferBody> toPage(ListStockTransfersResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getTransfersList().stream().map(StockTransferRestMapper::transfer).toList(),
+            page.getPage(),
             page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    public static StockTransferBody transfer(StockTransfer t) {
-        return new StockTransferBody(t.getId(), t.getNumber(), t.getFromWarehouseId(), t.getToWarehouseId(),
-            t.getStatus().name().substring(STATUS.length()), emptyToNull(t.getNotes()), emptyToNull(t.getCloseReason()),
-            emptyToNull(t.getAdjustmentNumber()), ProductRestMapper.instant(t.getCreatedAt()),
-            t.hasSentAt() ? ProductRestMapper.instant(t.getSentAt()) : null,
-            t.hasReceivedAt() ? ProductRestMapper.instant(t.getReceivedAt()) : null, t.getVersion(), t.getLineCount(),
-            t.getLinesList().stream().map(StockTransferRestMapper::line).toList());
+    public static StockTransferBody transfer(StockTransfer stockTransfer) {
+        return new StockTransferBody(stockTransfer.getId(), stockTransfer.getNumber(),
+            stockTransfer.getFromWarehouseId(), stockTransfer.getToWarehouseId(),
+            stockTransfer.getStatus().name().substring(STATUS.length()), emptyToNull(stockTransfer.getNotes()),
+            emptyToNull(stockTransfer.getCloseReason()),
+            emptyToNull(stockTransfer.getAdjustmentNumber()), ProductRestMapper.toInstant(stockTransfer.getCreatedAt()),
+            stockTransfer.hasSentAt() ? ProductRestMapper.toInstant(stockTransfer.getSentAt()) : null,
+            stockTransfer.hasReceivedAt() ? ProductRestMapper.toInstant(stockTransfer.getReceivedAt()) : null,
+            stockTransfer.getVersion(), stockTransfer.getLineCount(),
+            stockTransfer.getLinesList().stream().map(StockTransferRestMapper::toLine).toList());
     }
 
-    private static StockTransferLineBody line(StockTransferLine l) {
-        return new StockTransferLineBody(l.getProductId(), l.getProductName(), l.getSku(), ProductRestMapper.unit(l.getUnit()),
-            l.getQuantity(), l.getReceived(), emptyToNull(l.getLot()), l.getSerialsList(), l.getReceivedSerialsList());
+    private static StockTransferLineBody toLine(StockTransferLine candidate) {
+        return new StockTransferLineBody(candidate.getProductId(), candidate.getProductName(), candidate.getSku(),
+            ProductRestMapper.toUnit(candidate.getUnit()),
+            candidate.getQuantity(), candidate.getReceived(), emptyToNull(candidate.getLot()),
+            candidate.getSerialsList(), candidate.getReceivedSerialsList());
     }
 
     private static String emptyToNull(String value) {

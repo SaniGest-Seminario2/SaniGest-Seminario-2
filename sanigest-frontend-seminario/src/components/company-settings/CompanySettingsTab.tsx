@@ -18,7 +18,7 @@ import { MESSAGES } from '@/constants/companySettings'
 import {
   creditTermOptions, FISCAL_YEAR_OPTIONS, INVOICING_OPTIONS, ITBIS_OPTIONS, LANGUAGE_HINT, LANGUAGE_OPTIONS,
   QUANTITY_DECIMALS_OPTIONS, RECEIPT_TYPE_LABELS,
-} from '@/services/company-settings/options'
+} from '@/services/company-settings/settingsOptions'
 import {
   companySettingsSchema, parseAlertDays, sectionOf, SETTINGS_FIELDS, toFormValues, type CompanySettingsForm,
   type CompanySettingsFormOutput, type SettingsField,
@@ -94,7 +94,7 @@ function isSection(value: string | null): value is SettingsSection {
   return value !== null && (SETTINGS_SECTIONS as readonly string[]).includes(value)
 }
 
-type Notice =
+type SettingsNotice =
   | { kind: 'success' }
   | { kind: 'error'; message: string }
   | { kind: 'conflict' }
@@ -110,7 +110,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   const { refetch } = useGetCompanySettingsQuery(companyId)
   const [updateSettings, { isLoading: isSaving }] = useUpdateCompanySettingsMutation()
   const [version, setVersion] = useState(initial.version)
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [notice, setNotice] = useState<SettingsNotice | null>(null)
   const [reloading, setReloading] = useState(false)
   // The fields start disabled: "Editar" enables them and saving (or canceling) locks them again.
   const [editing, setEditing] = useState(false)
@@ -145,7 +145,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   function requestFocus(field: SettingsField) {
     pendingFocus.current = field
     selectSection(sectionOf(field))
-    setFocusRequest((n) => n + 1)
+    setFocusRequest((current) => current + 1)
   }
 
   useEffect(() => {
@@ -198,11 +198,11 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
       return
     }
     const assigned: SettingsField[] = []
-    const collect: UseFormSetError<CompanySettingsForm> = (name, fieldError) => {
+    const collectFieldError: UseFormSetError<CompanySettingsForm> = (name, fieldError) => {
       assigned.push(name as SettingsField)
       setError(name, fieldError)
     }
-    const rest = applyServerErrors(error, collect, SETTINGS_FIELDS)
+    const rest = applyServerErrors(error, collectFieldError, SETTINGS_FIELDS)
     const first = SETTINGS_FIELDS.find((field) => assigned.includes(field))
     if (first) requestFocus(first)
     if (rest) setNotice({ kind: 'error', message: rest })
@@ -262,18 +262,18 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
   }
 
   const numeric = { setValueAs: (value: unknown) => (value === '' || value == null ? Number.NaN : Number(value)) }
-  const err = (field: SettingsField) => (getPath(errors, field) as { message?: string } | undefined)?.message
-  const sectionProps = (s: SettingsSection) => ({ hidden: s !== section, 'data-section': s })
+  const errorOf = (field: SettingsField) => (getPath(errors, field) as { message?: string } | undefined)?.message
+  const sectionProps = (settingsSection: SettingsSection) => ({ hidden: settingsSection !== section, 'data-section': settingsSection })
 
   // Subtabs with the main tabs' pills; the dot marks errors (red) or changes (blue).
-  const subtabs: TabItem[] = SETTINGS_SECTIONS.map((s) => {
-    const withErrors = errors[s] !== undefined
-    const withChanges = hasTrue(dirtyFields[s])
-    const name = { section: SECTION_LABELS[s] }
+  const subtabs: TabItem[] = SETTINGS_SECTIONS.map((text) => {
+    const withErrors = errors[text] !== undefined
+    const withChanges = hasTrue(dirtyFields[text])
+    const name = { section: SECTION_LABELS[text] }
     return {
-      to: `?section=${s}`,
-      label: SECTION_LABELS[s],
-      active: s === section,
+      to: `?section=${text}`,
+      label: SECTION_LABELS[text],
+      active: text === section,
       replace: true,
       ariaLabel: withErrors ? t(withChanges ? 'tabBoth' : 'tabErrors', name) : withChanges ? t('tabChanges', name) : undefined,
       marker: withErrors || withChanges
@@ -282,7 +282,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
     }
   })
 
-  const checkbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.allowNegativeStock' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
+  const renderCheckbox = (label: string, name: 'inventory.lowStockAlert' | 'inventory.allowNegativeStock' | 'documents.showContact' | 'documents.emailInvoiceOnIssue') => (
     <label className={styles.checkLabel}>
       {label}
       <input type="checkbox" {...register(name)} />
@@ -297,12 +297,12 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('general')}>
               <h3 className={styles.sectionTitle}>{t('general')}</h3>
               <div className={styles.grid}>
-                <SelectField label={t('language')} hint={LANGUAGE_HINT} required options={LANGUAGE_OPTIONS} error={err('general.language')} {...register('general.language')} />
+                <SelectField label={t('language')} hint={LANGUAGE_HINT} required options={LANGUAGE_OPTIONS} error={errorOf('general.language')} {...register('general.language')} />
                 {/* The contract only accepts this time zone: it is shown, but not edited. */}
-                <TextField label={t('timezone')} placeholder={TIMEZONE} readOnly error={err('general.timezone')} {...register('general.timezone')} />
-                <SelectField label={t('fiscalYearStart')} required options={FISCAL_YEAR_OPTIONS} error={err('general.fiscalYearStartMonth')}
+                <TextField label={t('timezone')} placeholder={TIMEZONE} readOnly error={errorOf('general.timezone')} {...register('general.timezone')} />
+                <SelectField label={t('fiscalYearStart')} required options={FISCAL_YEAR_OPTIONS} error={errorOf('general.fiscalYearStartMonth')}
                   {...register('general.fiscalYearStartMonth', numeric)} />
-                <SelectField label={t('decimals')} required options={QUANTITY_DECIMALS_OPTIONS} error={err('general.quantityDecimals')}
+                <SelectField label={t('decimals')} required options={QUANTITY_DECIMALS_OPTIONS} error={errorOf('general.quantityDecimals')}
                   {...register('general.quantityDecimals', numeric)} />
               </div>
             </section>
@@ -310,14 +310,14 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('fiscal')}>
               <h3 className={styles.sectionTitle}>{t('fiscal')}</h3>
               <div className={styles.grid}>
-                <SelectField label={t('itbisRate')} required options={ITBIS_OPTIONS} error={err('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
-                <SelectField label={t('invoicingMode')} required options={INVOICING_OPTIONS} error={err('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
+                <SelectField label={t('itbisRate')} required options={ITBIS_OPTIONS} error={errorOf('fiscal.itbisRate')} {...register('fiscal.itbisRate')} />
+                <SelectField label={t('invoicingMode')} required options={INVOICING_OPTIONS} error={errorOf('fiscal.invoicingMode')} {...register('fiscal.invoicingMode')} />
                 <fieldset className={styles.choices}>
                   <legend>{t('receiptTypes')}</legend>
                   {RECEIPT_TYPES.map((type) => (
                     <CheckboxField key={type} label={`${type} · ${RECEIPT_TYPE_LABELS[type]}`} value={type} {...register('fiscal.enabledReceiptTypes')} />
                   ))}
-                  {err('fiscal.enabledReceiptTypes') && <p className={styles.choicesError} role="alert">{err('fiscal.enabledReceiptTypes')}</p>}
+                  {errorOf('fiscal.enabledReceiptTypes') && <p className={styles.choicesError} role="alert">{errorOf('fiscal.enabledReceiptTypes')}</p>}
                 </fieldset>
               </div>
               <p className={styles.note}>{t('receiptsNote')}</p>
@@ -327,7 +327,7 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
               <h3 className={styles.sectionTitle}>{t('finance')}</h3>
               <div className={styles.grid}>
                 <SelectField label={t('creditTerm')} required options={creditTermOptions(initial.finance.defaultCreditTermDays)}
-                  error={err('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
+                  error={errorOf('finance.defaultCreditTermDays')} {...register('finance.defaultCreditTermDays', numeric)} />
               </div>
               <p className={styles.note}>
                 <StrongText as={(text) => <Link to="/movements">{text}</Link>}>{t('openingNote')}</StrongText>
@@ -337,9 +337,9 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('inventory')}>
               <h3 className={styles.sectionTitle}>{doc('inventory')}</h3>
               <div className={styles.grid}>
-                {checkbox(t('lowStock'), 'inventory.lowStockAlert')}
-                {checkbox(t('negativeStock'), 'inventory.allowNegativeStock')}
-                <TextField label={t('expiryAlertDays')} placeholder={t('expiryAlertExample')} hint={t('expiryAlertHint')} error={err('inventory.expiryAlertDays')}
+                {renderCheckbox(t('lowStock'), 'inventory.lowStockAlert')}
+                {renderCheckbox(t('negativeStock'), 'inventory.allowNegativeStock')}
+                <TextField label={t('expiryAlertDays')} placeholder={t('expiryAlertExample')} hint={t('expiryAlertHint')} error={errorOf('inventory.expiryAlertDays')}
                   {...register('inventory.expiryAlertDays', { setValueAs: parseAlertDays })} />
               </div>
               <p className={styles.note}>{t('stockNote')}</p>
@@ -348,14 +348,14 @@ function SettingsForm({ companyId, initial, canUpdate }: SettingsFormProps) {
             <section {...sectionProps('documents')}>
               <h3 className={styles.sectionTitle}>{t('documents')}</h3>
               <div className={styles.grid}>
-                <TextField label={t('displayName')} placeholder={t('displayNameExample')} error={err('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
-                <TextField label={t('footer')} placeholder={t('footerExample')} error={err('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
+                <TextField label={t('displayName')} placeholder={t('displayNameExample')} error={errorOf('documents.invoiceDisplayName')} {...register('documents.invoiceDisplayName')} />
+                <TextField label={t('footer')} placeholder={t('footerExample')} error={errorOf('documents.invoiceFooter')} {...register('documents.invoiceFooter')} />
                 <TextField label={t('quotePrefix')} required placeholder={t('quotePrefixExample')} autoCapitalize="characters" spellCheck={false}
-                  error={err('documents.quotePrefix')} {...upperCase('documents.quotePrefix')} />
+                  error={errorOf('documents.quotePrefix')} {...upperCase('documents.quotePrefix')} />
                 <TextField label={t('receiptPrefix')} required placeholder={t('receiptPrefixExample')} autoCapitalize="characters" spellCheck={false}
-                  error={err('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
-                {checkbox(t('showContact'), 'documents.showContact')}
-                {checkbox(t('emailInvoice'), 'documents.emailInvoiceOnIssue')}
+                  error={errorOf('documents.receiptPrefix')} {...upperCase('documents.receiptPrefix')} />
+                {renderCheckbox(t('showContact'), 'documents.showContact')}
+                {renderCheckbox(t('emailInvoice'), 'documents.emailInvoiceOnIssue')}
                 <InvoiceEmailPlanNote companyId={companyId} />
               </div>
             </section>

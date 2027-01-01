@@ -27,7 +27,7 @@ public class RejectedMessageService {
 
     /** @return {@code true} if the row was created; {@code false} if this record was already in quarantine */
     @Transactional
-    public boolean quarantine(KafkaRecordMetadata metadata, String errorCode, UUID eventId, String fingerprint) {
+    public boolean quarantineMessage(KafkaRecordMetadata metadata, String errorCode, UUID eventId, String fingerprint) {
         return repository.insertIfAbsent(RejectedKafkaMessage.of(metadata, errorCode, eventId, fingerprint, clock.instant()));
     }
 }

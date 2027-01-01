@@ -34,11 +34,11 @@ public class MonthClosingService {
     private final MonthClosingRepository closings;
     private final CompanyRepository companies;
     private final CompanyAuthorizationService authorization;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public MonthClosingService(MonthClosingRepository closings, CompanyRepository companies,
-            CompanyAuthorizationService authorization, AuditTrail audit, Clock clock) {
+            CompanyAuthorizationService authorization, AuditService audit, Clock clock) {
         this.closings = closings;
         this.companies = companies;
         this.authorization = authorization;
@@ -49,7 +49,7 @@ public class MonthClosingService {
     @Transactional(readOnly = true)
     public MonthClosing get(Long companyId, UUID actorId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.FINANCE_READ);
-        return view(companyId);
+        return getClosing(companyId);
     }
 
     @Transactional
@@ -58,7 +58,8 @@ public class MonthClosingService {
         if (month.isAfter(lastFinishedMonth())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MonthClosingErrors.NOT_FINISHED);
         }
-        if (closedThrough != null && !month.atEndOfMonth().isAfter(closedThrough)) throw conflict(MonthClosingErrors.ALREADY_CLOSED);
+        if (closedThrough != null && !month.atEndOfMonth()
+            .isAfter(closedThrough)) throw versionConflict(MonthClosingErrors.ALREADY_CLOSED);
         return record(companyId, actorId, month, null, month.atEndOfMonth());
     }
 
@@ -66,7 +67,8 @@ public class MonthClosingService {
     @Transactional
     public MonthClosing reopen(Long companyId, UUID actorId, YearMonth month, String reason) {
         var closedThrough = lock(companyId, actorId, CompanyPermission.MONTHS_REOPEN);
-        if (closedThrough == null || month.atEndOfMonth().isAfter(closedThrough)) throw conflict(MonthClosingErrors.NOT_CLOSED);
+        if (closedThrough == null || month.atEndOfMonth()
+            .isAfter(closedThrough)) throw versionConflict(MonthClosingErrors.NOT_CLOSED);
         return record(companyId, actorId, month, reason, month.atDay(1).minusDays(1));
     }
 
@@ -84,19 +86,19 @@ public class MonthClosingService {
         // The reason is free text: it stays in month_closings and not in the audit.
         audit.record(closed ? AuditAction.MONTH_CLOSED : AuditAction.MONTH_REOPENED, actorId, companyId, null, "MONTH",
             month, "closedThrough=" + through);
-        return view(companyId);
+        return getClosing(companyId);
     }
 
-    private MonthClosing view(Long companyId) {
+    private MonthClosing getClosing(Long companyId) {
         return new MonthClosing(companyId, closings.closedThrough(companyId).orElse(null), lastFinishedMonth(),
-            closings.latest(companyId, EVENTS));
+            closings.findLatest(companyId, EVENTS));
     }
 
     private YearMonth lastFinishedMonth() {
         return YearMonth.from(LocalDate.ofInstant(clock.instant(), ZONE)).minusMonths(1);
     }
 
-    private static ServiceException conflict(String message) {
+    private static ServiceException versionConflict(String message) {
         return new ServiceException(ErrorCode.ALREADY_EXISTS, message);
     }
 }

@@ -77,10 +77,10 @@ public class NotificationTemplateEngine {
         String output;
         try {
             output = (format == Format.HTML ? html : text).process(resource, new Context(template.locale(), values));
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             // Only the type: Thymeleaf's/SpEL's message may quote fragments of the template or values.
             log.error("Failed to render the template: template={}, format={}, error={}", template, format,
-                e.getClass().getSimpleName());
+                exception.getClass().getSimpleName());
             throw new NotificationRenderingException(RenderingFailure.TEMPLATE_RENDERING_FAILED);
         }
         if (output == null || output.isBlank()) {

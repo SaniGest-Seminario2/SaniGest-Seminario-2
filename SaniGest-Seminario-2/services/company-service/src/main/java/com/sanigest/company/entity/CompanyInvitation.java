@@ -156,8 +156,8 @@ public class CompanyInvitation {
         }
         this.tokenHash = tokenHash;
         this.invitedBy = Objects.requireNonNull(invitedBy, "invitedBy");
-        this.createdAt = micros(Objects.requireNonNull(createdAt, "createdAt"));
-        this.expiresAt = micros(Objects.requireNonNull(expiresAt, "expiresAt"));
+        this.createdAt = truncateToMicros(Objects.requireNonNull(createdAt, "createdAt"));
+        this.expiresAt = truncateToMicros(Objects.requireNonNull(expiresAt, "expiresAt"));
         if (!this.expiresAt.isAfter(this.createdAt)) {
             throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
@@ -180,8 +180,8 @@ public class CompanyInvitation {
         if (newTokenHash.equals(tokenHash)) {
             throw new IllegalArgumentException("The new token must be different from the previous one");
         }
-        Instant at = micros(now);
-        Instant expiration = micros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
+        Instant at = truncateToMicros(now);
+        Instant expiration = truncateToMicros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
         if (!expiration.isAfter(at)) {
             throw new IllegalArgumentException("The new expiry must be after the resend");
         }
@@ -228,7 +228,7 @@ public class CompanyInvitation {
     public void markAccepted(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.ACCEPTED;
         this.acceptedBy = userId;
         this.acceptedAt = at;
@@ -239,7 +239,7 @@ public class CompanyInvitation {
     public void markRevoked(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.REVOKED;
         this.revokedBy = userId;
         this.revokedAt = at;
@@ -253,7 +253,7 @@ public class CompanyInvitation {
     public void markDeclined(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.DECLINED;
         this.declinedBy = userId;
         this.declinedAt = at;
@@ -267,7 +267,7 @@ public class CompanyInvitation {
             throw new InvitationStateException(Reason.NOT_EXPIRED);
         }
         this.status = InvitationStatus.EXPIRED;
-        this.updatedAt = micros(now);
+        this.updatedAt = truncateToMicros(now);
     }
 
     private void requirePendingAndCurrent(Instant now) {
@@ -298,7 +298,7 @@ public class CompanyInvitation {
         return role;
     }
 
-    private static Instant micros(Instant instant) {
+    private static Instant truncateToMicros(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS);
     }
 

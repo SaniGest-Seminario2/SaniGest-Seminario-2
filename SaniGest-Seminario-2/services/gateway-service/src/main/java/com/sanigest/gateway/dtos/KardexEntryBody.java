@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.StockMovementKind;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -14,7 +14,7 @@ import org.jspecify.annotations.Nullable;
 public record KardexEntryBody(
     String id,
     String date,
-    @Values(of = StockMovementKind.class) String kind,
+    @AllowedValues(of = StockMovementKind.class) String kind,
     @Nullable String documentId,
     @Nullable String documentNumber,
     @Nullable String partId,

@@ -1,5 +1,5 @@
 import { translator } from '@/shared/i18n'
-import { WALK_IN_NAME } from '@/services/pos/walkIn'
+import { WALK_IN_NAME } from '@/services/pos/walkInCustomer'
 
 const t = translator('pos')
 const doc = translator('documents')

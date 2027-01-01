@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { MoneyInput } from './MoneyInput'
 
-function Harness({ initial = '0.00', showPrefix }: { initial?: string; showPrefix?: boolean }) {
+function MoneyInputHarness({ initial = '0.00', showPrefix }: { initial?: string; showPrefix?: boolean }) {
   const [value, setValue] = useState(initial)
   return (
     <>
@@ -16,62 +16,62 @@ function Harness({ initial = '0.00', showPrefix }: { initial?: string; showPrefi
   )
 }
 
-const input = () => screen.getByLabelText('Caja general') as HTMLInputElement
-const value = () => screen.getByTestId('value').textContent
+const getInput = () => screen.getByLabelText('Caja general') as HTMLInputElement
+const displayedValue = () => screen.getByTestId('value').textContent
 
 describe('MoneyInput', () => {
   it('shows the RD$ prefix and the formatted amount outside the field', () => {
-    render(<Harness initial="1234.5" />)
+    render(<MoneyInputHarness initial="1234.5" />)
     expect(screen.getByText('RD$')).toBeTruthy()
-    expect(input().value).toBe('1,234.50')
+    expect(getInput().value).toBe('1,234.50')
   })
 
   it('on typing it delivers the normalized string and on leaving it formats', async () => {
-    render(<Harness />)
-    await userEvent.click(input())
-    expect(input().value).toBe('')
-    await userEvent.type(input(), '1234.5')
-    expect(input().value).toBe('1234.5')
-    expect(value()).toBe('1234.50')
+    render(<MoneyInputHarness />)
+    await userEvent.click(getInput())
+    expect(getInput().value).toBe('')
+    await userEvent.type(getInput(), '1234.5')
+    expect(getInput().value).toBe('1234.5')
+    expect(displayedValue()).toBe('1234.50')
     await userEvent.tab()
-    expect(input().value).toBe('1,234.50')
+    expect(getInput().value).toBe('1,234.50')
   })
 
   it('accepts a pasted amount with a thousands separator', async () => {
-    render(<Harness />)
-    await userEvent.click(input())
+    render(<MoneyInputHarness />)
+    await userEvent.click(getInput())
     await userEvent.paste('1,234.5')
-    expect(value()).toBe('1234.50')
+    expect(displayedValue()).toBe('1234.50')
     await userEvent.tab()
-    expect(input().value).toBe('1,234.50')
+    expect(getInput().value).toBe('1,234.50')
   })
 
   it('does not allow typing more than 2 decimals or the negative sign', async () => {
-    render(<Harness />)
-    await userEvent.type(input(), '-12.345')
-    expect(input().value).toBe('12.34')
-    expect(value()).toBe('12.34')
+    render(<MoneyInputHarness />)
+    await userEvent.type(getInput(), '-12.345')
+    expect(getInput().value).toBe('12.34')
+    expect(displayedValue()).toBe('12.34')
   })
 
   it('empty is "0.00"', async () => {
-    render(<Harness initial="50.00" />)
-    await userEvent.clear(input())
-    expect(value()).toBe('0.00')
+    render(<MoneyInputHarness initial="50.00" />)
+    await userEvent.clear(getInput())
+    expect(displayedValue()).toBe('0.00')
     await userEvent.tab()
-    expect(input().value).toBe('0.00')
+    expect(getInput().value).toBe('0.00')
   })
 
   it('with showPrefix={false} it looks like a simple input and zero like "0"', async () => {
-    render(<Harness showPrefix={false} />)
+    render(<MoneyInputHarness showPrefix={false} />)
     expect(screen.queryByText('RD$')).toBeNull()
-    expect(input().value).toBe('0')
-    await userEvent.type(input(), '1,234.567')
-    expect(value()).toBe('1234.56')
+    expect(getInput().value).toBe('0')
+    await userEvent.type(getInput(), '1,234.567')
+    expect(displayedValue()).toBe('1234.56')
     await userEvent.tab()
-    expect(input().value).toBe('1,234.56')
-    await userEvent.clear(input())
+    expect(getInput().value).toBe('1,234.56')
+    await userEvent.clear(getInput())
     await userEvent.tab()
-    expect(value()).toBe('0.00')
-    expect(input().value).toBe('0')
+    expect(displayedValue()).toBe('0.00')
+    expect(getInput().value).toBe('0')
   })
 })

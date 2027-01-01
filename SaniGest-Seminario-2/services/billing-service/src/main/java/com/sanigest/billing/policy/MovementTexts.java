@@ -21,19 +21,19 @@ public final class MovementTexts {
     }
 
     /** The concept a person wrote, or the system's. */
-    public static String concept(String language, Movement m) {
-        return m.getConceptCode() == null ? m.getConcept()
-            : text(language, "concept_" + m.getConceptCode()).replace(NUMBER, m.getSourceNumber());
+    public static String describeConcept(String language, Movement movement) {
+        return movement.getConceptCode() == null ? movement.getConcept()
+            : text(language, "concept_" + movement.getConceptCode()).replace(NUMBER, movement.getSourceNumber());
     }
 
     public static Search search(String text) {
-        String key = LanguageTexts.fold(text);
+        String key = LanguageTexts.foldText(text);
         var concepts = EnumSet.noneOf(MovementConcept.class);
         var numbered = EnumSet.noneOf(MovementConcept.class);
         String number = "";
         for (var concept : MovementConcept.values()) {
             for (String template : TEXTS.everyLanguage("concept_" + concept)) {
-                String words = LanguageTexts.fold(template).replace(NUMBER, "");
+                String words = LanguageTexts.foldText(template).replace(NUMBER, "");
                 if (!key.isEmpty() && words.contains(key)) concepts.add(concept);
                 if (template.contains(NUMBER) && key.startsWith(words)) {
                     numbered.add(concept);
@@ -41,7 +41,8 @@ public final class MovementTexts {
                 }
             }
         }
-        return new Search(key, TEXTS.matching(MovementCategory.class, "category_", text), concepts, numbered, number);
+        return new Search(key, TEXTS.findMatching(MovementCategory.class, "category_", text), concepts, numbered,
+            number);
     }
 
     /**

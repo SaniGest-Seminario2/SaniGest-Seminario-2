@@ -18,11 +18,11 @@ vi.mock('@/services/auth/keycloak', () => ({
   initAuth: vi.fn(), login: vi.fn(), logout: vi.fn(), signIn: vi.fn(), loginWithCode: vi.fn(async () => {}),
 }))
 
-const token = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`
+const createToken = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')}.s`
 const ROLE = { realm_access: { roles: ['USER', 'PLATFORM_ADMIN'] } }
-const GRANTED = token({ ...ROLE, amr: ['pwd', 'otp'] })
-const WITHOUT_CODE = token({ ...ROLE, amr: ['pwd'] })
-const REGULAR = token({ realm_access: { roles: ['USER'] }, amr: ['otp'] })
+const GRANTED = createToken({ ...ROLE, amr: ['pwd', 'otp'] })
+const WITHOUT_CODE = createToken({ ...ROLE, amr: ['pwd'] })
+const REGULAR = createToken({ realm_access: { roles: ['USER'] }, amr: ['otp'] })
 
 const COMPANY: PlatformCompany = {
   companyId: 2, name: 'Comercial Demo', taxId: '401007551', plan: 'BASIC', status: 'PAST_DUE', periodEnd: '2026-12-20T15:00:00Z',
@@ -34,7 +34,7 @@ const PAYMENT = {
   id: 'p1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', approved: false, declineReason: 'Fondos insuficientes',
   createdAt: '2026-12-20T15:00:00Z',
 }
-const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
+const createPage = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
 
 const MEMBER = { companyId: 7, companyName: 'Cliente Invitador', role: 'VIEWER', membershipStatus: 'ACTIVE' }
 
@@ -47,10 +47,10 @@ function renderApp(path: string, accessToken = GRANTED, companies: unknown[] = [
     http.get(apiUrl('/users/me'), () => ok(user)),
     http.get(apiUrl('/users/me/companies'), () => ok(companies)),
     http.get(apiUrl('/users/me/invitations'), () => ok([])),
-    http.get(apiUrl('/platform/companies'), ({ request }) => { queries.push(new URL(request.url).search); return ok(page([COMPANY])) }),
+    http.get(apiUrl('/platform/companies'), ({ request }) => { queries.push(new URL(request.url).search); return ok(createPage([COMPANY])) }),
     http.get(apiUrl('/platform/payments'), ({ request }) => {
       queries.push(new URL(request.url).search)
-      return ok(page([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))
+      return ok(createPage([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))
     }),
     http.get(apiUrl('/platform/summary'), () => ok({
       currency: 'DOP', statuses: { ACTIVE: 7, TRIAL: 5, PAST_DUE: 1, READ_ONLY: 2, CANCELED: 0, SUSPENDED: 0 }, expectedMonthly: '19500.00',
@@ -74,9 +74,9 @@ describe('access to the platform panel', () => {
   it('reads the role and the verification code from the token', () => {
     expect(platformAccessOf(GRANTED)).toBe('granted')
     expect(platformAccessOf(WITHOUT_CODE)).toBe('code-required')
-    expect(platformAccessOf(token(ROLE))).toBe('code-required')
+    expect(platformAccessOf(createToken(ROLE))).toBe('code-required')
     expect(platformAccessOf(REGULAR)).toBe('none')
-    for (const invalid of [null, '', 'token', 'a.%%%.c', `h.${btoa('null')}.s`, token({ realm_access: 'PLATFORM_ADMIN' })]) {
+    for (const invalid of [null, '', 'token', 'a.%%%.c', `h.${btoa('null')}.s`, createToken({ realm_access: 'PLATFORM_ADMIN' })]) {
       expect(platformAccessOf(invalid)).toBe('none')
     }
   })
@@ -284,7 +284,7 @@ describe('panel screens', () => {
 
   it('the log says who, what and why', async () => {
     renderApp('/platform/accesses')
-    server.use(http.get(apiUrl('/platform/accesses'), () => ok(page([
+    server.use(http.get(apiUrl('/platform/accesses'), () => ok(createPage([
       { id: 'a1', occurredAt: '2026-12-25T15:00:00Z', actorEmail: 'paula@example.com', action: 'COMPANY_OPENED', companyId: 2, companyName: 'Comercial Demo', reason: 'Reclamó un cobro' },
       { id: 'a2', occurredAt: '2026-12-25T14:00:00Z', actorEmail: 'paula@example.com', action: 'SUMMARY_VIEWED', companyId: null, companyName: null, reason: null },
     ]))))

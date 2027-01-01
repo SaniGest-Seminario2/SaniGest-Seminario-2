@@ -31,7 +31,7 @@ const INIT_OPTIONS = { pkceMethod: 'S256', checkLoginIframe: false, ...TO_KEYCLO
 
 export type SignInMode = 'login' | 'register'
 
-function instance(): Keycloak {
+function getKeycloak(): Keycloak {
   keycloak ??= new Keycloak(keycloakConfig)
   return keycloak
 }
@@ -43,26 +43,26 @@ function instance(): Keycloak {
 export function initAuth(store: { dispatch: Dispatch }): Promise<boolean> {
   dispatchRef = store.dispatch
   initPromise ??= (async () => {
-    const kc = instance()
+    const keycloak = getKeycloak()
     // Every refresh goes through here, and only baseQuery invokes this handler, with its mutex taken.
     setRefreshHandler(async () => {
       try {
-        await kc.updateToken(-1)
-        return kc.token ?? null
+        await keycloak.updateToken(-1)
+        return keycloak.token ?? null
       } catch {
         return null
       }
     })
     // Proactive, but with the same mutex: calling updateToken directly here could overlap with a refresh caused by a 401.
-    kc.onTokenExpired = () => {
+    keycloak.onTokenExpired = () => {
       void refreshSession(store.dispatch)
     }
-    kc.onActionUpdate = recordAccountAction
+    keycloak.onActionUpdate = recordAccountAction
     // It returns to `/`: whoever opened an address of the platform panel goes back to it.
     if (globalThis.location?.pathname.startsWith('/platform')) setInPlatform(true)
-    const authenticated = await kc.init({ ...INIT_OPTIONS, onLoad: 'login-required' })
-    if (authenticated && kc.token) {
-      store.dispatch(tokenReceived(kc.token))
+    const authenticated = await keycloak.init({ ...INIT_OPTIONS, onLoad: 'login-required' })
+    if (authenticated && keycloak.token) {
+      store.dispatch(tokenReceived(keycloak.token))
     }
     return authenticated
   })()
@@ -75,21 +75,21 @@ export function initAuth(store: { dispatch: Dispatch }): Promise<boolean> {
  * memoized; on return from Keycloak the page reloads and the normal startup uses `initAuth`.
  */
 export async function signIn(mode: SignInMode): Promise<void> {
-  const kc = instance()
-  preparePromise ??= kc.init(INIT_OPTIONS).catch((error: unknown) => {
+  const keycloakInstance = getKeycloak()
+  preparePromise ??= keycloakInstance.init(INIT_OPTIONS).catch((error: unknown) => {
     // The failed instance accepts no other `init`: it is discarded so that the user can retry.
     keycloak = null
     preparePromise = null
     throw error
   })
   await preparePromise
-  await (mode === 'register' ? kc.register(TO_KEYCLOAK) : kc.login(TO_KEYCLOAK))
+  await (mode === 'register' ? keycloakInstance.register(TO_KEYCLOAK) : keycloakInstance.login(TO_KEYCLOAK))
 }
 
 /** New login after the session expired. The user triggers it, so as not to lose what they were typing. */
 export function login(): Promise<void> {
   forgetLastCompany()
-  return instance().login(TO_KEYCLOAK)
+  return getKeycloak().login(TO_KEYCLOAK)
 }
 
 /**
@@ -97,17 +97,17 @@ export function login(): Promise<void> {
  * this session has gone through the code.
  */
 export function loginWithCode(): Promise<void> {
-  return instance().login({ prompt: 'login', ...TO_KEYCLOAK })
+  return getKeycloak().login({ prompt: 'login', ...TO_KEYCLOAK })
 }
 
 /** Opens Keycloak's screen to change the name or the password. It keeps the company: it returns to the profile. */
 export function startAccountAction(action: AccountAction): Promise<void> {
-  return instance().login({ action, ...TO_KEYCLOAK })
+  return getKeycloak().login({ action, ...TO_KEYCLOAK })
 }
 
 export function logout(): Promise<void> {
   forgetLastCompany()
   setInPlatform(false)
   dispatchRef?.(loggedOut())
-  return instance().logout({ redirectUri: REDIRECT_URI })
+  return getKeycloak().logout({ redirectUri: REDIRECT_URI })
 }

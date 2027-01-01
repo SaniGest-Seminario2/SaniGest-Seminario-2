@@ -27,38 +27,38 @@ public final class InvoiceSpecifications {
     private InvoiceSpecifications() {}
 
     public static Specification<Invoice> matching(InvoiceQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            predicates.add(cb.notEqual(root.get("status"), InvoiceStatus.OPENING_BALANCE));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
+            predicates.add(criteriaBuilder.notEqual(root.get("status"), InvoiceStatus.OPENING_BALANCE));
             if (query.status() != null) {
                 predicates.add(switch (query.status()) {
-                    case DRAFT -> cb.equal(root.get("status"), InvoiceStatus.DRAFT);
-                    case PAID -> issuedWith(PaymentStatus.PAID, root, cb);
-                    case PENDING -> issuedWith(PaymentStatus.PENDING, root, cb);
-                    case PARTIAL -> issuedWith(PaymentStatus.PARTIAL, root, cb);
+                    case DRAFT -> criteriaBuilder.equal(root.get("status"), InvoiceStatus.DRAFT);
+                    case PAID -> issuedWith(PaymentStatus.PAID, root, criteriaBuilder);
+                    case PENDING -> issuedWith(PaymentStatus.PENDING, root, criteriaBuilder);
+                    case PARTIAL -> issuedWith(PaymentStatus.PARTIAL, root, criteriaBuilder);
                 });
             }
             if (query.paymentCondition() != null) {
-                predicates.add(cb.equal(root.get("paymentCondition"), query.paymentCondition()));
+                predicates.add(criteriaBuilder.equal(root.get("paymentCondition"), query.paymentCondition()));
             }
             if (query.from() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("issueDate"), query.from()));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("issueDate"), query.from()));
             }
             if (query.to() != null) {
-                predicates.add(cb.lessThanOrEqualTo(root.get("issueDate"), query.to()));
+                predicates.add(criteriaBuilder.lessThanOrEqualTo(root.get("issueDate"), query.to()));
             }
-            String text = SearchText.key(query.text());
+            String text = SearchText.toSearchKey(query.text());
             if (!text.isEmpty()) {
-                predicates.add(cb.like(root.get("searchText"), "%" + escape(text) + "%", ESCAPE));
+                predicates.add(criteriaBuilder.like(root.get("searchText"), "%" + escape(text) + "%", ESCAPE));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 
-    private static Predicate issuedWith(PaymentStatus status, Root<Invoice> root, CriteriaBuilder cb) {
-        return cb.and(cb.equal(root.get("status"), InvoiceStatus.ISSUED),
-            cb.equal(root.get("paymentStatus"), status));
+    private static Predicate issuedWith(PaymentStatus status, Root<Invoice> root, CriteriaBuilder criteriaBuilder) {
+        return criteriaBuilder.and(criteriaBuilder.equal(root.get("status"), InvoiceStatus.ISSUED),
+            criteriaBuilder.equal(root.get("paymentStatus"), status));
     }
 
     public static String escape(String value) {

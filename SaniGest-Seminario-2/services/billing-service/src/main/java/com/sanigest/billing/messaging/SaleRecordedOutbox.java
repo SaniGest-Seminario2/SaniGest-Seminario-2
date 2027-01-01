@@ -37,55 +37,56 @@ public class SaleRecordedOutbox {
     }
 
     /** Call it within the transaction in which {@code invoice} becomes issued, after the flush. */
-    public void issued(Invoice invoice) {
+    public void appendIssued(Invoice invoice) {
         if (invoice.getStatus() != InvoiceStatus.ISSUED) {
             throw new IllegalStateException("Only an issued invoice is a sale");
         }
-        var lines = invoice.getLines().stream().map(SaleRecordedOutbox::line).toList();
+        var lines = invoice.getLines().stream().map(SaleRecordedOutbox::toLine).toList();
         var data = new SaleRecordedEvent.Data(invoice.getId(), invoice.getCompanyId(), invoice.getNumber(),
-            date(invoice.getIssueDate()), date(invoice.getDueDate()),
+            formatDate(invoice.getIssueDate()), formatDate(invoice.getDueDate()),
             SaleRecordedEvent.PaymentCondition.valueOf(invoice.getPaymentCondition().name()),
             SaleRecordedEvent.ReceiptType.valueOf(invoice.getReceiptType().name()), invoice.getCustomerId(),
-            invoice.getCreatedBy(), amount(invoice.getSubtotal()), amount(invoice.getDiscount()),
-            amount(invoice.getItbis()), amount(invoice.getTotal()), lines);
+            invoice.getCreatedBy(), formatAmount(invoice.getSubtotal()), formatAmount(invoice.getDiscount()),
+            formatAmount(invoice.getItbis()), formatAmount(invoice.getTotal()), lines);
         var event = SaleRecordedEvent.of(clock.instant(), data);
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
     /** What a credit note subtracts from the sale, through the same topic: it arrives after it. */
-    public void credited(CreditNote note) {
-        var lines = note.getLines().stream().map(SaleRecordedOutbox::line).toList();
+    public void appendCredit(CreditNote note) {
+        var lines = note.getLines().stream().map(SaleRecordedOutbox::toLine).toList();
         var event = SaleCreditedEvent.of(clock.instant(), new SaleCreditedEvent.Data(note.getId(), note.getInvoiceId(),
-            note.getCompanyId(), note.getNumber(), date(note.getIssueDate()), amount(note.getSubtotal()),
-            amount(note.getDiscount()), amount(note.getItbis()), amount(note.getTotal()), lines));
+            note.getCompanyId(), note.getNumber(), formatDate(note.getIssueDate()), formatAmount(note.getSubtotal()),
+            formatAmount(note.getDiscount()), formatAmount(note.getItbis()), formatAmount(note.getTotal()), lines));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             SaleRecordedEvent.AGGREGATE_TYPE, event.aggregateId(), topic, event.partitionKey(), event));
     }
 
-    private static SaleCreditedEvent.Line line(CreditNoteLine line) {
+    private static SaleCreditedEvent.Line toLine(CreditNoteLine line) {
         var credited = line.getCredited();
-        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, decimal(credited.getQuantity()),
-            amount(credited.getSubtotal()), amount(credited.getDiscount()), amount(credited.getItbis()),
-            amount(credited.getTotal()));
+        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, toPlainText(credited.getQuantity()),
+            formatAmount(credited.getSubtotal()), formatAmount(credited.getDiscount()),
+            formatAmount(credited.getItbis()),
+            formatAmount(credited.getTotal()));
     }
 
-    private static SaleRecordedEvent.Line line(InvoiceLine line) {
+    private static SaleRecordedEvent.Line toLine(InvoiceLine line) {
         return new SaleRecordedEvent.Line(line.getProductId(), line.getProductName(),
-            SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), decimal(line.getQuantity()),
-            decimal(line.getUnitPrice()), amount(line.getSubtotal()), amount(line.getDiscount()),
-            amount(line.getItbis()), amount(line.getTotal()));
+            SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), toPlainText(line.getQuantity()),
+            toPlainText(line.getUnitPrice()), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
+            formatAmount(line.getItbis()), formatAmount(line.getTotal()));
     }
 
-    private static String date(LocalDate date) {
+    private static String formatDate(LocalDate date) {
         return date == null ? null : date.toString();
     }
 
-    private static String amount(BigDecimal value) {
+    private static String formatAmount(BigDecimal value) {
         return (value == null ? BigDecimal.ZERO : value).setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
-    private static String decimal(BigDecimal value) {
+    private static String toPlainText(BigDecimal value) {
         return value.stripTrailingZeros().toPlainString();
     }
 }

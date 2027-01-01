@@ -9,7 +9,7 @@ import com.sanigest.contract.company.v1.GeneralSettings;
 import com.sanigest.contract.company.v1.InventorySettings;
 import com.sanigest.contract.company.v1.UpdateCompanySettingsRequest;
 import com.sanigest.gateway.dtos.CompanySettingsBody;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.utils.RequestValidator;
 
 import java.time.Instant;
 import java.util.List;
@@ -38,74 +38,85 @@ public final class CompanySettingsRestMapper {
 
     private CompanySettingsRestMapper() {}
 
-    public static UpdateCompanySettingsRequest toRequest(long companyId, Map<String, Object> json, RequestShape shape) {
-        var body = new Json(shape, "");
+    public static UpdateCompanySettingsRequest toRequest(long companyId, Map<String, Object> json,
+        RequestValidator validator) {
+        var body = new SectionReader(validator, "");
         body.onlyAllowed(json, ROOT);
         var builder = UpdateCompanySettingsRequest.newBuilder()
             .setCompanyId(companyId)
-            .setVersion(shape.requiredLong(json, "version"));
+            .setVersion(validator.requiredLong(json, "version"));
 
-        var g = body.section(json, "general", GENERAL);
-        if (g != null) {
-            var s = new Json(shape, "general.");
+        var general = body.readSection(json, "general", GENERAL);
+        if (general != null) {
+            var sectionReader = new SectionReader(validator, "general.");
             builder.setGeneral(GeneralSettings.newBuilder()
-                .setLanguage(s.text(g, "language")).setTimezone(s.text(g, "timezone"))
-                .setFiscalYearStartMonth(s.integer(g, "fiscalYearStartMonth"))
-                .setQuantityDecimals(s.integer(g, "quantityDecimals")));
+                .setLanguage(sectionReader.readText(general, "language"))
+                .setTimezone(sectionReader.readText(general, "timezone"))
+                .setFiscalYearStartMonth(sectionReader.readInteger(general, "fiscalYearStartMonth"))
+                .setQuantityDecimals(sectionReader.readInteger(general, "quantityDecimals")));
         }
-        var f = body.section(json, "fiscal", FISCAL);
-        if (f != null) {
-            var s = new Json(shape, "fiscal.");
+        var fiscal = body.readSection(json, "fiscal", FISCAL);
+        if (fiscal != null) {
+            var sectionReader = new SectionReader(validator, "fiscal.");
             builder.setFiscal(FiscalSettings.newBuilder()
-                .setItbisRate(s.text(f, "itbisRate")).setInvoicingMode(s.text(f, "invoicingMode"))
-                .addAllEnabledReceiptTypes(s.textList(f, "enabledReceiptTypes", MAX_RECEIPT_TYPES)));
+                .setItbisRate(sectionReader.readText(fiscal, "itbisRate"))
+                .setInvoicingMode(sectionReader.readText(fiscal, "invoicingMode"))
+                .addAllEnabledReceiptTypes(sectionReader.textList(fiscal, "enabledReceiptTypes", MAX_RECEIPT_TYPES)));
         }
-        var fin = body.section(json, "finance", FINANCE);
-        if (fin != null) {
-            var s = new Json(shape, "finance.");
-            builder.setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(s.integer(fin, "defaultCreditTermDays")));
+        var finance = body.readSection(json, "finance", FINANCE);
+        if (finance != null) {
+            var sectionReader = new SectionReader(validator, "finance.");
+            builder.setFinance(FinanceSettings.newBuilder()
+                .setDefaultCreditTermDays(sectionReader.readInteger(finance, "defaultCreditTermDays")));
         }
-        var i = body.section(json, "inventory", INVENTORY);
-        if (i != null) {
-            var s = new Json(shape, "inventory.");
-            builder.setInventory(InventorySettings.newBuilder().setLowStockAlert(s.bool(i, "lowStockAlert"))
+        var inventory = body.readSection(json, "inventory", INVENTORY);
+        if (inventory != null) {
+            var sectionReader = new SectionReader(validator, "inventory.");
+            builder.setInventory(InventorySettings.newBuilder()
+                .setLowStockAlert(sectionReader.readBoolean(inventory, "lowStockAlert"))
                 // Optional: a client from before this field does not send it and stock never goes below zero.
-                .setAllowNegativeStock(s.optionalBool(i, "allowNegativeStock"))
-                .addAllExpiryAlertDays(s.integerList(i, "expiryAlertDays", MAX_ALERT_DAYS)));
+                .setAllowNegativeStock(sectionReader.optionalBool(inventory, "allowNegativeStock"))
+                .addAllExpiryAlertDays(sectionReader.integerList(inventory, "expiryAlertDays", MAX_ALERT_DAYS)));
         }
-        var d = body.section(json, "documents", DOCUMENTS);
-        if (d != null) {
-            var s = new Json(shape, "documents.");
+        var documents = body.readSection(json, "documents", DOCUMENTS);
+        if (documents != null) {
+            var sectionReader = new SectionReader(validator, "documents.");
             builder.setDocuments(DocumentSettings.newBuilder()
-                .setInvoiceDisplayName(s.optionalText(d, "invoiceDisplayName"))
-                .setInvoiceFooter(s.optionalText(d, "invoiceFooter"))
-                .setQuotePrefix(s.text(d, "quotePrefix")).setReceiptPrefix(s.text(d, "receiptPrefix"))
-                .setShowContact(s.bool(d, "showContact"))
+                .setInvoiceDisplayName(sectionReader.optionalText(documents, "invoiceDisplayName"))
+                .setInvoiceFooter(sectionReader.optionalText(documents, "invoiceFooter"))
+                .setQuotePrefix(sectionReader.readText(documents, "quotePrefix"))
+                .setReceiptPrefix(sectionReader.readText(documents, "receiptPrefix"))
+                .setShowContact(sectionReader.readBoolean(documents, "showContact"))
                 // Optional: a client from before this field does not send it and sending stays turned off.
-                .setEmailInvoiceOnIssue(s.optionalBool(d, "emailInvoiceOnIssue")));
+                .setEmailInvoiceOnIssue(sectionReader.optionalBool(documents, "emailInvoiceOnIssue")));
         }
         return builder.build();
     }
 
-    public static CompanySettingsBody settings(CompanySettingsResponse r) {
-        var g = r.getGeneral();
-        var f = r.getFiscal();
-        var d = r.getDocuments();
-        return new CompanySettingsBody(r.getCompanyId(), r.getVersion(),
-            new CompanySettingsBody.General(g.getLanguage(), g.getTimezone(), g.getFiscalYearStartMonth(),
-                g.getQuantityDecimals()),
-            new CompanySettingsBody.Fiscal(f.getItbisRate(), f.getInvoicingMode(), List.copyOf(f.getEnabledReceiptTypesList())),
-            new CompanySettingsBody.Finance(r.getFinance().getDefaultCreditTermDays()),
-            new CompanySettingsBody.Inventory(r.getInventory().getLowStockAlert(), r.getInventory().getAllowNegativeStock(),
-                List.copyOf(r.getInventory().getExpiryAlertDaysList())),
-            new CompanySettingsBody.Documents(d.getInvoiceDisplayName(), d.getInvoiceFooter(), d.getQuotePrefix(),
-                d.getReceiptPrefix(), d.getShowContact(), d.getEmailInvoiceOnIssue()),
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            blankToNull(r.getUpdatedBy()));
+    public static CompanySettingsBody toSettings(CompanySettingsResponse response) {
+        var generalSettings = response.getGeneral();
+        var fiscalSettings = response.getFiscal();
+        var documentSettings = response.getDocuments();
+        return new CompanySettingsBody(response.getCompanyId(), response.getVersion(),
+            new CompanySettingsBody.General(generalSettings.getLanguage(), generalSettings.getTimezone(),
+                generalSettings.getFiscalYearStartMonth(),
+                generalSettings.getQuantityDecimals()),
+            new CompanySettingsBody.Fiscal(fiscalSettings.getItbisRate(), fiscalSettings.getInvoicingMode(),
+                List.copyOf(fiscalSettings.getEnabledReceiptTypesList())),
+            new CompanySettingsBody.Finance(response.getFinance().getDefaultCreditTermDays()),
+            new CompanySettingsBody.Inventory(response.getInventory().getLowStockAlert(),
+                response.getInventory().getAllowNegativeStock(),
+                List.copyOf(response.getInventory().getExpiryAlertDaysList())),
+            new CompanySettingsBody.Documents(documentSettings.getInvoiceDisplayName(),
+                documentSettings.getInvoiceFooter(), documentSettings.getQuotePrefix(),
+                documentSettings.getReceiptPrefix(), documentSettings.getShowContact(),
+                documentSettings.getEmailInvoiceOnIssue()),
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
+            blankToNull(response.getUpdatedBy()));
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
     private static String blankToNull(String value) {
@@ -113,31 +124,31 @@ public final class CompanySettingsRestMapper {
     }
 
     /** Typed read of a JSON object with its section's prefix in the messages. */
-    private record Json(RequestShape shape, String prefix) {
+    private record SectionReader(RequestValidator validator, String prefix) {
 
-        Map<String, Object> section(Map<String, Object> json, String field, Set<String> allowed) {
+        Map<String, Object> readSection(Map<String, Object> json, String field, Set<String> allowed) {
             Object value = json.get(field);
             if (!(value instanceof Map<?, ?> map)) {
-                shape.add(prefix + field + (value == null ? ": required" : ": mustBeObject"));
+                validator.add(prefix + field + (value == null ? ": required" : ": mustBeObject"));
                 return null;
             }
             @SuppressWarnings("unchecked")
             var section = (Map<String, Object>) map;
-            new Json(shape, prefix + field + ".").onlyAllowed(section, allowed);
+            new SectionReader(validator, prefix + field + ".").onlyAllowed(section, allowed);
             return section;
         }
 
         void onlyAllowed(Map<String, Object> json, Set<String> allowed) {
             json.keySet().stream().filter(name -> !allowed.contains(name)).sorted()
-                .forEach(name -> shape.add(prefix + (name.length() <= 40 ? name : name.substring(0, 40) + "…")
+                .forEach(name -> validator.add(prefix + (name.length() <= 40 ? name : name.substring(0, 40) + "…")
                     + ": fieldNotAllowed"));
         }
 
         /** Required text; it may be empty (the content rules belong to the service). */
-        String text(Map<String, Object> json, String field) {
+        String readText(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value instanceof String text) return text;
-            shape.add(prefix + field + (value == null ? ": required" : ": mustBeText"));
+            validator.add(prefix + field + (value == null ? ": required" : ": mustBeText"));
             return "";
         }
 
@@ -146,28 +157,28 @@ public final class CompanySettingsRestMapper {
             Object value = json.get(field);
             if (value == null) return "";
             if (value instanceof String text) return text;
-            shape.add(prefix + field + ": mustBeText");
+            validator.add(prefix + field + ": mustBeText");
             return "";
         }
 
-        int integer(Map<String, Object> json, String field) {
+        int readInteger(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if ((value instanceof Integer || value instanceof Long) && ((Number) value).longValue() == ((Number) value).intValue()) {
                 return ((Number) value).intValue();
             }
-            shape.add(prefix + field + (value == null ? ": required" : ": mustBeInteger"));
+            validator.add(prefix + field + (value == null ? ": required" : ": mustBeInteger"));
             return 0;
         }
 
         /** Absent = {@code false}; if present, it must be a boolean. */
         boolean optionalBool(Map<String, Object> json, String field) {
-            return json.get(field) == null ? false : bool(json, field);
+            return json.get(field) == null ? false : readBoolean(json, field);
         }
 
-        boolean bool(Map<String, Object> json, String field) {
+        boolean readBoolean(Map<String, Object> json, String field) {
             Object value = json.get(field);
             if (value instanceof Boolean flag) return flag;
-            shape.add(prefix + field + (value == null ? ": required" : ": mustBeBoolean"));
+            validator.add(prefix + field + (value == null ? ": required" : ": mustBeBoolean"));
             return false;
         }
 
@@ -184,13 +195,13 @@ public final class CompanySettingsRestMapper {
         private <T> List<T> list(Map<String, Object> json, String field, int max, Class<T> type) {
             Object value = json.get(field);
             if (!(value instanceof List<?> list) || list.size() > max) {
-                shape.add(prefix + field + (value == null ? ": required"
+                validator.add(prefix + field + (value == null ? ": required"
                     : ": listOfUpTo(max=" + max + ")"));
                 return List.of();
             }
             for (Object item : list) {
                 if (!type.isInstance(item)) {
-                    shape.add(prefix + field + (type == String.class ? ": itemsMustBeText" : ": mustBeInteger"));
+                    validator.add(prefix + field + (type == String.class ? ": itemsMustBeText" : ": mustBeInteger"));
                     return List.of();
                 }
             }

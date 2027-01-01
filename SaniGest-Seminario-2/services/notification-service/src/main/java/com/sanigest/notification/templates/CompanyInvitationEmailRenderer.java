@@ -116,88 +116,95 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
         long start = System.nanoTime();
         try {
             RenderedEmail email = doRender(notification, claimId);
-            metrics.success(NotificationType.COMPANY_INVITATION.name(), email.template().key(), email.template().version(),
+            metrics.recordSuccess(NotificationType.COMPANY_INVITATION.name(), email.template().key(),
+                email.template().version(),
                 Duration.ofNanos(System.nanoTime() - start));
             log.debug("Invitation email prepared (not sent): notificationId={}, template={}",
                 notification.notificationId(), email.template());
             return email;
-        } catch (NotificationRenderingException e) {
-            metrics.failure(NotificationType.COMPANY_INVITATION.name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
+        } catch (NotificationRenderingException exception) {
+            metrics.recordFailure(NotificationType.COMPANY_INVITATION.name(), exception.failure(),
+                Duration.ofNanos(System.nanoTime() - start));
             log.warn("Invitation email not prepared: notificationId={}, reason={}, decryption={}, retryable={}",
-                notification.notificationId(), e.failure(), e.decryptionFailure(), e.retryable());
-            throw e;
+                notification.notificationId(), exception.failure(), exception.decryptionFailure(),
+                exception.retryable());
+            throw exception;
         }
     }
 
-    private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
+    private RenderedEmail doRender(NotificationDeliveryData delivery, UUID claimId) {
         // 1. Type, channel, status and validity: without decrypting anything.
-        if (n.type() != NotificationType.COMPANY_INVITATION) {
-            throw failure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE);
+        if (delivery.type() != NotificationType.COMPANY_INVITATION) {
+            throw renderingFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE);
         }
-        if (n.channel() != NotificationChannel.EMAIL) {
-            throw failure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL);
+        if (delivery.channel() != NotificationChannel.EMAIL) {
+            throw renderingFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL);
         }
-        requireEligible(n, claimId);
-        if (n.expiresAt() == null) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        requireEligible(delivery, claimId);
+        if (delivery.expiresAt() == null) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        if (!clock.instant().isBefore(n.expiresAt())) {
-            throw failure(RenderingFailure.NOTIFICATION_EXPIRED);
+        if (!clock.instant().isBefore(delivery.expiresAt())) {
+            throw renderingFailure(RenderingFailure.NOTIFICATION_EXPIRED);
         }
 
         // 2. Snapshot data, validated and consistent with the notification.
-        InvitationFacts facts = readFacts(n);
+        InvitationFacts facts = readFacts(delivery);
 
         // 3. Authorized template, in the event's language or in the default one if it does not carry it.
         Locale requested = facts.language() == null ? properties.locale() : Locale.forLanguageTag(facts.language());
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), requested);
+        TemplateIdentifier template = catalog.identify(delivery.type(), delivery.templateKey(),
+            delivery.templateVersion(), requested);
         if (!CompanyInvitationCreatedEvent.INVITABLE_ROLES.contains(facts.role())) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         var texts = EmailTexts.of(template);
         String roleDisplayName = texts.text("role." + facts.role());
         // The original expiration: it is neither modified nor recalculated.
-        String formattedExpiration = texts.format("invitation.expiration").format(n.expiresAt().atZone(properties.zone()));
+        String formattedExpiration = texts.format("invitation.expiration")
+            .format(delivery.expiresAt().atZone(properties.zone()));
 
         // 4. Subject.
         String subject = EmailSubjectPolicy.requireSafe(texts.text("invitation.subject", Map.of("company", facts.companyName())));
 
         // 5-6. Token → link (the token is closed right away) → templates (the link is closed at the end).
-        try (SensitiveInvitationLink link = buildLink(n.notificationId(), claimId, facts.invitationId())) {
-            var data = new CompanyInvitationTemplateData(APPLICATION_NAME, facts.companyName(), n.recipient(), facts.role(),
-                roleDisplayName, link.revealForRendering(), n.expiresAt(), formattedExpiration);
+        try (SensitiveInvitationLink link = buildLink(delivery.notificationId(), claimId, facts.invitationId())) {
+            var data = new CompanyInvitationTemplateData(APPLICATION_NAME, facts.companyName(), delivery.recipient(),
+                facts.role(),
+                roleDisplayName, link.revealForRendering(), delivery.expiresAt(), formattedExpiration);
             Map<String, Object> variables = data.toVariables();
             String html = templates.renderHtml(template, variables);
             String text = templates.renderText(template, variables);
-            return new RenderedEmail(n.notificationId(), template, n.recipient(), subject, html, text);
+            return new RenderedEmail(delivery.notificationId(), template, delivery.recipient(), subject, html, text);
         }
     }
 
     private SensitiveInvitationLink buildLink(UUID notificationId, UUID claimId, UUID invitationId) {
         try (DecryptedInvitationToken token = secrets.resolveInvitationToken(notificationId, claimId)) {
             return links.build(invitationId, token);
-        } catch (InvitationDecryptionException e) {
-            throw switch (e.failure()) {
-                case INVITATION_EXPIRED -> failure(RenderingFailure.NOTIFICATION_EXPIRED);
-                case NOTIFICATION_NOT_ELIGIBLE -> failure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
-                case NOTIFICATION_NOT_FOUND -> failure(RenderingFailure.NOTIFICATION_NOT_FOUND);
-                default -> new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED, e.retryable(),
-                    e.failure());
+        } catch (InvitationDecryptionException exception) {
+            throw switch (exception.failure()) {
+                case INVITATION_EXPIRED -> renderingFailure(RenderingFailure.NOTIFICATION_EXPIRED);
+                case NOTIFICATION_NOT_ELIGIBLE -> renderingFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
+                case NOTIFICATION_NOT_FOUND -> renderingFailure(RenderingFailure.NOTIFICATION_NOT_FOUND);
+                default -> new NotificationRenderingException(RenderingFailure.INVITATION_DECRYPTION_FAILED,
+                    exception.retryable(),
+                    exception.failure());
             };
         }
     }
 
-    private static void requireEligible(NotificationDeliveryData n, UUID claimId) {
-        if (n.status() == null) {
-            throw failure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
+    private static void requireEligible(NotificationDeliveryData delivery, UUID claimId) {
+        if (delivery.status() == null) {
+            throw renderingFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
         }
-        boolean allowed = switch (n.status()) {
+        boolean allowed = switch (delivery.status()) {
             case PENDING -> claimId == null;
-            case PROCESSING -> claimId != null && claimId.equals(n.claimId());
+            case PROCESSING -> claimId != null && claimId.equals(delivery.claimId());
             case SENT, FAILED, CANCELLED, EXPIRED, DELIVERY_UNKNOWN -> false;
         };
         if (!allowed) {
-            throw failure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
+            throw renderingFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE);
         }
     }
 
@@ -211,40 +218,40 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
         }
     }
 
-    static InvitationFacts readFacts(NotificationDeliveryData n) {
-        if (n.templateData() == null || !EventValidator.SOURCE_SERVICE.equals(n.sourceService())) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+    static InvitationFacts readFacts(NotificationDeliveryData delivery) {
+        if (delivery.templateData() == null || !EventValidator.SOURCE_SERVICE.equals(delivery.sourceService())) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        JsonNode t;
+        JsonNode recipient;
         try {
-            t = JSON.readTree(n.templateData());
-        } catch (JacksonException e) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            recipient = JSON.readTree(delivery.templateData());
+        } catch (JacksonException exception) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        if (t == null || !t.isObject()) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        if (recipient == null || !recipient.isObject()) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        UUID invitationId = uuid(text(t, "invitationId"));
-        String companyName = text(t, "companyName");
-        String recipientEmail = text(t, "recipientEmail");
-        String role = text(t, "role");
-        Instant expiresAt = instant(text(t, "expiresAt"));
-        JsonNode companyId = t.get("companyId");
+        UUID invitationId = parseUuid(requireText(recipient, "invitationId"));
+        String companyName = requireText(recipient, "companyName");
+        String recipientEmail = requireText(recipient, "recipientEmail");
+        String role = requireText(recipient, "role");
+        Instant expiresAt = parseInstant(requireText(recipient, "expiresAt"));
+        JsonNode companyId = recipient.get("companyId");
 
-        boolean consistent = invitationId.toString().equals(n.referenceId())
+        boolean consistent = invitationId.toString().equals(delivery.referenceId())
             && companyId != null && companyId.isIntegralNumber() && companyId.canConvertToLong()
-            && Objects.equals(companyId.longValue(), n.companyId())
-            && recipientMatches(recipientEmail, n.recipient())
-            && expiresAt.truncatedTo(ChronoUnit.MICROS).equals(n.expiresAt());
+            && Objects.equals(companyId.longValue(), delivery.companyId())
+            && recipientMatches(recipientEmail, delivery.recipient())
+            && expiresAt.truncatedTo(ChronoUnit.MICROS).equals(delivery.expiresAt());
         if (!consistent) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         if (companyName.isBlank() || companyName.length() > COMPANY_NAME_MAX || CONTROL.matcher(companyName).find()
             || !EmailSubjectPolicy.isSafeFragment(companyName)) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         return new InvitationFacts(invitationId, companyName.strip(), role,
-            t.hasNonNull("language") ? text(t, "language") : null);
+            recipient.hasNonNull("language") ? requireText(recipient, "language") : null);
     }
 
     private static boolean recipientMatches(String snapshotRecipient, String notificationRecipient) {
@@ -252,44 +259,44 @@ public class CompanyInvitationEmailRenderer implements NotificationRenderer {
             String normalized = RecipientPolicy.normalize(NotificationChannel.EMAIL, notificationRecipient);
             return normalized.equals(notificationRecipient)
                 && RecipientPolicy.normalize(NotificationChannel.EMAIL, snapshotRecipient).equals(normalized);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }
 
-    private static String text(JsonNode parent, String name) {
+    private static String requireText(JsonNode parent, String name) {
         JsonNode node = parent.get(name);
         if (node == null || !node.isString() || node.stringValue().isEmpty()) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
         return node.stringValue();
     }
 
-    private static UUID uuid(String text) {
+    private static UUID parseUuid(String text) {
         try {
             UUID value = UUID.fromString(text);
             if (value.toString().equals(text)) {
                 return value;
             }
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // falls through to the common failure
         }
-        throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
     }
 
-    private static Instant instant(String text) {
+    private static Instant parseInstant(String text) {
         try {
             Instant value = Instant.parse(text);
             if (DateTimeFormatter.ISO_INSTANT.format(value).equals(text)) {
                 return value;
             }
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             // falls through to the common failure
         }
-        throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
     }
 
-    private static NotificationRenderingException failure(RenderingFailure failure) {
+    private static NotificationRenderingException renderingFailure(RenderingFailure failure) {
         return new NotificationRenderingException(failure);
     }
 }

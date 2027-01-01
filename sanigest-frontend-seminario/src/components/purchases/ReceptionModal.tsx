@@ -165,9 +165,9 @@ function ReceptionForm({ companyId, warehouseId, data, refetch, onClose, onRegis
           <fieldset key={productId} className={styles.lots}>
             <legend>{t('lotsOf', { product: productName })}</legend>
             <p>{t('pendingLots', amounts)}</p>
-            {own.map(({ id, index }, i) => {
+            {own.map(({ id, index }, position) => {
               const problems = errors.lines?.[index]
-              const number = i + 1
+              const number = position + 1
               return (
                 <div key={id} className={styles.lot}>
                   <TextField label={t('lotOfNumber', { number })} required maxLength={LOT_MAX} autoComplete="off" placeholder={inventory('lotExample')}

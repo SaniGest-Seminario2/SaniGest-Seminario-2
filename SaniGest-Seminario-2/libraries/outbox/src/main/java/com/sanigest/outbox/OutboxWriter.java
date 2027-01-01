@@ -58,7 +58,7 @@ public class OutboxWriter {
                 throw new IllegalStateException("The event payload must be a JSON object");
             }
             return json;
-        } catch (JacksonException e) {
+        } catch (JacksonException exception) {
             // Without Jackson's message: it could include fragments of the payload.
             throw new IllegalStateException("Could not serialize the event " + message.eventType());
         }

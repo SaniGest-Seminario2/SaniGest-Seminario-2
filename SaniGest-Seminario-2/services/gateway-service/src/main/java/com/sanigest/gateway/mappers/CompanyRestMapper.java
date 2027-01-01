@@ -52,74 +52,94 @@ public final class CompanyRestMapper {
 
     // --- Responses -------------------------------------------------------------------------------------------------
 
-    public static CompanyBody company(CompanyResponse c) {
-        return new CompanyBody(c.getId(), c.getName(), c.getLegalName(), c.getTaxId(), c.getCompanyType(),
-            c.getEconomicActivity(), c.getEmail(), c.getCountry(), c.getProvince(), c.getMunicipality(), c.getCurrency(), c.getAddress(),
-            c.getOwnerId());
+    public static CompanyBody toCompany(CompanyResponse response) {
+        return new CompanyBody(response.getId(), response.getName(), response.getLegalName(), response.getTaxId(),
+            response.getCompanyType(),
+            response.getEconomicActivity(), response.getEmail(), response.getCountry(), response.getProvince(),
+            response.getMunicipality(), response.getCurrency(), response.getAddress(),
+            response.getOwnerId());
     }
 
     public static List<MyCompanyBody> myCompanies(ListMyCompaniesResponse response) {
         return response.getCompaniesList().stream()
-            .map(c -> new MyCompanyBody(c.getCompanyId(), c.getCompanyName(), c.getMembershipId(), role(c.getRole()),
-                membershipStatus(c.getMembershipStatus()), instant(c.hasJoinedAt(), c.getJoinedAt()), c.getLanguage(), c.getCountry()))
+            .map(myCompany -> new MyCompanyBody(myCompany.getCompanyId(), myCompany.getCompanyName(),
+                myCompany.getMembershipId(), toRole(myCompany.getRole()),
+                membershipStatus(myCompany.getMembershipStatus()),
+                toInstant(myCompany.hasJoinedAt(), myCompany.getJoinedAt()), myCompany.getLanguage(),
+                myCompany.getCountry()))
             .toList();
     }
 
-    public static MembershipBody membership(MembershipResponse m) {
-        return new MembershipBody(m.getMembershipId(), m.getCompanyId(), m.getUserId(), role(m.getRole()),
-            membershipStatus(m.getStatus()), instant(m.hasJoinedAt(), m.getJoinedAt()),
-            instant(m.hasUpdatedAt(), m.getUpdatedAt()), m.hasFirstName() ? m.getFirstName() : null,
-            m.hasLastName() ? m.getLastName() : null, m.hasEmail() ? m.getEmail() : null);
+    public static MembershipBody toMembership(MembershipResponse response) {
+        return new MembershipBody(response.getMembershipId(), response.getCompanyId(), response.getUserId(),
+            toRole(response.getRole()),
+            membershipStatus(response.getStatus()), toInstant(response.hasJoinedAt(), response.getJoinedAt()),
+            toInstant(response.hasUpdatedAt(), response.getUpdatedAt()),
+            response.hasFirstName() ? response.getFirstName() : null,
+            response.hasLastName() ? response.getLastName() : null, response.hasEmail() ? response.getEmail() : null);
     }
 
-    public static EffectivePermissionsBody permissions(EffectivePermissionsResponse p) {
-        return new EffectivePermissionsBody(p.getCompanyId(), p.getMembershipId(), role(p.getRole()),
-            List.copyOf(p.getPermissionsList()), p.getReadOnly());
+    public static EffectivePermissionsBody toPermissions(EffectivePermissionsResponse response) {
+        return new EffectivePermissionsBody(response.getCompanyId(), response.getMembershipId(),
+            toRole(response.getRole()),
+            List.copyOf(response.getPermissionsList()), response.getReadOnly());
     }
 
-    public static PermissionCheckBody permissionCheck(CheckPermissionsResponse r) {
+    public static PermissionCheckBody permissionCheck(CheckPermissionsResponse response) {
         var decisions = new LinkedHashMap<String, Boolean>();
-        r.getDecisionsList().forEach(d -> decisions.put(d.getPermission(), d.getAllowed()));
-        String role = r.getRole() == CompanyRole.COMPANY_ROLE_UNSPECIFIED ? null : role(r.getRole());
-        return new PermissionCheckBody(r.getAllowed(), role, decisions);
+        response.getDecisionsList().forEach(permissionDecision -> decisions.put(permissionDecision.getPermission(),
+            permissionDecision.getAllowed()));
+        String role = response.getRole() == CompanyRole.COMPANY_ROLE_UNSPECIFIED ? null : toRole(response.getRole());
+        return new PermissionCheckBody(response.getAllowed(), role, decisions);
     }
 
-    public static InvitationDetailBody invitation(CompanyInvitationResponse i) {
-        return new InvitationDetailBody(i.getId(), i.getCompanyId(), i.getEmail(), role(i.getRole()),
-            invitationStatus(i.getStatus()), i.getInvitedBy(), instant(i.hasCreatedAt(), i.getCreatedAt()),
-            instant(i.hasExpiresAt(), i.getExpiresAt()), instant(i.hasUpdatedAt(), i.getUpdatedAt()), i.getResendCount(),
-            instant(i.hasLastSentAt(), i.getLastSentAt()), instant(i.hasAcceptedAt(), i.getAcceptedAt()),
-            blankToNull(i.getAcceptedBy()), instant(i.hasRevokedAt(), i.getRevokedAt()), blankToNull(i.getRevokedBy()),
-            instant(i.hasDeclinedAt(), i.getDeclinedAt()), blankToNull(i.getDeclinedBy()));
+    public static InvitationDetailBody toInvitation(CompanyInvitationResponse response) {
+        return new InvitationDetailBody(response.getId(), response.getCompanyId(), response.getEmail(),
+            toRole(response.getRole()),
+            invitationStatus(response.getStatus()), response.getInvitedBy(),
+            toInstant(response.hasCreatedAt(), response.getCreatedAt()),
+            toInstant(response.hasExpiresAt(), response.getExpiresAt()),
+            toInstant(response.hasUpdatedAt(), response.getUpdatedAt()), response.getResendCount(),
+            toInstant(response.hasLastSentAt(), response.getLastSentAt()),
+            toInstant(response.hasAcceptedAt(), response.getAcceptedAt()),
+            blankToNull(response.getAcceptedBy()), toInstant(response.hasRevokedAt(), response.getRevokedAt()),
+            blankToNull(response.getRevokedBy()),
+            toInstant(response.hasDeclinedAt(), response.getDeclinedAt()), blankToNull(response.getDeclinedBy()));
     }
 
-    public static DeclinedInvitationBody declined(DeclineInvitationResponse r) {
-        return new DeclinedInvitationBody(r.getInvitationId(), r.getCompanyId(), invitationStatus(r.getInvitationStatus()),
-            instant(r.hasDeclinedAt(), r.getDeclinedAt()));
+    public static DeclinedInvitationBody toDeclined(DeclineInvitationResponse response) {
+        return new DeclinedInvitationBody(response.getInvitationId(), response.getCompanyId(),
+            invitationStatus(response.getInvitationStatus()),
+            toInstant(response.hasDeclinedAt(), response.getDeclinedAt()));
     }
 
-    public static PageBody<InvitationDetailBody> invitations(ListInvitationsResponse r) {
-        return page(r.getInvitationsList().stream().map(CompanyRestMapper::invitation).toList(), r.getPage());
+    public static PageBody<InvitationDetailBody> toInvitations(ListInvitationsResponse response) {
+        return toPage(response.getInvitationsList().stream().map(CompanyRestMapper::toInvitation).toList(),
+            response.getPage());
     }
 
-    public static List<MyInvitationBody> myInvitations(ListMyInvitationsResponse r) {
-        return r.getInvitationsList().stream()
-            .map(i -> new MyInvitationBody(i.getInvitationId(), i.getCompanyId(), i.getCompanyName(), role(i.getRole()),
-                instant(i.hasCreatedAt(), i.getCreatedAt()), instant(i.hasExpiresAt(), i.getExpiresAt())))
+    public static List<MyInvitationBody> myInvitations(ListMyInvitationsResponse response) {
+        return response.getInvitationsList().stream()
+            .map(myInvitation -> new MyInvitationBody(myInvitation.getInvitationId(), myInvitation.getCompanyId(),
+                myInvitation.getCompanyName(), toRole(myInvitation.getRole()),
+                toInstant(myInvitation.hasCreatedAt(), myInvitation.getCreatedAt()),
+                toInstant(myInvitation.hasExpiresAt(), myInvitation.getExpiresAt())))
             .toList();
     }
 
-    public static PageBody<MembershipBody> members(ListMembersResponse r) {
-        return page(r.getMembersList().stream().map(CompanyRestMapper::membership).toList(), r.getPage());
+    public static PageBody<MembershipBody> toMembers(ListMembersResponse response) {
+        return toPage(response.getMembersList().stream().map(CompanyRestMapper::toMembership).toList(),
+            response.getPage());
     }
 
-    public static OwnershipTransferBody transfer(TransferOwnershipResponse r) {
-        return new OwnershipTransferBody(r.getCompanyId(), membership(r.getPreviousOwner()), membership(r.getNewOwner()));
+    public static OwnershipTransferBody transfer(TransferOwnershipResponse response) {
+        return new OwnershipTransferBody(response.getCompanyId(), toMembership(response.getPreviousOwner()),
+            toMembership(response.getNewOwner()));
     }
 
     // --- Enums ------------------------------------------------------------------------------------------------------
 
-    public static String role(CompanyRole role) {
+    public static String toRole(CompanyRole role) {
         return domainName(role.name(), ROLE_PREFIX, role == CompanyRole.COMPANY_ROLE_UNSPECIFIED);
     }
 
@@ -151,25 +171,25 @@ public final class CompanyRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
 
     private static String domainName(String name, String prefix, boolean unspecified) {
         if (unspecified || !name.startsWith(prefix)) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
 
     // --- Utilities -------------------------------------------------------------------------------------------------
 
-    private static <T> PageBody<T> page(List<T> items, PageInfo page) {
+    private static <T> PageBody<T> toPage(List<T> items, PageInfo page) {
         return new PageBody<>(items, page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static Instant instant(boolean present, Timestamp timestamp) {
+    private static Instant toInstant(boolean present, Timestamp timestamp) {
         return present ? Instant.ofEpochSecond(timestamp.getSeconds(), timestamp.getNanos()) : null;
     }
 
@@ -177,7 +197,7 @@ public final class CompanyRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Company Service").asRuntimeException();
     }
 }

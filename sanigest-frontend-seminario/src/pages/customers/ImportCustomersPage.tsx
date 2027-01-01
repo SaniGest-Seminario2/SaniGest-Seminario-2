@@ -3,7 +3,7 @@ import { ImportPage } from '@/components/data-import/ImportPage'
 import { translator } from '@/shared/i18n'
 import { useImportCustomersMutation } from '@/apis/customers/customersApi'
 import { useCustomersAccess } from '@/hooks/access/customersAccess'
-import { customerImport } from '@/services/customers/importSpec'
+import { customerImport } from '@/services/customers/customerImport'
 
 const t = translator('customers')
 

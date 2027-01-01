@@ -25,8 +25,8 @@ export const methodLabel = ({ type, method }: Pick<MovementRow, 'type' | 'method
 /** Width of each bar (0–100, with 2 decimals) relative to the highest amount. Only the proportion becomes a `number`. */
 export function barWidths(amounts: readonly string[]): number[] {
   const cents = amounts.map(toCents)
-  const max = cents.reduce((a, b) => (b > a ? b : a), 1n)
-  return cents.map((c) => Number((c * 10_000n) / max) / 100)
+  const max = cents.reduce((left, right) => (right > left ? right : left), 1n)
+  return cents.map((cents) => Number((cents * 10_000n) / max) / 100)
 }
 
 /** Toast after recording a manual movement. */
@@ -38,9 +38,9 @@ export const ONLY_DATES = t('onlyDates')
 
 /** What must be known to read the balances: which active accounts are missing and that the other filters do not count. */
 export function balanceNotes(accounts: readonly AccountBalance[], { filtered, canManage }: { filtered: boolean; canManage: boolean }): string[] {
-  const missing = accounts.filter((a) => a.active && a.closingBalance === null).map((a) => a.name)
-  if (accounts.every((a) => a.closingBalance === null)) {
-    if (accounts.some((a) => a.startingBalance !== null)) return [BEFORE_BALANCES]
+  const missing = accounts.filter((account) => account.active && account.closingBalance === null).map((account) => account.name)
+  if (accounts.every((account) => account.closingBalance === null)) {
+    if (accounts.some((account) => account.startingBalance !== null)) return [BEFORE_BALANCES]
     return canManage ? [NO_STARTING_BALANCES] : []
   }
   return [

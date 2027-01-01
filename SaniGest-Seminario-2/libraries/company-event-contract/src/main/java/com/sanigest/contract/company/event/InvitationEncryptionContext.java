@@ -66,19 +66,19 @@ public record InvitationEncryptionContext(
     /** AAD bytes according to the canonical encoding v1. */
     public byte[] toAad() {
         var out = new ByteArrayOutputStream();
-        field(out, AAD_LABEL);
-        field(out, eventId.toString());
-        field(out, invitationId.toString());
-        field(out, Long.toString(companyId));
-        field(out, recipientEmail);
-        field(out, eventType);
-        field(out, Integer.toString(eventVersion));
-        field(out, role);
-        field(out, DateTimeFormatter.ISO_INSTANT.format(expiresAt));
+        writeField(out, AAD_LABEL);
+        writeField(out, eventId.toString());
+        writeField(out, invitationId.toString());
+        writeField(out, Long.toString(companyId));
+        writeField(out, recipientEmail);
+        writeField(out, eventType);
+        writeField(out, Integer.toString(eventVersion));
+        writeField(out, role);
+        writeField(out, DateTimeFormatter.ISO_INSTANT.format(expiresAt));
         return out.toByteArray();
     }
 
-    private static void field(ByteArrayOutputStream out, String value) {
+    private static void writeField(ByteArrayOutputStream out, String value) {
         byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
         out.writeBytes(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
         out.writeBytes(bytes);

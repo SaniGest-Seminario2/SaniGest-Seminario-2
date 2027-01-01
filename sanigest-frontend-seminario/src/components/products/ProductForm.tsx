@@ -10,7 +10,7 @@ import { translator } from '@/shared/i18n'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Button, CheckboxField, FormField, formStyles as form, MoneyInput, Panel, SelectField, TextAreaField, TextField } from '@/components/ui'
-import { toProductFormValues } from '@/services/products/mappers'
+import { toProductFormValues } from '@/services/products/productMappers'
 import { calculatePricing, formatMargin, isBelowCost } from '@/services/products/pricing'
 import {
   DESCRIPTION_MAX, INVENTORY_DEFAULTS, PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput, type ProductFormOutput,

@@ -17,7 +17,7 @@ class QuestionLimiter:
         self._clock = clock
         self._asked: dict[str, deque[float]] = defaultdict(deque)
 
-    def check(self, user: str) -> None:
+    def check_limits(self, user: str) -> None:
         """Counts the question or raises ``LimitExceeded`` without counting it."""
         now = self._clock()
         asked = self._asked[user]
@@ -25,6 +25,6 @@ class QuestionLimiter:
             asked.popleft()
         if len(asked) >= self._per_day:
             raise LimitExceeded("assistantDailyLimit")
-        if sum(1 for t in asked if now - t < MINUTE) >= self._per_minute:
+        if sum(1 for asked_at in asked if now - asked_at < MINUTE) >= self._per_minute:
             raise LimitExceeded("assistantTooFast")
         asked.append(now)

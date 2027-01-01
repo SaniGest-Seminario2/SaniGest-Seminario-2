@@ -145,7 +145,7 @@ class SalesTaxReportIntegrationTest {
         business("2026-12-02", "2000", null);
         business("2026-12-31", "3000", PaymentMethod.CHECK);
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertEquals(List.of("607|401007551|202612|3",
             "131000001|1|B0100000002||1|20261201||1000.00|180.00||||||||||1180.00||||",
@@ -155,7 +155,7 @@ class SalesTaxReportIntegrationTest {
         assertFalse(TaxReportFile.of(report).content().endsWith("\n"));
         assertMoney("6000", report.totals().invoiced());
         assertMoney("1080", report.totals().itbis());
-        assertTrue(reports.sales(11, DECEMBER, RNC).rows().isEmpty());
+        assertTrue(reports.buildSalesReport(11, DECEMBER, RNC).rows().isEmpty());
     }
 
     @Test
@@ -167,11 +167,11 @@ class SalesTaxReportIntegrationTest {
         assertEquals(InvoiceErrors.BUYER_REQUIRED, rejected.getMessage());
         var large = issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITH_TAX_ID, "2026-12-07", "211864.41", PaymentMethod.TRANSFER,
             TRADITIONAL);
-        assertTrue(reports.sales(10, DECEMBER, RNC).rows().getFirst().problems().isEmpty());
+        assertTrue(reports.buildSalesReport(10, DECEMBER, RNC).rows().getFirst().problems().isEmpty());
         // Issued before it was required.
         jdbc.update("UPDATE invoices SET customer_tax_id = NULL WHERE id = ?", large.getId());
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertEquals(1, report.rows().size());
         assertEquals("B0200000003", report.rows().getFirst().ncf());
@@ -189,7 +189,7 @@ class SalesTaxReportIntegrationTest {
         credit(business("2026-12-01", "1000", null), CashPayment.NONE);
         credit(consumer("2026-12-02", "500", PaymentMethod.CASH), paid(10));
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertEquals(List.of("607|401007551|202612|3",
             "131000001|1|B0100000001||1|20261201||1000.00|180.00|||||||||||1180.00|||",
@@ -208,7 +208,7 @@ class SalesTaxReportIntegrationTest {
         issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, "2026-12-03", "100", PaymentMethod.CASH, TRADITIONAL, null,
             taxes("0", "2.00", "10.00"));
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertEquals(List.of("607|401007551|202612|3",
             "131000001|1|B0100000001||4|20261201||1000.00|180.00|||||10.00|20.00|100.00||||1310.00|||",
@@ -235,7 +235,7 @@ class SalesTaxReportIntegrationTest {
         collect(small, "100", "2026-12-12", "10", "0");
         collect(december, "100", "2026-12-04", "0", "0");
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertEquals(List.of(Kind.WITHHOLDING, Kind.INVOICE), report.rows().stream().map(Report607.Row::kind).toList());
         assertEquals("131000001|1|B0100000001||1|20261110|20261220|1000.00|180.00|54.00||20.00||||||||1180.00|||",
@@ -246,7 +246,8 @@ class SalesTaxReportIntegrationTest {
         assertMoney("30", report.withheld().isr());
         assertNull(report.rows().getLast().withheldOn());
         assertEquals(0, report.consumer().count());
-        assertEquals("", lines(reports.sales(10, NOVEMBER, RNC)).get(1).split("\\|")[6], "in November nothing was withheld yet");
+        assertEquals("", lines(reports.buildSalesReport(10, NOVEMBER, RNC)).get(1).split("\\|")[6],
+            "in November nothing was withheld yet");
     }
 
     @Test
@@ -256,7 +257,7 @@ class SalesTaxReportIntegrationTest {
         collect(electronic, "100", "2026-12-10", "20", "0");
         invoices.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
-        var report = reports.sales(10, DECEMBER, RNC);
+        var report = reports.buildSalesReport(10, DECEMBER, RNC);
 
         assertTrue(report.rows().isEmpty());
         assertEquals(1, report.electronic());
@@ -277,14 +278,15 @@ class SalesTaxReportIntegrationTest {
         jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T03:30:00Z'");
         jdbc.update("UPDATE ncf_voids SET created_at = '2026-12-01T04:00:00Z' WHERE from_number = 10");
 
-        var report = reports.voided(10, NOVEMBER, RNC);
+        var report = reports.buildVoidedReport(10, NOVEMBER, RNC);
 
         assertEquals(2, report.ranges().size());
         assertEquals(2, report.records());
         var file = TaxReportFile.of(report);
         assertEquals("DGII_F_608_401007551_202611.TXT", file.name());
         assertEquals("608|401007551|202611|2\r\nB0200000001|20261130|10\r\nB0200000002|20261130|10", file.content());
-        assertEquals(LocalDate.parse("2026-12-01"), reports.voided(10, DECEMBER, RNC).ranges().getFirst().voidedOn());
+        assertEquals(LocalDate.parse("2026-12-01"),
+            reports.buildVoidedReport(10, DECEMBER, RNC).ranges().getFirst().voidedOn());
     }
 
     private Invoice sell(String date, String price, String rate, IncomeType incomeType) {
@@ -314,7 +316,7 @@ class SalesTaxReportIntegrationTest {
         issue(InvoiceReceiptType.CONSUMIDOR_FINAL, WITHOUT_TAX_ID, "2026-12-06", "100", PaymentMethod.CASH, ELECTRONIC);
         sell("2026-11-30", "9999", "18", null);
 
-        var sales = it1.sales(10, DECEMBER);
+        var sales = it1.getSales(10, DECEMBER);
 
         assertEquals(4, sales.fiscalCredit().count());
         assertMoney("3800", sales.fiscalCredit().amount());
@@ -328,7 +330,7 @@ class SalesTaxReportIntegrationTest {
         assertMoney("1600", sales.income().get(IncomeType.OPERATIONS));
         assertMoney("300", sales.income().get(IncomeType.RENTAL));
         assertEquals(3, sales.income().size());
-        assertEquals(0, it1.sales(11, DECEMBER).fiscalCredit().count());
+        assertEquals(0, it1.getSales(11, DECEMBER).fiscalCredit().count());
     }
 
     @Test
@@ -339,7 +341,7 @@ class SalesTaxReportIntegrationTest {
         sell(InvoiceReceiptType.REGIMEN_ESPECIAL, "2026-12-05", "50", "0", true);
         assertTrue(special.getNcf().startsWith("B14"));
 
-        var sales = it1.sales(10, DECEMBER);
+        var sales = it1.getSales(10, DECEMBER);
         assertEquals(1, sales.fiscalCredit().count());
         assertEquals(2, sales.specialRegime().count());
         assertMoney("350", sales.specialRegime().amount());
@@ -347,18 +349,19 @@ class SalesTaxReportIntegrationTest {
         assertMoney("1400", sales.bases().taxed18());
         assertMoney("300", sales.bases().byDestination());
         assertMoney("50", sales.bases().exempt());
-        assertEquals(4, reports.sales(10, DECEMBER, RNC).rows().size());
+        assertEquals(4, reports.buildSalesReport(10, DECEMBER, RNC).rows().size());
 
         credit(special, CashPayment.NONE);
-        assertMoney("0", it1.sales(10, DECEMBER).bases().byDestination());
+        assertMoney("0", it1.getSales(10, DECEMBER).bases().byDestination());
     }
 
     @Test
     void aSpecialRegimeIsInvoicedWithoutItbis() {
         var errors = new com.sanigest.validation.ValidationErrors();
-        var c = com.sanigest.billing.support.Invoices.invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.REGIMEN_ESPECIAL,
+        var command = com.sanigest.billing.support.Invoices.invoice(10, InvoiceStatus.ISSUED,
+            InvoiceReceiptType.REGIMEN_ESPECIAL,
             PaymentCondition.CREDIT);
-        com.sanigest.billing.policy.InvoicePolicy.validate(c, errors);
+        com.sanigest.billing.policy.InvoicePolicy.validate(command, errors);
         assertTrue(errors.details().startsWith("lines[0].itbisRate: specialRegimeRate"));
     }
 
@@ -368,7 +371,7 @@ class SalesTaxReportIntegrationTest {
         credit(sell("2026-10-01", "400", "18", null), CashPayment.NONE);
         sell("2026-12-10", "700", "18", null);
 
-        var sales = it1.sales(10, DECEMBER);
+        var sales = it1.getSales(10, DECEMBER);
 
         assertEquals(2, sales.creditNotes().count());
         assertMoney("1400", sales.creditNotes().amount());
@@ -382,8 +385,8 @@ class SalesTaxReportIntegrationTest {
     @Test
     void theIt1TakesWhatTheCustomersWithheldInTheMonth() {
         collect(sell("2026-11-05", "1000", "18", null), "1180", "2026-12-15", "0", "54");
-        assertMoney("54", it1.sales(10, DECEMBER).itbisWithheld());
-        assertMoney("0", it1.sales(10, NOVEMBER).itbisWithheld());
+        assertMoney("54", it1.getSales(10, DECEMBER).itbisWithheld());
+        assertMoney("0", it1.getSales(10, NOVEMBER).itbisWithheld());
     }
 
     @Test
@@ -391,13 +394,13 @@ class SalesTaxReportIntegrationTest {
         it1.save(10, NOVEMBER, entries("10", "80"), ACTOR);
         it1.save(10, NOVEMBER, entries("20", "75.50"), ACTOR);
 
-        var november = it1.sales(10, NOVEMBER);
+        var november = it1.getSales(10, NOVEMBER);
         assertMoney("20", november.draft().getEntries().importItbis());
         assertNull(november.carriedCredit());
-        var december = it1.sales(10, DECEMBER);
+        var december = it1.getSales(10, DECEMBER);
         assertNull(december.draft());
         assertMoney("75.50", december.carriedCredit());
-        assertNull(it1.sales(11, DECEMBER).carriedCredit());
+        assertNull(it1.getSales(11, DECEMBER).carriedCredit());
     }
 
     private static It1Entries entries(String importItbis, String newCredit) {

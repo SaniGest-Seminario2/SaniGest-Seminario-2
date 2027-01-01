@@ -29,33 +29,36 @@ public class SaleTotalsQuery {
         this.entityManager = entityManager;
     }
 
-    public SaleTotals totals(SaleQuery query) {
-        var cb = entityManager.getCriteriaBuilder();
-        var criteria = cb.createTupleQuery();
+    public SaleTotals calculateTotals(SaleQuery query) {
+        var criteriaBuilder = entityManager.getCriteriaBuilder();
+        var criteria = criteriaBuilder.createTupleQuery();
         var root = criteria.from(Invoice.class);
-        Expression<BigDecimal> total = InvoiceTotalsRepositoryImpl.net(root, cb);
+        Expression<BigDecimal> total = InvoiceTotalsRepositoryImpl.netTotal(root, criteriaBuilder);
         // A voided sale (credited in full) does not count: it would lower the average ticket.
-        var annulled = cb.and(cb.equal(total, BigDecimal.ZERO), cb.gt(root.<BigDecimal>get("credited"), BigDecimal.ZERO));
+        var annulled = criteriaBuilder.and(criteriaBuilder.equal(total, BigDecimal.ZERO),
+            criteriaBuilder.gt(root.<BigDecimal>get("credited"), BigDecimal.ZERO));
         Path<PaymentCondition> condition = root.get("paymentCondition");
-        criteria.select(cb.tuple(
-                cb.sum(total),
-                sumWhen(cb, cb.equal(condition, PaymentCondition.CASH), total),
-                sumWhen(cb, cb.equal(condition, PaymentCondition.CREDIT), total),
-                cb.sum(cb.<Long>selectCase().when(annulled, 0L).otherwise(1L)),
-                cb.sum(root.<BigDecimal>get("balance"))))
-            .where(SaleSpecifications.matching(query).toPredicate(root, criteria, cb));
+        criteria.select(criteriaBuilder.tuple(
+                criteriaBuilder.sum(total),
+                sumWhen(criteriaBuilder, criteriaBuilder.equal(condition, PaymentCondition.CASH), total),
+                sumWhen(criteriaBuilder, criteriaBuilder.equal(condition, PaymentCondition.CREDIT), total),
+                criteriaBuilder.sum(criteriaBuilder.<Long>selectCase().when(annulled, 0L).otherwise(1L)),
+                criteriaBuilder.sum(root.<BigDecimal>get("balance"))))
+            .where(SaleSpecifications.matching(query).toPredicate(root, criteria, criteriaBuilder));
         var row = entityManager.createQuery(criteria).getSingleResult();
         Long count = row.get(3, Long.class);
-        return SaleTotals.of(money(row.get(0, BigDecimal.class)), money(row.get(1, BigDecimal.class)),
-            money(row.get(2, BigDecimal.class)), count == null ? 0 : count, money(row.get(4, BigDecimal.class)));
+        return SaleTotals.of(toCents(row.get(0, BigDecimal.class)), toCents(row.get(1, BigDecimal.class)),
+            toCents(row.get(2, BigDecimal.class)), count == null ? 0 : count, toCents(row.get(4, BigDecimal.class)));
     }
 
-    private static Expression<BigDecimal> sumWhen(CriteriaBuilder cb, jakarta.persistence.criteria.Predicate condition,
+    private static Expression<BigDecimal> sumWhen(CriteriaBuilder criteriaBuilder,
+        jakarta.persistence.criteria.Predicate condition,
             Expression<BigDecimal> value) {
-        return cb.sum(cb.<BigDecimal>selectCase().when(condition, value).otherwise(BigDecimal.ZERO));
+        return criteriaBuilder.sum(criteriaBuilder.<BigDecimal>selectCase().when(condition, value)
+            .otherwise(BigDecimal.ZERO));
     }
 
-    private static BigDecimal money(BigDecimal value) {
-        return InvoiceCalculator.round2(value == null ? BigDecimal.ZERO : value);
+    private static BigDecimal toCents(BigDecimal value) {
+        return InvoiceCalculator.roundToCents(value == null ? BigDecimal.ZERO : value);
     }
 }

@@ -63,7 +63,7 @@ class InvitationGatewayControllerTest {
     private GrpcClient channel;
     private ValidatorFactory validation;
     private InvitationGatewayController controller;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -109,7 +109,7 @@ class InvitationGatewayControllerTest {
         validation = Validation.buildDefaultValidatorFactory();
         controller = new InvitationGatewayController(new CompanyServiceClient(channel, Duration.ofSeconds(5)),
             validation.getValidator());
-        web = WebTestClient.bindToController(controller).webFilter(new ContractCheck()).build();
+        webClient = WebTestClient.bindToController(controller).webFilter(new ContractCheck()).build();
     }
 
     @AfterEach
@@ -121,7 +121,7 @@ class InvitationGatewayControllerTest {
 
     @Test
     void acceptsAndReturns200WithApiResponseAndNoStore() {
-        web.post().uri(URI).header("Authorization", JWT)
+        webClient.post().uri(URI).header("Authorization", JWT)
             .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("token", TOKEN))
             .exchange()
@@ -150,7 +150,7 @@ class InvitationGatewayControllerTest {
     void reportsTheCurrentMembershipStatusOnReplay() {
         membershipStatus.set(MembershipStatus.MEMBERSHIP_STATUS_SUSPENDED);
         for (int i = 0; i < 2; i++) {
-            web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+            webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
                 .exchange().expectStatus().isOk()
                 .expectBody().jsonPath("$.data.membershipStatus").isEqualTo("SUSPENDED");
         }
@@ -170,13 +170,14 @@ class InvitationGatewayControllerTest {
     @Test
     void unknownEnumFromCompanyServiceIs500() {
         membershipStatus.set(MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED);
-        web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+        webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isEqualTo(500).expectBody().jsonPath("$.success").isEqualTo(false);
     }
 
     @Test
     void responseContainsNoSecrets() {
-        String body = new String(web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+        String body = new String(webClient.post().uri(URI).header("Authorization", JWT)
+            .bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isOk().expectBody().returnResult().getResponseBody());
 
         assertFalse(body.contains(TOKEN));
@@ -188,11 +189,12 @@ class InvitationGatewayControllerTest {
 
     @Test
     void missingAuthorizationIs401WithoutCallingCompanyService() {
-        web.post().uri(URI).bodyValue(Map.of("token", TOKEN))
+        webClient.post().uri(URI).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isUnauthorized()
             .expectHeader().valueEquals("Cache-Control", "no-store")
             .expectBody().jsonPath("$.success").isEqualTo(false).jsonPath("$.message").isEqualTo("Authentication required");
-        web.post().uri(URI).header("Authorization", "  ").contentType(MediaType.APPLICATION_JSON).bodyValue("{not json")
+        webClient.post().uri(URI).header("Authorization", "  ").contentType(MediaType.APPLICATION_JSON)
+            .bodyValue("{not json")
             .exchange().expectStatus().isUnauthorized();
 
         assertTrue(received.isEmpty());
@@ -201,7 +203,7 @@ class InvitationGatewayControllerTest {
 
     @Test
     void invalidJwtIs401() {
-        web.post().uri(URI).header("Authorization", "Bearer expired").bodyValue(Map.of("token", TOKEN))
+        webClient.post().uri(URI).header("Authorization", "Bearer expired").bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isUnauthorized()
             .expectBody().jsonPath("$.success").isEqualTo(false);
         assertTrue(received.isEmpty());
@@ -217,7 +219,8 @@ class InvitationGatewayControllerTest {
 
     @Test
     void withoutTokenTheRequestIsForwardedWithTheTokenAbsent() {
-        web.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of())
+        webClient.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON)
+            .bodyValue(Map.of())
             .exchange().expectStatus().isOk().expectHeader().valueEquals("Cache-Control", "no-store");
         assertEquals(1, received.size());
         assertFalse(received.get(0).hasToken(), "Absent, not empty");
@@ -278,14 +281,16 @@ class InvitationGatewayControllerTest {
 
     @Test
     void tokenInQueryStringIsIgnoredAndNeverForwarded() {
-        web.post().uri(URI + "?token=" + TOKEN).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON)
+        webClient.post().uri(URI + "?token=" + TOKEN).header("Authorization", JWT)
+            .contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of()).exchange().expectStatus().isOk();
         assertFalse(received.get(0).hasToken());
     }
 
     @Test
     void nonJsonContentTypeIs415WithApiResponse() {
-        web.post().uri(URI).header("Authorization", JWT).contentType(MediaType.TEXT_PLAIN).bodyValue("token=" + TOKEN)
+        webClient.post().uri(URI).header("Authorization", JWT).contentType(MediaType.TEXT_PLAIN)
+            .bodyValue("token=" + TOKEN)
             .exchange().expectStatus().isEqualTo(415)
             .expectBody().jsonPath("$.success").isEqualTo(false);
         assertTrue(received.isEmpty());
@@ -294,20 +299,20 @@ class InvitationGatewayControllerTest {
     @Test
     void malformedOrMissingBodyIs400WithApiResponse() {
         for (String raw : new String[] {"{not json", "[]", "\"" + TOKEN + "\""}) {
-            String body = new String(web.post().uri(URI).header("Authorization", JWT)
+            String body = new String(webClient.post().uri(URI).header("Authorization", JWT)
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(raw)
                 .exchange().expectStatus().isBadRequest()
                 .expectBody().jsonPath("$.success").isEqualTo(false).returnResult().getResponseBody());
             assertFalse(body.contains(TOKEN), body);
         }
-        web.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON)
+        webClient.post().uri(URI).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON)
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.success").isEqualTo(false);
         assertTrue(received.isEmpty());
     }
 
     @Test
     void getIsNotSupported() {
-        web.get().uri(URI).header("Authorization", JWT).exchange().expectStatus().isEqualTo(405);
+        webClient.get().uri(URI).header("Authorization", JWT).exchange().expectStatus().isEqualTo(405);
         assertTrue(received.isEmpty());
     }
 
@@ -326,7 +331,7 @@ class InvitationGatewayControllerTest {
     void grpcErrorsAreMappedWithTheSharedErrorMapper(Status.Code code, int http) {
         failWith.set(Status.fromCode(code).withDescription("detalle interno de " + code));
 
-        var body = new String(web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+        var body = new String(webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isEqualTo(http)
             .expectHeader().valueEquals("Cache-Control", "no-store")
             .expectBody().jsonPath("$.success").isEqualTo(false).returnResult().getResponseBody());
@@ -341,7 +346,7 @@ class InvitationGatewayControllerTest {
     void invalidInvitationIsAUniformForbiddenWithoutDetails() {
         failWith.set(Status.PERMISSION_DENIED.withDescription("The invitation is not valid or belongs to another account"));
 
-        web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+        webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isForbidden()
             .expectBody()
             .jsonPath("$.message").isEqualTo("The request could not be processed")
@@ -352,7 +357,7 @@ class InvitationGatewayControllerTest {
     void expiredInvitationIs400WithTheSafeReason() {
         failWith.set(Status.INVALID_ARGUMENT.withDescription("The invitation expired"));
 
-        web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+        webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
             .exchange().expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("The invitation expired");
     }
@@ -392,7 +397,7 @@ class InvitationGatewayControllerTest {
     @Test
     void concurrentRequestsAreIndependent() {
         for (int i = 0; i < 5; i++) {
-            web.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
+            webClient.post().uri(URI).header("Authorization", JWT).bodyValue(Map.of("token", TOKEN))
                 .exchange().expectStatus().isOk();
         }
         assertEquals(5, received.size());
@@ -406,13 +411,13 @@ class InvitationGatewayControllerTest {
 
     private String expectValidationError(String uri, Map<String, ?> body, String expectedFragment) {
         var details = new AtomicReference<String>();
-        web.post().uri(uri).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON).bodyValue(body)
+        webClient.post().uri(uri).header("Authorization", JWT).contentType(MediaType.APPLICATION_JSON).bodyValue(body)
             .exchange().expectStatus().isBadRequest()
             .expectHeader().valueEquals("Cache-Control", "no-store")
             .expectBody()
             .jsonPath("$.success").isEqualTo(false)
             .jsonPath("$.message").isEqualTo("Validation error")
-            .jsonPath("$.data").value(v -> details.set(v.toString()));
+            .jsonPath("$.data").value(propertyValue -> details.set(propertyValue.toString()));
         assertTrue(details.get().contains(expectedFragment), details.get());
         assertTrue(received.isEmpty(), "An invalid request does not reach Company Service");
         return details.get();

@@ -57,7 +57,7 @@ public class CreditNoteFacade {
         String author = actor.displayName();
         try {
             return service.create(command, issuer, actor.userId(), author, calendar.today());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.DUPLICATE_SUBMISSION));
         }

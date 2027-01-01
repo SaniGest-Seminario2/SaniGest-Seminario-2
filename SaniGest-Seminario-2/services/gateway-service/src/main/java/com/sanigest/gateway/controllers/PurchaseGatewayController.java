@@ -37,8 +37,8 @@ import com.sanigest.gateway.dtos.SupplierNotesBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
 import com.sanigest.gateway.mappers.PurchaseRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.purchasing.PurchaseServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -125,7 +125,7 @@ public class PurchaseGatewayController {
      * default or {@code documentDate}). Read without effects: safe to retry.
      */
     @GetMapping
-    @Returns(PurchasePageBody.class)
+    @ResponseBodyType(PurchasePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -136,33 +136,33 @@ public class PurchaseGatewayController {
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("search: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListPurchasesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setType(shape.enumParam("type", type, PurchaseRestMapper::parseType,
+            .setType(validator.enumParam("type", type, PurchaseRestMapper::parseType,
                 PurchaseType.PURCHASE_TYPE_UNSPECIFIED, PurchaseRestMapper.TYPES))
-            .setStatus(shape.enumParam("status", status, PurchaseRestMapper::parseListStatus,
+            .setStatus(validator.enumParam("status", status, PurchaseRestMapper::parseListStatus,
                 PurchaseListStatus.PURCHASE_LIST_STATUS_UNSPECIFIED, PurchaseRestMapper.LIST_STATUSES))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setSort(shape.enumParam("sort", sort, PurchaseRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, PurchaseRestMapper::parseSort,
                 PurchaseSort.PURCHASE_SORT_UNSPECIFIED, PurchaseRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListPurchases", observer -> client.listPurchases(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, PurchaseRestMapper::purchases);
+            HttpStatus.OK, LISTED_MESSAGE, PurchaseRestMapper::toPurchases);
     }
 
     /**
@@ -171,26 +171,26 @@ public class PurchaseGatewayController {
      * It answers 201 with the record, also when the key had already been used (it is the same record).
      */
     @PostMapping
-    @Returns(PurchaseBody.class)
+    @ResponseBodyType(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = idempotencyKey(idempotencyKey, shape);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = idempotencyKey(idempotencyKey, validator);
             var request = CreatePurchaseRequest.newBuilder()
-                .setPurchase(purchaseInput(shape.companyId(companyId), json, shape, Set.of()))
+                .setPurchase(purchaseInput(validator.companyId(companyId), json, validator, Set.of()))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreatePurchase", observer -> client.createPurchase(request, authorization, observer),
-                HttpStatus.CREATED, CREATED_MESSAGE, PurchaseRestMapper::detail);
+                HttpStatus.CREATED, CREATED_MESSAGE, PurchaseRestMapper::toDetail);
         });
     }
 
@@ -199,23 +199,23 @@ public class PurchaseGatewayController {
      * record that does not exist in the company. Safe to retry.
      */
     @GetMapping("/{purchaseId}")
-    @Returns(PurchaseBody.class)
+    @ResponseBodyType(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetPurchaseRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setPurchaseId(purchaseId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetPurchase", observer -> client.getPurchase(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, PurchaseRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, PurchaseRestMapper::toDetail);
     }
 
     /**
@@ -225,26 +225,26 @@ public class PurchaseGatewayController {
      * registered: a registered one is immutable.
      */
     @PutMapping("/{purchaseId}")
-    @Returns(PurchaseBody.class)
+    @ResponseBodyType(PurchaseBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdatePurchaseRequest.newBuilder()
                 .setPurchaseId(purchaseId)
-                .setPurchase(purchaseInput(shape.companyId(companyId), json, shape, Set.of("version")))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setPurchase(purchaseInput(validator.companyId(companyId), json, validator, Set.of("version")))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdatePurchase", observer -> client.updatePurchase(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, PurchaseRestMapper::detail);
+                HttpStatus.OK, UPDATED_MESSAGE, PurchaseRestMapper::toDetail);
         });
     }
 
@@ -253,23 +253,23 @@ public class PurchaseGatewayController {
      * 404 if it does not exist, or if it is a draft, an expense or an asset. Safe to retry.
      */
     @GetMapping("/{purchaseId}/receptions")
-    @Returns(PurchaseReceptionsBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> receptions(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(PurchaseReceptionsBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getReceptions(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListReceptionsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setPurchaseId(purchaseId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListReceptions", observer -> client.listReceptions(request, authorization, observer),
-            HttpStatus.OK, RECEPTIONS_MESSAGE, PurchaseRestMapper::receptions);
+            HttpStatus.OK, RECEPTIONS_MESSAGE, PurchaseRestMapper::toReceptions);
     }
 
     /**
@@ -278,31 +278,31 @@ public class PurchaseGatewayController {
      * {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/receptions")
-    @Returns(RegisteredReceptionBody.class)
+    @ResponseBodyType(RegisteredReceptionBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerReception(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = idempotencyKey(idempotencyKey, shape);
-            shape.onlyAllowed(json, RECEPTION_PROPERTIES);
-            String receptionDate = shape.requiredText(json, "receptionDate");
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = idempotencyKey(idempotencyKey, validator);
+            validator.onlyAllowed(json, RECEPTION_PROPERTIES);
+            String receptionDate = validator.requiredText(json, "receptionDate");
             var builder = RegisterReceptionRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setPurchaseId(purchaseId)
                 .setReceptionDate(receptionDate == null ? "" : receptionDate)
-                .setNotes(shape.optionalText(json, "notes"))
-                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
-                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
+                .setNotes(validator.optionalText(json, "notes"))
+                .setPurchaseVersion(validator.requiredLong(json, "purchaseVersion"))
+                .setWarehouseId(validator.optionalUuid(json, "warehouseId"))
                 .setIdempotencyKey(key);
-            builder.addAllLines(quantities(json, "lines", shape, RECEPTION_LINE_PROPERTIES));
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            builder.addAllLines(parseQuantities(json, "lines", validator, RECEPTION_LINE_PROPERTIES));
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = builder.build();
             return unary("RegisterReception", observer -> client.registerReception(request, authorization, observer),
@@ -315,23 +315,23 @@ public class PurchaseGatewayController {
      * permission. 404 as in the record. Safe to retry.
      */
     @GetMapping("/{purchaseId}/supplier-notes")
-    @Returns(SupplierNotesBody.class)
+    @ResponseBodyType(SupplierNotesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> supplierNotes(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListSupplierNotesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setPurchaseId(purchaseId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListSupplierNotes", observer -> client.listSupplierNotes(request, authorization, observer),
-            HttpStatus.OK, NOTES_MESSAGE, PurchaseRestMapper::notes);
+            HttpStatus.OK, NOTES_MESSAGE, PurchaseRestMapper::toNotes);
     }
 
     /**
@@ -340,56 +340,56 @@ public class PurchaseGatewayController {
      * note). 409 if {@code purchaseVersion} is not the current one.
      */
     @PostMapping("/{purchaseId}/supplier-notes")
-    @Returns(SupplierNoteBody.class)
+    @ResponseBodyType(SupplierNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerSupplierNote(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            String key = idempotencyKey(idempotencyKey, shape);
-            shape.onlyAllowed(json, NOTE_PROPERTIES);
-            String ncf = shape.requiredText(json, "ncf");
-            String noteDate = shape.requiredText(json, "noteDate");
-            String reason = shape.requiredText(json, "reason");
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            String key = idempotencyKey(idempotencyKey, validator);
+            validator.onlyAllowed(json, NOTE_PROPERTIES);
+            String ncf = validator.requiredText(json, "ncf");
+            String noteDate = validator.requiredText(json, "noteDate");
+            String reason = validator.requiredText(json, "reason");
             var request = RegisterSupplierNoteRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setPurchaseId(purchaseId)
-                .setKind(requiredEnum(shape, json, "kind", PurchaseRestMapper::parseNoteKind,
+                .setKind(requiredEnum(validator, json, "kind", PurchaseRestMapper::parseNoteKind,
                     SupplierNoteKind.SUPPLIER_NOTE_KIND_UNSPECIFIED, PurchaseRestMapper.NOTE_KINDS))
                 .setNcf(ncf == null ? "" : ncf)
                 .setNoteDate(noteDate == null ? "" : noteDate)
                 .setReason(reason == null ? "" : reason)
-                .setGoodsAmount(shape.optionalText(json, "goodsAmount"))
-                .setServicesAmount(shape.optionalText(json, "servicesAmount"))
-                .setItbis(shape.optionalText(json, "itbis"))
-                .setTaxes(noteTaxes(json, shape))
-                .addAllReturned(quantities(json, "returned", shape, RETURNED_LINE_PROPERTIES))
-                .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+                .setGoodsAmount(validator.optionalText(json, "goodsAmount"))
+                .setServicesAmount(validator.optionalText(json, "servicesAmount"))
+                .setItbis(validator.optionalText(json, "itbis"))
+                .setTaxes(noteTaxes(json, validator))
+                .addAllReturned(parseQuantities(json, "returned", validator, RETURNED_LINE_PROPERTIES))
+                .setPaymentMethod(validator.enumParam("paymentMethod", validator.optionalText(json, "paymentMethod"),
                     PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
                     PayableRestMapper.METHODS))
-                .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
-                .setPaymentReference(shape.optionalText(json, "paymentReference"))
-                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
-                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
+                .setPaymentAccountId(validator.optionalUuid(json, "paymentAccount"))
+                .setPaymentReference(validator.optionalText(json, "paymentReference"))
+                .setPurchaseVersion(validator.requiredLong(json, "purchaseVersion"))
+                .setWarehouseId(validator.optionalUuid(json, "warehouseId"))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("RegisterSupplierNote", observer -> client.registerSupplierNote(request, authorization, observer),
-                HttpStatus.CREATED, NOTED_MESSAGE, PurchaseRestMapper::note);
+                HttpStatus.CREATED, NOTED_MESSAGE, PurchaseRestMapper::toNote);
         });
     }
 
-    private static AddedTaxes noteTaxes(Map<String, Object> json, RequestShape shape) {
-        var taxes = shape.optionalObject(json, "taxes");
+    private static AddedTaxes noteTaxes(Map<String, Object> json, RequestValidator validator) {
+        var taxes = validator.optionalObject(json, "taxes");
         if (taxes == null) return AddedTaxes.getDefaultInstance();
-        var nested = shape.nested("taxes");
+        var nested = validator.atPath("taxes");
         nested.onlyAllowed(taxes, NOTE_TAX_PROPERTIES);
         return AddedTaxes.newBuilder()
             .setSelectiveTax(nested.optionalText(taxes, "selectiveTax"))
@@ -399,43 +399,45 @@ public class PurchaseGatewayController {
     }
 
     /** Products with their quantity: what was received in a receipt of goods or returned with a note. */
-    private static List<ReceptionLineInput> quantities(Map<String, Object> json, String field, RequestShape shape,
+    private static List<ReceptionLineInput> parseQuantities(Map<String, Object> json, String field,
+        RequestValidator validator,
             Set<String> properties) {
         var result = new ArrayList<ReceptionLineInput>();
-        var lines = shape.objectList(json, field, MAX_LINES);
+        var lines = validator.objectList(json, field, MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
-            var lineShape = shape.nested(field + "[" + i + "]");
-            lineShape.onlyAllowed(line, properties);
+            var lineValidator = validator.atPath(field + "[" + i + "]");
+            lineValidator.onlyAllowed(line, properties);
             result.add(ReceptionLineInput.newBuilder()
-                .setProductId(lineShape.optionalText(line, "productId"))
-                .setQuantity(lineShape.optionalText(line, "quantity"))
-                .setLot(lineShape.optionalText(line, "lot"))
-                .setExpiresOn(lineShape.optionalText(line, "expiresOn"))
-                .addAllSerials(lineShape.serials(line))
+                .setProductId(lineValidator.optionalText(line, "productId"))
+                .setQuantity(lineValidator.optionalText(line, "quantity"))
+                .setLot(lineValidator.optionalText(line, "lot"))
+                .setExpiresOn(lineValidator.optionalText(line, "expiresOn"))
+                .addAllSerials(lineValidator.parseSerials(line))
                 .build());
         }
         return result;
     }
 
-    private static String idempotencyKey(String header, RequestShape shape) {
+    private static String idempotencyKey(String header, RequestValidator validator) {
         if (header == null || header.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": required");
+            validator.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
-        return shape.uuid(IDEMPOTENCY_KEY, header.strip());
+        return validator.requireUuid(IDEMPOTENCY_KEY, header.strip());
     }
 
     /**
      * Body common to creation and editing. {@code type} decides which other properties are accepted; if it is
      * missing or not valid, those of all the types are accepted so as not to add errors that depend on it.
      */
-    private static PurchaseInput purchaseInput(long companyId, Map<String, Object> json, RequestShape shape,
+    private static PurchaseInput purchaseInput(long companyId, Map<String, Object> json, RequestValidator validator,
             Set<String> extra) {
-        String typeText = shape.requiredText(json, "type");
+        String typeText = validator.requiredText(json, "type");
         PurchaseType type = typeText == null ? PurchaseType.PURCHASE_TYPE_UNSPECIFIED
-            : shape.enumParam("type", typeText, PurchaseRestMapper::parseType, PurchaseType.PURCHASE_TYPE_UNSPECIFIED,
+            : validator.enumParam("type", typeText, PurchaseRestMapper::parseType,
+                PurchaseType.PURCHASE_TYPE_UNSPECIFIED,
                 PurchaseRestMapper.TYPES);
         var allowed = new HashSet<>(COMMON_PROPERTIES);
         allowed.addAll(extra);
@@ -444,102 +446,102 @@ public class PurchaseGatewayController {
         } else {
             TYPE_PROPERTIES.values().forEach(allowed::addAll);
         }
-        shape.onlyAllowed(json, allowed);
+        validator.onlyAllowed(json, allowed);
 
-        String supplierId = shape.requiredText(json, "supplierId");
-        String documentDate = shape.requiredText(json, "documentDate");
+        String supplierId = validator.requiredText(json, "supplierId");
+        String documentDate = validator.requiredText(json, "documentDate");
         var builder = PurchaseInput.newBuilder()
             .setCompanyId(companyId)
             .setType(type)
             .setSupplierId(supplierId == null ? "" : supplierId)
             .setDocumentDate(documentDate == null ? "" : documentDate)
-            .setSupplierInvoiceNumber(shape.optionalText(json, "supplierInvoiceNumber"))
-            .setReceiptType(requiredEnum(shape, json, "receiptType", PurchaseRestMapper::parseReceiptType,
+            .setSupplierInvoiceNumber(validator.optionalText(json, "supplierInvoiceNumber"))
+            .setReceiptType(requiredEnum(validator, json, "receiptType", PurchaseRestMapper::parseReceiptType,
                 ReceiptType.RECEIPT_TYPE_UNSPECIFIED, PurchaseRestMapper.RECEIPT_TYPES))
-            .setNcf(shape.optionalText(json, "ncf"))
-            .setPaymentCondition(requiredEnum(shape, json, "paymentCondition",
+            .setNcf(validator.optionalText(json, "ncf"))
+            .setPaymentCondition(requiredEnum(validator, json, "paymentCondition",
                 PurchaseRestMapper::parsePaymentCondition, PaymentCondition.PAYMENT_CONDITION_UNSPECIFIED,
                 PurchaseRestMapper.PAYMENT_CONDITIONS))
-            .setDueDate(shape.optionalText(json, "dueDate"))
-            .setNotes(shape.optionalText(json, "notes"))
-            .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+            .setDueDate(validator.optionalText(json, "dueDate"))
+            .setNotes(validator.optionalText(json, "notes"))
+            .setPaymentMethod(validator.enumParam("paymentMethod", validator.optionalText(json, "paymentMethod"),
                 PayableRestMapper::parseMethod, SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED,
                 PayableRestMapper.METHODS))
-            .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
-            .setPaymentReference(shape.optionalText(json, "paymentReference"))
-            .setStatus(requiredEnum(shape, json, "status", PurchaseRestMapper::parseStatus,
+            .setPaymentAccountId(validator.optionalUuid(json, "paymentAccount"))
+            .setPaymentReference(validator.optionalText(json, "paymentReference"))
+            .setStatus(requiredEnum(validator, json, "status", PurchaseRestMapper::parseStatus,
                 PurchaseStatus.PURCHASE_STATUS_UNSPECIFIED, PurchaseRestMapper.STATUSES))
-            .setReceptionStatus(shape.enumParam("receptionStatus", shape.optionalText(json, "receptionStatus"),
+            .setReceptionStatus(validator.enumParam("receptionStatus", validator.optionalText(json, "receptionStatus"),
                 PurchaseRestMapper::parseReceptionStatus, ReceptionStatus.RECEPTION_STATUS_UNSPECIFIED,
                 PurchaseRestMapper.RECEPTION_STATUSES))
-            .setWarehouse(shape.optionalText(json, "warehouse"))
-            .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
-            .setAssetCategory(shape.enumParam("assetCategory", shape.optionalText(json, "assetCategory"),
+            .setWarehouse(validator.optionalText(json, "warehouse"))
+            .setWarehouseId(validator.optionalUuid(json, "warehouseId"))
+            .setAssetCategory(validator.enumParam("assetCategory", validator.optionalText(json, "assetCategory"),
                 PurchaseRestMapper::parseAssetCategory, AssetCategory.ASSET_CATEGORY_UNSPECIFIED,
                 PurchaseRestMapper.ASSET_CATEGORIES))
-            .setCostType(shape.enumParam("costType", shape.optionalText(json, "costType"),
+            .setCostType(validator.enumParam("costType", validator.optionalText(json, "costType"),
                 PurchaseRestMapper::parseCostType, CostType.COST_TYPE_UNSPECIFIED, PurchaseRestMapper.COST_TYPES))
-            .setServicesAmount(shape.optionalText(json, "servicesAmount"));
+            .setServicesAmount(validator.optionalText(json, "servicesAmount"));
 
         var lineProperties = new HashSet<>(LINE_AMOUNTS);
         if (type != PurchaseType.PURCHASE_TYPE_ASSET) lineProperties.add("productId");
         if (type != PurchaseType.PURCHASE_TYPE_PURCHASE) lineProperties.add("description");
-        var lines = shape.objectList(json, "lines", MAX_LINES);
+        var lines = validator.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
-            var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, lineProperties);
+            var lineValidator = validator.atPath("lines[" + i + "]");
+            lineValidator.onlyAllowed(line, lineProperties);
             builder.addLines(PurchaseLineInput.newBuilder()
-                .setProductId(lineShape.optionalText(line, "productId"))
-                .setDescription(lineShape.optionalText(line, "description"))
-                .setQuantity(lineShape.optionalText(line, "quantity"))
-                .setUnitCost(lineShape.optionalText(line, "unitCost"))
-                .setDiscountPercent(lineShape.optionalText(line, "discountPercent"))
-                .setItbisRate(lineShape.optionalText(line, "itbisRate")));
+                .setProductId(lineValidator.optionalText(line, "productId"))
+                .setDescription(lineValidator.optionalText(line, "description"))
+                .setQuantity(lineValidator.optionalText(line, "quantity"))
+                .setUnitCost(lineValidator.optionalText(line, "unitCost"))
+                .setDiscountPercent(lineValidator.optionalText(line, "discountPercent"))
+                .setItbisRate(lineValidator.optionalText(line, "itbisRate")));
         }
 
-        var withholding = PayableRestMapper.withholding(shape, json);
+        var withholding = PayableRestMapper.parseWithholding(validator, json);
         if (withholding != null) {
             builder.setWithholding(withholding);
         }
 
-        var taxes = shape.optionalObject(json, "taxes");
+        var taxes = validator.optionalObject(json, "taxes");
         if (taxes != null) {
-            var taxesShape = shape.nested("taxes");
-            taxesShape.onlyAllowed(taxes, TAX_PROPERTIES);
+            var taxesValidator = validator.atPath("taxes");
+            taxesValidator.onlyAllowed(taxes, TAX_PROPERTIES);
             builder.setTaxes(PurchaseTaxes.newBuilder()
-                .setSelectiveTax(taxesShape.optionalText(taxes, "selectiveTax"))
-                .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
-                .setLegalTip(taxesShape.optionalText(taxes, "legalTip"))
-                .setItbisToCost(taxesShape.optionalText(taxes, "itbisToCost"))
-                .setItbisProportional(taxesShape.optionalText(taxes, "itbisProportional")));
+                .setSelectiveTax(taxesValidator.optionalText(taxes, "selectiveTax"))
+                .setOtherTaxes(taxesValidator.optionalText(taxes, "otherTaxes"))
+                .setLegalTip(taxesValidator.optionalText(taxes, "legalTip"))
+                .setItbisToCost(taxesValidator.optionalText(taxes, "itbisToCost"))
+                .setItbisProportional(taxesValidator.optionalText(taxes, "itbisProportional")));
         }
 
-        var expense = shape.optionalObject(json, "expense");
+        var expense = validator.optionalObject(json, "expense");
         if (expense != null) {
-            var expenseShape = shape.nested("expense");
-            expenseShape.onlyAllowed(expense, EXPENSE_PROPERTIES);
+            var expenseValidator = validator.atPath("expense");
+            expenseValidator.onlyAllowed(expense, EXPENSE_PROPERTIES);
             builder.setExpense(ExpenseInput.newBuilder()
-                .setCategory(expenseShape.enumParam("category", expenseShape.optionalText(expense, "category"),
+                .setCategory(expenseValidator.enumParam("category", expenseValidator.optionalText(expense, "category"),
                     PurchaseRestMapper::parseExpenseCategory, ExpenseCategory.EXPENSE_CATEGORY_UNSPECIFIED,
                     PurchaseRestMapper.EXPENSE_CATEGORIES))
-                .setConcept(expenseShape.optionalText(expense, "concept"))
-                .setAmount(expenseShape.optionalText(expense, "amount"))
-                .setItbisRate(expenseShape.optionalText(expense, "itbisRate")));
+                .setConcept(expenseValidator.optionalText(expense, "concept"))
+                .setAmount(expenseValidator.optionalText(expense, "amount"))
+                .setItbisRate(expenseValidator.optionalText(expense, "itbisRate")));
         }
         return builder.build();
     }
 
-    private static <E> E requiredEnum(RequestShape shape, Map<String, Object> json, String field,
+    private static <E> E requiredEnum(RequestValidator validator, Map<String, Object> json, String field,
             java.util.function.Function<String, E> parser, E unspecified, String allowed) {
-        String text = shape.requiredText(json, field);
-        return text == null ? unspecified : shape.enumParam(field, text, parser, unspecified, allowed);
+        String text = validator.requiredText(json, field);
+        return text == null ? unspecified : validator.enumParam(field, text, parser, unspecified, allowed);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

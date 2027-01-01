@@ -18,37 +18,45 @@ public final class SubscriptionRestMapper {
 
     private SubscriptionRestMapper() {}
 
-    public static Subscription subscription(SubscriptionResponse s) {
-        return new Subscription(s.getCompanyId(), s.getPlan(), s.getNextPlan(), s.getStatus(), instant(s.getPeriodEnd()),
-            instant(s.getGraceUntil()), s.getAutoRenew(),
-            s.getCardLast4().isEmpty() ? null : new Card(s.getCardBrand(), s.getCardLast4()), s.getPaymentsAvailable(),
-            s.getCurrency(),
-            s.getPlansList().stream().map(p -> new Plan(p.getCode(), p.getPrice(), p.getMaxUsers(),
-                p.getMaxInvoicesPerMonth(), p.getAssistantQuestionsPerMonth())).toList(),
-            s.getPaymentsList().stream().map(SubscriptionRestMapper::payment).toList(),
-            s.getActiveUsers(), s.getAssistantQuestionsUsed(), blankToNull(s.getUpgradePrice()),
-            s.getComplimentary(), blankToNull(s.getSuspensionReason()));
+    public static Subscription toSubscription(SubscriptionResponse response) {
+        return new Subscription(response.getCompanyId(), response.getPlan(), response.getNextPlan(),
+            response.getStatus(), formatInstant(response.getPeriodEnd()),
+            formatInstant(response.getGraceUntil()), response.getAutoRenew(),
+            response.getCardLast4().isEmpty() ? null : new Card(response.getCardBrand(), response.getCardLast4()),
+            response.getPaymentsAvailable(),
+            response.getCurrency(),
+            response.getPlansList().stream()
+            .map(subscriptionPlanInfo -> new Plan(subscriptionPlanInfo.getCode(), subscriptionPlanInfo.getPrice(),
+                subscriptionPlanInfo.getMaxUsers(),
+                subscriptionPlanInfo.getMaxInvoicesPerMonth(), subscriptionPlanInfo.getAssistantQuestionsPerMonth()))
+                .toList(),
+            response.getPaymentsList().stream().map(SubscriptionRestMapper::toPayment).toList(),
+            response.getActiveUsers(), response.getAssistantQuestionsUsed(), blankToNull(response.getUpgradePrice()),
+            response.getComplimentary(), blankToNull(response.getSuspensionReason()));
     }
 
-    public static Checkout checkout(SubscriptionCheckoutResponse c) {
-        return new Checkout(c.getCheckoutId(), c.getPlan(), c.getAmount(), c.getCurrency(), c.getProvider(),
-            instant(c.getExpiresAt()), c.getUpgrade());
+    public static Checkout toCheckout(SubscriptionCheckoutResponse response) {
+        return new Checkout(response.getCheckoutId(), response.getPlan(), response.getAmount(), response.getCurrency(),
+            response.getProvider(),
+            formatInstant(response.getExpiresAt()), response.getUpgrade());
     }
 
-    public static Confirmation confirmation(ConfirmSubscriptionCheckoutResponse c) {
-        return new Confirmation(c.getApproved(), blankToNull(c.getDeclineReason()), subscription(c.getSubscription()));
+    public static Confirmation toConfirmation(ConfirmSubscriptionCheckoutResponse response) {
+        return new Confirmation(response.getApproved(), blankToNull(response.getDeclineReason()),
+            toSubscription(response.getSubscription()));
     }
 
-    static Payment payment(SubscriptionPayment p) {
-        return new Payment(p.getId(), p.getPlan(), p.getAmount(), p.getCurrency(), p.getApproved(),
-            blankToNull(p.getDeclineReason()), instant(p.getCreatedAt()));
+    static Payment toPayment(SubscriptionPayment subscriptionPayment) {
+        return new Payment(subscriptionPayment.getId(), subscriptionPayment.getPlan(), subscriptionPayment.getAmount(),
+            subscriptionPayment.getCurrency(), subscriptionPayment.getApproved(),
+            blankToNull(subscriptionPayment.getDeclineReason()), formatInstant(subscriptionPayment.getCreatedAt()));
     }
 
     static String blankToNull(String value) {
         return value.isBlank() ? null : value;
     }
 
-    static String instant(Timestamp value) {
+    static String formatInstant(Timestamp value) {
         return Instant.ofEpochSecond(value.getSeconds(), value.getNanos()).toString();
     }
 }

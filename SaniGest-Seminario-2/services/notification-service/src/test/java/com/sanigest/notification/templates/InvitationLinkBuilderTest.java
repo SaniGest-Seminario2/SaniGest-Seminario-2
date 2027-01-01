@@ -74,7 +74,8 @@ class InvitationLinkBuilderTest {
         try (DecryptedInvitationToken token = SecurityTestAccess.token(rawToken)) {
             try (var link = builder.build(INVITATION, token)) {
                 assertFalse(token.closed());
-                assertEquals(rawToken, token.withToken(c -> new StringBuilder().append(c).toString()));
+                assertEquals(rawToken, token.withToken(characters -> new StringBuilder().append(characters)
+                    .toString()));
                 assertTrue(link.revealForRendering().endsWith(rawToken));
             }
         }
@@ -95,16 +96,16 @@ class InvitationLinkBuilderTest {
         "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+/", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA#x",
         "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA&b", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA%2"})
     void tc09MalformedTokenIsRejectedAndCannotInjectUrlSyntax(String token) {
-        try (var t = SecurityTestAccess.token(token)) {
-            assertLinkFailure(() -> builder.build(INVITATION, t));
+        try (var decryptedInvitationToken = SecurityTestAccess.token(token)) {
+            assertLinkFailure(() -> builder.build(INVITATION, decryptedInvitationToken));
         }
     }
 
     @Test
     void tc10NullOrNilInvitationIdIsRejected() {
-        try (var t = SecurityTestAccess.token(rawToken)) {
-            assertLinkFailure(() -> builder.build(null, t));
-            assertLinkFailure(() -> builder.build(new UUID(0, 0), t));
+        try (var token = SecurityTestAccess.token(rawToken)) {
+            assertLinkFailure(() -> builder.build(null, token));
+            assertLinkFailure(() -> builder.build(new UUID(0, 0), token));
         }
         assertEquals(2.0, registry.get("sanigest.notification.link.build.failure").counter().count());
     }
@@ -148,8 +149,8 @@ class InvitationLinkBuilderTest {
     @Test
     void tc15HttpLoopbackIsAllowedForLocalDevelopment() {
         for (String base : new String[] {"http://localhost:3000", "http://127.0.0.1:3000", "http://[::1]:3000"}) {
-            var p = new FrontendProperties(base, "/invitations/accept");
-            assertTrue(p.local(), base);
+            var frontend = new FrontendProperties(base, "/invitations/accept");
+            assertTrue(frontend.local(), base);
         }
         assertFalse(new FrontendProperties("https://app.sanigest.example", "/invitations/accept").local());
     }
@@ -158,16 +159,18 @@ class InvitationLinkBuilderTest {
     @ValueSource(strings = {"invitations/accept", "/invitations/../admin", "/invitations?x=1", "/invitations#x",
         "/invitations//accept", "https://evil.example/accept", "/a b", ""})
     void acceptPathMustBeAControlledAbsolutePath(String path) {
-        var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties("https://app.sanigest.example", path));
-        assertTrue(e.getMessage().startsWith("notification.frontend.invitation-accept-path"));
-        assertFalse(e.getMessage().contains(path.isEmpty() ? "§" : path), "the message does not repeat the value");
+        var exception = assertThrows(IllegalArgumentException.class,
+            () -> new FrontendProperties("https://app.sanigest.example", path));
+        assertTrue(exception.getMessage().startsWith("notification.frontend.invitation-accept-path"));
+        assertFalse(exception.getMessage().contains(path.isEmpty() ? "§" : path),
+            "the message does not repeat the value");
     }
 
     @Test
     void tc14TheBuilderApiHasNoWayToReceiveAHost() {
         // The only variable input is (UUID, token). The host comes exclusively from the configuration.
         var publicMethods = Arrays.stream(InvitationLinkBuilder.class.getDeclaredMethods())
-            .filter(m -> Modifier.isPublic(m.getModifiers())).toList();
+            .filter(method -> Modifier.isPublic(method.getModifiers())).toList();
         assertEquals(1, publicMethods.size());
         assertArrayEquals(new Class<?>[] {UUID.class, DecryptedInvitationToken.class}, publicMethods.get(0).getParameterTypes());
     }
@@ -187,8 +190,8 @@ class InvitationLinkBuilderTest {
 
     @Test
     void tc18TheLinkNeverAppearsInToStringAndCloseWipesIt() {
-        try (var t = SecurityTestAccess.token(rawToken)) {
-            var link = builder.build(INVITATION, t);
+        try (var token = SecurityTestAccess.token(rawToken)) {
+            var link = builder.build(INVITATION, token);
             assertEquals("SensitiveInvitationLink[REDACTED]", link.toString());
             assertFalse(String.valueOf(link).contains(rawToken));
             assertFalse(("" + link).contains(INVITATION.toString()));
@@ -203,11 +206,11 @@ class InvitationLinkBuilderTest {
 
     @Test
     void failuresCarryNoSensitiveData() {
-        try (var t = SecurityTestAccess.token(rawToken.substring(1) + "+")) {
-            var e = assertThrows(NotificationRenderingException.class, () -> builder.build(INVITATION, t));
-            assertFalse(e.getMessage().contains(rawToken.substring(1)));
-            assertFalse(e.getMessage().contains(INVITATION.toString()));
-            assertNull(e.getCause());
+        try (var token = SecurityTestAccess.token(rawToken.substring(1) + "+")) {
+            var exception = assertThrows(NotificationRenderingException.class, () -> builder.build(INVITATION, token));
+            assertFalse(exception.getMessage().contains(rawToken.substring(1)));
+            assertFalse(exception.getMessage().contains(INVITATION.toString()));
+            assertNull(exception.getCause());
         }
     }
 
@@ -221,21 +224,22 @@ class InvitationLinkBuilderTest {
         return build(builder, invitationId, token);
     }
 
-    private static String build(InvitationLinkBuilder b, UUID invitationId, String token) {
-        try (var t = SecurityTestAccess.token(token); var link = b.build(invitationId, t)) {
+    private static String build(InvitationLinkBuilder invitationLinkBuilder, UUID invitationId, String token) {
+        try (var decryptedInvitationToken = SecurityTestAccess.token(token); var link = invitationLinkBuilder.build(invitationId, decryptedInvitationToken)) {
             return link.revealForRendering();
         }
     }
 
     private static void assertLinkFailure(org.junit.jupiter.api.function.Executable call) {
-        var e = assertThrows(NotificationRenderingException.class, call);
-        assertEquals(RenderingFailure.INVALID_INVITATION_LINK, e.failure());
-        assertFalse(e.retryable());
+        var exception = assertThrows(NotificationRenderingException.class, call);
+        assertEquals(RenderingFailure.INVALID_INVITATION_LINK, exception.failure());
+        assertFalse(exception.retryable());
     }
 
     private static void assertInvalidFrontend(String base) {
-        var e = assertThrows(IllegalArgumentException.class, () -> new FrontendProperties(base, "/invitations/accept"), base);
-        assertTrue(e.getMessage().startsWith("notification.frontend.base-url"), e.getMessage());
-        assertFalse(e.getMessage().contains(base.strip()), "the message does not repeat the value");
+        var exception = assertThrows(IllegalArgumentException.class,
+            () -> new FrontendProperties(base, "/invitations/accept"), base);
+        assertTrue(exception.getMessage().startsWith("notification.frontend.base-url"), exception.getMessage());
+        assertFalse(exception.getMessage().contains(base.strip()), "the message does not repeat the value");
     }
 }

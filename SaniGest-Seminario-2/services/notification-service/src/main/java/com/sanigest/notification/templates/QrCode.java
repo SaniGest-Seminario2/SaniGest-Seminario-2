@@ -22,7 +22,7 @@ final class QrCode {
 
     private QrCode() {}
 
-    static byte[] png(String content) {
+    static byte[] toPng(String content) {
         try {
             BitMatrix matrix = new QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, SIZE, SIZE,
                 Map.of(EncodeHintType.MARGIN, 2));
@@ -35,10 +35,10 @@ final class QrCode {
             var png = new ByteArrayOutputStream();
             ImageIO.write(image, "png", png);
             return png.toByteArray();
-        } catch (WriterException e) {
+        } catch (WriterException exception) {
             throw new IllegalArgumentException("The content does not fit in a QR code");
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
     }
 }

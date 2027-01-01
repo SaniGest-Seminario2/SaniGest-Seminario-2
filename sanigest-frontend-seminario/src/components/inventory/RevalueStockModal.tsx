@@ -41,7 +41,7 @@ function RevalueStockForm({ product, onClose, onRevalued, onBusy }: Omit<Props, 
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<string | null>(null)
 
-  async function send(body: RevalueStockRequest) {
+  async function sendRevaluation(body: RevalueStockRequest) {
     onBusy(true)
     setNotice(null)
     try {
@@ -66,7 +66,7 @@ function RevalueStockForm({ product, onClose, onRevalued, onBusy }: Omit<Props, 
       onBusy(false)
     }
   }
-  const [submit, saving] = useSingleSubmit(send)
+  const [submit, saving] = useSingleSubmit(sendRevaluation)
 
   return (
     <form noValidate className={styles.form} onSubmit={(event) => void handleSubmit(({ unitCost, reason }) => submit({

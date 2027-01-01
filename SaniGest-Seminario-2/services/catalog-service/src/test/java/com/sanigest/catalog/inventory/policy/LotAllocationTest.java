@@ -24,45 +24,49 @@ class LotAllocationTest {
 
     @Test
     void whatExpiresFirstGoesOutFirst() {
-        assertEquals("MAR 3, MAY 1", text(LotAllocation.sellable(dec("4"), List.of(), STOCK, TODAY)));
-        assertEquals("MAR 3, MAY 10,  3", text(LotAllocation.sellable(dec("50"), List.of(), STOCK, TODAY)));
-        assertEquals("16", LotAllocation.available(STOCK, TODAY).toPlainString());
+        assertEquals("MAR 3, MAY 1", text(LotAllocation.allocateSellable(dec("4"), List.of(), STOCK, TODAY)));
+        assertEquals("MAR 3, MAY 10,  3", text(LotAllocation.allocateSellable(dec("50"), List.of(), STOCK, TODAY)));
+        assertEquals("16", LotAllocation.availableQuantity(STOCK, TODAY).toPlainString());
     }
 
     @Test
     void itCanBeSoldOnTheDayItExpires() {
-        assertEquals("OLD 4", text(LotAllocation.sellable(dec("4"), List.of(), STOCK, LocalDate.of(2027, 2, 9))));
-        assertEquals("MAR 3", text(LotAllocation.sellable(dec("3"), List.of(), STOCK, TODAY)));
+        assertEquals("OLD 4", text(LotAllocation.allocateSellable(dec("4"), List.of(), STOCK,
+            LocalDate.of(2027, 2, 9))));
+        assertEquals("MAR 3", text(LotAllocation.allocateSellable(dec("3"), List.of(), STOCK, TODAY)));
     }
 
     /** The document already exists: first what can be sold, then the expired, and at the end what others set aside. */
     @Test
     void whatAlreadyWentOutAlwaysFindsItsLots() {
-        assertEquals("MAR 3, MAY 10,  3, OLD 1", text(LotAllocation.out(dec("17"), List.of(), STOCK, TODAY)));
-        assertEquals("MAR 5, MAY 10,  3, OLD 4", text(LotAllocation.out(dec("22"), List.of(), STOCK, TODAY)));
-        assertThrows(IllegalStateException.class, () -> LotAllocation.out(dec("23"), List.of(), STOCK, TODAY));
+        assertEquals("MAR 3, MAY 10,  3, OLD 1",
+            text(LotAllocation.allocateOutgoing(dec("17"), List.of(), STOCK, TODAY)));
+        assertEquals("MAR 5, MAY 10,  3, OLD 4",
+            text(LotAllocation.allocateOutgoing(dec("22"), List.of(), STOCK, TODAY)));
+        assertThrows(IllegalStateException.class,
+            () -> LotAllocation.allocateOutgoing(dec("23"), List.of(), STOCK, TODAY));
     }
 
     @Test
     void theChosenLotsGoFirstAsFarAsTheyReach() {
-        assertEquals("MAR 5", text(LotAllocation.out(dec("5"), wanted("MAR", "5"), STOCK, TODAY)));
-        assertEquals("OLD 4, MAR 2", text(LotAllocation.out(dec("6"), wanted("OLD", "9"), STOCK, TODAY)));
-        assertEquals("MAR 3", text(LotAllocation.out(dec("3"), wanted("GONE", "3"), STOCK, TODAY)));
+        assertEquals("MAR 5", text(LotAllocation.allocateOutgoing(dec("5"), wanted("MAR", "5"), STOCK, TODAY)));
+        assertEquals("OLD 4, MAR 2", text(LotAllocation.allocateOutgoing(dec("6"), wanted("OLD", "9"), STOCK, TODAY)));
+        assertEquals("MAR 3", text(LotAllocation.allocateOutgoing(dec("3"), wanted("GONE", "3"), STOCK, TODAY)));
     }
 
     /** Only what can be sold of the chosen ones; the rest, what expires first. */
     @Test
     void theChosenLotsAreSoldFirst() {
-        assertEquals("MAY 2, MAR 3", text(LotAllocation.sellable(dec("5"), wanted("MAY", "2"), STOCK, TODAY)));
-        assertEquals("MAR 3, MAY 1", text(LotAllocation.sellable(dec("4"), wanted("MAR", "4"), STOCK, TODAY)));
-        assertEquals("MAR 1", text(LotAllocation.sellable(dec("1"), wanted("OLD", "1"), STOCK, TODAY)));
+        assertEquals("MAY 2, MAR 3", text(LotAllocation.allocateSellable(dec("5"), wanted("MAY", "2"), STOCK, TODAY)));
+        assertEquals("MAR 3, MAY 1", text(LotAllocation.allocateSellable(dec("4"), wanted("MAR", "4"), STOCK, TODAY)));
+        assertEquals("MAR 1", text(LotAllocation.allocateSellable(dec("1"), wanted("OLD", "1"), STOCK, TODAY)));
     }
 
     @Test
     void whatEntersBeyondTheWantedLotsHasNone() {
-        assertEquals("MAR 2,  1", text(LotAllocation.in(dec("3"), wanted("MAR", "2"))));
-        assertEquals("MAR 1", text(LotAllocation.in(dec("1"), wanted("MAR", "2"))));
-        assertEquals(" 3", text(LotAllocation.in(dec("3"), List.of())));
+        assertEquals("MAR 2,  1", text(LotAllocation.allocateIncoming(dec("3"), wanted("MAR", "2"))));
+        assertEquals("MAR 1", text(LotAllocation.allocateIncoming(dec("1"), wanted("MAR", "2"))));
+        assertEquals(" 3", text(LotAllocation.allocateIncoming(dec("3"), List.of())));
     }
 
     private static List<LotQuantity> wanted(String lot, String quantity) {
@@ -78,6 +82,7 @@ class LotAllocationTest {
     }
 
     private static String text(List<LotQuantity> lots) {
-        return lots.stream().map(l -> l.lot() + " " + l.quantity().toPlainString()).collect(Collectors.joining(", "));
+        return lots.stream().map(lotQuantity -> lotQuantity.lot() + " " + lotQuantity.quantity().toPlainString())
+            .collect(Collectors.joining(", "));
     }
 }

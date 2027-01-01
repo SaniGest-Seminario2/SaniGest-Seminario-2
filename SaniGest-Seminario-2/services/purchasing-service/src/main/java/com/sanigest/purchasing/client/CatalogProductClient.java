@@ -57,11 +57,11 @@ public class CatalogProductClient {
                 product.getStatus() == ProductStatus.PRODUCT_STATUS_ACTIVE,
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL));
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "catalog");
+            throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
     }
 
@@ -71,13 +71,13 @@ public class CatalogProductClient {
      * @param warehouseId {@code null}: the company's default one
      * @throws ServiceException INVALID_ARGUMENT in {@code warehouseId} if it is not the company's or is inactive
      */
-    public UUID warehouse(long companyId, UUID warehouseId, String authorization) {
+    public UUID requireWarehouse(long companyId, UUID warehouseId, String authorization) {
         var request = GetWarehouseRequest.newBuilder().setCompanyId(companyId)
             .setWarehouseId(warehouseId == null ? "" : warehouseId.toString()).build();
         try {
             return UUID.fromString(inventory.getWarehouse(request, authorization).getId());
-        } catch (StatusRuntimeException e) {
-            throw warehouseError(e.getStatus());
+        } catch (StatusRuntimeException exception) {
+            throw warehouseError(exception.getStatus());
         }
     }
 
@@ -90,9 +90,10 @@ public class CatalogProductClient {
             .addAllSerials(serials).build();
         try {
             return inventory.findStockedSerials(request, authorization).getSerialsList().stream().collect(Collectors.toMap(
-                StockedSerial::getSerial, s -> s.getWarehouseId().isEmpty() ? Optional.empty() : Optional.of(UUID.fromString(s.getWarehouseId()))));
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "catalog");
+                StockedSerial::getSerial, stockedSerial -> stockedSerial.getWarehouseId()
+                .isEmpty() ? Optional.empty() : Optional.of(UUID.fromString(stockedSerial.getWarehouseId()))));
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
     }
 

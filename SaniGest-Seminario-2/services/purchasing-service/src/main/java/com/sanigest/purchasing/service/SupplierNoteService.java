@@ -71,10 +71,10 @@ public class SupplierNoteService {
 
     @Transactional(readOnly = true)
     public SupplierNotes list(long companyId, UUID purchaseId) {
-        var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
+        var purchase = purchases.findByCompanyIdAndId(companyId, purchaseId).filter(found -> !found.isOpeningBalance())
             .orElseThrow(SupplierNoteErrors::notFound);
         var notes = notesOf(purchase);
-        return new SupplierNotes(purchase.getId(), purchase.getVersion(), notes, returnable(purchase, notes));
+        return new SupplierNotes(purchase.getId(), purchase.getVersion(), notes, findReturnable(purchase, notes));
     }
 
     @Transactional(readOnly = true)
@@ -91,34 +91,34 @@ public class SupplierNoteService {
         var existing = findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var purchase = purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
-            .filter(p -> !p.isOpeningBalance()).orElseThrow(SupplierNoteErrors::notFound);
-        if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalid(SupplierNoteErrors.DRAFT);
-        if (purchase.getNcf() == null) throw invalid(SupplierNoteErrors.WITHOUT_NCF);
+            .filter(found -> !found.isOpeningBalance()).orElseThrow(SupplierNoteErrors::notFound);
+        if (purchase.getStatus() != PurchaseStatus.REGISTERED) throw invalidArgument(SupplierNoteErrors.DRAFT);
+        if (purchase.getNcf() == null) throw invalidArgument(SupplierNoteErrors.WITHOUT_NCF);
         if (purchase.getVersion() != command.purchaseVersion()) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierNoteErrors.VERSION_CONFLICT);
         }
         var previous = notesOf(purchase);
         var errors = new ValidationErrors();
         checkDocument(command, purchase, previous, today, errors);
-        var returned = returned(command, returnable(purchase, previous), errors);
-        if (errors.hasErrors()) throw invalid(errors.details());
+        var returned = buildReturnedLines(command, findReturnable(purchase, previous), errors);
+        if (errors.hasErrors()) throw invalidArgument(errors.details());
 
         BigDecimal settled = purchase.applyNote(command.kind(), command.total());
         checkSettlement(command, settled, errors);
-        if (errors.hasErrors()) throw invalid(errors.details());
+        if (errors.hasErrors()) throw invalidArgument(errors.details());
 
         var note = SupplierNote.create(command, purchase, numbers.next(command.companyId()), settled, returned, actorId,
             actorName);
         SupplierNote saved;
         try {
             saved = repository.saveAndFlush(note);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
         purchases.saveAndFlush(purchase);
-        if (!returned.isEmpty()) stockOutbox.returned(purchase, saved, command.allowNegativeStock());
-        if (settled.signum() > 0) paymentOutbox.settled(saved, purchase);
-        recordedOutbox.noted(saved, purchase, SupplierNotePolicy.itbisLeft(purchase, previous));
+        if (!returned.isEmpty()) stockOutbox.appendReturn(purchase, saved, command.allowNegativeStock());
+        if (settled.signum() > 0) paymentOutbox.appendSettlement(saved, purchase);
+        recordedOutbox.appendNote(saved, purchase, SupplierNotePolicy.itbisLeft(purchase, previous));
         return saved;
     }
 
@@ -142,7 +142,8 @@ public class SupplierNoteService {
             errors.reject("itbis", SupplierNoteErrors.OVER_ITBIS.formatted(itbisLeft.toPlainString()));
         }
         var left = previous.stream()
-            .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? n.getTaxes() : n.getTaxes().negate())
+            .map(supplierNote -> supplierNote.getKind() == SupplierNoteKind.DEBIT ? supplierNote.getTaxes()
+                : supplierNote.getTaxes().negate())
             .reduce(purchase.getTaxes().addedTaxes(), AddedTaxes::plus);
         checkTax("selectiveTax", command.taxes().selectiveTax(), left.selectiveTax(), errors);
         checkTax("otherTaxes", command.taxes().otherTaxes(), left.otherTaxes(), errors);
@@ -166,7 +167,8 @@ public class SupplierNoteService {
         }
     }
 
-    private static List<PurchaseReceptionLine> returned(RegisterSupplierNoteCommand command, List<Returnable> returnable,
+    private static List<PurchaseReceptionLine> buildReturnedLines(RegisterSupplierNoteCommand command,
+        List<Returnable> returnable,
             ValidationErrors errors) {
         var products = returnable.stream().collect(Collectors.toMap(Returnable::productId, Function.identity()));
         var lines = new ArrayList<PurchaseReceptionLine>();
@@ -193,23 +195,25 @@ public class SupplierNoteService {
     }
 
     /** What was received of each product minus what was already returned. An expense or an asset has no products. */
-    private List<Returnable> returnable(Purchase purchase, List<SupplierNote> notes) {
+    private List<Returnable> findReturnable(Purchase purchase, List<SupplierNote> notes) {
         if (!purchase.isReceivable()) return List.of();
         Map<UUID, BigDecimal> returned = new HashMap<>();
         Map<UUID, List<String>> serials = new HashMap<>();
         var received = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
-        received.forEach(r -> r.getLines().forEach(l ->
-            serials.computeIfAbsent(l.getProductId(), id -> new ArrayList<>()).addAll(l.getSerials())));
-        notes.forEach(n -> n.getReturned().forEach(l -> {
-            returned.merge(l.getProductId(), l.getQuantity(), BigDecimal::add);
+        received.forEach(purchaseReception -> purchaseReception.getLines().forEach(purchaseReceptionLine ->
+            serials.computeIfAbsent(purchaseReceptionLine.getProductId(), id -> new ArrayList<>())
+                .addAll(purchaseReceptionLine.getSerials())));
+        notes.forEach(supplierNote -> supplierNote.getReturned().forEach(purchaseReceptionLine -> {
+            returned.merge(purchaseReceptionLine.getProductId(), purchaseReceptionLine.getQuantity(), BigDecimal::add);
             // Only once: the supplier may have sent it again in another reception.
-            l.getSerials().forEach(serials.getOrDefault(l.getProductId(), new ArrayList<>())::remove);
+            purchaseReceptionLine.getSerials()
+                .forEach(serials.getOrDefault(purchaseReceptionLine.getProductId(), new ArrayList<>())::remove);
         }));
         return PurchaseReceptions.of(purchase, received).products().stream()
-            .map(p -> new Returnable(p.productId(), p.productName(),
-                p.received().subtract(returned.getOrDefault(p.productId(), BigDecimal.ZERO)),
-                List.copyOf(serials.getOrDefault(p.productId(), List.of()))))
-            .filter(p -> p.quantity().signum() > 0)
+            .map(found -> new Returnable(found.productId(), found.productName(),
+                found.received().subtract(returned.getOrDefault(found.productId(), BigDecimal.ZERO)),
+                List.copyOf(serials.getOrDefault(found.productId(), List.of()))))
+            .filter(found -> found.quantity().signum() > 0)
             .toList();
     }
 
@@ -217,7 +221,7 @@ public class SupplierNoteService {
         return repository.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
     }
 
-    private static ServiceException invalid(String details) {
+    private static ServiceException invalidArgument(String details) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, details);
     }
 }

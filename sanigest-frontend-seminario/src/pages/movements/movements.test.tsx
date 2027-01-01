@@ -72,13 +72,13 @@ function captureRequests(): URL[] {
 }
 
 const showFlow = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: FLOW_TITLE }))
-const rows = () => screen.getAllByRole('row').slice(1)
-const ready = () => screen.findByText(/^Mostrando \d+ movimientos$/)
-const card = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
-const select = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
-const optionsOf = (el: HTMLSelectElement) => [...el.options].map((o) => o.text)
-const dialog = () => screen.getByRole('dialog')
-const field = (label: string | RegExp) => within(dialog()).getByLabelText(label) as HTMLInputElement
+const getRows = () => screen.getAllByRole('row').slice(1)
+const findReady = () => screen.findByText(/^Mostrando \d+ movimientos$/)
+const cardValue = (label: string) => screen.getByText(label, { selector: 'small' }).nextElementSibling?.textContent
+const getSelect = (label: string) => screen.getByLabelText(label) as HTMLSelectElement
+const optionsOf = (select: HTMLSelectElement) => [...select.options].map((option) => option.text)
+const getDialog = () => screen.getByRole('dialog')
+const getField = (label: string | RegExp) => within(getDialog()).getByLabelText(label) as HTMLInputElement
 
 const pageData = (changes: Partial<MovementsPageData['summary']> = {}): MovementsPageData => ({
   items: [{
@@ -99,15 +99,15 @@ describe('list', () => {
     expect(await screen.findByRole('heading', { name: 'Ingresos y egresos', level: 1 })).toBeTruthy()
     expect(screen.getByText('Consulta las entradas y salidas efectivas de dinero.')).toBeTruthy()
     expect(await screen.findByText('Mostrando 20 movimientos')).toBeTruthy()
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
+    expect(screen.getAllByRole('columnheader').map((element) => element.textContent))
       .toEqual(['Referencia', 'Fecha', 'Concepto', 'Categoría', 'Origen', 'Medio', 'Importe', 'Acciones'])
-    expect(card('Movimientos')).toBe(String(MOVEMENTS_SEED))
+    expect(cardValue('Movimientos')).toBe(String(MOVEMENTS_SEED))
     expect(screen.queryByText(MOCK_BADGE)).toBeNull()
   })
 
   it('amount with "+" on income, "−" on expenses and no sign on transfers', async () => {
     setup()
-    await ready()
+    await findReady()
     const amountOf = (concept: string) => within(screen.getAllByText(concept)[0].closest('tr') as HTMLElement).getAllByRole('cell')[6].textContent
     expect(amountOf('Cobro de FAC-900012')).toBe('+ RD$ 54,870.00')
     expect(amountOf('Compra equipos oficina')).toBe('− RD$ 21,450.00')
@@ -134,11 +134,11 @@ describe('list', () => {
   it('changing each filter writes it to the URL and goes back to page 1', async () => {
     const { router, user } = setup()
     const urls = captureRequests()
-    const query = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
+    const currentQuery = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
     // The URL changes before the screen: without waiting for it to repaint, the next filter would start from the previous one.
     const resetToPage1 = async () => {
       await router.navigate('/movements?page=1')
-      await waitFor(() => expect(['Tipo', 'Origen', 'Medio', 'Categoría'].map((l) => select(l).value)).toEqual(['', '', '', '']))
+      await waitFor(() => expect(['Tipo', 'Origen', 'Medio', 'Categoría'].map((line) => getSelect(line).value)).toEqual(['', '', '', '']))
       await screen.findByText(`Mostrando ${MOVEMENTS_SEED - 20} movimientos`)
     }
     for (const [label, option, name, value] of [
@@ -146,30 +146,30 @@ describe('list', () => {
       ['Medio', 'Transferencia bancaria', 'method', 'TRANSFER'], ['Categoría', 'Comisiones bancarias', 'category', 'BANK_FEES'],
     ]) {
       await resetToPage1()
-      await waitFor(() => expect(optionsOf(select(label))).toContain(option))
-      await user.selectOptions(select(label), option)
-      await waitFor(() => expect(query()).toEqual({ [name]: value }))
+      await waitFor(() => expect(optionsOf(getSelect(label))).toContain(option))
+      await user.selectOptions(getSelect(label), option)
+      await waitFor(() => expect(currentQuery()).toEqual({ [name]: value }))
       await waitFor(() => expect(urls.at(-1)?.searchParams.get(name)).toBe(value))
       expect(urls.at(-1)?.searchParams.has('page')).toBe(false)
     }
     await resetToPage1()
     await user.type(screen.getByPlaceholderText('Buscar concepto o referencia'), 'comisión')
-    await waitFor(() => expect(query()).toEqual({ q: 'comisión' }))
+    await waitFor(() => expect(currentQuery()).toEqual({ q: 'comisión' }))
   })
 
   it('the categories come from the summary and all remain after choosing one', async () => {
     setup('/movements?category=MAINTENANCE')
-    await ready()
-    expect(select('Categoría').value).toBe('MAINTENANCE')
-    expect(optionsOf(select('Categoría'))).toEqual([
+    await findReady()
+    expect(getSelect('Categoría').value).toBe('MAINTENANCE')
+    expect(optionsOf(getSelect('Categoría'))).toEqual([
       'Todas las categorías', 'Aportación de socios', 'Cobros de clientes', 'Comisiones bancarias', 'Equipos informáticos', 'Mantenimiento',
     ])
-    expect(rows().every((r) => within(r).queryByText('Mantenimiento'))).toBe(true)
+    expect(getRows().every((row) => within(row).queryByText('Mantenimiento'))).toBe(true)
   })
 
   it('pagination', async () => {
     const { router, user } = setup()
-    await ready()
+    await findReady()
     await user.click(screen.getByRole('button', { name: 'Siguiente' }))
     expect(await screen.findByText(`Mostrando ${MOVEMENTS_SEED - 20} movimientos`)).toBeTruthy()
     expect(router.state.location.search).toBe('?page=1')
@@ -195,14 +195,14 @@ describe('list', () => {
     const retry = await screen.findByRole('button', { name: 'Reintentar' })
     failing = false
     await user.click(retry)
-    expect(await ready()).toBeTruthy()
+    expect(await findReady()).toBeTruthy()
   })
 })
 
 describe('indicators and charts', () => {
   it('the button toggles between list and cash flow, changes its text and keeps the filters', async () => {
     const { router, user } = setup('/movements?type=EXPENSE')
-    await ready()
+    await findReady()
     expect(screen.queryByRole('heading', { name: FLOW_TITLE })).toBeNull()
 
     await showFlow(user)
@@ -216,8 +216,8 @@ describe('indicators and charts', () => {
 
     await user.click(screen.getByRole('button', { name: 'Ingresos y egresos' }))
     expect(router.state.location.search).toBe('?type=EXPENSE')
-    expect(await ready()).toBeTruthy()
-    expect(select('Tipo').value).toBe('EXPENSE')
+    expect(await findReady()).toBeTruthy()
+    expect(getSelect('Tipo').value).toBe('EXPENSE')
     expect(screen.queryByRole('heading', { name: FLOW_TITLE })).toBeNull()
   })
 
@@ -234,14 +234,14 @@ describe('indicators and charts', () => {
   it("they are the server's summary, not a calculation over the rows", async () => {
     const { user } = setup()
     server.use(http.get(LIST_URL, () => ok(pageData())))
-    await ready()
+    await findReady()
     await showFlow(user)
-    expect(['Entradas', 'Salidas', 'Flujo neto', 'Saldo inicial', 'Saldo final', 'Movimientos'].map(card))
+    expect(['Entradas', 'Salidas', 'Flujo neto', 'Saldo inicial', 'Saldo final', 'Movimientos'].map(cardValue))
       .toEqual(['RD$ 9,999.99', 'RD$ 1,234.56', 'RD$ 8,765.43', 'RD$ 100.00', 'RD$ 8,865.43', '77'])
     const flow = screen.getByRole('group', { name: FLOW_TITLE })
     expect(within(flow).getByText('20/12/2026 · Ingreso: RD$ 400.00')).toBeTruthy()
     expect(within(flow).getByText('20/12/2026 · Egreso: RD$ 100.00')).toBeTruthy()
-    expect([...flow.querySelectorAll<HTMLElement>('[data-tone]')].map((b) => [b.dataset.tone, b.style.width]))
+    expect([...flow.querySelectorAll<HTMLElement>('[data-tone]')].map((element) => [element.dataset.tone, element.style.width]))
       .toEqual([['income', '100%'], ['expense', '25%']])
     expect(within(screen.getByRole('group', { name: EXPENSES_TITLE })).getByText('Alquiler: RD$ 1,234.56')).toBeTruthy()
   })
@@ -249,28 +249,28 @@ describe('indicators and charts', () => {
   it('a null balance is shown as "Sin datos"', async () => {
     setup()
     server.use(http.get(LIST_URL, () => ok(pageData({ openingBalance: null, closingBalance: null }))))
-    await ready()
-    expect(card('Saldo inicial')).toBe('Sin datos')
-    expect(card('Saldo final')).toBe('Sin datos')
+    await findReady()
+    expect(cardValue('Saldo inicial')).toBe('Sin datos')
+    expect(cardValue('Saldo final')).toBe('Sin datos')
   })
 
   it('internal transfers are listed, but neither add up nor appear in the charts', async () => {
     const { user } = setup('/movements?type=INTERNAL_TRANSFER')
-    await ready()
-    expect(rows()).toHaveLength(3)
-    expect(['Entradas', 'Salidas', 'Flujo neto', 'Movimientos'].map(card)).toEqual(['RD$ 0.00', 'RD$ 0.00', 'RD$ 0.00', '3'])
+    await findReady()
+    expect(getRows()).toHaveLength(3)
+    expect(['Entradas', 'Salidas', 'Flujo neto', 'Movimientos'].map(cardValue)).toEqual(['RD$ 0.00', 'RD$ 0.00', 'RD$ 0.00', '3'])
     await showFlow(user)
     expect(screen.getAllByText(NO_CHART_DATA)).toHaveLength(2)
   })
 })
 
 describe('new movement', () => {
-  const submit = () => within(dialog()).getByRole('button', { name: SUBMIT_LABEL })
-  async function open(entry?: string) {
+  const getSubmit = () => within(getDialog()).getByRole('button', { name: SUBMIT_LABEL })
+  async function openMovement(entry?: string) {
     const view = setup(entry)
-    await ready()
+    await findReady()
     await view.user.click(screen.getByRole('button', { name: NEW_LABEL }))
-    await within(dialog()).findByRole('option', { name: 'Caja general' })
+    await within(getDialog()).findByRole('option', { name: 'Caja general' })
     return view
   }
   /** Records the key and body of each POST; `reply` can answer instead of the mock. */
@@ -284,78 +284,78 @@ describe('new movement', () => {
   }
 
   it('fields depending on the type', async () => {
-    const { user } = await open()
-    expect(within(dialog()).getByText(NEW_NOTE)).toBeTruthy()
-    expect(field('Fecha*').value).toBe('2026-12-23')
-    const categories = () => optionsOf(field('Categoría*') as unknown as HTMLSelectElement)
-    expect(categories()).toEqual(MANUAL_CATEGORIES.INCOME.map((c) => categoryLabel(c)))
-    expect(field('Cuenta de destino*')).toBeTruthy()
-    expect(within(dialog()).queryByLabelText(/Cuenta de origen/)).toBeNull()
+    const { user } = await openMovement()
+    expect(within(getDialog()).getByText(NEW_NOTE)).toBeTruthy()
+    expect(getField('Fecha*').value).toBe('2026-12-23')
+    const categoryOptions = () => optionsOf(getField('Categoría*') as unknown as HTMLSelectElement)
+    expect(categoryOptions()).toEqual(MANUAL_CATEGORIES.INCOME.map((current) => categoryLabel(current)))
+    expect(getField('Cuenta de destino*')).toBeTruthy()
+    expect(within(getDialog()).queryByLabelText(/Cuenta de origen/)).toBeNull()
 
-    await user.selectOptions(field('Tipo'), 'Egreso')
-    expect(categories()).toEqual(MANUAL_CATEGORIES.EXPENSE.map((c) => categoryLabel(c)))
-    expect(field('Cuenta de origen*')).toBeTruthy()
-    expect(within(dialog()).queryByLabelText(/Cuenta de destino/)).toBeNull()
+    await user.selectOptions(getField('Tipo'), 'Egreso')
+    expect(categoryOptions()).toEqual(MANUAL_CATEGORIES.EXPENSE.map((current) => categoryLabel(current)))
+    expect(getField('Cuenta de origen*')).toBeTruthy()
+    expect(within(getDialog()).queryByLabelText(/Cuenta de destino/)).toBeNull()
 
-    await user.selectOptions(field('Tipo'), 'Transferencia interna')
-    for (const hidden of [/Categoría/, /Medio de pago/, /Persona o entidad/]) expect(within(dialog()).queryByLabelText(hidden)).toBeNull()
-    expect(field('Cuenta de origen*')).toBeTruthy()
-    expect(field('Cuenta de destino*')).toBeTruthy()
-    await user.type(field('Importe (RD$)*'), '5000')
-    expect(within(dialog()).getByText('Importe: RD$ 5,000.00 · Sin efecto en el flujo neto')).toBeTruthy()
-    expect(within(dialog()).queryByText(/Documento de soporte/)).toBeNull()
+    await user.selectOptions(getField('Tipo'), 'Transferencia interna')
+    for (const hidden of [/Categoría/, /Medio de pago/, /Persona o entidad/]) expect(within(getDialog()).queryByLabelText(hidden)).toBeNull()
+    expect(getField('Cuenta de origen*')).toBeTruthy()
+    expect(getField('Cuenta de destino*')).toBeTruthy()
+    await user.type(getField('Importe (RD$)*'), '5000')
+    expect(within(getDialog()).getByText('Importe: RD$ 5,000.00 · Sin efecto en el flujo neto')).toBeTruthy()
+    expect(within(getDialog()).queryByText(/Documento de soporte/)).toBeNull()
   })
 
   it('validations: does not send and warns in each field', async () => {
-    const { user } = await open()
+    const { user } = await openMovement()
     const posts = capturePosts()
-    await user.selectOptions(field('Medio de pago'), 'Cheque')
-    await user.clear(field('Fecha*'))
-    await user.type(field('Fecha*'), '2026-12-24')
-    await user.click(submit())
-    expect(await within(dialog()).findByText(REFERENCE_REQUIRED)).toBeTruthy()
-    expect(within(dialog()).getByText(DATE_IN_FUTURE)).toBeTruthy()
-    for (const label of ['Concepto*', 'Cuenta de destino*', 'Importe (RD$)*']) expect(field(label).getAttribute('aria-invalid')).toBe('true')
+    await user.selectOptions(getField('Medio de pago'), 'Cheque')
+    await user.clear(getField('Fecha*'))
+    await user.type(getField('Fecha*'), '2026-12-24')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(REFERENCE_REQUIRED)).toBeTruthy()
+    expect(within(getDialog()).getByText(DATE_IN_FUTURE)).toBeTruthy()
+    for (const label of ['Concepto*', 'Cuenta de destino*', 'Importe (RD$)*']) expect(getField(label).getAttribute('aria-invalid')).toBe('true')
 
-    await user.selectOptions(field('Tipo'), 'Transferencia interna')
-    await user.selectOptions(field('Cuenta de origen*'), 'Caja general')
-    await user.selectOptions(field('Cuenta de destino*'), 'Caja general')
-    await user.click(submit())
-    expect(await within(dialog()).findByText(SAME_ACCOUNT)).toBeTruthy()
+    await user.selectOptions(getField('Tipo'), 'Transferencia interna')
+    await user.selectOptions(getField('Cuenta de origen*'), 'Caja general')
+    await user.selectOptions(getField('Cuenta de destino*'), 'Caja general')
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(SAME_ACCOUNT)).toBeTruthy()
     expect(posts).toEqual([])
   })
 
   it('income: exact body, a single submit, toast, close and reload of the list and the summary', async () => {
-    const { user } = await open('/movements?category=OTHER_INCOME')
-    expect(card('Entradas')).toBe('RD$ 0.00')
+    const { user } = await openMovement('/movements?category=OTHER_INCOME')
+    expect(cardValue('Entradas')).toBe('RD$ 0.00')
     const posts = capturePosts()
-    await user.selectOptions(field('Categoría*'), 'Otros ingresos')
-    await user.type(field('Concepto*'), ' Venta de chatarra ')
-    await user.selectOptions(field('Medio de pago'), 'Transferencia bancaria')
-    await user.selectOptions(field('Cuenta de destino*'), 'Banreservas')
-    await user.type(field(/^Referencia bancaria/), 'TRX-1')
-    await user.type(field('Importe (RD$)*'), '1500.5')
-    await user.dblClick(submit())
+    await user.selectOptions(getField('Categoría*'), 'Otros ingresos')
+    await user.type(getField('Concepto*'), ' Venta de chatarra ')
+    await user.selectOptions(getField('Medio de pago'), 'Transferencia bancaria')
+    await user.selectOptions(getField('Cuenta de destino*'), 'Banreservas')
+    await user.type(getField(/^Referencia bancaria/), 'TRX-1')
+    await user.type(getField('Importe (RD$)*'), '1500.5')
+    await user.dblClick(getSubmit())
     expect(await screen.findByText(/^Movimiento MOV-\d{6} registrado$/)).toBeTruthy()
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(posts.map((p) => p.body)).toEqual([{
+    expect(posts.map((post) => post.body)).toEqual([{
       type: 'INCOME', date: '2026-12-23', category: 'OTHER_INCOME', concept: 'Venta de chatarra', method: 'TRANSFER',
       account: accountIdOf(1, 'BANRESERVAS'), party: null, reference: 'TRX-1', amount: '1500.50', notes: null,
     }])
-    await waitFor(() => expect(card('Entradas')).toBe('RD$ 1,500.50'))
-    expect(within(rows()[0]).getByText('Venta de chatarra')).toBeTruthy()
+    await waitFor(() => expect(cardValue('Entradas')).toBe('RD$ 1,500.50'))
+    expect(within(getRows()[0]).getByText('Venta de chatarra')).toBeTruthy()
   })
 
   it('internal transfer: does not send category, payment method or person', async () => {
-    const { user } = await open()
+    const { user } = await openMovement()
     const posts = capturePosts()
-    await user.type(field('Persona o entidad'), 'Ana')
-    await user.selectOptions(field('Tipo'), 'Transferencia interna')
-    await user.type(field('Concepto*'), 'Fondo')
-    await user.selectOptions(field('Cuenta de origen*'), 'Caja general')
-    await user.selectOptions(field('Cuenta de destino*'), 'Caja chica')
-    await user.type(field('Importe (RD$)*'), '100')
-    await user.click(submit())
+    await user.type(getField('Persona o entidad'), 'Ana')
+    await user.selectOptions(getField('Tipo'), 'Transferencia interna')
+    await user.type(getField('Concepto*'), 'Fondo')
+    await user.selectOptions(getField('Cuenta de origen*'), 'Caja general')
+    await user.selectOptions(getField('Cuenta de destino*'), 'Caja chica')
+    await user.type(getField('Importe (RD$)*'), '100')
+    await user.click(getSubmit())
     await screen.findByText(/^Movimiento MOV-/)
     expect(posts[0].body).toEqual({
       type: 'INTERNAL_TRANSFER', date: '2026-12-23', concept: 'Fondo', account: accountIdOf(1, 'GENERAL_CASH'),
@@ -364,131 +364,131 @@ describe('new movement', () => {
     })
   })
 
-  async function fill(user: ReturnType<typeof userEvent.setup>) {
-    await user.type(field('Concepto*'), 'Aporte')
-    await user.selectOptions(field('Cuenta de destino*'), 'Caja general')
-    await user.type(field('Importe (RD$)*'), '10')
+  async function fillForm(user: ReturnType<typeof userEvent.setup>) {
+    await user.type(getField('Concepto*'), 'Aporte')
+    await user.selectOptions(getField('Cuenta de destino*'), 'Caja general')
+    await user.type(getField('Importe (RD$)*'), '10')
   }
 
   it('504: locks the fields and "Reintentar" repeats with the same key, also if the retry gets a 503', async () => {
-    const { user } = await open()
-    const posts = capturePosts((n) => (n === 1 ? fail(504) : n === 2 ? fail(503) : undefined))
-    await fill(user)
-    await user.click(submit())
-    expect(await within(dialog()).findByText(UNCERTAIN)).toBeTruthy()
-    expect((submit() as HTMLButtonElement).disabled).toBe(true)
-    expect(field('Concepto*').matches(':disabled')).toBe(true)
-    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
+    const { user } = await openMovement()
+    const posts = capturePosts((count) => (count === 1 ? fail(504) : count === 2 ? fail(503) : undefined))
+    await fillForm(user)
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText(UNCERTAIN)).toBeTruthy()
+    expect((getSubmit() as HTMLButtonElement).disabled).toBe(true)
+    expect(getField('Concepto*').matches(':disabled')).toBe(true)
+    await user.click(within(getDialog()).getByRole('button', { name: 'Reintentar' }))
     await waitFor(() => expect(posts).toHaveLength(2))
-    await waitFor(() => expect((within(dialog()).getByRole('button', { name: 'Reintentar' }) as HTMLButtonElement).disabled).toBe(false))
-    await user.click(within(dialog()).getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect((within(getDialog()).getByRole('button', { name: 'Reintentar' }) as HTMLButtonElement).disabled).toBe(false))
+    await user.click(within(getDialog()).getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByText(/^Movimiento MOV-/)).toBeTruthy()
     expect(posts).toHaveLength(3)
-    expect(new Set(posts.map((p) => p.key)).size).toBe(1)
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1)
     expect(posts[2].body).toEqual(posts[0].body)
   })
 
   it('400: the error goes to its field and the corrected body carries another key', async () => {
-    const { user } = await open()
-    const posts = capturePosts((n) => (n === 1 ? fail(400, 'Error de validación', 'concept: Ya existe hoy; body: Revisa los datos') : undefined))
-    await fill(user)
-    await user.click(submit())
-    expect(await within(dialog()).findByText('Ya existe hoy')).toBeTruthy()
-    expect(field('Concepto*').getAttribute('aria-invalid')).toBe('true')
-    expect(within(dialog()).getByText('Revisa los datos')).toBeTruthy()
-    await user.type(field('Concepto*'), ' 2')
-    await user.click(submit())
+    const { user } = await openMovement()
+    const posts = capturePosts((count) => (count === 1 ? fail(400, 'Error de validación', 'concept: Ya existe hoy; body: Revisa los datos') : undefined))
+    await fillForm(user)
+    await user.click(getSubmit())
+    expect(await within(getDialog()).findByText('Ya existe hoy')).toBeTruthy()
+    expect(getField('Concepto*').getAttribute('aria-invalid')).toBe('true')
+    expect(within(getDialog()).getByText('Revisa los datos')).toBeTruthy()
+    await user.type(getField('Concepto*'), ' 2')
+    await user.click(getSubmit())
     await screen.findByText(/^Movimiento MOV-/)
     expect(posts[1].key).not.toBe(posts[0].key)
   })
 
   it('closing: directly without changes; with changes, warns before discarding', async () => {
-    const { user } = await open()
-    await user.click(within(dialog()).getByRole('button', { name: 'Cancelar' }))
+    const { user } = await openMovement()
+    await user.click(within(getDialog()).getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
     await user.click(screen.getByRole('button', { name: NEW_LABEL }))
-    await user.type(field('Concepto*'), 'Aporte')
+    await user.type(getField('Concepto*'), 'Aporte')
     await user.keyboard('{Escape}')
     const warning = await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })
     await user.click(within(warning).getByRole('button', { name: 'Seguir editando' }))
-    expect(field('Concepto*').value).toBe('Aporte')
-    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
+    expect(getField('Concepto*').value).toBe('Aporte')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Cerrar' }))
     await user.click(within(await screen.findByRole('dialog', { name: '¿Descartar los cambios?' })).getByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 })
 
 describe('money accounts', () => {
-  async function open() {
+  async function openMovement() {
     const view = setup()
-    await ready()
+    await findReady()
     await view.user.click(screen.getByRole('button', { name: ACCOUNTS_LABEL }))
     await within(screen.getByRole('dialog', { name: ACCOUNTS_TITLE })).findByText('Banco Popular')
     return view
   }
 
   it('creates an account and rejects a repeated name', async () => {
-    const { user } = await open()
-    await user.click(within(dialog()).getByRole('button', { name: ADD_ACCOUNT }))
-    await user.type(field('Nombre*'), 'banreservas')
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
-    expect(await within(dialog()).findByText(DUPLICATE_ACCOUNT)).toBeTruthy()
-    await user.clear(field('Nombre*'))
-    await user.type(field('Nombre*'), 'Banco BHD')
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
-    expect(await within(dialog()).findByText('Banco BHD')).toBeTruthy()
+    const { user } = await openMovement()
+    await user.click(within(getDialog()).getByRole('button', { name: ADD_ACCOUNT }))
+    await user.type(getField('Nombre*'), 'banreservas')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(getDialog()).findByText(DUPLICATE_ACCOUNT)).toBeTruthy()
+    await user.clear(getField('Nombre*'))
+    await user.type(getField('Nombre*'), 'Banco BHD')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(getDialog()).findByText('Banco BHD')).toBeTruthy()
   })
 
   it('starting balance: goes from "Sin datos" to the balance of the account and of the indicators', async () => {
     const bodies: unknown[] = []
-    const { user } = await open()
+    const { user } = await openMovement()
     server.use(http.put(apiUrl('/companies/1/money-accounts/:id/starting-balance'), async ({ request }) => {
       bodies.push(await request.clone().json())
       return undefined
     }))
     expect(screen.getByText(NO_STARTING_BALANCES)).toBeTruthy()
-    expect(within(dialog()).getAllByText(NO_ACCOUNT_BALANCE)).toHaveLength(5)
-    await user.click(within(dialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
-    expect(await within(dialog()).findByText('Es obligatorio')).toBeTruthy()
-    await user.type(field(/^Saldo/), '1000')
-    fireEvent.change(field(/^Fecha/), { target: { value: '2999-01-01' } })
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
-    expect(await within(dialog()).findByText('No puede ser posterior a hoy')).toBeTruthy()
+    expect(within(getDialog()).getAllByText(NO_ACCOUNT_BALANCE)).toHaveLength(5)
+    await user.click(within(getDialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar saldo' }))
+    expect(await within(getDialog()).findByText('Es obligatorio')).toBeTruthy()
+    await user.type(getField(/^Saldo/), '1000')
+    fireEvent.change(getField(/^Fecha/), { target: { value: '2999-01-01' } })
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar saldo' }))
+    expect(await within(getDialog()).findByText('No puede ser posterior a hoy')).toBeTruthy()
     expect(bodies).toHaveLength(0)
-    fireEvent.change(field(/^Fecha/), { target: { value: '2026-01-01' } })
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar saldo' }))
+    fireEvent.change(getField(/^Fecha/), { target: { value: '2026-01-01' } })
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar saldo' }))
 
     // Three petty cash replenishments in the mock's data: 5,000.00 + 5,125.75 + 5,251.50.
-    expect(await within(dialog()).findByText('Saldo: RD$ 16,377.25')).toBeTruthy()
+    expect(await within(getDialog()).findByText('Saldo: RD$ 16,377.25')).toBeTruthy()
     expect(bodies).toStrictEqual([{ amount: '1000.00', date: '2026-01-01' }])
-    await waitFor(() => expect([card('Saldo inicial'), card('Saldo final')]).toEqual(['RD$ 1,000.00', 'RD$ 16,377.25']))
+    await waitFor(() => expect([cardValue('Saldo inicial'), cardValue('Saldo final')]).toEqual(['RD$ 1,000.00', 'RD$ 16,377.25']))
     expect(await screen.findByText(/^Los saldos no incluyen: Banco Popular, Banreservas, Caja general, Tarjetas por liquidar/)).toBeTruthy()
     expect(screen.queryByText(ONLY_DATES)).toBeNull()
     // Correcting it starts from the stored value.
-    await user.click(within(dialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
-    expect(field(/^Fecha/).value).toBe('2026-01-01')
-    await user.click(within(dialog()).getByRole('button', { name: 'Volver' }))
-    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
-    await user.selectOptions(select('Tipo'), 'Egreso')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Saldo de partida de Caja chica' }))
+    expect(getField(/^Fecha/).value).toBe('2026-01-01')
+    await user.click(within(getDialog()).getByRole('button', { name: 'Volver' }))
+    await user.click(within(getDialog()).getByRole('button', { name: 'Cerrar' }))
+    await user.selectOptions(getSelect('Tipo'), 'Egreso')
     expect(await screen.findByText(ONLY_DATES)).toBeTruthy()
-    expect(card('Saldo final')).toBe('RD$ 16,377.25')
+    expect(cardValue('Saldo final')).toBe('RD$ 16,377.25')
     fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2025-12-31' } })
     expect(await screen.findByText(BEFORE_BALANCES)).toBeTruthy()
-    await waitFor(() => expect(card('Saldo final')).toBe('Sin datos'))
+    await waitFor(() => expect(cardValue('Saldo final')).toBe('Sin datos'))
   })
 
   it('a deactivated account is no longer offered in new movements', async () => {
-    const { user } = await open()
-    await user.click(within(dialog()).getByRole('button', { name: 'Editar Banco Popular' }))
-    await user.click(field('Activa'))
-    await user.click(within(dialog()).getByRole('button', { name: 'Guardar cuenta' }))
-    expect(await within(dialog()).findByText(/Inactiva/)).toBeTruthy()
-    await user.click(within(dialog()).getByRole('button', { name: 'Cerrar' }))
+    const { user } = await openMovement()
+    await user.click(within(getDialog()).getByRole('button', { name: 'Editar Banco Popular' }))
+    await user.click(getField('Activa'))
+    await user.click(within(getDialog()).getByRole('button', { name: 'Guardar cuenta' }))
+    expect(await within(getDialog()).findByText(/Inactiva/)).toBeTruthy()
+    await user.click(within(getDialog()).getByRole('button', { name: 'Cerrar' }))
     await user.click(screen.getByRole('button', { name: NEW_LABEL }))
-    await within(dialog()).findByRole('option', { name: 'Banreservas' })
-    expect(within(dialog()).queryByRole('option', { name: 'Banco Popular' })).toBeNull()
+    await within(getDialog()).findByRole('option', { name: 'Banreservas' })
+    expect(within(getDialog()).queryByRole('option', { name: 'Banco Popular' })).toBeNull()
   })
 })
 
@@ -498,37 +498,37 @@ describe('detail', () => {
   const PAYMENT = 1
   const MANUAL = 2
   const TRANSFER = 3
-  async function open(index: number, permissions = ACCOUNTANT) {
+  async function openMovement(index: number, permissions = ACCOUNTANT) {
     const view = setup('/movements', { permissions })
-    await ready()
-    await view.user.click(within(rows()[index]).getByRole('button', { name: 'Ver detalle' }))
-    await within(dialog()).findByText('Registrado por')
+    await findReady()
+    await view.user.click(within(getRows()[index]).getByRole('button', { name: 'Ver detalle' }))
+    await within(getDialog()).findByText('Registrado por')
     return view
   }
-  const dd = (label: string) => within(dialog()).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
-  const originLink = () => within(dialog()).queryByRole('link', { name: OPEN_ORIGIN })
+  const definitionOf = (label: string) => within(getDialog()).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
+  const originLink = () => within(getDialog()).queryByRole('link', { name: OPEN_ORIGIN })
 
   it('on top, signed amount, concept, number and date; below, the other data, with "—" where empty', async () => {
-    await open(COLLECTION)
-    expect([...dialog().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
+    await openMovement(COLLECTION)
+    expect([...getDialog().querySelectorAll('dt')].map((dt) => dt.textContent)).toEqual([
       'Categoría', 'Origen', 'Medio', 'Cuenta', 'Entidad', 'Comprobante', 'Observaciones', 'Registrado por',
     ])
-    const row = rows()[COLLECTION].querySelectorAll('td')
+    const row = getRows()[COLLECTION].querySelectorAll('td')
     const [number, date, concept] = [...row].map((td) => td.textContent)
-    expect(within(dialog()).getByText('+ RD$ 54,870.00')).toBeTruthy()
-    expect(within(dialog()).getByText('Ingreso')).toBeTruthy()
-    expect(within(dialog()).getByText(concept)).toBeTruthy()
-    expect(within(dialog()).getByText(`${number} · ${date}`)).toBeTruthy()
-    expect(dd('Origen')).toBe('Cobros de clientes')
-    expect(dd('Cuenta')).toBe(NO_ACCOUNT)
-    expect(dd('Observaciones')).toBe('—')
+    expect(within(getDialog()).getByText('+ RD$ 54,870.00')).toBeTruthy()
+    expect(within(getDialog()).getByText('Ingreso')).toBeTruthy()
+    expect(within(getDialog()).getByText(concept)).toBeTruthy()
+    expect(within(getDialog()).getByText(`${number} · ${date}`)).toBeTruthy()
+    expect(definitionOf('Origen')).toBe('Cobros de clientes')
+    expect(definitionOf('Cuenta')).toBe(NO_ACCOUNT)
+    expect(definitionOf('Observaciones')).toBe('—')
   })
 
   it('"Consultar origen": collection → receivable; payment → payable', async () => {
-    await open(COLLECTION)
+    await openMovement(COLLECTION)
     expect(originLink()?.getAttribute('href')).toBe(`/receivables/${sourceIdOf(1, COLLECTION)}`)
     cleanup()
-    await open(PAYMENT)
+    await openMovement(PAYMENT)
     expect(originLink()?.getAttribute('href')).toBe(`/payables/${sourceIdOf(1, PAYMENT)}`)
   })
 
@@ -552,156 +552,156 @@ describe('detail', () => {
       })),
     )
     await screen.findByText('REC-900024')
-    expect(within(rows()[0]).getByText('No especificado')).toBeTruthy()
-    await user.click(within(rows()[0]).getByRole('button', { name: 'Ver detalle' }))
-    await within(dialog()).findByText('Registrado por')
-    expect(dd('Origen')).toBe(label)
-    expect(dd('Medio')).toBe('No especificado')
-    expect(dd('Cuenta')).toBe(NO_ACCOUNT)
-    expect(dd('Registrado por')).not.toContain('null')
+    expect(within(getRows()[0]).getByText('No especificado')).toBeTruthy()
+    await user.click(within(getRows()[0]).getByRole('button', { name: 'Ver detalle' }))
+    await within(getDialog()).findByText('Registrado por')
+    expect(definitionOf('Origen')).toBe(label)
+    expect(definitionOf('Medio')).toBe('No especificado')
+    expect(definitionOf('Cuenta')).toBe(NO_ACCOUNT)
+    expect(definitionOf('Registrado por')).not.toContain('null')
     expect(originLink()?.getAttribute('href')).toBe(`${path}/${sourceId}`)
   })
 
   it('hidden on Manual and without access to the origin module', async () => {
-    await open(MANUAL)
-    expect(dd('Cuenta')).toBe('Banco Popular')
+    await openMovement(MANUAL)
+    expect(definitionOf('Cuenta')).toBe('Banco Popular')
     expect(originLink()).toBeNull()
     cleanup()
-    await open(TRANSFER)
-    expect(dd('Destino')).toBe('Caja chica')
-    expect(within(dialog()).queryByText('Categoría', { selector: 'dt' })).toBeNull()
+    await openMovement(TRANSFER)
+    expect(definitionOf('Destino')).toBe('Caja chica')
+    expect(within(getDialog()).queryByText('Categoría', { selector: 'dt' })).toBeNull()
     expect(originLink()).toBeNull()
     cleanup()
-    await open(COLLECTION, ['FINANCE_READ', 'PAYABLES_READ'])
+    await openMovement(COLLECTION, ['FINANCE_READ', 'PAYABLES_READ'])
     expect(originLink()).toBeNull()
   })
 
   it('with the mock on, disabled: that origin does not exist in its module', async () => {
     vi.stubEnv('VITE_MOCK_MOVEMENTS', 'true')
-    await open(COLLECTION)
-    const button = within(dialog()).getByRole('button', { name: OPEN_ORIGIN }) as HTMLButtonElement
+    await openMovement(COLLECTION)
+    const button = within(getDialog()).getByRole('button', { name: OPEN_ORIGIN }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     expect(button.title).toBe(MOCK_ORIGIN_HINT)
   })
 
   it('"Imprimir" marks only the detail', async () => {
-    const { user } = await open(COLLECTION)
+    const { user } = await openMovement(COLLECTION)
     const printed: (Element | null)[] = []
     vi.spyOn(window, 'print').mockImplementation(() => { printed.push(document.querySelector('[data-printing]')) })
-    await user.click(within(dialog()).getByRole('button', { name: 'Imprimir' }))
-    expect(printed).toEqual([dialog()])
+    await user.click(within(getDialog()).getByRole('button', { name: 'Imprimir' }))
+    expect(printed).toEqual([getDialog()])
   })
 
   it('error with retry', async () => {
     let failing = true
     const { user } = setup()
     server.use(http.get(`${LIST_URL}/:id`, () => (failing ? fail(503) : undefined)))
-    await ready()
-    await user.click(within(rows()[0]).getByRole('button', { name: 'Ver detalle' }))
-    const retry = await within(dialog()).findByRole('button', { name: 'Reintentar' })
+    await findReady()
+    await user.click(within(getRows()[0]).getByRole('button', { name: 'Ver detalle' }))
+    const retry = await within(getDialog()).findByRole('button', { name: 'Reintentar' })
     failing = false
     await user.click(retry)
-    expect(await within(dialog()).findByText('Registrado por')).toBeTruthy()
+    expect(await within(getDialog()).findByText('Registrado por')).toBeTruthy()
   })
 })
 
 function spyDownload() {
   const blobs: Blob[] = []
   const names: string[] = []
-  Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn() })
+  Object.assign(URL, { createObjectURL: vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function click(this: HTMLAnchorElement) { names.push(this.download) })
   return { blobs, names }
 }
 
 describe('void and attachment', () => {
   const MANUAL = 2
-  async function open(index = MANUAL, permissions = ACCOUNTANT) {
+  async function openMovement(index = MANUAL, permissions = ACCOUNTANT) {
     const view = setup('/movements', { permissions })
-    await ready()
-    await view.user.click(within(rows()[index]).getByRole('button', { name: 'Ver detalle' }))
-    await within(dialog()).findByText('Registrado por')
+    await findReady()
+    await view.user.click(within(getRows()[index]).getByRole('button', { name: 'Ver detalle' }))
+    await within(getDialog()).findByText('Registrado por')
     return view
   }
-  const button = (name: string) => within(dialog()).queryByRole('button', { name }) as HTMLButtonElement | null
+  const getButton = (name: string) => within(getDialog()).queryByRole('button', { name }) as HTMLButtonElement | null
   // jsdom's `File` cannot be sent with Node's `fetch`.
   const PDF = new NodeFile(['%PDF-1.7 prueba'], 'recibo ñ.pdf', { type: 'application/pdf' }) as File
 
   async function confirmVoid(user: ReturnType<typeof userEvent.setup>, reason = 'Importe equivocado') {
-    await user.click(button(VOID_LABEL) as HTMLButtonElement)
-    if (reason) await user.type(field(/^Motivo/), reason)
-    await user.click(button('Anular movimiento') as HTMLButtonElement)
+    await user.click(getButton(VOID_LABEL) as HTMLButtonElement)
+    if (reason) await user.type(getField(/^Motivo/), reason)
+    await user.click(getButton('Anular movimiento') as HTMLButtonElement)
   }
 
   it('voiding asks for the reason; it stays marked in the list and out of the totals', async () => {
-    const { user } = await open()
-    const income = card('Entradas')
+    const { user } = await openMovement()
+    const income = cardValue('Entradas')
     await confirmVoid(user, '')
-    expect(field(/^Motivo/).getAttribute('aria-invalid')).toBe('true')
-    await user.type(field(/^Motivo/), 'Importe equivocado')
-    await user.click(button('Anular movimiento') as HTMLButtonElement)
-    expect(await within(dialog()).findByText('Movimiento anulado')).toBeTruthy()
-    expect(within(dialog()).getByText('Importe equivocado')).toBeTruthy()
-    expect(button(VOID_LABEL)).toBeNull()
-    expect(button(ATTACH)).toBeNull()
-    expect(within(rows()[MANUAL]).getByText(VOIDED)).toBeTruthy()
-    await waitFor(() => expect(card('Entradas')).not.toBe(income))
-    expect(card('Movimientos')).toBe(String(MOVEMENTS_SEED))
+    expect(getField(/^Motivo/).getAttribute('aria-invalid')).toBe('true')
+    await user.type(getField(/^Motivo/), 'Importe equivocado')
+    await user.click(getButton('Anular movimiento') as HTMLButtonElement)
+    expect(await within(getDialog()).findByText('Movimiento anulado')).toBeTruthy()
+    expect(within(getDialog()).getByText('Importe equivocado')).toBeTruthy()
+    expect(getButton(VOID_LABEL)).toBeNull()
+    expect(getButton(ATTACH)).toBeNull()
+    expect(within(getRows()[MANUAL]).getByText(VOIDED)).toBeTruthy()
+    await waitFor(() => expect(cardValue('Entradas')).not.toBe(income))
+    expect(cardValue('Movimientos')).toBe(String(MOVEMENTS_SEED))
   })
 
   it.each([[409, ALREADY_VOIDED], [504, VOID_UNCERTAIN]])('a %d goes back to the refetched detail, with a notice', async (status, notice) => {
-    const { user } = await open()
+    const { user } = await openMovement()
     let reads = 0
     server.use(
       http.post(`${LIST_URL}/:id/void`, () => fail(status)),
       http.get(`${LIST_URL}/:id`, () => { reads += 1 }),
     )
     await confirmVoid(user)
-    expect(await within(dialog()).findByText(notice)).toBeTruthy()
+    expect(await within(getDialog()).findByText(notice)).toBeTruthy()
     await waitFor(() => expect(reads).toBe(1))
   })
 
   it('attaches, downloads under its name and allows replacing', async () => {
     const { blobs, names } = spyDownload()
-    const { user } = await open()
-    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
-    expect(button('Descargar')).toBeNull()
-    await user.upload(field(FILE_LABEL), PDF)
-    expect(await within(dialog()).findByText('recibo ñ.pdf')).toBeTruthy()
-    expect(button(REPLACE)).toBeTruthy()
-    await user.click(button('Descargar') as HTMLButtonElement)
+    const { user } = await openMovement()
+    expect(within(getDialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    expect(getButton('Descargar')).toBeNull()
+    await user.upload(getField(FILE_LABEL), PDF)
+    expect(await within(getDialog()).findByText('recibo ñ.pdf')).toBeTruthy()
+    expect(getButton(REPLACE)).toBeTruthy()
+    await user.click(getButton('Descargar') as HTMLButtonElement)
     await waitFor(() => expect(names).toEqual(['recibo ñ.pdf']))
     expect(await blobs[0].text()).toBe('%PDF-1.7 prueba')
   })
 
   it('cancelling the file choice does not close the detail; Escape does', async () => {
-    await open()
+    await openMovement()
     // What the browser emits when the picker is canceled: it bubbles from the field up to the dialog.
-    fireEvent(field(FILE_LABEL), new Event('cancel', { bubbles: true }))
-    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
-    fireEvent(dialog(), new Event('cancel', { cancelable: true }))
+    fireEvent(getField(FILE_LABEL), new Event('cancel', { bubbles: true }))
+    expect(within(getDialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    fireEvent(getDialog(), new Event('cancel', { cancelable: true }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
   it("does not send a disallowed file and shows the server's reason without the field", async () => {
-    const { user } = await open()
+    const { user } = await openMovement()
     let sent = 0
     server.use(http.put(`${LIST_URL}/:id/support`, () => { sent += 1; return fail(400, 'Error de validación', 'content: No es un PDF') }))
-    await userEvent.setup({ applyAccept: false }).upload(field(FILE_LABEL), new File(['x'], 'a.html', { type: 'text/html' }))
-    expect(await within(dialog()).findByText('El soporte debe ser un PDF, PNG o JPEG.')).toBeTruthy()
+    await userEvent.setup({ applyAccept: false }).upload(getField(FILE_LABEL), new File(['x'], 'a.html', { type: 'text/html' }))
+    expect(await within(getDialog()).findByText('El soporte debe ser un PDF, PNG o JPEG.')).toBeTruthy()
     expect(sent).toBe(0)
-    await user.upload(field(FILE_LABEL), PDF)
-    expect(await within(dialog()).findByText('No es un PDF')).toBeTruthy()
+    await user.upload(getField(FILE_LABEL), PDF)
+    expect(await within(getDialog()).findByText('No es un PDF')).toBeTruthy()
   })
 
   it('only on manual ones and with FINANCE_MANAGE', async () => {
-    await open(0)
-    expect(button(VOID_LABEL)).toBeNull()
-    expect(within(dialog()).queryByText(NO_SUPPORT)).toBeNull()
+    await openMovement(0)
+    expect(getButton(VOID_LABEL)).toBeNull()
+    expect(within(getDialog()).queryByText(NO_SUPPORT)).toBeNull()
     cleanup()
-    await open(MANUAL, VIEWER)
-    expect(within(dialog()).getByText(NO_SUPPORT)).toBeTruthy()
-    expect(button(VOID_LABEL)).toBeNull()
-    expect(button(ATTACH)).toBeNull()
+    await openMovement(MANUAL, VIEWER)
+    expect(within(getDialog()).getByText(NO_SUPPORT)).toBeTruthy()
+    expect(getButton(VOID_LABEL)).toBeNull()
+    expect(getButton(ATTACH)).toBeNull()
   })
 })
 
@@ -709,22 +709,22 @@ describe('export CSV', () => {
   it('downloads to movimientos.csv what the server builds with the filter, without the page', async () => {
     const { blobs, names } = spyDownload()
     const { user } = setup('/movements?origin=COLLECTION&page=1', { extra: 400 })
-    await ready()
+    await findReady()
     const urls: URL[] = []
     server.use(http.get(`${LIST_URL}/export`, ({ request }) => { urls.push(new URL(request.url)) }))
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(names).toEqual([CSV_FILE]))
-    expect(urls.map((u) => u.search)).toEqual(['?origin=COLLECTION&language=es-DO'])
+    expect(urls.map((url) => url.search)).toEqual(['?origin=COLLECTION&language=es-DO'])
     // 424 movements, 3 out of every 8 are collections: 159.
     const lines = (await blobs[0].text()).split('\r\n')
     expect(lines).toHaveLength(160)
-    expect(lines.slice(1).every((l) => l.includes('"Ingreso";"Cobros de clientes"'))).toBe(true)
+    expect(lines.slice(1).every((line) => line.includes('"Ingreso";"Cobros de clientes"'))).toBe(true)
   })
 
   it('above the limit it warns and does not download', async () => {
     const { names } = spyDownload()
     const { user } = setup('/movements', { extra: 5000 })
-    await ready()
+    await findReady()
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     expect(await screen.findByText(tooManyRowsMessage(5000 + MOVEMENTS_SEED, 'movimientos'))).toBeTruthy()
     expect(names).toEqual([])
@@ -734,7 +734,7 @@ describe('export CSV', () => {
 describe('access', () => {
   it('ACCOUNTANT: menu, "Nuevo movimiento" and "Exportar CSV"', async () => {
     setup()
-    await ready()
+    await findReady()
     expect(screen.getByRole('link', { name: 'Ingresos y egresos' }).getAttribute('href')).toBe('/movements')
     expect(screen.getByRole('button', { name: NEW_LABEL })).toBeTruthy()
     expect(screen.getByRole('button', { name: EXPORT_LABEL })).toBeTruthy()
@@ -742,7 +742,7 @@ describe('access', () => {
 
   it('VIEWER: views and opens the detail, but neither registers nor exports', async () => {
     setup('/movements', { permissions: VIEWER })
-    await ready()
+    await findReady()
     expect(screen.getAllByRole('button', { name: 'Ver detalle' }).length).toBe(20)
     expect(screen.queryByRole('button', { name: NEW_LABEL })).toBeNull()
     expect(screen.queryByRole('button', { name: ACCOUNTS_LABEL })).toBeNull()
@@ -765,9 +765,9 @@ describe('access', () => {
 
 describe('mock', () => {
   const headers = { Authorization: 'Bearer t', 'Content-Type': 'application/json' }
-  const post = (companyId: number, body: unknown, key: string = crypto.randomUUID()) =>
+  const postRecord = (companyId: number, body: unknown, key: string = crypto.randomUUID()) =>
     fetch(apiUrl(`/companies/${companyId}/movements`), { method: 'POST', headers: { ...headers, 'Idempotency-Key': key }, body: JSON.stringify(body) })
-  const total = async (companyId: number) =>
+  const readTotal = async (companyId: number) =>
     ((await (await fetch(apiUrl(`/companies/${companyId}/movements`), { headers })).json()) as { data: MovementsPageData }).data.totalElements
   const BODY = {
     type: 'EXPENSE', date: '2026-12-20', category: 'OTHER_EXPENSE', concept: 'Multa', method: 'CASH', account: accountIdOf(1, 'PETTY_CASH'),
@@ -777,19 +777,19 @@ describe('mock', () => {
   it('separates companies, uses the injected date and the same key does not duplicate', async () => {
     server.use(...createMovementsHandlers({ latencyMs: 0, now: () => new Date('2026-12-20T15:00:00Z') }))
     const key = crypto.randomUUID()
-    const first = (await (await post(1, BODY, key)).json()) as { data: MovementDetail }
-    const again = (await (await post(1, BODY, key)).json()) as { data: MovementDetail }
+    const first = (await (await postRecord(1, BODY, key)).json()) as { data: MovementDetail }
+    const again = (await (await postRecord(1, BODY, key)).json()) as { data: MovementDetail }
     expect(again.data).toEqual(first.data)
-    expect(await total(1)).toBe(MOVEMENTS_SEED + 1)
-    expect(await total(2)).toBe(MOVEMENTS_SEED)
-    expect((await post(1, { ...BODY, date: '2026-12-21' })).status).toBe(400)
+    expect(await readTotal(1)).toBe(MOVEMENTS_SEED + 1)
+    expect(await readTotal(2)).toBe(MOVEMENTS_SEED)
+    expect((await postRecord(1, { ...BODY, date: '2026-12-21' })).status).toBe(400)
   })
 
   it('rejects fields the type does not carry and unknown properties', async () => {
     server.use(...createMovementsHandlers({ latencyMs: 0 }))
-    const detail = async (body: unknown) => ((await (await post(1, body)).json()) as { data: string }).data
-    expect(await detail({ ...BODY, destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('destinationAccount:')
-    expect(await detail({ ...BODY, type: 'INTERNAL_TRANSFER', destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('category:')
-    expect(await detail({ ...BODY, status: 'X' })).toContain('status: campo no permitido')
+    const readDetail = async (body: unknown) => ((await (await postRecord(1, body)).json()) as { data: string }).data
+    expect(await readDetail({ ...BODY, destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('destinationAccount:')
+    expect(await readDetail({ ...BODY, type: 'INTERNAL_TRANSFER', destinationAccount: accountIdOf(1, 'GENERAL_CASH') })).toContain('category:')
+    expect(await readDetail({ ...BODY, status: 'X' })).toContain('status: campo no permitido')
   })
 })

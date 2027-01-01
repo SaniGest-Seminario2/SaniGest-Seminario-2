@@ -12,4 +12,4 @@ export function toFormFieldErrors(error: unknown): unknown {
 
 /** Path of a zod issue → the contract's (`lines[0].quantity`), for the mocks. */
 export const toApiPath = (path: readonly PropertyKey[]) =>
-  path.map((part, i) => (typeof part === 'number' ? `[${part}]` : `${i === 0 ? '' : '.'}${String(part)}`)).join('')
+  path.map((part, index) => (typeof part === 'number' ? `[${part}]` : `${index === 0 ? '' : '.'}${String(part)}`)).join('')

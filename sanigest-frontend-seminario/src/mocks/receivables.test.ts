@@ -19,82 +19,82 @@ afterEach(() => {
 afterAll(() => server.close())
 
 type Json = Record<string, unknown>
-type Row = Json & { invoiceId: string; balance: string; paymentStatus: string; daysOverdue: number; dueDate: string; customerId: string }
+type ReceivableRow = Json & { invoiceId: string; balance: string; paymentStatus: string; daysOverdue: number; dueDate: string; customerId: string }
 const SARAI = '00000000-0000-4000-9000-000100000000'
-const idOf = (i: number) => `00000000-0000-4000-d000-0001${String(i).padStart(8, '0')}`
+const idOf = (index: number) => `00000000-0000-4000-d000-0001${String(index).padStart(8, '0')}`
 
-async function call(method: string, path: string, { body, key }: { body?: unknown; key?: string | null } = {}) {
+async function callEndpoint(method: string, path: string, { body, key }: { body?: unknown; key?: string | null } = {}) {
   const headers: Record<string, string> = { Authorization: 'Bearer t', 'Content-Type': 'application/json' }
   if (method === 'POST' && key !== null) headers['Idempotency-Key'] = key ?? crypto.randomUUID()
   const response = await fetch(apiUrl(`/companies/1${path}`), { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
   return { status: response.status, ...(await response.json() as { data: unknown }) }
 }
-const list = async (query = '') => (await call('GET', `/receivables${query}`)).data as { items: Row[]; totalElements: number; summary: Record<string, string> }
-const detail = async (i: number) => (await call('GET', `/receivables/${idOf(i)}`)).data as Row & { invoiceVersion: number; payments: Json[] }
-const pay = (i: number, body: Json, key?: string) => call('POST', `/invoices/${idOf(i)}/payments`, { body: { account: ACCOUNT, ...body }, key })
+const listRecords = async (query = '') => (await callEndpoint('GET', `/receivables${query}`)).data as { items: ReceivableRow[]; totalElements: number; summary: Record<string, string> }
+const readDetail = async (index: number) => (await callEndpoint('GET', `/receivables/${idOf(index)}`)).data as ReceivableRow & { invoiceVersion: number; payments: Json[] }
+const registerPayment = (index: number, body: Json, key?: string) => callEndpoint('POST', `/invoices/${idOf(index)}/payments`, { body: { account: ACCOUNT, ...body }, key })
 const ACCOUNT = '00000000-0000-4000-ac00-000100000000'
 
 describe('receivables mock', () => {
   it('15 accounts: coming due, overdue in each bucket, 3 partial and 2 paid; repeated customers', async () => {
-    const all = await list('?includePaid=true&size=100')
+    const all = await listRecords('?includePaid=true&size=100')
     expect(all.totalElements).toBe(RECEIVABLES_SEED)
-    const byStatus = (s: string) => all.items.filter((r) => r.paymentStatus === s).length
+    const byStatus = (text: string) => all.items.filter((receivable) => receivable.paymentStatus === text).length
     expect(byStatus('PARTIAL')).toBe(3)
     expect(byStatus('PAID')).toBe(2)
     for (const aging of ['CURRENT', 'D1_30', 'D31_60', 'D61_90', 'D90_PLUS']) {
-      expect((await list(`?aging=${aging}`)).totalElements, aging).toBeGreaterThanOrEqual(2)
+      expect((await listRecords(`?aging=${aging}`)).totalElements, aging).toBeGreaterThanOrEqual(2)
     }
-    expect(all.items.filter((r) => r.customerId === SARAI).length).toBeGreaterThan(1)
+    expect(all.items.filter((receivable) => receivable.customerId === SARAI).length).toBeGreaterThan(1)
     // By due date ascending.
-    const dates = all.items.map((r) => r.dueDate)
+    const dates = all.items.map((receivable) => receivable.dueDate)
     expect(dates).toEqual([...dates].sort())
   })
 
   it('excludes paid ones by default; OVERDUE is balance > 0 and due date before today', async () => {
-    expect((await list()).totalElements).toBe(13)
-    expect((await list('?status=PAID')).totalElements).toBe(2)
-    const overdue = await list('?status=OVERDUE')
-    expect(overdue.items.every((r) => r.daysOverdue > 0 && r.dueDate < TODAY)).toBe(true)
+    expect((await listRecords()).totalElements).toBe(13)
+    expect((await listRecords('?status=PAID')).totalElements).toBe(2)
+    const overdue = await listRecords('?status=OVERDUE')
+    expect(overdue.items.every((receivable) => receivable.daysOverdue > 0 && receivable.dueDate < TODAY)).toBe(true)
     // The one due today is up to date.
-    const dueToday = (await list('?size=100')).items.find((r) => r.dueDate === TODAY)
+    const dueToday = (await listRecords('?size=100')).items.find((receivable) => receivable.dueDate === TODAY)
     expect(dueToday?.daysOverdue).toBe(0)
   })
 
   it('summary: over the whole filter and balanced (outstanding = buckets, overdue = outstanding − current)', async () => {
-    const whole = (await list('?size=100')).summary
-    expect((await list('?size=2')).summary).toEqual(whole)
-    const cents = (v: string) => Math.round(Number(v) * 100)
-    expect(cents(whole.outstanding)).toBe(['current', 'd1_30', 'd31_60', 'd61_90', 'd90Plus'].reduce((a, k) => a + cents(whole[k]), 0))
-    expect(cents(whole.overdue)).toBe(cents(whole.outstanding) - cents(whole.current))
+    const whole = (await listRecords('?size=100')).summary
+    expect((await listRecords('?size=2')).summary).toEqual(whole)
+    const centsOf = (value: string) => Math.round(Number(value) * 100)
+    expect(centsOf(whole.outstanding)).toBe(['current', 'd1_30', 'd31_60', 'd61_90', 'd90Plus'].reduce((total, key) => total + centsOf(whole[key]), 0))
+    expect(centsOf(whole.overdue)).toBe(centsOf(whole.outstanding) - centsOf(whole.current))
   })
 
   it('filters: customer, search and due date range; invalid parameters → 400', async () => {
-    expect((await list(`?customerId=${SARAI}`)).items.every((r) => r.customerId === SARAI)).toBe(true)
-    expect((await list('?search=fac-900004')).items.map((r) => r.invoiceNumber)).toEqual(['FAC-900004'])
-    expect((await list(`?from=${TODAY}&to=${TODAY}`)).items.map((r) => r.dueDate)).toEqual([TODAY])
-    expect((await call('GET', '/receivables?status=X')).status).toBe(400)
-    expect((await call('GET', '/receivables?from=2026-12-02&to=2026-12-01')).status).toBe(400)
+    expect((await listRecords(`?customerId=${SARAI}`)).items.every((receivable) => receivable.customerId === SARAI)).toBe(true)
+    expect((await listRecords('?search=fac-900004')).items.map((receivable) => receivable.invoiceNumber)).toEqual(['FAC-900004'])
+    expect((await listRecords(`?from=${TODAY}&to=${TODAY}`)).items.map((receivable) => receivable.dueDate)).toEqual([TODAY])
+    expect((await callEndpoint('GET', '/receivables?status=X')).status).toBe(400)
+    expect((await callEndpoint('GET', '/receivables?from=2026-12-02&to=2026-12-01')).status).toBe(400)
   })
 
   it('a collection lowers the balance and moves to PARTIAL and then to PAID', async () => {
-    const before = await detail(0)
+    const before = await readDetail(0)
     expect(before.paymentStatus).toBe('PENDING')
-    const first = await pay(0, { amount: '500.25', paymentDate: TODAY, method: 'CASH', invoiceVersion: before.invoiceVersion })
+    const first = await registerPayment(0, { amount: '500.25', paymentDate: TODAY, method: 'CASH', invoiceVersion: before.invoiceVersion })
     expect(first.status).toBe(201)
     expect(first.data).toMatchObject({ balance: '17999.75', paymentStatus: 'PARTIAL', payment: { number: 'REC-000007', amount: '500.25' } })
-    const middle = await detail(0)
-    const second = await pay(0, { amount: middle.balance, paymentDate: TODAY, method: 'CARD', invoiceVersion: middle.invoiceVersion })
+    const middle = await readDetail(0)
+    const second = await registerPayment(0, { amount: middle.balance, paymentDate: TODAY, method: 'CARD', invoiceVersion: middle.invoiceVersion })
     expect(second.data).toMatchObject({ balance: '0.00', paymentStatus: 'PAID' })
-    expect((await detail(0)).payments).toHaveLength(2)
+    expect((await readDetail(0)).payments).toHaveLength(2)
   })
 
   it('validations: amount > balance, reference, dates and disallowed fields', async () => {
-    const d = await detail(0)
-    const base = { paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
+    const receivable = await readDetail(0)
+    const base = { paymentDate: TODAY, method: 'CASH', invoiceVersion: receivable.invoiceVersion }
     const errorOf = async (body: Json) => {
-      const r = await pay(0, body)
-      expect(r.status).toBe(400)
-      return r.data as string
+      const response = await registerPayment(0, body)
+      expect(response.status).toBe(400)
+      return response.data as string
     }
     expect(await errorOf({ ...base, amount: '18500.01' })).toBe(`amount: ${AMOUNT_OVER_BALANCE}`)
     expect(await errorOf({ ...base, amount: '0.00' })).toMatch(/^amount: /)
@@ -107,23 +107,23 @@ describe('receivables mock', () => {
   })
 
   it('masked 409 if the invoice is already paid or its version changed', async () => {
-    const paid = await detail(13)
+    const paid = await readDetail(13)
     expect(paid.paymentStatus).toBe('PAID')
-    expect((await pay(13, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: paid.invoiceVersion })).status).toBe(409)
-    const d = await detail(1)
-    expect((await pay(1, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion + 1 })).status).toBe(409)
+    expect((await registerPayment(13, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: paid.invoiceVersion })).status).toBe(409)
+    const receivable = await readDetail(1)
+    expect((await registerPayment(1, { amount: '1.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: receivable.invoiceVersion + 1 })).status).toBe(409)
   })
 
   it('idempotency: the same key returns the first collection without registering another; without a key → 400', async () => {
-    const d = await detail(1)
+    const receivable = await readDetail(1)
     const key = crypto.randomUUID()
-    const body = { amount: '100.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: d.invoiceVersion }
-    const a = await pay(1, body, key)
-    const b = await pay(1, body, key)
-    expect(b.status).toBe(201)
-    expect(b.data).toEqual(a.data)
-    expect((await detail(1)).payments).toHaveLength(1)
-    expect((await call('POST', `/invoices/${idOf(1)}/payments`, { body, key: null })).status).toBe(400)
+    const body = { amount: '100.00', paymentDate: TODAY, method: 'CASH', invoiceVersion: receivable.invoiceVersion }
+    const response = await registerPayment(1, body, key)
+    const repeated = await registerPayment(1, body, key)
+    expect(repeated.status).toBe(201)
+    expect(repeated.data).toEqual(response.data)
+    expect((await readDetail(1)).payments).toHaveLength(1)
+    expect((await callEndpoint('POST', `/invoices/${idOf(1)}/payments`, { body, key: null })).status).toBe(400)
   })
 })
 

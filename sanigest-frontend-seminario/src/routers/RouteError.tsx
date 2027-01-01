@@ -1,10 +1,10 @@
 import { Button, EmptyState, PageHeader, Panel } from '@/components/ui'
-import { MessageScreen } from '@/components/ui/screens'
+import { MessageScreen } from '@/components/ui/fullPageScreens'
 import { translator } from '@/shared/i18n'
 
 const t = translator('layout')
 
-const reload = () => window.location.reload()
+const reloadPage = () => window.location.reload()
 
 /**
  * A screen that failed, or whose code could not be downloaded: the menu stays and any other screen can be opened. React Router
@@ -14,12 +14,12 @@ export function PageError() {
   return (
     <div role="alert">
       <PageHeader title={t('pageFailed')} />
-      <Panel><EmptyState title={t('pageFailedText')} action={<Button onClick={reload}>{t('reloadPage')}</Button>} /></Panel>
+      <Panel><EmptyState title={t('pageFailedText')} action={<Button onClick={reloadPage}>{t('reloadPage')}</Button>} /></Panel>
     </div>
   )
 }
 
 /** What failed is outside the screens: the menu, the session or the onboarding. */
 export function AppError() {
-  return <MessageScreen title={t('pageFailed')} message={t('appFailedText')} actions={<Button onClick={reload}>{t('reloadPage')}</Button>} />
+  return <MessageScreen title={t('pageFailed')} message={t('appFailedText')} actions={<Button onClick={reloadPage}>{t('reloadPage')}</Button>} />
 }

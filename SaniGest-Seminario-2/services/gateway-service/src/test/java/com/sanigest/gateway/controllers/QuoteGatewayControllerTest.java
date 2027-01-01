@@ -38,13 +38,13 @@ class QuoteGatewayControllerTest {
     private volatile Status failWith;
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(new Backend())).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
             new QuoteGatewayController(new QuoteServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -64,13 +64,13 @@ class QuoteGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec send(HttpMethod method, String path, Map<String, Object> body) {
-        return web.method(method).uri("/companies/10/quotes" + path).header("Authorization", "Bearer t")
+        return webClient.method(method).uri("/companies/10/quotes" + path).header("Authorization", "Bearer t")
             .header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/quotes").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/quotes").exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
@@ -96,7 +96,7 @@ class QuoteGatewayControllerTest {
         body = body();
         body.put("lines", List.of(Map.of("productId", "x", "quantity", "1", "lot", "MAY"))); // only an invoice takes goods out
         send(HttpMethod.POST, "", body).expectStatus().isBadRequest();
-        web.post().uri("/companies/10/quotes").header("Authorization", "Bearer t").bodyValue(body()).exchange()
+        webClient.post().uri("/companies/10/quotes").header("Authorization", "Bearer t").bodyValue(body()).exchange()
             .expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
@@ -122,7 +122,8 @@ class QuoteGatewayControllerTest {
 
     @Test
     void listsWithFilters() {
-        web.get().uri("/companies/10/quotes?status=EXPIRED&search=duarte").header("Authorization", "Bearer t").exchange()
+        webClient.get().uri("/companies/10/quotes?status=EXPIRED&search=duarte").header("Authorization", "Bearer t")
+            .exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].status").isEqualTo("EXPIRED")
             .jsonPath("$.data.totalElements").isEqualTo(1);

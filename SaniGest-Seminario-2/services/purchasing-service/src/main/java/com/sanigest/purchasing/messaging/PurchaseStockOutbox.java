@@ -57,7 +57,7 @@ public class PurchaseStockOutbox {
     }
 
     /** Call within the transaction in which {@code purchase} becomes registered, after the flush. */
-    public void registered(Purchase purchase) {
+    public void appendRegistered(Purchase purchase) {
         if (purchase.getStatus() != PurchaseStatus.REGISTERED) {
             throw new IllegalStateException("Only a registered purchase moves stock");
         }
@@ -66,9 +66,11 @@ public class PurchaseStockOutbox {
         }
         Map<UUID, BigDecimal> costs = PurchaseCosts.byProduct(purchase);
         List<Line> lines = PurchaseReceptions.of(purchase, List.of()).products().stream()
-            .map(p -> new Line(p.productId(), p.ordered(), purchase.getWarehouseId(), costs.get(p.productId())))
+            .map(receptionProduct -> new Line(receptionProduct.productId(), receptionProduct.ordered(),
+                purchase.getWarehouseId(), costs.get(receptionProduct.productId())))
             .toList();
-        append(purchase, StockMovementEvent.of(clock.instant(), purchase.getCompanyId(), source(purchase), Direction.IN,
+        append(purchase, StockMovementEvent.of(clock.instant(), purchase.getCompanyId(), toSource(purchase),
+            Direction.IN,
             lines).datedOn(purchase.getDocumentDate()));
     }
 
@@ -78,7 +80,7 @@ public class PurchaseStockOutbox {
      *
      * @param before what each product had received
      */
-    public void received(Purchase purchase, PurchaseReception reception, List<ReceptionProduct> before) {
+    public void appendReception(Purchase purchase, PurchaseReception reception, List<ReceptionProduct> before) {
         Map<UUID, BigDecimal> costs = PurchaseCosts.byProduct(purchase);
         Map<UUID, ReceptionProduct> products = before.stream()
             .collect(Collectors.toMap(ReceptionProduct::productId, Function.identity()));
@@ -92,28 +94,29 @@ public class PurchaseStockOutbox {
                 .map(line -> new Lot(line.getLot(), line.getExpiresOn(), line.getQuantity())).toList();
             var serials = product.getValue().stream().flatMap(line -> line.getSerials().stream()).toList();
             var moved = new Line(product.getKey(), quantity, reception.getWarehouseId(),
-                cost(products.get(product.getKey()), costs, quantity), lots);
+                receivedCost(products.get(product.getKey()), costs, quantity), lots);
             return serials.isEmpty() ? moved : moved.ofSerials(serials);
         }).toList();
-        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
+        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), toSource(purchase),
             reception.getId(), reception.getNumber(), Direction.IN, lines).datedOn(reception.getReceptionDate()));
     }
 
-    private static BigDecimal cost(ReceptionProduct product, Map<UUID, BigDecimal> costs, BigDecimal quantity) {
-        return PurchaseCosts.received(costs.get(product.productId()), product.ordered(), product.received(), quantity);
+    private static BigDecimal receivedCost(ReceptionProduct product, Map<UUID, BigDecimal> costs, BigDecimal quantity) {
+        return PurchaseCosts.receivedCost(costs.get(product.productId()), product.ordered(), product.received(),
+            quantity);
     }
 
     /** Stock going out for what was returned to the supplier with {@code note}. Call within its transaction. */
-    public void returned(Purchase purchase, SupplierNote note, boolean allowNegative) {
+    public void appendReturn(Purchase purchase, SupplierNote note, boolean allowNegative) {
         List<Line> lines = note.getReturned().stream()
             .map(line -> new Line(line.getProductId(), line.getQuantity(), note.getWarehouseId()).ofSerials(line.getSerials()))
             .toList();
-        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), source(purchase),
+        append(purchase, StockMovementEvent.ofPart(clock.instant(), purchase.getCompanyId(), toSource(purchase),
             note.getId(), note.getNumber(), Direction.OUT, lines).datedOn(note.getNoteDate())
             .allowingNegative(allowNegative));
     }
 
-    private static Source source(Purchase purchase) {
+    private static Source toSource(Purchase purchase) {
         return new Source(SourceType.PURCHASE, purchase.getId(), purchase.getNumber());
     }
 

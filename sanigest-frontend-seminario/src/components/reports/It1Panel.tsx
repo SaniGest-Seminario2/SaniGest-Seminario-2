@@ -17,8 +17,8 @@ import { useGetPurchasesIt1Query, useGetSalesIt1Query, useSaveIt1DraftMutation }
 import { FilingPanel } from './FilingPanel'
 import { ANNEX_A, CARDS_PATH } from '@/services/reports/officialTexts'
 import {
-  COEFFICIENT_LABEL, PAID_COLUMNS, calculateIt1, entriesFormValues, entriesOf, IT1_FIELDS, it1DueDate, it1Schema, type Box, type It1FormValues, type PaidBox, type PurchasesIt1,
-  type SalesIt1, type Section,
+  COEFFICIENT_LABEL, PAID_COLUMNS, calculateIt1, entriesFormValues, entriesOf, IT1_FIELDS, it1DueDate, createIt1Schema, type It1Box, type It1FormValues, type PaidBox, type PurchasesIt1,
+  type SalesIt1, type It1Section,
 } from '@/services/reports/it1'
 import { addMonths, monthLabel } from '@/services/reports/monthClosing'
 import { useReportsAccess } from '@/hooks/access/reportsAccess'
@@ -34,21 +34,21 @@ const doc = translator('documents')
 export const REPORT_IT1 = 'IT-1'
 
 type MoneyField = Exclude<keyof It1FormValues, 'adjustmentCount'>
-type Field = { name: MoneyField; label: string; hint?: string }
+type AmountFieldConfig = { name: MoneyField; label: string; hint?: string }
 
-const PAID_FIELDS: readonly Field[] = [
+const PAID_FIELDS: readonly AmountFieldConfig[] = [
   { name: 'importItbis', label: t('importItbis'), hint: t('importItbisHint') },
   { name: 'importItbisProportional', label: t('importProportional'), hint: t('importProportionalHint') },
 ]
-const WITHHELD_FIELDS: readonly Field[] = [
+const WITHHELD_FIELDS: readonly AmountFieldConfig[] = [
   { name: 'cardWithheld', label: t('cardWithheld'), hint: CARDS_PATH },
   { name: 'stateWithheld', label: t('stateWithheld'), hint: t('stateWithheldHint') },
 ]
-const CREDIT_FIELDS: readonly Field[] = [
+const CREDIT_FIELDS: readonly AmountFieldConfig[] = [
   { name: 'compensable', label: t('compensable'), hint: t('compensableHint') },
   { name: 'compensations', label: t('compensations') },
 ]
-const ON_ACCOUNT_FIELDS: readonly Field[] = [
+const ON_ACCOUNT_FIELDS: readonly AmountFieldConfig[] = [
   { name: 'paymentsOnAccount', label: t('onAccount') },
   { name: 'withholdingPaymentsOnAccount', label: t('withholdingOnAccount') },
 ]
@@ -72,7 +72,7 @@ export function It1Panel({ companyId }: { companyId: number }) {
       <MonthPicker month={month} onChange={selectMonth} />
       <FilingPanel key={month} companyId={companyId} month={month} form="IT1" />
       <TaxReportResult format={REPORT_IT1} query={both}>
-        {(data) => <Report key={month} companyId={companyId} month={month} {...data} />}
+        {(data) => <It1Report key={month} companyId={companyId} month={month} {...data} />}
       </TaxReportResult>
     </>
   )
@@ -80,10 +80,10 @@ export function It1Panel({ companyId }: { companyId: number }) {
 
 type ReportProps = { companyId: number; month: string; sales: SalesIt1; purchases: PurchasesIt1 }
 
-function Report({ companyId, month, sales, purchases }: ReportProps) {
+function It1Report({ companyId, month, sales, purchases }: ReportProps) {
   const { canExport } = useReportsAccess()
   const { control, register, handleSubmit, setError, formState: { errors, isDirty }, reset } = useForm<It1FormValues>({
-    resolver: zodResolver(it1Schema(sales.itbisWithheld)), defaultValues: entriesFormValues(sales),
+    resolver: zodResolver(createIt1Schema(sales.itbisWithheld)), defaultValues: entriesFormValues(sales),
   })
   const values = useWatch({ control }) as It1FormValues
   const it1 = calculateIt1(sales, purchases, entriesOf(values))
@@ -104,7 +104,7 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
   const due = it1DueDate(month)
   const inCredit = Number(it1.newCredit) > 0
   const carriedDiffers = sales.draft !== null && sales.carriedCredit !== null && sales.carriedCredit !== values.previousCredit
-  const fields = (list: readonly Field[]) => list.map((f) => <Amount key={f.name} {...f} control={control} disabled={!canExport || saving} />)
+  const renderAmountFields = (list: readonly AmountFieldConfig[]) => list.map((field) => <It1AmountField key={field.name} {...field} control={control} disabled={!canExport || saving} />)
   return (
     <>
       <Indicators items={[
@@ -112,7 +112,7 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
         inCredit ? { label: t('newCredit'), value: formatMoney(it1.newCredit) } : { label: t('itbisDue'), value: formatMoney(it1.due) },
         { label: t('withheldFromSuppliers'), value: formatMoney(it1.withheld) }, { label: t('grandTotal'), value: formatMoney(it1.total) },
       ]} />
-      <Warnings month={month} sales={sales} purchases={purchases} negative={it1.negative} due={due} />
+      <It1Warnings month={month} sales={sales} purchases={purchases} negative={it1.negative} due={due} />
       <Panel className={styles.report}>
         <div className={styles.head}>
           <h2>{t('otherData')}</h2>
@@ -123,18 +123,18 @@ function Report({ companyId, month, sales, purchases }: ReportProps) {
           <p className={styles.note}>{t('entriesNote')}</p>
           <div className={styles.groups}>
             <FieldGroup title={t('credits')}>
-              <Amount name="previousCredit" label={t('previousCredit')} control={control} disabled={!canExport || saving}
+              <It1AmountField name="previousCredit" label={t('previousCredit')} control={control} disabled={!canExport || saving}
                 hint={carriedDiffers ? t('carriedHint', { month: monthLabel(addMonths(month, -1)), amount: formatMoney(sales.carriedCredit ?? '') })
                   : t('box34Hint')} />
-              {fields(CREDIT_FIELDS)}
+              {renderAmountFields(CREDIT_FIELDS)}
             </FieldGroup>
-            <FieldGroup title={t('customs')}>{fields(PAID_FIELDS)}</FieldGroup>
-            <FieldGroup title={t('withheldFromYou')}>{fields(WITHHELD_FIELDS)}</FieldGroup>
-            <FieldGroup title={t('paymentsOnAccount')}>{fields(ON_ACCOUNT_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('customs')}>{renderAmountFields(PAID_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('withheldFromYou')}>{renderAmountFields(WITHHELD_FIELDS)}</FieldGroup>
+            <FieldGroup title={t('paymentsOnAccount')}>{renderAmountFields(ON_ACCOUNT_FIELDS)}</FieldGroup>
             <FieldGroup title={t('unsoldGoods')}>
               <TextField label={t('adjustmentCount')} inputMode="numeric" disabled={!canExport || saving}
                 hint={t('adjustmentCountHint')} error={errors.adjustmentCount?.message} {...register('adjustmentCount')} />
-              <Amount name="adjustmentAmount" label={t('adjustmentAmount')} hint={t('adjustmentAmountHint')}
+              <It1AmountField name="adjustmentAmount" label={t('adjustmentAmount')} hint={t('adjustmentAmountHint')}
                 control={control} disabled={!canExport || saving} />
             </FieldGroup>
           </div>
@@ -178,7 +178,7 @@ function FieldGroup({ title, children }: { title: string; children: ReactNode })
   )
 }
 
-function Amount({ name, label, hint, control, disabled }: Field & { control: Control<It1FormValues>; disabled: boolean }) {
+function It1AmountField({ name, label, hint, control, disabled }: AmountFieldConfig & { control: Control<It1FormValues>; disabled: boolean }) {
   return (
     <Controller control={control} name={name} render={({ field, fieldState }) => (
       <MoneyInput label={label} hint={hint} disabled={disabled} {...field} error={fieldState.error?.message} />
@@ -188,7 +188,7 @@ function Amount({ name, label, hint, control, disabled }: Field & { control: Con
 
 type WarningsProps = { month: string; sales: SalesIt1; purchases: PurchasesIt1; negative: boolean; due: string }
 
-function Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
+function It1Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
   const mixed = Number(sales.exempt) > 0 && Number(sales.taxed18) + Number(sales.taxed16) + Number(sales.assetSales) + Number(sales.exemptByDestination) > 0
   const noProportional = Number(purchases.proportional.goods) + Number(purchases.proportional.services) === 0
   return (
@@ -196,7 +196,7 @@ function Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
       {todayIso() > due && <Alert>{t('deadlinePassed', { month: monthLabel(month), date: formatBusinessDate(due) })}</Alert>}
       {(sales.drafts > 0 || purchases.drafts > 0) && (
         <Alert>
-          <StrongText as={(text, i) => <Link to={i === 0 ? '/invoices' : '/purchases'}>{text}</Link>}>
+          <StrongText as={(text, index) => <Link to={index === 0 ? '/invoices' : '/purchases'}>{text}</Link>}>
             {t('draftsIt1', { invoices: sales.drafts, purchases: purchases.drafts })}
           </StrongText>
         </Alert>
@@ -222,8 +222,8 @@ function Warnings({ month, sales, purchases, negative, due }: WarningsProps) {
   )
 }
 
-function BoxTable({ form, section: { title, boxes } }: { form: string; section: Section<Box> }) {
-  const counted = boxes.some((b) => b.count !== undefined)
+function BoxTable({ form, section: { title, boxes } }: { form: string; section: It1Section<It1Box> }) {
+  const counted = boxes.some((box) => box.count !== undefined)
   return (
     <div className={`${styles.scroll} ${styles.after}`}>
       <table className={styles.table}>
@@ -232,11 +232,11 @@ function BoxTable({ form, section: { title, boxes } }: { form: string; section: 
           <tr><th scope="col">{t('boxOf', { form })}</th>{counted && <th scope="col">{doc('quantity')}</th>}<th scope="col">{t('boxAmount')}</th></tr>
         </thead>
         <tbody>
-          {boxes.map((b) => (
-            <tr key={b.box} className={b.total ? styles.subtotal : undefined}>
-              <th scope="row"><span className={styles.box}>{b.box}</span>{b.label}</th>
-              {counted && <td>{b.count}</td>}
-              <td>{formatMoneyAmount(b.amount)}</td>
+          {boxes.map((box) => (
+            <tr key={box.box} className={box.total ? styles.subtotal : undefined}>
+              <th scope="row"><span className={styles.box}>{box.box}</span>{box.label}</th>
+              {counted && <td>{box.count}</td>}
+              <td>{formatMoneyAmount(box.amount)}</td>
             </tr>
           ))}
         </tbody>
@@ -245,22 +245,22 @@ function BoxTable({ form, section: { title, boxes } }: { form: string; section: 
   )
 }
 
-function PaidTable({ section: { title, boxes }, coefficient }: { section: Section<PaidBox>; coefficient: string }) {
+function PaidTable({ section: { title, boxes }, coefficient }: { section: It1Section<PaidBox>; coefficient: string }) {
   return (
     <div className={`${styles.scroll} ${styles.after}`}>
       <table className={styles.table}>
         <caption className={styles.caption}>{title}</caption>
-        <thead><tr><th scope="col">{t('box')}</th>{PAID_COLUMNS.map((c) => <th key={c} scope="col" className={styles.number}>{c}</th>)}</tr></thead>
+        <thead><tr><th scope="col">{t('box')}</th>{PAID_COLUMNS.map((column) => <th key={column} scope="col" className={styles.number}>{column}</th>)}</tr></thead>
         <tbody>
-          {boxes.flatMap((b) => [
-            ...(b.box === 55 ? [
+          {boxes.flatMap((box) => [
+            ...(box.box === 55 ? [
               <tr key={54}>
                 <th scope="row"><span className={styles.box}>54</span>{COEFFICIENT_LABEL}</th><td colSpan={4}>{coefficient} %</td>
               </tr>,
             ] : []),
-            <tr key={b.box} className={b.total ? styles.subtotal : undefined}>
-              <th scope="row"><span className={styles.box}>{b.box}</span>{b.label}</th>
-              {b.columns.map((amount, i) => <td key={PAID_COLUMNS[i]}>{formatMoneyAmount(amount)}</td>)}
+            <tr key={box.box} className={box.total ? styles.subtotal : undefined}>
+              <th scope="row"><span className={styles.box}>{box.box}</span>{box.label}</th>
+              {box.columns.map((amount, index) => <td key={PAID_COLUMNS[index]}>{formatMoneyAmount(amount)}</td>)}
             </tr>,
           ])}
         </tbody>

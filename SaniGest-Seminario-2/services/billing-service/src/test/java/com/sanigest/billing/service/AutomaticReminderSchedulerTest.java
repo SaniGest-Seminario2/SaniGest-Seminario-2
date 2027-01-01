@@ -18,7 +18,7 @@ class AutomaticReminderSchedulerTest {
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
 
     private final ReminderSettingsService settings = mock(ReminderSettingsService.class);
-    private final AutomaticReminders reminders = mock(AutomaticReminders.class);
+    private final AutomaticReminderService reminders = mock(AutomaticReminderService.class);
 
     private void runAt(String utc) {
         new AutomaticReminderScheduler(settings, reminders,
@@ -33,9 +33,9 @@ class AutomaticReminderSchedulerTest {
 
     @Test
     void oneCompanyDoesNotStopTheOthers() {
-        when(settings.pending(TODAY)).thenReturn(List.of(10L, 11L));
-        doThrow(new IllegalStateException()).when(reminders).process(10, TODAY);
+        when(settings.findPendingCompanies(TODAY)).thenReturn(List.of(10L, 11L));
+        doThrow(new IllegalStateException()).when(reminders).sendDueReminders(10, TODAY);
         runAt("2027-01-25T12:00:00Z");
-        verify(reminders).process(11, TODAY);
+        verify(reminders).sendDueReminders(11, TODAY);
     }
 }

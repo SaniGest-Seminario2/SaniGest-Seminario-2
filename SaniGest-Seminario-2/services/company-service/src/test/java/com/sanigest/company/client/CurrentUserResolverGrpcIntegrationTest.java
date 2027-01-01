@@ -115,8 +115,8 @@ class CurrentUserResolverGrpcIntegrationTest {
                     var identity = resolver.resolve();
                     observer.onNext(CompanyResponse.newBuilder().setOwnerId(identity.userId().toString()).build());
                     observer.onCompleted();
-                } catch (Exception e) {
-                    observer.onError(ErrorMapper.toGrpc(e));
+                } catch (Exception exception) {
+                    observer.onError(ErrorMapper.toGrpc(exception));
                 }
             }
         };

@@ -3,7 +3,7 @@ package com.sanigest.billing.mappers;
 import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.enums.MovementType;
 import com.sanigest.billing.policy.MovementTexts;
-import com.sanigest.validation.Csv;
+import com.sanigest.validation.CsvWriter;
 
 import java.util.List;
 import java.util.function.UnaryOperator;
@@ -19,22 +19,25 @@ public final class MovementCsv {
 
     /** @param language one of {@code Languages.SUPPORTED} */
     public static byte[] of(List<Movement> movements, String language) {
-        return Csv.of(Stream.concat(Stream.of(List.of(MovementTexts.text(language, "csvHeaders").split("\\|"))),
-            movements.stream().map(m -> row(m, language))).toList());
+        return CsvWriter.of(Stream.concat(Stream.of(List.of(MovementTexts.text(language, "csvHeaders").split("\\|"))),
+            movements.stream().map(movement -> toRow(movement, language))).toList());
     }
 
-    private static List<String> row(Movement m, String language) {
-        UnaryOperator<String> say = key -> MovementTexts.text(language, key);
-        String method = m.getMethod() != null ? say.apply("method_" + m.getMethod())
-            : m.getType() == MovementType.INTERNAL_TRANSFER ? "" : say.apply("noMethod");
-        return List.of(m.getNumber(), m.getDate().toString(), MovementTexts.concept(language, m),
-            m.getCategory() == null ? "" : say.apply("category_" + m.getCategory()), say.apply("type_" + m.getType()),
-            say.apply("origin_" + m.getOrigin()), method, InvoiceGrpcMapper.money(m.getAmount()),
-            m.getAccountName() != null ? m.getAccountName() : say.apply("noAccount"), text(m.getDestinationAccountName()),
-            say.apply(m.isVoided() ? "voided" : "csvActive"));
+    private static List<String> toRow(Movement movement, String language) {
+        UnaryOperator<String> label = key -> MovementTexts.text(language, key);
+        String method = movement.getMethod() != null ? label.apply("method_" + movement.getMethod())
+            : movement.getType() == MovementType.INTERNAL_TRANSFER ? "" : label.apply("noMethod");
+        return List.of(movement.getNumber(), movement.getDate().toString(),
+            MovementTexts.describeConcept(language, movement),
+            movement.getCategory() == null ? "" : label.apply("category_" + movement.getCategory()),
+            label.apply("type_" + movement.getType()),
+            label.apply("origin_" + movement.getOrigin()), method, InvoiceGrpcMapper.formatMoney(movement.getAmount()),
+            movement.getAccountName() != null ? movement.getAccountName() : label.apply("noAccount"),
+            nullToEmpty(movement.getDestinationAccountName()),
+            label.apply(movement.isVoided() ? "voided" : "csvActive"));
     }
 
-    private static String text(String value) {
+    private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
 }

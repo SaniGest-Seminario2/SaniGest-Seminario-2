@@ -38,7 +38,7 @@ afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
 const invoicePath = (index: number) => `/invoices/00000000-0000-4000-c000-0001${String(index).padStart(8, '0')}`
 
-function open(path: string) {
+function openScreen(path: string) {
   server.use(
     permissionsHandler({ 1: ['SALES_READ', 'INVOICES_READ', 'INVOICES_CREATE', 'INVOICES_CANCEL', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'COMPANY_READ'] }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
@@ -72,50 +72,50 @@ it.each([
   ['/sales', 'Sales', 'Average sale'],
   ['/pos', 'Point of sale', 'Barcode, SKU or name'],
 ])('%s is in English', async (path, title, text) => {
-  open(path)
+  openScreen(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
   await within(screen.getByRole('main')).findAllByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
 it("the quote is printed in the company's language, header included", async () => {
-  open(quotePath(mockQuoteId(1, 1)))
+  openScreen(quotePath(mockQuoteId(1, 1)))
   // The header only renders once the company has loaded, after the rest of the page.
   const issuer = await screen.findByRole('group', { name: 'Emisor' })
-  const totals = () => screen.getByRole('main').querySelector('dl:last-of-type')?.textContent
+  const totalsText = () => screen.getByRole('main').querySelector('dl:last-of-type')?.textContent
   expect(within(issuer).getByText('Quote')).toBeTruthy()
-  expect(totals()).toContain('Quote total')
+  expect(totalsText()).toContain('Quote total')
   expect(leftInSpanish()).toEqual([])
 
   window.dispatchEvent(new Event('beforeprint'))
   expect(within(issuer).getByText('Cotización')).toBeTruthy()
-  expect(totals()).toContain('Total de la cotización')
+  expect(totalsText()).toContain('Total de la cotización')
   window.dispatchEvent(new Event('afterprint'))
 })
 
 it('the invoice is shown in English and printed in Spanish', async () => {
-  open(invoicePath(3))
+  openScreen(invoicePath(3))
   await screen.findByText('Invoice total')
-  const labels = () => [...screen.getByRole('main').querySelectorAll('dt, th')].map((el) => el.textContent)
-  const onScreen = labels()
+  const labelTexts = () => [...screen.getByRole('main').querySelectorAll('dt, th')].map((element) => element.textContent)
+  const onScreen = labelTexts()
   expect(onScreen).toContain('Payment terms')
   expect(screen.getByText('Partial')).toBeTruthy()
 
   vi.spyOn(window, 'print').mockImplementation(() => {
     window.dispatchEvent(new Event('beforeprint'))
     // What the browser captures: it is already in Spanish, without waiting for another cycle.
-    expect(labels()).toEqual(expect.arrayContaining(['Tipo de comprobante', 'Condición de pago', 'Producto o servicio', 'Total de la factura']))
-    expect(labels().filter((label) => english.has(label ?? ''))).toEqual([])
+    expect(labelTexts()).toEqual(expect.arrayContaining(['Tipo de comprobante', 'Condición de pago', 'Producto o servicio', 'Total de la factura']))
+    expect(labelTexts().filter((label) => english.has(label ?? ''))).toEqual([])
     expect(screen.getByText('Parcial')).toBeTruthy()
     window.dispatchEvent(new Event('afterprint'))
   })
   await userEvent.click(screen.getByRole('button', { name: 'Print' }))
   expect(window.print).toHaveBeenCalledOnce()
-  await waitFor(() => expect(labels()).toEqual(onScreen))
+  await waitFor(() => expect(labelTexts()).toEqual(onScreen))
 })
 
 it('the receipt comes out in Spanish in the preview too, with the dialog in English', async () => {
-  open(invoicePath(3))
+  openScreen(invoicePath(3))
   await userEvent.click(await screen.findByRole('button', { name: 'Print receipt' }))
   const dialog = screen.getByRole('dialog', { name: 'Receipt' })
   expect(within(dialog).getByLabelText('Paper width')).toBeTruthy()

@@ -25,7 +25,7 @@ export function MonthlyCard({ companyId }: { companyId: number }) {
   return (
     <Card title={t('monthly')} subtitle={t('monthlySubtitle')}
       actions={hasData && (
-        <Button variant="secondary" onClick={() => setShowTable((v) => !v)} aria-pressed={showTable}>
+        <Button variant="secondary" onClick={() => setShowTable((previous) => !previous)} aria-pressed={showTable}>
           {showTable ? t('monthlyChart') : t('monthlyTable')}
         </Button>
       )}>
@@ -36,7 +36,7 @@ export function MonthlyCard({ companyId }: { companyId: number }) {
       {hasData && !showTable && (
         <>
           <ul className={styles.legend} aria-label={t('monthlyLegend')}>
-            {MONTHLY_SERIES.map((s) => <li key={s.key}><i className={s.swatch} />{s.label}</li>)}
+            {MONTHLY_SERIES.map((series) => <li key={series.key}><i className={series.swatch} />{series.label}</li>)}
           </ul>
           <MonthlyChart months={months} />
         </>
@@ -47,10 +47,10 @@ export function MonthlyCard({ companyId }: { companyId: number }) {
             <caption className="visually-hidden">{t('monthly')}</caption>
             <thead><tr><th>{t('month')}</th><th>{t('sales')}</th><th>{t('goods')}</th><th>{t('expenses')}</th><th>{t('difference')}</th></tr></thead>
             <tbody>
-              {months.map((m) => (
-                <tr key={m.key}>
-                  <td>{monthLabel(m.from)}</td><td>{formatMoney(m.sales)}</td><td>{formatMoney(m.merchandise)}</td>
-                  <td>{formatMoney(m.expenses)}</td><td>{formatMoney(m.difference)}</td>
+              {months.map((month) => (
+                <tr key={month.key}>
+                  <td>{monthLabel(month.from)}</td><td>{formatMoney(month.sales)}</td><td>{formatMoney(month.merchandise)}</td>
+                  <td>{formatMoney(month.expenses)}</td><td>{formatMoney(month.difference)}</td>
                 </tr>
               ))}
             </tbody>

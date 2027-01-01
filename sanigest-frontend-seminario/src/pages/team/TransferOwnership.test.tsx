@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, fail, ok, server } from '@/test/server'
 import { useActivePermissions } from '@/hooks/company/usePermission'
 import { TransferOwnershipSection } from '@/components/team/TransferOwnershipSection'
-import { ANA, LUIS, ME, member, page, renderAt, mockActorBackend } from '@/test/renderTeam'
+import { ANA, LUIS, ME, createMember, createPage, renderAt, mockActorBackend } from '@/test/renderTeam'
 
 /** Subscribes to the permissions as AppLayout does, to observe their invalidation. */
 function PermissionsProbe() {
@@ -22,7 +22,7 @@ function setup(transfer: () => Response | Promise<Response>) {
   const calls = mockActorBackend('OWNER', ['COMPANY_READ', 'COMPANY_OWNERSHIP_TRANSFER', 'MEMBERS_READ'])
   const state = { transfers: 0, body: undefined as unknown }
   server.use(
-    http.get(apiUrl('/companies/:id/members'), () => ok(page([member(ME, 'OWNER'), member(ANA, 'ADMIN'), member(LUIS, 'VIEWER')]))),
+    http.get(apiUrl('/companies/:id/members'), () => ok(createPage([createMember(ME, 'OWNER'), createMember(ANA, 'ADMIN'), createMember(LUIS, 'VIEWER')]))),
     http.post(apiUrl('/companies/1/transfer-ownership'), async ({ request }) => {
       state.transfers++
       state.body = await request.json()
@@ -47,7 +47,7 @@ describe('Transfer ownership', () => {
   })
 
   it('requires typing the company name; on transferring it reloads the permissions', async () => {
-    const { calls, state } = setup(() => ok({ companyId: 1, previousOwner: member(ME, 'ADMIN'), newOwner: member(ANA, 'OWNER') }))
+    const { calls, state } = setup(() => ok({ companyId: 1, previousOwner: createMember(ME, 'ADMIN'), newOwner: createMember(ANA, 'OWNER') }))
     const dialog = await openDialog()
     expect(within(dialog).getByText(/Esta acción no se puede deshacer por tu cuenta\./)).toBeTruthy()
     const confirm = within(dialog).getByRole('button', { name: 'Transferir propiedad' }) as HTMLButtonElement

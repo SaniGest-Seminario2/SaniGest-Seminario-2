@@ -104,7 +104,8 @@ class PurchaseRecordedOutboxIntegrationTest {
 
     private static PurchaseRecordedEvent.Data byType(List<PurchaseRecordedEvent> events,
             PurchaseRecordedEvent.Type type) {
-        return events.stream().map(PurchaseRecordedEvent::data).filter(d -> d.type() == type).findFirst().orElseThrow();
+        return events.stream().map(PurchaseRecordedEvent::data).filter(data -> data.type() == type).findFirst()
+            .orElseThrow();
     }
 
     private static PurchaseRecordedEvent event(Map<String, Object> row) {

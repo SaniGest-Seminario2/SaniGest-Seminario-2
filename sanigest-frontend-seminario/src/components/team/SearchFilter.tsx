@@ -29,6 +29,6 @@ export function SearchFilter({ value, onChange, label, placeholder = label, maxL
   }, [text, value, onChange])
   return (
     <input type="search" aria-label={label} placeholder={placeholder} maxLength={maxLength}
-      value={text} onChange={(e) => setText(e.target.value)} />
+      value={text} onChange={(event) => setText(event.target.value)} />
   )
 }

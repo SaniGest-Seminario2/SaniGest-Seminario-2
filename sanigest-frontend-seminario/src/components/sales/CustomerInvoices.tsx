@@ -19,30 +19,30 @@ const doc = translator('documents')
 
 const PAGE_SIZE = 10
 
-type Customer = { companyId: number; customerId: string }
+type CustomerInvoicesProps = { companyId: number; customerId: string }
 
 /** The customer's issued invoices, cash and on credit. */
-export function CustomerInvoices(customer: Customer) {
+export function CustomerInvoices(customer: CustomerInvoicesProps) {
   const { canRead } = useSalesAccess()
-  return <div className={record.wide}>{canRead ? <Invoices {...customer} /> : <Alert variant="info">{NO_SALES_ACCESS}</Alert>}</div>
+  return <div className={record.wide}>{canRead ? <CustomerInvoicesList {...customer} /> : <Alert variant="info">{NO_SALES_ACCESS}</Alert>}</div>
 }
 
-function Invoices({ companyId, customerId }: Customer) {
+function CustomerInvoicesList({ companyId, customerId }: CustomerInvoicesProps) {
   const { canOpenInvoice } = useSalesAccess()
   const [page, setPage] = useState(0)
   const { data, error, isFetching, refetch } = useGetSalesQuery(
     { companyId, customerId, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const from: FromList = { from: `/customers/${customerId}?tab=invoices` }
   const columns: readonly Column<Sale>[] = [
-    { key: 'number', header: doc('invoice'), render: (s) => (canOpenInvoice ? <Link to={`/invoices/${s.invoiceId}`} state={from}>{s.number}</Link> : s.number) },
-    { key: 'date', header: doc('date'), render: (s) => formatBusinessDate(s.issueDate) },
-    { key: 'condition', header: doc('condition'), render: (s) => PAYMENT_CONDITION_LABELS[s.paymentCondition] },
-    { key: 'total', header: doc('total'), align: 'end', render: (s) => formatMoney(s.total) },
-    { key: 'balance', header: t('balance'), align: 'end', render: (s) => formatMoney(s.balance) },
-    { key: 'status', header: doc('status'), render: (s) => <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} /> },
+    { key: 'number', header: doc('invoice'), render: (sale) => (canOpenInvoice ? <Link to={`/invoices/${sale.invoiceId}`} state={from}>{sale.number}</Link> : sale.number) },
+    { key: 'date', header: doc('date'), render: (sale) => formatBusinessDate(sale.issueDate) },
+    { key: 'condition', header: doc('condition'), render: (sale) => PAYMENT_CONDITION_LABELS[sale.paymentCondition] },
+    { key: 'total', header: doc('total'), align: 'end', render: (sale) => formatMoney(sale.total) },
+    { key: 'balance', header: t('balance'), align: 'end', render: (sale) => formatMoney(sale.balance) },
+    { key: 'status', header: doc('status'), render: (sale) => <LedgerStatusBadge paymentStatus={sale.paymentStatus} daysOverdue={0} annulled={isAnnulled(sale)} /> },
   ]
   return (
-    <DataTable caption={t('customerInvoices')} columns={columns} rows={data?.items} rowKey={(s) => s.invoiceId} loading={isFetching}
+    <DataTable caption={t('customerInvoices')} columns={columns} rows={data?.items} rowKey={(sale) => sale.invoiceId} loading={isFetching}
       error={error} onRetry={() => void refetch()} emptyState={<p>{NO_INVOICES}</p>}
       footer={data && <Pagination page={data} onPageChange={setPage} disabled={isFetching} />} />
   )

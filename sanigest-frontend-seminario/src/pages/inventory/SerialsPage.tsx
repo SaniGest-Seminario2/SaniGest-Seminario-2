@@ -22,7 +22,7 @@ const products = translator('products')
 
 const PAGE_SIZE = 20
 const STATUS_OPTIONS = [{ value: '', label: t('allSerials') }, ...SERIAL_STATUSES.map((value) => ({ value, label: SERIAL_STATUS_LABELS[value] }))]
-const rowKey = (s: StockSerial) => `${s.productId}:${s.serial}`
+const rowKey = (stockSerial: StockSerial) => `${stockSerial.productId}:${stockSerial.serial}`
 
 export function SerialsRoute() {
   return <ProductsGuard need="inventory"><SerialsPage /></ProductsGuard>
@@ -34,7 +34,7 @@ function SerialsPage() {
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const { canRead: canReadCustomers } = useCustomersAccess()
   const list = useListQueryParams<never, { warehouse: string; status: StockSerial['status'] }>({
-    filters: { warehouse: warehouses.map((w) => w.id), status: SERIAL_STATUSES },
+    filters: { warehouse: warehouses.map((warehouse) => warehouse.id), status: SERIAL_STATUSES },
   })
   const { warehouse, status } = list.filters
   // The warehouse in the URL is only known to be valid once they have loaded.
@@ -44,16 +44,16 @@ function SerialsPage() {
 
   const columns: readonly Column<StockSerial>[] = [
     serialColumn,
-    { key: 'name', header: products('product'), render: (s) => <RecordLink to={`/products/${s.productId}`}>{s.productName}</RecordLink> },
+    { key: 'name', header: products('product'), render: (serial) => <RecordLink to={`/products/${serial.productId}`}>{serial.productName}</RecordLink> },
     serialStatusColumn,
     ...(several ? [{
       key: 'warehouse', header: t('warehouse'),
-      render: (s: StockSerial) => (s.warehouseId ? nameOf(s.warehouseId) : s.status === 'IN_STOCK' ? t('serialInTransit') : '—'),
+      render: (stockSerial: StockSerial) => (stockSerial.warehouseId ? nameOf(stockSerial.warehouseId) : stockSerial.status === 'IN_STOCK' ? t('serialInTransit') : '—'),
     }] : []),
     purchaseColumn,
     saleColumn,
     ...(canReadCustomers ? [{
-      key: 'customer', header: doc('customer'), render: (s: StockSerial) => (s.customerId ? <Customer companyId={companyId} id={s.customerId} /> : '—'),
+      key: 'customer', header: doc('customer'), render: (stockSerial: StockSerial) => (stockSerial.customerId ? <SerialCustomer companyId={companyId} id={stockSerial.customerId} /> : '—'),
     }] : []),
     warrantyColumn,
   ]
@@ -63,7 +63,7 @@ function SerialsPage() {
   }
   const warehouseFilter = {
     label: t('warehouse'), value: warehouse ?? '',
-    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((w) => ({ value: w.id, label: warehouseName(w) }))],
+    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((warehouse) => ({ value: warehouse.id, label: warehouseName(warehouse) }))],
     onChange: (value: string) => list.setFilter('warehouse', value || undefined),
   }
   return (
@@ -83,7 +83,7 @@ function SerialsPage() {
 }
 
 /** The inventory only knows who bought it by their id: until the name arrives, the link leads to the record anyway. */
-function Customer({ companyId, id }: { companyId: number; id: string }) {
+function SerialCustomer({ companyId, id }: { companyId: number; id: string }) {
   const { data } = useGetCustomerQuery({ companyId, id })
   return <RecordLink to={`/customers/${id}`}>{data?.fullName ?? t('viewCustomer')}</RecordLink>
 }

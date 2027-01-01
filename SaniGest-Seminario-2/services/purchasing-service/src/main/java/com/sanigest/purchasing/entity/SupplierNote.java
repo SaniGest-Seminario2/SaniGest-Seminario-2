@@ -138,12 +138,12 @@ public class SupplierNote {
         note.ncf = command.ncf();
         note.noteDate = command.noteDate();
         note.reason = command.reason();
-        note.goodsAmount = PurchaseCalculator.round2(command.goodsAmount());
-        note.servicesAmount = PurchaseCalculator.round2(command.servicesAmount());
-        note.itbis = PurchaseCalculator.round2(command.itbis());
+        note.goodsAmount = PurchaseCalculator.roundToCents(command.goodsAmount());
+        note.servicesAmount = PurchaseCalculator.roundToCents(command.servicesAmount());
+        note.itbis = PurchaseCalculator.roundToCents(command.itbis());
         note.taxes = command.taxes();
-        note.total = PurchaseCalculator.round2(command.total());
-        note.settled = PurchaseCalculator.round2(settled);
+        note.total = PurchaseCalculator.roundToCents(command.total());
+        note.settled = PurchaseCalculator.roundToCents(settled);
         if (settled.signum() > 0) {
             note.paymentMethod = command.settlement().method();
             note.paymentAccountId = command.settlement().accountId();

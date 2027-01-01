@@ -60,7 +60,7 @@
     },
     "/companies/{companyId}" : {
       "get" : {
-        "operationId" : "CompanyContext.company",
+        "operationId" : "CompanyContext.getCompany",
         "tags" : [ "CompanyContext" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -109,7 +109,7 @@
     },
     "/companies/{companyId}/analytics/alerts" : {
       "get" : {
-        "operationId" : "Analytics.alerts",
+        "operationId" : "Analytics.getAlerts",
         "tags" : [ "Analytics" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -410,7 +410,7 @@
     },
     "/companies/{companyId}/analytics/summary" : {
       "get" : {
-        "operationId" : "Analytics.summary",
+        "operationId" : "Analytics.getSummary",
         "tags" : [ "Analytics" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -531,7 +531,7 @@
     },
     "/companies/{companyId}/assistant/capabilities" : {
       "get" : {
-        "operationId" : "Assistant.capabilities",
+        "operationId" : "Assistant.getCapabilities",
         "tags" : [ "Assistant" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -741,7 +741,7 @@
     },
     "/companies/{companyId}/cash-sessions/current" : {
       "get" : {
-        "operationId" : "CashSession.current",
+        "operationId" : "CashSession.getCurrent",
         "tags" : [ "CashSession" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -3165,7 +3165,7 @@
     },
     "/companies/{companyId}/invoices/usage" : {
       "get" : {
-        "operationId" : "Invoice.usage",
+        "operationId" : "Invoice.getUsage",
         "tags" : [ "Invoice" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -3518,7 +3518,7 @@
     },
     "/companies/{companyId}/invoices/{invoiceId}/file" : {
       "get" : {
-        "operationId" : "InvoiceFile.file",
+        "operationId" : "InvoiceFile.downloadFile",
         "tags" : [ "InvoiceFile" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -4169,7 +4169,7 @@
     },
     "/companies/{companyId}/money-accounts/balances" : {
       "get" : {
-        "operationId" : "MoneyAccount.balances",
+        "operationId" : "MoneyAccount.listBalances",
         "tags" : [ "MoneyAccount" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -4391,7 +4391,7 @@
     },
     "/companies/{companyId}/money-accounts/{accountId}/reconciliation/movements" : {
       "get" : {
-        "operationId" : "Reconciliation.movements",
+        "operationId" : "Reconciliation.listUnreconciledMovements",
         "tags" : [ "Reconciliation" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -5369,7 +5369,7 @@
     },
     "/companies/{companyId}/movements/{movementId}/support" : {
       "get" : {
-        "operationId" : "Movement.support",
+        "operationId" : "Movement.downloadSupport",
         "tags" : [ "Movement" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -6303,7 +6303,7 @@
     },
     "/companies/{companyId}/products/summary" : {
       "get" : {
-        "operationId" : "Product.summary",
+        "operationId" : "Product.getSummary",
         "tags" : [ "Product" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -6471,7 +6471,7 @@
     },
     "/companies/{companyId}/products/{productId}/kardex" : {
       "get" : {
-        "operationId" : "Kardex.kardex",
+        "operationId" : "Kardex.getKardex",
         "tags" : [ "Kardex" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -6648,7 +6648,7 @@
     },
     "/companies/{companyId}/products/{productId}/stock-movements" : {
       "get" : {
-        "operationId" : "Product.movements",
+        "operationId" : "Product.listMovements",
         "tags" : [ "Product" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -7077,7 +7077,7 @@
     },
     "/companies/{companyId}/purchases/{purchaseId}/receptions" : {
       "get" : {
-        "operationId" : "Purchase.receptions",
+        "operationId" : "Purchase.getReceptions",
         "tags" : [ "Purchase" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -8234,7 +8234,7 @@
     },
     "/companies/{companyId}/receivables/{invoiceId}/reminders" : {
       "post" : {
-        "operationId" : "Receivable.remind",
+        "operationId" : "Receivable.sendReminder",
         "tags" : [ "Receivable" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -8935,7 +8935,7 @@
     },
     "/companies/{companyId}/reports/606/file" : {
       "get" : {
-        "operationId" : "TaxReport.file",
+        "operationId" : "TaxReport.downloadFile",
         "tags" : [ "TaxReport" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -8991,7 +8991,7 @@
     },
     "/companies/{companyId}/reports/607" : {
       "get" : {
-        "operationId" : "SalesTaxReport.sales",
+        "operationId" : "SalesTaxReport.getSalesReport",
         "tags" : [ "SalesTaxReport" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -9103,7 +9103,7 @@
     },
     "/companies/{companyId}/reports/608" : {
       "get" : {
-        "operationId" : "SalesTaxReport.voided",
+        "operationId" : "SalesTaxReport.getVoidedReport",
         "tags" : [ "SalesTaxReport" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -9406,7 +9406,7 @@
     },
     "/companies/{companyId}/reports/it1/purchases" : {
       "get" : {
-        "operationId" : "It1.purchases",
+        "operationId" : "It1.getPurchases",
         "tags" : [ "It1" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -9462,7 +9462,7 @@
     },
     "/companies/{companyId}/reports/it1/sales" : {
       "get" : {
-        "operationId" : "It1.sales",
+        "operationId" : "It1.getSales",
         "tags" : [ "It1" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -10958,7 +10958,7 @@
     },
     "/platform/accesses" : {
       "get" : {
-        "operationId" : "Platform.accesses",
+        "operationId" : "Platform.listAccesses",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "page",
@@ -11014,7 +11014,7 @@
     },
     "/platform/companies" : {
       "get" : {
-        "operationId" : "Platform.companies",
+        "operationId" : "Platform.listCompanies",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "page",
@@ -11098,7 +11098,7 @@
     },
     "/platform/companies/{companyId}/complimentary" : {
       "put" : {
-        "operationId" : "Platform.complimentary",
+        "operationId" : "Platform.setComplimentary",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -11214,7 +11214,7 @@
     },
     "/platform/companies/{companyId}/suspension" : {
       "put" : {
-        "operationId" : "Platform.suspension",
+        "operationId" : "Platform.setSuspended",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -11272,7 +11272,7 @@
     },
     "/platform/companies/{companyId}/trial" : {
       "put" : {
-        "operationId" : "Platform.trial",
+        "operationId" : "Platform.extendTrial",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "companyId",
@@ -11330,7 +11330,7 @@
     },
     "/platform/payments" : {
       "get" : {
-        "operationId" : "Platform.payments",
+        "operationId" : "Platform.listPayments",
         "tags" : [ "Platform" ],
         "parameters" : [ {
           "name" : "page",
@@ -11393,7 +11393,7 @@
     },
     "/platform/summary" : {
       "get" : {
-        "operationId" : "Platform.summary",
+        "operationId" : "Platform.getSummary",
         "tags" : [ "Platform" ],
         "responses" : {
           "2XX" : {
@@ -11523,7 +11523,7 @@
     },
     "/users/me/bootstrap" : {
       "post" : {
-        "operationId" : "User.bootstrap",
+        "operationId" : "User.provisionCurrentUser",
         "tags" : [ "User" ],
         "responses" : {
           "2XX" : {

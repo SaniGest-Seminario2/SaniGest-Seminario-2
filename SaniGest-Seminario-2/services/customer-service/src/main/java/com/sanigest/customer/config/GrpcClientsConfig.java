@@ -34,7 +34,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean
@@ -53,7 +53,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean

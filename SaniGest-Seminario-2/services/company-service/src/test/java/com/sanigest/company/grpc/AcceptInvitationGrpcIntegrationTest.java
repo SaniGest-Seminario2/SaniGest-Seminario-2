@@ -106,7 +106,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 // The acceptance records in the outbox (same transaction) the invitation's closing: company.invitation.closed.
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditTrail.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class,
+@Import({AcceptInvitationService.class, com.sanigest.company.service.AuditService.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
     InvitationTokenGenerator.class, ClockConfig.class, com.sanigest.company.config.InvitationConfig.class,
     com.sanigest.company.service.InvitationDeliveryOutbox.class,
     com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider.class,
@@ -414,7 +415,7 @@ class AcceptInvitationGrpcIntegrationTest {
         }
 
         assertEquals(1, responses.stream().map(AcceptInvitationResponse::getMembershipId).distinct().count());
-        assertEquals(1, responses.stream().map(r -> r.getAcceptedAt()).distinct().count());
+        assertEquals(1, responses.stream().map(response -> response.getAcceptedAt()).distinct().count());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM company_memberships WHERE company_id = ? AND user_id = ?",
             Integer.class, company.getId(), recipient.id));
         assertEquals("ACCEPTED", statusOf(invitation.id));
@@ -573,7 +574,7 @@ class AcceptInvitationGrpcIntegrationTest {
         var result = new CompletableFuture<AcceptInvitationResponse>();
         client.acceptInvitation(request, authorization, new StreamObserver<>() {
             @Override public void onNext(AcceptInvitationResponse value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;

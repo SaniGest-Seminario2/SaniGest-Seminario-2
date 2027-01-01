@@ -69,20 +69,20 @@ function CashSessionDetailPage() {
       <PageHeader title={t('sessionNumber', { number: data.number })} description={t('openedBy', { name: data.openedBy })}
         actions={<>{own && <LinkButton to="/cash">{GO_TO_CASH}</LinkButton>}{countable && <Button onClick={() => setCounting(true)}>{COUNT_LABEL}</Button>}{back}</>} />
       <SessionDialog mode={counting && countable ? data : null} onClose={() => setCounting(false)} onOpened={() => undefined}
-        onAlreadyOpen={() => undefined} onClosed={(s) => { setCounting(false); showToast(sessionClosed(s.number)) }} />
+        onAlreadyOpen={() => undefined} onClosed={(session) => { setCounting(false); showToast(sessionClosed(session.number)) }} />
       <SessionSummary session={data} />
       <Panel as="article" className={styles.panel} aria-labelledby="cash-detail-collections">
         <h2 id="cash-detail-collections">{t('shiftPayments')}</h2>
         {data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
           <ul className={styles.history} aria-label={t('shiftPayments')}>
-            {data.collections.map((c) => (
-              <li key={c.id}>
-                <strong>{c.number}</strong>
-                <span>{formatTime(c.createdAt)}</span>
-                <span>{c.invoiceNumber}</span>
-                <span>{c.customerName}</span>
-                <strong>{formatMoney(c.applied)}</strong>
-                <span className={styles.muted}>{c.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
+            {data.collections.map((collection) => (
+              <li key={collection.id}>
+                <strong>{collection.number}</strong>
+                <span>{formatTime(collection.createdAt)}</span>
+                <span>{collection.invoiceNumber}</span>
+                <span>{collection.customerName}</span>
+                <strong>{formatMoney(collection.applied)}</strong>
+                <span className={styles.muted}>{collection.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
               </li>
             ))}
           </ul>
@@ -94,29 +94,29 @@ function CashSessionDetailPage() {
   )
 }
 
-function SessionSummary({ session: s }: { session: CashSessionDetail }) {
-  const badge = sessionBadge(s)
+function SessionSummary({ session }: { session: CashSessionDetail }) {
+  const badge = sessionBadge(session)
   const items: [string, React.ReactNode][] = [
     [t('status'), <Badge tone={badge.tone}>{badge.label}</Badge>],
-    [t('openedAt'), formatDateTime(s.openedAt)],
-    ...(s.expiresAt ? [[t('expiresAt'), formatDateTime(s.expiresAt)] as [string, React.ReactNode]] : []),
-    [t('float'), formatMoney(s.openingFloat)],
-    [t('collected'), formatMoney(s.totals.collected)],
-    [t('cashPayments'), formatMoney(s.totals.netCash)],
-    [t('cashSales'), formatMoney(s.totals.cashSales)],
-    [t('cashRefunds'), formatMoney(s.totals.cashRefunds)],
-    [t('otherMethods'), formatMoney(s.totals.otherMethods)],
-    [t('expected'), formatMoney(s.totals.expectedCash)],
+    [t('openedAt'), formatDateTime(session.openedAt)],
+    ...(session.expiresAt ? [[t('expiresAt'), formatDateTime(session.expiresAt)] as [string, React.ReactNode]] : []),
+    [t('float'), formatMoney(session.openingFloat)],
+    [t('collected'), formatMoney(session.totals.collected)],
+    [t('cashPayments'), formatMoney(session.totals.netCash)],
+    [t('cashSales'), formatMoney(session.totals.cashSales)],
+    [t('cashRefunds'), formatMoney(session.totals.cashRefunds)],
+    [t('otherMethods'), formatMoney(session.totals.otherMethods)],
+    [t('expected'), formatMoney(session.totals.expectedCash)],
   ]
-  if (s.status === 'CLOSED') {
-    items.push([t('closedAt'), formatDateTime(s.closedAt)], [t('closedBy'), s.closedBy ?? '—'], [t('counted'), formatMoney(s.countedCash ?? '0.00')])
-    if (s.difference !== null) items.push([t('difference'), <span className={styles[differenceTone(s.difference)]}>{formatMoney(s.difference)}</span>])
-    if (s.notes) items.push([t('notes'), s.notes])
+  if (session.status === 'CLOSED') {
+    items.push([t('closedAt'), formatDateTime(session.closedAt)], [t('closedBy'), session.closedBy ?? '—'], [t('counted'), formatMoney(session.countedCash ?? '0.00')])
+    if (session.difference !== null) items.push([t('difference'), <span className={styles[differenceTone(session.difference)]}>{formatMoney(session.difference)}</span>])
+    if (session.notes) items.push([t('notes'), session.notes])
   }
   return (
     <Panel as="article" className={styles.panel} aria-label={t('sessionSummary')}>
       <dl className={styles.receipt}>
-        {items.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}
+        {items.map(([key, values]) => <div key={key} style={{ display: 'contents' }}><dt>{key}</dt><dd>{values}</dd></div>)}
       </dl>
     </Panel>
   )

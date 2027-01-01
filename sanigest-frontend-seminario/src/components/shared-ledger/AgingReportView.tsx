@@ -67,17 +67,17 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
   }
 
   const columns: readonly Column<AgingRow>[] = [
-    { key: 'name', header: party, render: (r) => r.name },
+    { key: 'name', header: party, render: (agingRow) => agingRow.name },
     ...AGING_BUCKETS.map((bucket): Column<AgingRow> => ({
       key: bucket,
       header: AGING_LABELS[bucket],
       align: 'end',
-      render: (r) => {
-        const amount = r[AGING_SUMMARY_FIELD[bucket]]
-        return hasBalance(amount) ? <Link to={hrefOf(r, bucket)}>{formatMoney(amount)}</Link> : '—'
+      render: (agingRow) => {
+        const amount = agingRow[AGING_SUMMARY_FIELD[bucket]]
+        return hasBalance(amount) ? <Link to={hrefOf(agingRow, bucket)}>{formatMoney(amount)}</Link> : '—'
       },
     })),
-    { key: 'outstanding', header: doc('balanceDue'), align: 'end', render: (r) => <strong>{formatMoney(r.outstanding)}</strong> },
+    { key: 'outstanding', header: doc('balanceDue'), align: 'end', render: (agingRow) => <strong>{formatMoney(agingRow.outstanding)}</strong> },
   ]
   const summary = data?.summary
 
@@ -100,8 +100,8 @@ export function AgingReportView({ title, description, party, noun, emptyText, li
         )}
         note={<>{data && t('balancesAsOf', { date: formatBusinessDate(data.asOf) })}{mocked && <> <Badge tone="info">{MOCK_BADGE}</Badge></>}</>}
         columns={columns}
-        rowKey={(r) => r.id}
-        actions={(r) => <ListRowActions><LinkButton to={hrefOf(r)}>{t('viewAccounts')}</LinkButton></ListRowActions>}
+        rowKey={(agingRow) => agingRow.id}
+        actions={(agingRow) => <ListRowActions><LinkButton to={hrefOf(agingRow)}>{t('viewAccounts')}</LinkButton></ListRowActions>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

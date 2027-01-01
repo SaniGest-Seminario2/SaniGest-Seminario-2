@@ -66,8 +66,8 @@ class StockSerialIntegrationTest {
     @Autowired private JdbcTemplate jdbc;
 
     private UUID laptop;
-    private UUID a;
-    private UUID b;
+    private UUID mainWarehouse;
+    private UUID branchWarehouse;
     private UUID purchase;
 
     /** Three laptops arrive with a purchase. */
@@ -77,8 +77,8 @@ class StockSerialIntegrationTest {
             + " stock_adjustment_sequences, stock_transfers, stock_transfer_sequences, outbox_events CASCADE");
         jdbc.update("TRUNCATE stock_movements, stock_reservations CASCADE");
         laptop = products.create(serialized(10, "Laptop", "LAP-1", 13), ACTOR).getId();
-        a = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
-        b = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
+        mainWarehouse = jdbc.queryForObject("SELECT id FROM warehouses WHERE company_id = 10", UUID.class);
+        branchWarehouse = StockChecks.addWarehouse(jdbc, 10, "ALM-02", "Sucursal");
         purchase = UUID.randomUUID();
         move(SourceType.PURCHASE, Direction.IN, purchase, "CMP-1", "S1", "S2", "S3");
     }
@@ -113,7 +113,7 @@ class StockSerialIntegrationTest {
         move(SourceType.SALES_INVOICE, Direction.IN, sale, "FAC-1", "S2");
         var serial = find("s2").getFirst();
         assertEquals(SerialStatus.IN_STOCK, serial.status());
-        assertEquals(a, serial.warehouseId());
+        assertEquals(mainWarehouse, serial.warehouseId());
         assertNull(serial.sale());
         assertNull(serial.customerId());
         assertNull(serial.warrantyUntil());
@@ -125,7 +125,8 @@ class StockSerialIntegrationTest {
     @Test
     void simultaneousInvoicesDoNotSetAsideTheSameSerial() throws Exception {
         try (var pool = Executors.newFixedThreadPool(8)) {
-            var attempts = IntStream.range(0, 8).mapToObj(i -> (Callable<Boolean>) () -> shortages("S1").isEmpty()).toList();
+            var attempts = IntStream.range(0, 8).mapToObj(index -> (Callable<Boolean>) () -> shortages("S1").isEmpty())
+                .toList();
             int done = 0;
             for (var result : pool.invokeAll(attempts)) if (result.get()) done++;
             assertEquals(1, done);
@@ -166,22 +167,23 @@ class StockSerialIntegrationTest {
         rejected("lines[0].lot: serialRequired", () -> count(StockAdjustmentReason.COUNT, line("", "0", "1")));
         rejected("lines[0].expiresOn: fieldNotAllowed", () -> count(StockAdjustmentReason.COUNT,
             new AdjustStockCommand.Line(laptop, "S1", SOLD_ON, dec("1"), dec("1"))));
-        rejected("lines[0].lot: serialInStock", () -> adjustments.adjust(new AdjustStockCommand(10, b, UUID.randomUUID(),
+        rejected("lines[0].lot: serialInStock",
+            () -> adjustments.adjust(new AdjustStockCommand(10, branchWarehouse, UUID.randomUUID(),
             StockAdjustmentReason.COUNT, null, List.of(line("S1", "0", "1"))), ACTOR));
     }
 
     @Test
     void aTransferCarriesTheSerialAndItCanBeLostOnTheWay() {
-        var draft = transfers.create(new SaveStockTransferCommand(10, a, b, null,
+        var draft = transfers.create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
             List.of(new SaveStockTransferCommand.Line(laptop, dec("1"), null, List.of("S1")))), UUID.randomUUID(), ACTOR);
         var sent = transfers.send(new StockTransferAction(10, draft.id(), UUID.randomUUID(), draft.version()), ACTOR);
         assertEquals("IN_STOCK null", find("S1").getFirst().status() + " " + find("S1").getFirst().warehouseId());
         rejected("lines[0].lot: serialInStock", () -> count(StockAdjustmentReason.COUNT, line("S1", "0", "1")));
         transfers.receive(new StockTransferAction(10, sent.id(), UUID.randomUUID(), sent.version()),
             List.of(new SaveStockTransferCommand.Line(laptop, dec("1"))), ACTOR);
-        assertEquals(b, find("S1").getFirst().warehouseId());
+        assertEquals(branchWarehouse, find("S1").getFirst().warehouseId());
 
-        var second = transfers.create(new SaveStockTransferCommand(10, a, b, null,
+        var second = transfers.create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
             List.of(new SaveStockTransferCommand.Line(laptop, dec("1"), null, List.of("S2")))), UUID.randomUUID(), ACTOR);
         second = transfers.send(new StockTransferAction(10, second.id(), UUID.randomUUID(), second.version()), ACTOR);
         transfers.close(new StockTransferAction(10, second.id(), UUID.randomUUID(), second.version()), "Robo", ACTOR);
@@ -204,11 +206,11 @@ class StockSerialIntegrationTest {
         rejected("lines[0].serials: serialNotInDocument(serial=S9)", () -> receive(sent, taking("1", "S9")));
         var partly = receive(sent, taking("1", "S2"));
         assertEquals("[S1, S2, S3] [S2]", partly.lines().getFirst().serials() + " " + partly.lines().getFirst().receivedSerials());
-        assertEquals(b, find("S2").getFirst().warehouseId());
+        assertEquals(branchWarehouse, find("S2").getFirst().warehouseId());
         rejected("lines[0].serials: serialNotInDocument(serial=S2)", () -> receive(partly, taking("1", "S2")));
         var last = receive(partly, taking("2"));
         assertEquals(List.of("S2", "S1", "S3"), last.lines().getFirst().receivedSerials());
-        assertEquals(List.of("S1", "S2", "S3"), page(10, b, null, null, ""));
+        assertEquals(List.of("S1", "S2", "S3"), page(10, branchWarehouse, null, null, ""));
 
         UUID paper = products.create(tracked(10, "Papel", "PAP-1", "3", "1"), ACTOR).getId();
         rejected("lines[0].serials: serialNotTracked", () -> send(line(paper, "1", "S1")));
@@ -218,7 +220,8 @@ class StockSerialIntegrationTest {
     void theDocumentsKnowWhichOnesAreInStockAndWhereTheyCanLeaveFrom() {
         sell("S2");
         shortages("S3");
-        assertEquals(Map.of("S1", Optional.of(a), "S3", Optional.empty()), levels.stockedSerials(10, laptop, List.of("S1", "S2", "S3", "S9")));
+        assertEquals(Map.of("S1", Optional.of(mainWarehouse), "S3", Optional.empty()),
+            levels.stockedSerials(10, laptop, List.of("S1", "S2", "S3", "S9")));
         assertEquals(Map.of(), levels.stockedSerials(20, laptop, List.of("S1")));
         jdbc.update("DELETE FROM stock_reservations");
     }
@@ -232,10 +235,10 @@ class StockSerialIntegrationTest {
 
         assertEquals(List.of("S1", "S2", "S3"), page(10, null, null, null, "laptop"));
         assertEquals(List.of("S2"), page(10, null, laptop, SerialStatus.SOLD, ""));
-        assertEquals(List.of("S1", "S3"), page(10, a, null, null, ""));
+        assertEquals(List.of("S1", "S3"), page(10, mainWarehouse, null, null, ""));
         assertEquals(List.of(), page(10, null, other, null, ""));
         assertEquals(List.of("S1"), page(20, null, null, null, ""));
-        rejected("warehouseId: warehouseNotFound", () -> page(20, a, null, null, ""));
+        rejected("warehouseId: warehouseNotFound", () -> page(20, mainWarehouse, null, null, ""));
     }
 
     private static SaveStockTransferCommand.Line line(UUID product, String quantity, String... serials) {
@@ -247,7 +250,8 @@ class StockSerialIntegrationTest {
     }
 
     private StockTransfer send(SaveStockTransferCommand.Line line) {
-        var draft = transfers.create(new SaveStockTransferCommand(10, a, b, null, List.of(line)), UUID.randomUUID(), ACTOR);
+        var draft = transfers.create(new SaveStockTransferCommand(10, mainWarehouse, branchWarehouse, null,
+            List.of(line)), UUID.randomUUID(), ACTOR);
         return transfers.send(new StockTransferAction(10, draft.id(), UUID.randomUUID(), draft.version()), ACTOR);
     }
 
@@ -262,7 +266,7 @@ class StockSerialIntegrationTest {
     }
 
     private void move(SourceType type, Direction direction, UUID document, String number, String... serials) {
-        var line = new StockMovementEvent.Line(laptop, new BigDecimal(serials.length), a, null,
+        var line = new StockMovementEvent.Line(laptop, new BigDecimal(serials.length), mainWarehouse, null,
             Stream.of(serials).map(serial -> new Lot(serial, null, BigDecimal.ONE)).toList());
         movements.apply(new StockMovementEvent(UUID.randomUUID(), StockMovementEvent.EVENT_TYPE, StockMovementEvent.EVENT_VERSION,
             Instant.now(), 10, new Source(type, document, number), direction, List.of(line), false, SOLD_ON, null, null,
@@ -271,9 +275,11 @@ class StockSerialIntegrationTest {
 
     /** What falls short when it is set aside for an invoice. */
     private List<String> shortages(String serial) {
-        return reservations.reserve(new StockReservation(10, a, UUID.randomUUID(), Map.of(laptop, BigDecimal.ONE),
+        return reservations.reserve(new StockReservation(10, mainWarehouse, UUID.randomUUID(),
+            Map.of(laptop, BigDecimal.ONE),
                 Map.of(laptop, List.of(new LotQuantity(serial, BigDecimal.ONE)))), true).stream()
-            .map(s -> s.lot() + " " + s.available().stripTrailingZeros().toPlainString()).toList();
+            .map(stockShortage -> stockShortage.lot() + " " + stockShortage.available().stripTrailingZeros()
+                .toPlainString()).toList();
     }
 
     private AdjustStockCommand.Line line(String serial, String expected, String counted) {
@@ -281,25 +287,28 @@ class StockSerialIntegrationTest {
     }
 
     private void count(StockAdjustmentReason reason, AdjustStockCommand.Line... lines) {
-        adjustments.adjust(new AdjustStockCommand(10, a, UUID.randomUUID(), reason, "Conteo", List.of(lines)), ACTOR);
+        adjustments.adjust(new AdjustStockCommand(10, mainWarehouse, UUID.randomUUID(), reason, "Conteo",
+            List.of(lines)), ACTOR);
     }
 
     private List<StockSerial> find(String text) {
-        return levels.serials(new StockSerialQuery(10, null, laptop, null, text, 0, 20)).items();
+        return levels.listSerials(new StockSerialQuery(10, null, laptop, null, text, 0, 20)).items();
     }
 
     private String state() {
-        return String.join(", ", find("").stream().map(s -> s.serial() + " " + s.status()).toList());
+        return String.join(", ", find("").stream().map(stockSerial -> stockSerial.serial() + " " + stockSerial.status())
+            .toList());
     }
 
     private List<String> page(long companyId, UUID warehouseId, UUID productId, SerialStatus status, String text) {
-        return levels.serials(new StockSerialQuery(companyId, warehouseId, productId, status, text, 0, 20)).items().stream()
+        return levels.listSerials(new StockSerialQuery(companyId, warehouseId, productId, status, text, 0, 20)).items()
+            .stream()
             .map(StockSerial::serial).toList();
     }
 
     private String onHand(String lot) {
         return jdbc.queryForObject("SELECT trim_scale(on_hand)::text FROM stock_lots WHERE product_id = ? AND warehouse_id = ? AND lot = ?",
-            String.class, laptop, a, lot);
+            String.class, laptop, mainWarehouse, lot);
     }
 
     private static void rejected(String message, Executable attempt) {

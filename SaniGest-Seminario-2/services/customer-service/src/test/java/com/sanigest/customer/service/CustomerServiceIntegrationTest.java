@@ -56,8 +56,8 @@ class CustomerServiceIntegrationTest {
     @Test
     void sameTaxIdInTheSameCompanyIsAlreadyExists() {
         service.create(individual(10, CEDULA), ACTOR);
-        var e = assertThrows(ServiceException.class, () -> service.create(individual(10, CEDULA), ACTOR));
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> service.create(individual(10, CEDULA), ACTOR));
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(1, repository.count());
     }
 
@@ -126,10 +126,11 @@ class CustomerServiceIntegrationTest {
         var named = service.create(individual(10, null), ACTOR);
         service.create(individual(20, CEDULA), ACTOR);
 
-        assertEquals(List.of(withTaxId.getId()), service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(c -> c.getId()).toList());
+        assertEquals(List.of(withTaxId.getId()),
+            service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(customer -> customer.getId()).toList());
         var byName = service.find(10, List.of(), List.of(named.getFullName().toUpperCase(java.util.Locale.ROOT)));
         assertEquals(java.util.Set.of(withTaxId.getId(), named.getId()),
-            byName.stream().map(c -> c.getId()).collect(java.util.stream.Collectors.toSet()));
+            byName.stream().map(customer -> customer.getId()).collect(java.util.stream.Collectors.toSet()));
         assertTrue(service.find(10, List.of(), List.of()).isEmpty());
     }
 

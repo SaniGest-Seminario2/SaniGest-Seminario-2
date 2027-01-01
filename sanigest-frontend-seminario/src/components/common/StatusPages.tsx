@@ -1,5 +1,5 @@
 import { EmptyState, PageHeader, Panel } from '@/components/ui'
-import { MessageScreen } from '@/components/ui/screens'
+import { MessageScreen } from '@/components/ui/fullPageScreens'
 import { translator } from '@/shared/i18n'
 
 const t = translator('layout')

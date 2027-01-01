@@ -88,9 +88,9 @@ public class ProductFacade {
         return service.list(query, product -> mapper.apply(product, costVisible));
     }
 
-    public ProductSummary summary(long companyId, String authorization) {
+    public ProductSummary getSummary(long companyId, String authorization) {
         require(companyId, CatalogPermission.PRODUCTS_READ, authorization);
-        return service.summary(companyId);
+        return service.getSummary(companyId);
     }
 
     public ProductDetail get(long companyId, UUID productId, String authorization) {

@@ -28,7 +28,7 @@ vi.mock('@/services/auth/keycloak', () => ({
 const user = { id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com', phone: null, avatarUrl: null,
   emailVerified: true, locale: 'es-DO', timezone: 'America/Santo_Domingo', status: 'ACTIVE', createdAt: null, updatedAt: null }
 
-function company(companyId: number, membershipStatus: MembershipStatus = 'ACTIVE'): MyCompanyBody {
+function createCompany(companyId: number, membershipStatus: MembershipStatus = 'ACTIVE'): MyCompanyBody {
   return { companyId, companyName: `Empresa ${companyId}`, membershipId: `m-${companyId}`, role: 'ADMIN', membershipStatus, joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', country: 'DO' }
 }
 
@@ -64,7 +64,7 @@ afterAll(() => server.close())
 
 describe('SessionGate', () => {
   it("on returning from changing the name in Keycloak it goes back to the profile with the tab's company", async () => {
-    useBackend([company(7)], { 7: ['MEMBERS_READ'] })
+    useBackend([createCompany(7)], { 7: ['MEMBERS_READ'] })
     const { store: first } = renderApp('/')
     await userEvent.click(within(await screen.findByRole('article', { name: 'Empresa 7' })).getByRole('button'))
     await waitFor(() => expect(first.getState().activeCompany.companyId).toBe(7))
@@ -92,7 +92,7 @@ describe('SessionGate', () => {
   ])('with the user locale "%s" the language is %s: %s', async (locale, expected) => {
     vi.stubEnv('VITE_FEATURE_ENGLISH', 'true')
     sessionStorage.setItem('sanigest.lastCompanyId', '2')
-    useBackend([company(1), { ...company(2), language: 'en-US' }], { 2: ['MEMBERS_READ'] })
+    useBackend([createCompany(1), { ...createCompany(2), language: 'en-US' }], { 2: ['MEMBERS_READ'] })
     server.use(
       http.post(apiUrl('/users/me/bootstrap'), () => ok({ ...user, locale })),
       http.get(apiUrl('/users/me'), () => ok({ ...user, locale })),
@@ -111,7 +111,7 @@ describe('SessionGate', () => {
   })
 
   it('with a single company it also starts at the welcome page; on choosing it, it enters and is remembered in the tab', async () => {
-    useBackend([company(7)], { 7: ['MEMBERS_READ'] })
+    useBackend([createCompany(7)], { 7: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
     const item = await screen.findByRole('article', { name: 'Empresa 7' })
     expect(router.state.location.pathname).toBe('/welcome')
@@ -125,7 +125,7 @@ describe('SessionGate', () => {
   })
 
   it('with several and none remembered it goes to /welcome', async () => {
-    useBackend([company(1), company(2)])
+    useBackend([createCompany(1), createCompany(2)])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(store.getState().activeCompany.companyId).toBeNull()
@@ -136,7 +136,7 @@ describe('SessionGate', () => {
 
   it("on reload it goes back to the tab's company if it is still valid", async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '2')
-    useBackend([company(1), company(2)], { 2: ['MEMBERS_READ'] })
+    useBackend([createCompany(1), createCompany(2)], { 2: ['MEMBERS_READ'] })
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/team/))
     expect(store.getState().activeCompany.companyId).toBe(2)
@@ -144,7 +144,7 @@ describe('SessionGate', () => {
 
   it('ignores an invalid remembered company', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '99')
-    useBackend([company(1), company(2)])
+    useBackend([createCompany(1), createCompany(2)])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(store.getState().activeCompany.companyId).toBeNull()
@@ -152,7 +152,7 @@ describe('SessionGate', () => {
 
   it('a SUSPENDED membership does not count', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '2')
-    useBackend([company(1), company(2, 'SUSPENDED')])
+    useBackend([createCompany(1), createCompany(2, 'SUSPENDED')])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(await screen.findByRole('article', { name: 'Empresa 1' })).toBeTruthy()
@@ -161,7 +161,7 @@ describe('SessionGate', () => {
   })
 
   it('does not redirect from /invitations/accept even without a company', async () => {
-    useBackend([company(1), company(2)])
+    useBackend([createCompany(1), createCompany(2)])
     const { router } = renderApp('/invitations/accept')
     expect(await screen.findByText('El enlace no es válido o ya se usó.')).toBeTruthy()
     expect(router.state.location.pathname).toBe('/invitations/accept')
@@ -171,7 +171,7 @@ describe('SessionGate', () => {
     sessionStorage.setItem('sanigest.pendingInvitation', JSON.stringify({
       invitationId: '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f', token: 'A'.repeat(43), savedAt: Date.now(),
     }))
-    useBackend([company(1), company(2)])
+    useBackend([createCompany(1), createCompany(2)])
     const { router, store } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe('/invitations/accept'))
     expect(await screen.findByRole('button', { name: 'Aceptar invitación' })).toBeTruthy()
@@ -237,7 +237,7 @@ describe('home depending on the role', () => {
   ])('%s', async (_role, permissions, path) => {
     for (const name of ['DASHBOARD', 'CASH', 'INVOICES', 'PURCHASES']) vi.stubEnv(`VITE_FEATURE_${name}`, 'true')
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
-    useBackend([company(1)], { 1: permissions })
+    useBackend([createCompany(1)], { 1: permissions })
     server.use(http.get(apiUrl('/companies/1/*'), ({ request }) => (request.url.endsWith('/permissions/me') ? undefined : fail(503))))
     const { router } = renderApp('/')
     await waitFor(() => expect(router.state.location.pathname).toBe(path))
@@ -248,14 +248,14 @@ describe('home depending on the role', () => {
 describe('RequirePermission', () => {
   it('shows "Sin acceso" without the permission', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
-    useBackend([company(1)], { 1: ['CUSTOMERS_READ'] })
+    useBackend([createCompany(1)], { 1: ['CUSTOMERS_READ'] })
     renderApp('/customers/new')
     expect(await screen.findByRole('heading', { name: 'Sin acceso' })).toBeTruthy()
   })
 
   it('shows the page with the permission', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
-    useBackend([company(1)], { 1: ['CUSTOMERS_CREATE'] })
+    useBackend([createCompany(1)], { 1: ['CUSTOMERS_CREATE'] })
     renderApp('/customers/new')
     expect(await screen.findByRole('heading', { name: 'Nuevo cliente' })).toBeTruthy()
   })
@@ -264,7 +264,7 @@ describe('RequirePermission', () => {
 describe('expired session', () => {
   it('shows the notice with "Iniciar sesión" without redirecting', async () => {
     sessionStorage.setItem('sanigest.lastCompanyId', '1')
-    useBackend([company(1)], { 1: ['MEMBERS_READ'] })
+    useBackend([createCompany(1)], { 1: ['MEMBERS_READ'] })
     const { store, router } = renderApp('/team')
     await screen.findByRole('heading', { name: 'Empresa y equipo' })
     const { sessionExpired } = await import('@/store/slices/authSlice')

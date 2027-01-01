@@ -25,13 +25,13 @@ export const isCountry = (code: string) => CODES.includes(code)
 /** Options of the country selector, sorted as they are seen, with the Dominican Republic first. */
 export const COUNTRY_OPTIONS: readonly SelectOption[] = CODES
   .map((code) => ({ value: code, label: countryName(code) }))
-  .sort((a, b) => Number(b.value === DEFAULT_COUNTRY) - Number(a.value === DEFAULT_COUNTRY) || collator.compare(a.label, b.label))
+  .sort((left, right) => Number(right.value === DEFAULT_COUNTRY) - Number(left.value === DEFAULT_COUNTRY) || collator.compare(left.label, right.label))
 
 const sameText = new Intl.Collator(language, { sensitivity: 'base' })
 
-const WRITTEN = ['es', 'en'].map((l) => new Intl.DisplayNames([l], { type: 'region' }))
+const WRITTEN = ['es', 'en'].map((line) => new Intl.DisplayNames([line], { type: 'region' }))
 
 /** Code of a country written by its name in Spanish or English, or by its code; the text as is if none matches. */
 export function countryCode(text: string): string {
-  return CODES.find((code) => sameText.compare(code, text) === 0 || WRITTEN.some((n) => sameText.compare(n.of(code) ?? code, text) === 0)) ?? text
+  return CODES.find((code) => sameText.compare(code, text) === 0 || WRITTEN.some((displayNames) => sameText.compare(displayNames.of(code) ?? code, text) === 0)) ?? text
 }

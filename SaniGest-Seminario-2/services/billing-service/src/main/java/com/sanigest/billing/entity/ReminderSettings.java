@@ -53,7 +53,7 @@ public class ReminderSettings {
         updatedAt = now;
     }
 
-    public void checked(LocalDate day) {
+    public void markChecked(LocalDate day) {
         checkedOn = day;
     }
 

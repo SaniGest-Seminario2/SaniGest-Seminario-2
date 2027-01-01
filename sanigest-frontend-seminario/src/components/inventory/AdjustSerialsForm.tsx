@@ -13,7 +13,7 @@ import { useAdjustStockMutation } from '@/apis/inventory/stockApi'
 import {
   ADJUSTMENT_MAX_LINES, ADJUSTMENT_NOTES_MAX, ADJUSTMENT_REASON_LABELS, ADJUSTMENT_REASONS, needsDifference, NOTES_REQUIRED, serialLine,
   type AdjustmentReason, type AdjustStockRequest,
-} from '@/services/inventory/adjustments'
+} from '@/services/inventory/stockAdjustments'
 import type { ProductDetail } from '@/types/products'
 import styles from './StockAdjustments.module.css'
 
@@ -53,7 +53,7 @@ export function AdjustSerialsForm({ product, onClose, onAdjusted, onBusy }: Prop
   const serialsError = changes === 0 ? t('chooseSerials') : changes > ADJUSTMENT_MAX_LINES ? t('serialsTooMany', { max: ADJUSTMENT_MAX_LINES }) : undefined
   const notesError = reason !== '' && needsDifference(reason) && notes.trim() === '' ? NOTES_REQUIRED : undefined
 
-  async function send(body: AdjustStockRequest) {
+  async function sendAdjustment(body: AdjustStockRequest) {
     onBusy(true)
     setNotice(null)
     try {
@@ -75,7 +75,7 @@ export function AdjustSerialsForm({ product, onClose, onAdjusted, onBusy }: Prop
       onBusy(false)
     }
   }
-  const [submit, saving] = useSingleSubmit(send)
+  const [submit, saving] = useSingleSubmit(sendAdjustment)
 
   function save() {
     setChecked(true)
@@ -95,14 +95,14 @@ export function AdjustSerialsForm({ product, onClose, onAdjusted, onBusy }: Prop
       {currentData && <p><StrongText>{t('serialsNow', { count: currentData.length, name: product.name })}</StrongText></p>}
       {notice && <Alert variant="error">{notice}</Alert>}
       <SelectField label={doc('reason')} required options={REASON_OPTIONS} value={reason} disabled={saving}
-        error={checked && reason === '' ? t('selectReason') : undefined} onChange={(e) => setReason(e.target.value as AdjustmentReason | '')} />
+        error={checked && reason === '' ? t('selectReason') : undefined} onChange={(event) => setReason(event.target.value as AdjustmentReason | '')} />
       <SerialsField label={t('serialsGone')} hint={t('serialsGoneHint')} value={gone} onChange={setGone} options={currentData ?? []} disabled={saving || !currentData}
         error={checked ? serialsError : undefined} />
       {canEnter(reason) && (
         <SerialsField label={t('serialsFound')} hint={t('serialsFoundHint')} value={found} onChange={setFound} disabled={saving} />
       )}
       <TextAreaField label={t('explanation')} rows={3} maxLength={ADJUSTMENT_NOTES_MAX} required={reason !== '' && needsDifference(reason)}
-        placeholder={t('explanationExample')} value={notes} disabled={saving} error={checked ? notesError : undefined} onChange={(e) => setNotes(e.target.value)} />
+        placeholder={t('explanationExample')} value={notes} disabled={saving} error={checked ? notesError : undefined} onChange={(event) => setNotes(event.target.value)} />
       <Actions>
         <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
         <Button type="submit" disabled={!currentData} loading={saving} loadingText={common('saving')}>{t('saveAdjustment')}</Button>

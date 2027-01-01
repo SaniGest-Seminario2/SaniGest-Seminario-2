@@ -6,7 +6,7 @@ import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -22,26 +22,26 @@ import org.jspecify.annotations.Nullable;
 public record ProductDetailBody(
     String id,
     long companyId,
-    @Values(of = ProductType.class) String type,
+    @AllowedValues(of = ProductType.class) String type,
     String name,
     String sku,
-    @Values(of = ProductCategory.class) @Nullable String category,
+    @AllowedValues(of = ProductCategory.class) @Nullable String category,
     @Nullable String barcode,
-    @Values(of = ProductUnit.class) String unit,
+    @AllowedValues(of = ProductUnit.class) String unit,
     @Nullable String description,
     @Nullable String cost,
     String price,
-    @Values({"18.00", "16.00", "0.00"}) String taxRate,
+    @AllowedValues({"18.00", "16.00", "0.00"}) String taxRate,
     boolean taxExempt,
     boolean trackInventory,
-    @Values(of = ProductTracking.class) String tracking,
+    @AllowedValues(of = ProductTracking.class) String tracking,
     @Nullable Integer warrantyMonths,
     @Nullable String minStock,
     @Nullable String maxStock,
     @Nullable String location,
     @Nullable String mainSupplierId,
     @Nullable String mainSupplierName,
-    @Values(of = ProductStatus.class) String status,
+    @AllowedValues(of = ProductStatus.class) String status,
     boolean availableForSale,
     boolean availableForPurchase,
     String finalPrice,
@@ -49,7 +49,7 @@ public record ProductDetailBody(
     @Nullable String grossMargin,
     @Nullable String currentStock,
     @Nullable String inTransit,
-    @Values(of = StockStatus.class) @Nullable String stockStatus,
+    @AllowedValues(of = StockStatus.class) @Nullable String stockStatus,
     @Nullable String stockValue,
     String createdBy,
     Instant createdAt,

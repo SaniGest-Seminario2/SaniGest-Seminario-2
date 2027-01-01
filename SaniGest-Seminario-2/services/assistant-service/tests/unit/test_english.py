@@ -20,16 +20,24 @@ MONTH = {"desde": "2026-12-01", "hasta": "2026-12-24"}
 
 
 def fixed_texts() -> set[str]:
-    suggestions = [s for t in catalog.TOPICS for s in t.suggestions]
+    suggestions = [suggestion for topic in catalog.TOPICS for suggestion in topic.suggestions]
     links = re.findall(r'Link\("([^"]+)"', Path(tools.__file__).read_text(encoding="utf-8"))
-    return {*(t.name for t in catalog.TOPICS), catalog.HELP_NAME, *(s.label for s in suggestions),
-            *(s.text for s in suggestions), *(a.question for a in help_guide.ARTICLES), *links,
-            *agent_module._EXPLAINED.values(), agent_module._UNSUPPORTED, agent_module._UNREADABLE}
+    return {
+        *(topic.name for topic in catalog.TOPICS),
+        catalog.HELP_NAME,
+        *(suggestion.label for suggestion in suggestions),
+        *(suggestion.text for suggestion in suggestions),
+        *(article.question for article in help_guide.ARTICLES),
+        *links,
+        *agent_module._EXPLAINED.values(),
+        agent_module._UNSUPPORTED,
+        agent_module._UNREADABLE,
+    }
 
 
 def test_every_fixed_text_is_translated_and_none_is_left_over():
     assert set(english.TEXTS) == fixed_texts()
-    assert set(english.ARTICLES) == {a.id for a in help_guide.ARTICLES}
+    assert set(english.ARTICLES) == {article.id for article in help_guide.ARTICLES}
 
 
 def test_incomplete_suggestions_keep_the_space_where_the_user_types():
@@ -80,7 +88,9 @@ async def test_denials_and_refusals_in_english():
 
 
 def test_only_the_language_rules_change():
-    spanish, translated = (system_prompt(access("CASHIER"), TODAY, e).splitlines() for e in (False, True))
+    spanish, translated = (
+        system_prompt(access("CASHIER"), TODAY, english_mode).splitlines() for english_mode in (False, True)
+    )
     changed = [line for line in translated[:len(spanish)] if line not in spanish]
     assert len(changed) == 2 and "January 5, 2027" in changed[1]
     assert translated[-1] == "- Answer only in English."

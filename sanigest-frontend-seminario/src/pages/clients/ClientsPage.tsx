@@ -38,7 +38,7 @@ const STATES: Readonly<Record<FilingState, { tone: 'success' | 'warning' | 'dang
   OVERDUE: { tone: 'danger', label: t('overdue') }, IN_PROGRESS: { tone: 'neutral', label: t('inProgress') },
 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const normalizeForSearch = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 /** What each company the user handles as an accountant still has to file. */
 export function ClientsPage() {
@@ -52,33 +52,33 @@ export function ClientsPage() {
   const navigate = useNavigate()
 
   const clients = clientsOf(data)
-  const term = fold(search.trim())
-  const found = term ? clients.filter((c) => fold(c.companyName).includes(term)) : clients
+  const term = normalizeForSearch(search.trim())
+  const found = term ? clients.filter((client) => normalizeForSearch(client.companyName).includes(term)) : clients
   const totalPages = Math.ceil(found.length / PAGE_SIZE)
   // A client that removes the access may leave the last page without rows.
   const current = Math.max(0, Math.min(page, totalPages - 1))
   const pending = invitations?.length ?? 0
 
-  const open = (client: MyCompanyBody, path: string) => {
+  const openClient = (client: MyCompanyBody, path: string) => {
     selectCompany(dispatch, client.companyId)
     navigate(path)
   }
   const columns: readonly Column<MyCompanyBody>[] = [
     {
       key: 'company', header: t('company'),
-      render: (c) => (
+      render: (company) => (
         <div className={styles.cell}>
-          <strong>{c.companyName}</strong>
-          <Button variant="link" aria-label={t('enterCompany', { company: c.companyName })} onClick={() => open(c, '/')}>{t('enter')}</Button>
+          <strong>{company.companyName}</strong>
+          <Button variant="link" aria-label={t('enterCompany', { company: company.companyName })} onClick={() => openClient(company, '/')}>{t('enter')}</Button>
         </div>
       ),
     },
-    { key: 'month', header: t('month'), render: (c) => <ClosingCell client={c} month={month} onOpen={() => open(c, '/reports/month-closing')} /> },
+    { key: 'month', header: t('month'), render: (company) => <ClosingCell client={company} month={month} onOpen={() => openClient(company, '/reports/month-closing')} /> },
     ...TAX_FORMS.map((form): Column<MyCompanyBody> => ({
       key: form, header: FORM_LABELS[form],
-      render: (c) => (c.country !== DGII_COUNTRY ? <small>{t('notApplicable')}</small> : (
-        <FormCell client={c} month={month} form={form} onOpen={() => open(c, `${FORM_PATHS[form]}?month=${month}`)}
-          onMark={() => setMarking({ client: c, form })} />
+      render: (company) => (company.country !== DGII_COUNTRY ? <small>{t('notApplicable')}</small> : (
+        <FormCell client={company} month={month} form={form} onOpen={() => openClient(company, `${FORM_PATHS[form]}?month=${month}`)}
+          onMark={() => setMarking({ client: company, form })} />
       )),
     })),
   ]
@@ -93,7 +93,7 @@ export function ClientsPage() {
       <div className={styles.toolbar}>
         <MonthPicker month={month} onChange={selectMonth} />
         <div className={styles.search}>
-          <TextField label={t('searchClient')} type="search" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0) }} />
+          <TextField label={t('searchClient')} type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0) }} />
         </div>
       </div>
       <p className={styles.note}>
@@ -102,7 +102,7 @@ export function ClientsPage() {
         })}
       </p>
       <DataTable caption={CLIENTS_TITLE} columns={columns} rows={found.slice(current * PAGE_SIZE, (current + 1) * PAGE_SIZE)}
-        rowKey={(c) => String(c.companyId)} emptyState={<p>{t('noMatch')}</p>}
+        rowKey={(company) => String(company.companyId)} emptyState={<p>{t('noMatch')}</p>}
         footer={<Pagination page={{ page: current, size: PAGE_SIZE, totalElements: found.length, totalPages }} onPageChange={setPage} />} />
       <p className={styles.note}>
         {t('it1Note')}
@@ -118,7 +118,7 @@ export function ClientsPage() {
 type CellQuery = { error?: unknown; isFetching: boolean; refetch: () => unknown }
 
 /** One client's failure does not affect the others. */
-function Loaded<T>({ query, data, children }: { query: CellQuery; data: T | undefined; children: (data: T) => ReactNode }) {
+function LoadedCell<T>({ query, data, children }: { query: CellQuery; data: T | undefined; children: (data: T) => ReactNode }) {
   if (data !== undefined) return <>{children(data)}</>
   if (query.error && !query.isFetching) {
     return <small>{t('unavailable')} <Button variant="link" onClick={() => void query.refetch()}>{common('retry')}</Button></small>
@@ -130,9 +130,9 @@ function ClosingCell({ client, month, onOpen }: { client: MyCompanyBody; month: 
   const query = useGetMonthClosingQuery({ companyId: client.companyId }, FRESH)
   return (
     <div className={styles.cell}>
-      <Loaded query={query} data={query.currentData}>
+      <LoadedCell query={query} data={query.currentData}>
         {({ closedThrough }) => (closedThrough !== null && closedThrough >= endOfMonth(month) ? <Badge tone="success">{t('closed')}</Badge> : <Badge>{t('open')}</Badge>)}
-      </Loaded>
+      </LoadedCell>
       <Button variant="link" aria-label={t('seeClosingOf', { company: client.companyName })} onClick={onOpen}>{t('seeClosing')}</Button>
     </div>
   )
@@ -147,9 +147,9 @@ function FormCell({ client, month, form, onOpen, onMark }: FormCellProps) {
   const label = FORM_LABELS[form]
   return (
     <div className={styles.cell}>
-      <Loaded query={query} data={query.currentData}>
+      <LoadedCell query={query} data={query.currentData}>
         {({ filings }) => {
-          const filing = filings.find((f) => f.form === form)
+          const filing = filings.find((filing) => filing.form === form)
           const state = filingState(filing, form, month, todayIso())
           return (
             <>
@@ -160,44 +160,44 @@ function FormCell({ client, month, form, onOpen, onMark }: FormCellProps) {
             </>
           )
         }}
-      </Loaded>
-      {form === '606' && <Problems606 {...params} />}
-      {form === '607' && <Problems607 {...params} />}
-      {form === 'IT1' && <It1Result {...params} />}
+      </LoadedCell>
+      {form === '606' && <Report606Problems {...params} />}
+      {form === '607' && <Report607Problems {...params} />}
+      {form === 'IT1' && <It1ResultCell {...params} />}
       <Button variant="link" aria-label={t('seeFormOf', { form: label, company: client.companyName })} onClick={onOpen}>{t('seeForm', { form: label })}</Button>
     </div>
   )
 }
 
-type Params = { companyId: number; month: string }
-type Checked = { taxId: string | null; rows: readonly { problems: readonly unknown[] }[] }
+type ClientReportParams = { companyId: number; month: string }
+type CheckedReport = { taxId: string | null; rows: readonly { problems: readonly unknown[] }[] }
 
-function Problems({ taxId, rows }: Checked) {
-  const count = rows.filter((r) => r.problems.length > 0).length
+function ReportProblems({ taxId, rows }: CheckedReport) {
+  const count = rows.filter((row) => row.problems.length > 0).length
   if (taxId === null) return <Badge tone="danger">{t('missingTaxId')}</Badge>
   if (count > 0) return <Badge tone="warning">{t('withProblems', { n: count })}</Badge>
   return <small>{rows.length === 0 ? t('noReceipts') : t('noProblems')}</small>
 }
 
-function Problems606(params: Params) {
+function Report606Problems(params: ClientReportParams) {
   const query = useGetReport606Query(params, FRESH)
-  return <Loaded query={query} data={query.currentData}>{(report) => <Problems {...report} />}</Loaded>
+  return <LoadedCell query={query} data={query.currentData}>{(report) => <ReportProblems {...report} />}</LoadedCell>
 }
 
-function Problems607(params: Params) {
+function Report607Problems(params: ClientReportParams) {
   const query = useGetReport607Query(params, FRESH)
-  return <Loaded query={query} data={query.currentData}>{(report) => <Problems {...report} />}</Loaded>
+  return <LoadedCell query={query} data={query.currentData}>{(report) => <ReportProblems {...report} />}</LoadedCell>
 }
 
 /** There may be a credit balance and, separately, withholdings from suppliers to pay. */
-function it1Result({ newCredit, total }: It1): string[] {
+function describeIt1Result({ newCredit, total }: It1): string[] {
   const lines = [
     ...(Number(total) > 0 ? [t('toPay', { amount: formatMoney(total) })] : []), ...(Number(newCredit) > 0 ? [t('credit', { amount: formatMoney(newCredit) })] : []),
   ]
   return lines.length > 0 ? lines : [t('nothingToPay')]
 }
 
-function It1Result(params: Params) {
+function It1ResultCell(params: ClientReportParams) {
   const sales = useGetSalesIt1Query(params, FRESH)
   const purchases = useGetPurchasesIt1Query(params, FRESH)
   const query = {
@@ -206,5 +206,5 @@ function It1Result(params: Params) {
   }
   const data = sales.currentData && purchases.currentData
     && calculateIt1(sales.currentData, purchases.currentData, entriesOf(entriesFormValues(sales.currentData)))
-  return <Loaded query={query} data={data}>{(it1) => <>{it1Result(it1).map((line) => <small key={line}>{line}</small>)}</>}</Loaded>
+  return <LoadedCell query={query} data={data}>{(it1) => <>{describeIt1Result(it1).map((line) => <small key={line}>{line}</small>)}</>}</LoadedCell>
 }

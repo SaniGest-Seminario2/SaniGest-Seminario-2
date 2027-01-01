@@ -27,20 +27,20 @@ public final class ReceptionPolicy {
 
     private ReceptionPolicy() {}
 
-    public static void validate(RegisterReceptionCommand c, ValidationErrors errors) {
-        if (c.receptionDate() == null) errors.reject("receptionDate", REQUIRED);
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
-        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
-        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
+    public static void validate(RegisterReceptionCommand command, ValidationErrors errors) {
+        if (command.receptionDate() == null) errors.reject("receptionDate", REQUIRED);
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        if (command.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
+        if (command.notes() != null && command.notes().length() > MAX_NOTES) {
             errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
-        if (c.lines().isEmpty() || c.lines().size() > PurchasePolicy.MAX_LINES) {
+        if (command.lines().isEmpty() || command.lines().size() > PurchasePolicy.MAX_LINES) {
             errors.reject("lines", "linesBetween(min=1|max=" + PurchasePolicy.MAX_LINES + ")");
             return;
         }
         var seen = new HashSet<LotOf>();
-        for (int i = 0; i < c.lines().size(); i++) {
-            ReceptionLineCommand line = c.lines().get(i);
+        for (int i = 0; i < command.lines().size(); i++) {
+            ReceptionLineCommand line = command.lines().get(i);
             String path = "lines[" + i + "].";
             if (line.productId() == null) errors.reject(path + "productId", REQUIRED);
             else if (!seen.add(new LotOf(line.productId(), line.lot()))) {
@@ -51,7 +51,8 @@ public final class ReceptionPolicy {
             if (line.lot() != null && line.lot().length() > ReceptionLineCommand.MAX_LOT) {
                 errors.reject(path + "lot", "maxCharacters(max=" + ReceptionLineCommand.MAX_LOT + ")");
             }
-            PurchasePolicy.positive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity", errors);
+            PurchasePolicy.validatePositive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity",
+                errors);
         }
     }
 }

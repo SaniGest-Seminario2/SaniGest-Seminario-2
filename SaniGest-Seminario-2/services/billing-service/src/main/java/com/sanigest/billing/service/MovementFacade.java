@@ -65,7 +65,7 @@ public class MovementFacade {
         this.accounts = accounts;
     }
 
-    public List<MoneyAccount> accounts(long companyId, String authorization) {
+    public List<MoneyAccount> listAccounts(long companyId, String authorization) {
         permissions.requireAnyPermission(companyId, ACCOUNT_READERS, authorization);
         return accounts.list(companyId);
     }
@@ -77,9 +77,9 @@ public class MovementFacade {
     }
 
     /** It requires {@code FINANCE_READ}: whoever only chooses an account to collect or pay does not see how much it has. */
-    public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to, String authorization) {
+    public List<AccountBalance> listBalances(long companyId, LocalDate from, LocalDate to, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
-        return accounts.balances(companyId, from, to);
+        return accounts.calculateBalances(companyId, from, to);
     }
 
     public AccountBalance startWith(StartingBalanceCommand command, String authorization) {
@@ -117,8 +117,8 @@ public class MovementFacade {
         if (existing.isPresent()) return existing.get();
         closedMonths.requireOpen("date", command.date());
         try {
-            return service.register(command, actor.userId(), author(actor), calendar.today());
-        } catch (DuplicateIdempotencyKeyException e) {
+            return service.register(command, actor.userId(), authorName(actor), calendar.today());
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, MovementErrors.DUPLICATE_SUBMISSION));
         }
@@ -129,18 +129,18 @@ public class MovementFacade {
         var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
         // A movement's date does not change: it can be read before locking it.
         closedMonths.requireOpen("date", service.get(command.companyId(), command.movementId()).getDate());
-        return service.voidMovement(command, actor.userId(), author(actor));
+        return service.voidMovement(command, actor.userId(), authorName(actor));
     }
 
-    public Movement attach(AttachSupportCommand command, String authorization) {
+    public Movement attachSupport(AttachSupportCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         permissions.requirePermission(command.companyId(), MANAGE, authorization);
-        return service.attach(command, actor.userId(), author(actor));
+        return service.attachSupport(command, actor.userId(), authorName(actor));
     }
 
-    public MovementSupport support(long companyId, UUID movementId, String authorization) {
+    public MovementSupport getSupport(long companyId, UUID movementId, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
-        return service.support(companyId, movementId);
+        return service.getSupport(companyId, movementId);
     }
 
     /** It requires both: {@code FINANCE_READ} to see the data and {@code REPORTS_EXPORT} to take them away. */
@@ -151,7 +151,7 @@ public class MovementFacade {
         return service.export(query, mapper);
     }
 
-    static String author(CurrentUserIdentity actor) {
+    static String authorName(CurrentUserIdentity actor) {
         return actor.displayName();
     }
 }

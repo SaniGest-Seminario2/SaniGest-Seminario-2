@@ -45,13 +45,13 @@ class ReceivableGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new ReceivableGatewayController(new ReceivableServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -75,14 +75,15 @@ class ReceivableGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec pay(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/invoices/" + INVOICE + "/payments").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/invoices/" + INVOICE + "/payments")
+            .header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec importOpenings(Object body) {
-        return web.post().uri("/companies/10/receivables/opening-balances/import").header("Authorization", TOKEN)
+        return webClient.post().uri("/companies/10/receivables/opening-balances/import").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
@@ -108,11 +109,13 @@ class ReceivableGatewayControllerTest {
         importOpenings(Map.of("rows", List.of(Map.of("paid", "1")))).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("rows[0].paid: Field not allowed");
         importOpenings(Map.of("rows", List.of())).expectStatus().isBadRequest();
-        web.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/receivables/opening-balances/import").exchange().expectStatus()
+            .isUnauthorized();
     }
 
     private WebTestClient.ResponseSpec remind(Object body) {
-        return web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").header("Authorization", TOKEN)
+        return webClient.post().uri("/companies/10/receivables/" + INVOICE + "/reminders")
+            .header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
@@ -134,17 +137,18 @@ class ReceivableGatewayControllerTest {
         failWith.set(Status.INVALID_ARGUMENT.withDescription("customerId: El cliente no tiene correo"));
         remind(Map.of()).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("customerId: El cliente no tiene correo");
-        web.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/receivables/" + INVOICE + "/reminders").exchange().expectStatus()
+            .isUnauthorized();
     }
 
     private WebTestClient.ResponseSpec schedule(Object body) {
-        return web.put().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN)
+        return webClient.put().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void readsAndSavesTheAutomaticReminders() {
-        web.get().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/receivables/reminder-schedule").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody().jsonPath("$.data.days[0]").isEqualTo(-3).jsonPath("$.data.included").isEqualTo(true);
         schedule(Map.of("days", List.of(-3, 7))).expectStatus().isOk().expectBody().jsonPath("$.data.days[1]").isEqualTo(7);
         assertEquals(List.of(-3, 7), scheduled.get().getDaysList());
@@ -156,38 +160,39 @@ class ReceivableGatewayControllerTest {
             schedule(invalid).expectStatus().isBadRequest().expectBody()
                 .jsonPath("$.data").isEqualTo("days: Must be a list of 10 whole numbers or fewer");
         }
-        web.get().uri("/companies/10/receivables/reminder-schedule").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/receivables/reminder-schedule").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
     void theDetailShowsTheLastReminder() {
-        web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+        webClient.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange()
+            .expectStatus().isOk()
             .expectBody().jsonPath("$.data.lastReminderOn").isEqualTo("2027-01-20");
     }
 
     @Test
     void deletesAnOpeningBalance() {
         String uri = "/companies/10/receivables/opening-balances/" + INVOICE;
-        web.delete().uri(uri).exchange().expectStatus().isUnauthorized();
+        webClient.delete().uri(uri).exchange().expectStatus().isUnauthorized();
         assertNull(deleted.get());
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isOk()
             .expectBody().jsonPath("$.message").isEqualTo("Opening balance deleted");
         assertEquals(INVOICE, deleted.get().getInvoiceId());
         failWith.set(Status.ALREADY_EXISTS.withDescription("ya tiene pagos"));
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isEqualTo(409);
         failWith.set(Status.NOT_FOUND);
-        web.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
+        webClient.delete().uri(uri).header("Authorization", TOKEN).exchange().expectStatus().isNotFound();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/receivables").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/receivables").exchange().expectStatus().isUnauthorized();
         assertTrue(listed.isEmpty());
     }
 
     @Test
     void listsTranslatingFiltersAndSummary() {
-        web.get().uri("/companies/10/receivables?status=OVERDUE&aging=D1_30&includePaid=true&sort=-balance&page=1"
+        webClient.get().uri("/companies/10/receivables?status=OVERDUE&aging=D1_30&includePaid=true&sort=-balance&page=1"
                 + "&size=5&search=duarte&from=2027-01-01&to=2027-01-31")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
@@ -209,7 +214,7 @@ class ReceivableGatewayControllerTest {
 
     @Test
     void customerBalancesTakeAListOfIdsAndDoNotCollideWithTheDetail() {
-        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + INVOICE + "," + KEY)
+        webClient.get().uri("/companies/10/receivables/customer-balances?customerIds=" + INVOICE + "," + KEY)
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
@@ -218,16 +223,17 @@ class ReceivableGatewayControllerTest {
             .jsonPath("$.data[1].outstandingBalance").isEqualTo("5.00");
 
         for (String query : List.of("", "?customerIds=", "?customerIds=no-uuid")) {
-            web.get().uri("/companies/10/receivables/customer-balances" + query)
+            webClient.get().uri("/companies/10/receivables/customer-balances" + query)
                 .header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
         }
-        web.get().uri("/companies/10/receivables/customer-balances?customerIds=" + KEY).exchange()
+        webClient.get().uri("/companies/10/receivables/customer-balances?customerIds=" + KEY).exchange()
             .expectStatus().isUnauthorized();
     }
 
     @Test
     void agingByCustomerDoesNotCollideWithTheDetail() {
-        web.get().uri("/companies/10/receivables/by-customer?page=1&size=5").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/receivables/by-customer?page=1&size=5").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.message").isEqualTo("Aging retrieved")
@@ -239,14 +245,14 @@ class ReceivableGatewayControllerTest {
             .jsonPath("$.data.size").isEqualTo(5)
             .jsonPath("$.data.asOf").isEqualTo("2027-01-25");
 
-        web.get().uri("/companies/10/receivables/by-customer?size=101").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/receivables/by-customer?size=101").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
-        web.get().uri("/companies/10/receivables/by-customer").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/receivables/by-customer").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
     void rejectsUnknownFilterValues() {
-        web.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
+        webClient.get().uri("/companies/10/receivables?status=overdue&sort=balance&includePaid=si")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(listed.isEmpty());
@@ -323,7 +329,7 @@ class ReceivableGatewayControllerTest {
         failWith.set(Status.INVALID_ARGUMENT.withDescription("amount: overBalanceDue"));
         pay(paymentBody(), KEY).expectStatus().isBadRequest();
         failWith.set(Status.NOT_FOUND.withDescription("The receivable does not exist in the company"));
-        web.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/receivables/" + INVOICE).header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
     }
 

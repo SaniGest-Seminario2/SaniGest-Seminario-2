@@ -14,7 +14,7 @@ import com.sanigest.purchasing.exceptions.WithholdingErrors;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.WithholdingRates;
+import com.sanigest.purchasing.repository.WithholdingRateRepository;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -37,12 +37,13 @@ public class WithholdingService {
     static final LocalDate ELECTRONIC_EXEMPTION = LocalDate.of(2026, 9, 16);
     private static final int COMPANY_TAX_ID_LENGTH = 9;
 
-    private final WithholdingRates rates;
+    private final WithholdingRateRepository rates;
     private final SupplierRepository suppliers;
     private final SupplierNoteRepository notes;
     private final SupplierPaymentRepository payments;
 
-    public WithholdingService(WithholdingRates rates, SupplierRepository suppliers, SupplierNoteRepository notes,
+    public WithholdingService(WithholdingRateRepository rates, SupplierRepository suppliers,
+        SupplierNoteRepository notes,
             SupplierPaymentRepository payments) {
         this.rates = rates;
         this.suppliers = suppliers;
@@ -51,20 +52,22 @@ public class WithholdingService {
     }
 
     @Transactional(readOnly = true)
-    public List<WithholdingRate> rates() {
-        return rates.all();
+    public List<WithholdingRate> listRates() {
+        return rates.findAll();
     }
 
     /** What was invoiced with its notes minus the base of what was already withheld. */
     @Transactional(readOnly = true)
-    public Withholdable withholdable(Purchase purchase) {
+    public Withholdable calculateWithholdable(Purchase purchase) {
         var previous = notes.findByCompanyIdAndPurchaseIdOrderByNumberAsc(purchase.getCompanyId(), purchase.getId());
         var withheld = payments.findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(purchase.getCompanyId(),
             purchase.getId()).stream().map(SupplierPayment::getWithholding).toList();
         return new Withholdable(
-            left(purchase.getServicesAmount(), previous, SupplierNote::getServicesAmount, withheld, Withholding::getIsrBase),
-            left(purchase.getItbis(), previous, SupplierNote::getItbis, withheld, Withholding::getItbisBase),
-            withheld.stream().map(Withholding::getIsrConcept).filter(c -> c != null).findFirst().orElse(null),
+            remainingBase(purchase.getServicesAmount(), previous, SupplierNote::getServicesAmount, withheld,
+                Withholding::getIsrBase),
+            remainingBase(purchase.getItbis(), previous, SupplierNote::getItbis, withheld, Withholding::getItbisBase),
+            withheld.stream().map(Withholding::getIsrConcept).filter(withholdingConcept -> withholdingConcept != null)
+            .findFirst().orElse(null),
             suppliers.findByCompanyIdAndId(purchase.getCompanyId(), purchase.getSupplierId())
                 .map(Supplier::getTaxId).orElse(null));
     }
@@ -76,17 +79,18 @@ public class WithholdingService {
      * @param paidOn payment date: it decides the rate and whether Norma 02-2026 applies
      */
     @Transactional(readOnly = true)
-    public Withholding withhold(WithholdingCommand command, Purchase purchase, LocalDate paidOn,
+    public Withholding createWithholding(WithholdingCommand command, Purchase purchase, LocalDate paidOn,
             ValidationErrors errors) {
         var result = new Withholding();
         if (command.isEmpty()) return result;
-        var left = withholdable(purchase);
+        var left = calculateWithholdable(purchase);
         if (command.isrConcept() != null) {
             if (left.isrConcept() != null && left.isrConcept() != command.isrConcept()) {
                 errors.reject("withholding.isrConcept", WithholdingErrors.ONE_ISR_CONCEPT);
             }
-            within(command.isrBase(), left.isrBase(), "withholding.isrBase", WithholdingErrors.OVER_SERVICES, errors);
-            var rate = rate(command.isrConcept(), paidOn, "withholding.isrConcept", errors);
+            requireWithin(command.isrBase(), left.isrBase(), "withholding.isrBase", WithholdingErrors.OVER_SERVICES,
+                errors);
+            var rate = findRate(command.isrConcept(), paidOn, "withholding.isrConcept", errors);
             result.withholdIsr(command.isrConcept(), rate, command.isrBase());
         }
         if (command.itbisConcept() != null) {
@@ -94,8 +98,9 @@ public class WithholdingService {
                     && !paidOn.isBefore(ELECTRONIC_EXEMPTION)) {
                 errors.reject("withholding.itbisConcept", WithholdingErrors.ELECTRONIC);
             }
-            within(command.itbisBase(), left.itbisBase(), "withholding.itbisBase", WithholdingErrors.OVER_ITBIS, errors);
-            var rate = rate(command.itbisConcept(), paidOn, "withholding.itbisConcept", errors);
+            requireWithin(command.itbisBase(), left.itbisBase(), "withholding.itbisBase", WithholdingErrors.OVER_ITBIS,
+                errors);
+            var rate = findRate(command.itbisConcept(), paidOn, "withholding.itbisConcept", errors);
             result.withholdItbis(command.itbisConcept(), rate, command.itbisBase());
         }
         return result;
@@ -106,20 +111,23 @@ public class WithholdingService {
             && left.supplierTaxId().length() == COMPANY_TAX_ID_LENGTH;
     }
 
-    private BigDecimal rate(WithholdingConcept concept, LocalDate date, String field, ValidationErrors errors) {
-        var rate = rates.on(concept, date);
+    private BigDecimal findRate(WithholdingConcept concept, LocalDate date, String field, ValidationErrors errors) {
+        var rate = rates.findInForce(concept, date);
         if (rate.isEmpty()) errors.reject(field, WithholdingErrors.NO_RATE);
         return rate.map(WithholdingRate::rate).orElse(BigDecimal.ZERO);
     }
 
-    private static void within(BigDecimal base, BigDecimal left, String field, String message, ValidationErrors errors) {
+    private static void requireWithin(BigDecimal base, BigDecimal left, String field, String message,
+        ValidationErrors errors) {
         if (base.compareTo(left) > 0) errors.reject(field, message.formatted(left.toPlainString()));
     }
 
-    private static BigDecimal left(BigDecimal billed, List<SupplierNote> notes, Function<SupplierNote, BigDecimal> ofNote,
+    private static BigDecimal remainingBase(BigDecimal billed, List<SupplierNote> notes,
+        Function<SupplierNote, BigDecimal> ofNote,
             List<Withholding> withheld, Function<Withholding, BigDecimal> ofWithholding) {
         BigDecimal withNotes = notes.stream()
-            .map(n -> n.getKind() == SupplierNoteKind.DEBIT ? ofNote.apply(n) : ofNote.apply(n).negate())
+            .map(supplierNote -> supplierNote.getKind() == SupplierNoteKind.DEBIT ? ofNote.apply(supplierNote)
+                : ofNote.apply(supplierNote).negate())
             .reduce(billed, BigDecimal::add);
         return withheld.stream().map(ofWithholding).reduce(withNotes, BigDecimal::subtract).max(BigDecimal.ZERO.setScale(2));
     }

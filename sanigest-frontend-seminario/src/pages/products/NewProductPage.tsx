@@ -10,7 +10,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/components/ui'
 import { useCreateProductMutation } from '@/apis/products/productsApi'
-import { toCreateProductRequest } from '@/services/products/mappers'
+import { toCreateProductRequest } from '@/services/products/productMappers'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { DUPLICATE_SKU, PRODUCT_FORM_FIELDS, type ProductFormInput, type ProductFormOutput } from '@/schemas/products'
 import {
@@ -43,7 +43,7 @@ function NewProductPage() {
     <>
       <PageHeader nested title={t('title')} />
       {created
-        ? <CreatedProduct product={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
+        ? <CreatedProduct product={created} onAnother={() => { setCreated(null); setFormKey((key) => key + 1) }} />
         : <NewProductForm key={formKey} onCreated={setCreated} />}
     </>
   )

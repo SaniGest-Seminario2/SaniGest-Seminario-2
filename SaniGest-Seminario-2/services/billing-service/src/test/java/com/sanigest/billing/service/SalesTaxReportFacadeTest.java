@@ -57,7 +57,8 @@ class SalesTaxReportFacadeTest {
     void company() {
         company("4-01-00755-1");
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
-        when(service.sales(anyLong(), any(), any())).thenAnswer(call -> new Report607(MONTH, call.getArgument(2),
+        when(service.buildSalesReport(anyLong(), any(), any()))
+            .thenAnswer(call -> new Report607(MONTH, call.getArgument(2),
             List.of(), null, null, 0, 0, null));
         voids(1, 3);
     }
@@ -67,7 +68,8 @@ class SalesTaxReportFacadeTest {
     }
 
     private void voids(long from, long to) {
-        when(service.voided(anyLong(), any(), any())).thenAnswer(call -> new Report608(MONTH, call.getArgument(2),
+        when(service.buildVoidedReport(anyLong(), any(), any()))
+            .thenAnswer(call -> new Report608(MONTH, call.getArgument(2),
             List.of(new Report608.Range(UUID.randomUUID(), "B02", from, to, LocalDate.parse("2026-12-05"),
                 VoidType.LOST_OR_STOLEN, "Robo"))));
     }
@@ -87,17 +89,17 @@ class SalesTaxReportFacadeTest {
     @Test
     void aPartialReportIsNeverShown() {
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ");
-        denies(() -> facade.sales(10, MONTH, TOKEN));
-        denies(() -> facade.voided(10, MONTH, TOKEN));
+        denies(() -> facade.getSalesReport(10, MONTH, TOKEN));
+        denies(() -> facade.getVoidedReport(10, MONTH, TOKEN));
         verifyNoInteractions(service, companies);
     }
 
     @Test
     void aCompanyOutsideTheDgiiHasNoFormats() {
         grant("REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ", "REPORTS_EXPORT");
-        denies(() -> facade.sales(10, MONTH, TOKEN));
+        denies(() -> facade.getSalesReport(10, MONTH, TOKEN));
         denies(() -> facade.exportVoided(10, MONTH, TOKEN));
-        denies(() -> facade.it1(10, MONTH, TOKEN));
+        denies(() -> facade.getSalesIt1(10, MONTH, TOKEN));
         verifyNoInteractions(service, it1, companies);
     }
 
@@ -110,26 +112,26 @@ class SalesTaxReportFacadeTest {
         verify(it1).save(10, MONTH, entries, user);
         rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.saveIt1(10, MONTH.plusMonths(1), entries, TOKEN));
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
-        facade.it1(10, MONTH, TOKEN);
-        verify(it1).sales(10, MONTH);
+        facade.getSalesIt1(10, MONTH, TOKEN);
+        verify(it1).getSales(10, MONTH);
         denies(() -> facade.saveIt1(10, MONTH, entries, TOKEN));
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ");
-        denies(() -> facade.it1(10, MONTH, TOKEN));
+        denies(() -> facade.getSalesIt1(10, MONTH, TOKEN));
     }
 
     @Test
     void theFilesAlsoRequireExport() {
         grant("DGII_MODULES", "REPORTS_READ", "INVOICES_READ", "PAYMENTS_READ");
-        assertEquals("401007551", facade.sales(10, MONTH, TOKEN).taxId());
-        assertEquals("401007551", facade.voided(10, MONTH, TOKEN).taxId());
+        assertEquals("401007551", facade.getSalesReport(10, MONTH, TOKEN).taxId());
+        assertEquals("401007551", facade.getVoidedReport(10, MONTH, TOKEN).taxId());
         denies(() -> facade.exportSales(10, MONTH, TOKEN));
         denies(() -> facade.exportVoided(10, MONTH, TOKEN));
     }
 
     @Test
     void thereIsNoFileForAFutureMonthWithoutRowsOrWithoutTaxId() {
-        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.sales(10, MONTH.plusMonths(1), TOKEN));
-        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.voided(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.getSalesReport(10, MONTH.plusMonths(1), TOKEN));
+        rejects(SalesTaxReportErrors.FUTURE_MONTH, () -> facade.getVoidedReport(10, MONTH.plusMonths(1), TOKEN));
         rejects(SalesTaxReportErrors.WITHOUT_ROWS, () -> facade.exportSales(10, MONTH, TOKEN));
         company("12345");
         rejects(SalesTaxReportErrors.WITHOUT_TAX_ID, () -> facade.exportSales(10, MONTH, TOKEN));

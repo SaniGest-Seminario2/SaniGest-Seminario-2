@@ -65,18 +65,22 @@ class ReceivedInvoiceIntegrationTest {
 
     private ReceivedInvoiceView received(long companyId) {
         return service.receive(companyId,
-            SimulatedReceivedInvoiceProvider.invoice(SimulatedInvoiceKind.SUPPLIES, RNC, "Distribuidora Sol SRL", TODAY));
+            SimulatedReceivedInvoiceProvider.buildInvoice(SimulatedInvoiceKind.SUPPLIES, RNC, "Distribuidora Sol SRL",
+                TODAY));
     }
 
     private List<ReceivedInvoiceView> list(String text, ReceivedInvoiceStatus status) {
-        return service.list(new ReceivedInvoiceQuery(10, 0, 20, text, status), v -> v).items();
+        return service.list(new ReceivedInvoiceQuery(10, 0, 20, text, status),
+            receivedInvoiceView -> receivedInvoiceView).items();
     }
 
     private String register(UUID supplierId, String ncf, PurchaseStatus status) {
-        var e = PurchaseCommands.expense(10, supplierId, status);
-        return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, e.type(), supplierId, e.documentDate(),
-            null, e.receiptType(), ncf, e.paymentCondition(), null, null, status, List.of(), null, null, null, e.expense(),
-            e.cashPayment(), null, null), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
+        var command = PurchaseCommands.expense(10, supplierId, status);
+        return purchases.create(new CreatePurchaseCommand(new PurchaseCommand(10, command.type(), supplierId,
+            command.documentDate(),
+            null, command.receiptType(), ncf, command.paymentCondition(), null, null, status, List.of(), null, null,
+            null, command.expense(),
+            command.cashPayment(), null, null), UUID.randomUUID()), Map.of(), ACTOR).getNumber();
     }
 
     @Test
@@ -131,9 +135,10 @@ class ReceivedInvoiceIntegrationTest {
         assertEquals(number, list("", null).getFirst().purchase().number());
         assertEquals(number, service.get(10, invoice.getId()).purchase().number());
 
-        var e = assertThrows(ServiceException.class, () -> service.respond(10, invoice.getId(), "No es mía", ACTOR, "Ana"));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains(number));
+        var exception = assertThrows(ServiceException.class,
+            () -> service.respond(10, invoice.getId(), "No es mía", ACTOR, "Ana"));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains(number));
         assertEquals(ReceivedInvoiceStatus.APPROVED,
             service.respond(10, invoice.getId(), null, ACTOR, "Ana").invoice().getStatus());
     }
@@ -188,6 +193,6 @@ class ReceivedInvoiceIntegrationTest {
     }
 
     private static List<UUID> ids(List<ReceivedInvoiceView> views) {
-        return views.stream().map(v -> v.invoice().getId()).toList();
+        return views.stream().map(receivedInvoiceView -> receivedInvoiceView.invoice().getId()).toList();
     }
 }

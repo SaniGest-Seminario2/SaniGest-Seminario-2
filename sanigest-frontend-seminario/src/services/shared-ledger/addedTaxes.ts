@@ -2,7 +2,7 @@ import type { AddedTaxes } from '@/types/sharedLedger'
 import { z } from 'zod'
 import { moneyField } from '@/shared/forms/decimalFields'
 import { translator } from '@/shared/i18n'
-import { addMoney, toCents, type Amounts } from '@/shared/lib/decimal'
+import { addMoney, toCents, type LineAmounts } from '@/shared/lib/decimal'
 
 const doc = translator('documents')
 
@@ -15,11 +15,11 @@ export const ADDED_TAXES = [
   { name: 'legalTip', label: doc('tax_legalTip'), short: doc('taxShort_legalTip') },
 ] as const
 
-export const addedTaxes = (t: AddedTaxes) => addMoney(t.selectiveTax, t.otherTaxes, t.legalTip)
-export const hasAddedTaxes = (t: AddedTaxes) => toCents(addedTaxes(t)) > 0n
+export const addedTaxes = (addedTaxes: AddedTaxes) => addMoney(addedTaxes.selectiveTax, addedTaxes.otherTaxes, addedTaxes.legalTip)
+export const hasAddedTaxes = (taxes: AddedTaxes) => toCents(addedTaxes(taxes)) > 0n
 /** The ones that have an amount. */
-export const usedTaxes = (t: AddedTaxes) => ADDED_TAXES.filter(({ name }) => Number(t[name]) !== 0)
-export const withTaxes = (amounts: Amounts, t: AddedTaxes): Amounts => ({ ...amounts, total: addMoney(amounts.total, addedTaxes(t)) })
+export const usedTaxes = (addedTaxes: AddedTaxes) => ADDED_TAXES.filter(({ name }) => Number(addedTaxes[name]) !== 0)
+export const withTaxes = (amounts: LineAmounts, taxes: AddedTaxes): LineAmounts => ({ ...amounts, total: addMoney(amounts.total, addedTaxes(taxes)) })
 
 export type AddedTaxesFormValues = AddedTaxes & {
   /** The document carries some. Unchecked, what was typed does not count. */

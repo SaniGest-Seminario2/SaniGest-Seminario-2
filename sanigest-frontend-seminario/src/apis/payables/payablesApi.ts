@@ -1,5 +1,5 @@
 import type { AgingReport, AgingReportParams } from '@/services/shared-ledger/agingReport'
-import type { ImportResult } from '@/services/data-import/importer'
+import type { ImportResult } from '@/services/data-import/importFile'
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { Schemas } from '@/types/api'
@@ -15,7 +15,7 @@ export function applySupplierPayment(draft: PayableDetail, { payment, balance, .
   draft.balance = balance
   Object.assign(draft, rest)
   if (toCents(balance) === 0n) draft.daysOverdue = 0
-  if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
+  if (!draft.payments.some((existing) => existing.id === payment.id)) draft.payments.push(payment)
 }
 
 type PayableKey = { companyId: number; purchaseId: string }
@@ -31,7 +31,7 @@ export const payablesApi = baseApi.injectEndpoints({
     getPayables: build.query<PayablesPage, PayableListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/payables'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0 && v !== false)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0 && value !== false)),
       }),
       providesTags: ['Payable'],
     }),

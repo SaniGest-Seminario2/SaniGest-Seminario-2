@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
 public record WithholdableBody(
     String isrBase,
     String itbisBase,
-    @Values({"ISR_RENT", "ISR_FEES", "ISR_OTHER", "ISR_TECHNICAL"}) @Nullable String isrConcept,
+    @AllowedValues({"ISR_RENT", "ISR_FEES", "ISR_OTHER", "ISR_TECHNICAL"}) @Nullable String isrConcept,
     @Nullable String supplierTaxId
 ) {
 

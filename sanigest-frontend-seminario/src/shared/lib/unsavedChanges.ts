@@ -2,12 +2,12 @@
  * Bridge between the form with unsaved changes (`UnsavedChangesDialog`) and the actions that leave the screen without
  * being just a navigation, such as changing company.
  */
-type Guard = (action: () => void) => void
+type LeaveGuard = (action: () => void) => void
 
-let guard: Guard | null = null
+let guard: LeaveGuard | null = null
 
 /** Registers the notice while there are changes; it returns the function that removes it. */
-export function registerUnsavedGuard(next: Guard): () => void {
+export function registerUnsavedGuard(next: LeaveGuard): () => void {
   guard = next
   return () => {
     if (guard === next) guard = null

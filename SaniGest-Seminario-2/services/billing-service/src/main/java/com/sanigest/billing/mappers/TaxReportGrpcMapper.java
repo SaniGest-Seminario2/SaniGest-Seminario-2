@@ -1,9 +1,9 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.decimal;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDecimal;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 
 import com.sanigest.billing.dtos.Report607;
@@ -52,63 +52,74 @@ public class TaxReportGrpcMapper {
         return companyId;
     }
 
-    public YearMonth month(SalesTaxReportRequest request) {
-        return month(request.getMonth());
+    public YearMonth parseMonth(SalesTaxReportRequest request) {
+        return parseMonth(request.getMonth());
     }
 
-    public YearMonth month(String month) {
+    public YearMonth parseMonth(String month) {
         if (!MONTH.matcher(month).matches()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, INVALID_MONTH);
         return YearMonth.parse(month);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
-    public It1Entries toEntries(com.sanigest.contract.billing.v1.It1Draft d) {
+    public It1Entries toEntries(com.sanigest.contract.billing.v1.It1Draft it1Draft) {
         var errors = new ValidationErrors();
-        var entries = new It1Entries(decimal(d.getImportItbis(), "importItbis", errors),
-            decimal(d.getImportItbisProportional(), "importItbisProportional", errors), d.getAdjustmentCount(),
-            decimal(d.getAdjustmentAmount(), "adjustmentAmount", errors), decimal(d.getCardWithheld(), "cardWithheld", errors),
-            decimal(d.getStateWithheld(), "stateWithheld", errors), decimal(d.getCompensable(), "compensable", errors),
-            decimal(d.getPreviousCredit(), "previousCredit", errors),
-            decimal(d.getPaymentsOnAccount(), "paymentsOnAccount", errors),
-            decimal(d.getCompensations(), "compensations", errors),
-            decimal(d.getWithholdingPaymentsOnAccount(), "withholdingPaymentsOnAccount", errors),
-            decimal(d.getNewCredit(), "newCredit", errors));
+        var entries = new It1Entries(parseDecimal(it1Draft.getImportItbis(), "importItbis", errors),
+            parseDecimal(it1Draft.getImportItbisProportional(), "importItbisProportional", errors),
+            it1Draft.getAdjustmentCount(),
+            parseDecimal(it1Draft.getAdjustmentAmount(), "adjustmentAmount", errors),
+            parseDecimal(it1Draft.getCardWithheld(), "cardWithheld", errors),
+            parseDecimal(it1Draft.getStateWithheld(), "stateWithheld", errors),
+            parseDecimal(it1Draft.getCompensable(), "compensable", errors),
+            parseDecimal(it1Draft.getPreviousCredit(), "previousCredit", errors),
+            parseDecimal(it1Draft.getPaymentsOnAccount(), "paymentsOnAccount", errors),
+            parseDecimal(it1Draft.getCompensations(), "compensations", errors),
+            parseDecimal(it1Draft.getWithholdingPaymentsOnAccount(), "withholdingPaymentsOnAccount", errors),
+            parseDecimal(it1Draft.getNewCredit(), "newCredit", errors));
         if (!errors.hasErrors()) SalesIt1Policy.validate(entries, errors);
         throwIfInvalid(errors);
         return entries;
     }
 
     public com.sanigest.contract.billing.v1.It1Draft toDraft(It1Draft draft) {
-        var e = draft.getEntries();
-        return com.sanigest.contract.billing.v1.It1Draft.newBuilder().setImportItbis(money(e.importItbis()))
-            .setImportItbisProportional(money(e.importItbisProportional())).setAdjustmentCount(e.adjustmentCount())
-            .setAdjustmentAmount(money(e.adjustmentAmount())).setCardWithheld(money(e.cardWithheld()))
-            .setStateWithheld(money(e.stateWithheld())).setCompensable(money(e.compensable()))
-            .setPreviousCredit(money(e.previousCredit())).setPaymentsOnAccount(money(e.paymentsOnAccount()))
-            .setCompensations(money(e.compensations()))
-            .setWithholdingPaymentsOnAccount(money(e.withholdingPaymentsOnAccount())).setNewCredit(money(e.newCredit()))
+        var it1Entries = draft.getEntries();
+        return com.sanigest.contract.billing.v1.It1Draft.newBuilder()
+            .setImportItbis(formatMoney(it1Entries.importItbis()))
+            .setImportItbisProportional(formatMoney(it1Entries.importItbisProportional()))
+            .setAdjustmentCount(it1Entries.adjustmentCount())
+            .setAdjustmentAmount(formatMoney(it1Entries.adjustmentAmount()))
+            .setCardWithheld(formatMoney(it1Entries.cardWithheld()))
+            .setStateWithheld(formatMoney(it1Entries.stateWithheld()))
+            .setCompensable(formatMoney(it1Entries.compensable()))
+            .setPreviousCredit(formatMoney(it1Entries.previousCredit()))
+            .setPaymentsOnAccount(formatMoney(it1Entries.paymentsOnAccount()))
+            .setCompensations(formatMoney(it1Entries.compensations()))
+            .setWithholdingPaymentsOnAccount(formatMoney(it1Entries.withholdingPaymentsOnAccount()))
+            .setNewCredit(formatMoney(it1Entries.newCredit()))
             .setSavedAt(draft.getUpdatedAt().toString()).build();
     }
 
-    public SalesIt1Response toResponse(SalesIt1 s) {
-        var bases = s.bases();
-        var response = SalesIt1Response.newBuilder().setMonth(s.month().toString()).setFiscalCredit(counted(s.fiscalCredit()))
-            .setConsumer(counted(s.consumer())).setCreditNotes(counted(s.creditNotes()))
-            .setLateCreditNotes(counted(s.lateCreditNotes())).setPaymentForms(toForms(s.paymentForms()))
-            .setTaxed18(money(bases.taxed18())).setTaxed16(money(bases.taxed16())).setAssetSales(money(bases.assetSales()))
-            .setExempt(money(bases.exempt())).setExemptByDestination(money(bases.byDestination()))
-            .setSpecialRegime(counted(s.specialRegime())).setGovernment(counted(s.government()))
-            .setMostlyServices(bases.mostlyServices()).setItbis(money(bases.itbis()))
-            .setItbisWithheld(money(s.itbisWithheld())).setDrafts(s.drafts())
-            .setCarriedCredit(s.carriedCredit() == null ? "" : money(s.carriedCredit()));
-        s.income().forEach((type, amount) -> response.addIncome(IncomeTotal.newBuilder()
-            .setIncomeType(InvoiceGrpcMapper.incomeType(type)).setAmount(money(amount))));
-        if (s.draft() != null) response.setDraft(toDraft(s.draft()));
+    public SalesIt1Response toResponse(SalesIt1 salesIt) {
+        var bases = salesIt.bases();
+        var response = SalesIt1Response.newBuilder().setMonth(salesIt.month().toString())
+            .setFiscalCredit(toCounted(salesIt.fiscalCredit()))
+            .setConsumer(toCounted(salesIt.consumer())).setCreditNotes(toCounted(salesIt.creditNotes()))
+            .setLateCreditNotes(toCounted(salesIt.lateCreditNotes())).setPaymentForms(toForms(salesIt.paymentForms()))
+            .setTaxed18(formatMoney(bases.taxed18())).setTaxed16(formatMoney(bases.taxed16()))
+            .setAssetSales(formatMoney(bases.assetSales()))
+            .setExempt(formatMoney(bases.exempt())).setExemptByDestination(formatMoney(bases.byDestination()))
+            .setSpecialRegime(toCounted(salesIt.specialRegime())).setGovernment(toCounted(salesIt.government()))
+            .setMostlyServices(bases.mostlyServices()).setItbis(formatMoney(bases.itbis()))
+            .setItbisWithheld(formatMoney(salesIt.itbisWithheld())).setDrafts(salesIt.drafts())
+            .setCarriedCredit(salesIt.carriedCredit() == null ? "" : formatMoney(salesIt.carriedCredit()));
+        salesIt.income().forEach((type, amount) -> response.addIncome(IncomeTotal.newBuilder()
+            .setIncomeType(InvoiceGrpcMapper.incomeType(type)).setAmount(formatMoney(amount))));
+        if (salesIt.draft() != null) response.setDraft(toDraft(salesIt.draft()));
         return response.build();
     }
 
-    private static CountedAmount counted(SalesIt1.Counted c) {
-        return CountedAmount.newBuilder().setCount(c.count()).setAmount(money(c.amount())).build();
+    private static CountedAmount toCounted(SalesIt1.Counted counted) {
+        return CountedAmount.newBuilder().setCount(counted.count()).setAmount(formatMoney(counted.amount())).build();
     }
 
     public Sales607Response toResponse(Report607 report) {
@@ -116,23 +127,27 @@ public class TaxReportGrpcMapper {
         var consumer = report.consumer();
         var response = Sales607Response.newBuilder()
             .setMonth(report.month().toString()).setTaxId(orEmpty(report.taxId()))
-            .setInvoiced(money(totals.invoiced())).setItbis(money(totals.itbis())).setTaxes(InvoiceGrpcMapper.taxes(totals.taxes()))
-            .setItbisWithheld(money(totals.withheld().itbis())).setIsrWithheld(money(totals.withheld().isr()))
-            .setConsumer(ConsumerSummary607.newBuilder().setCount(consumer.count()).setAmount(money(consumer.amount()))
-                .setItbis(money(consumer.itbis())).setTaxes(InvoiceGrpcMapper.taxes(consumer.taxes()))
+            .setInvoiced(formatMoney(totals.invoiced())).setItbis(formatMoney(totals.itbis()))
+            .setTaxes(InvoiceGrpcMapper.toTaxes(totals.taxes()))
+            .setItbisWithheld(formatMoney(totals.withheld().itbis()))
+            .setIsrWithheld(formatMoney(totals.withheld().isr()))
+            .setConsumer(ConsumerSummary607.newBuilder().setCount(consumer.count())
+                .setAmount(formatMoney(consumer.amount()))
+                .setItbis(formatMoney(consumer.itbis())).setTaxes(InvoiceGrpcMapper.toTaxes(consumer.taxes()))
                 .setPaymentForms(toForms(consumer.paymentForms())))
             .setElectronic(report.electronic()).setDrafts(report.drafts())
-            .setAllItbisWithheld(money(report.withheld().itbis())).setAllIsrWithheld(money(report.withheld().isr()));
-        report.rows().forEach(r -> response.addRows(toRow(r)));
+            .setAllItbisWithheld(formatMoney(report.withheld().itbis()))
+            .setAllIsrWithheld(formatMoney(report.withheld().isr()));
+        report.rows().forEach(row -> response.addRows(toRow(row)));
         return response.build();
     }
 
     public Voided608Response toResponse(Report608 report) {
         var response = Voided608Response.newBuilder().setMonth(report.month().toString()).setTaxId(orEmpty(report.taxId()))
             .setRecords(report.records());
-        report.ranges().forEach(r -> response.addRanges(VoidedRange608.newBuilder().setId(r.id().toString())
-            .setSeries(r.series()).setFrom(r.from()).setTo(r.to()).setVoidedOn(r.voidedOn().toString())
-            .setDgiiType(r.type() == null ? "" : r.type().code()).setReason(r.reason())));
+        report.ranges().forEach(range -> response.addRanges(VoidedRange608.newBuilder().setId(range.id().toString())
+            .setSeries(range.series()).setFrom(range.from()).setTo(range.to()).setVoidedOn(range.voidedOn().toString())
+            .setDgiiType(range.type() == null ? "" : range.type().code()).setReason(range.reason())));
         return response.build();
     }
 
@@ -141,21 +156,28 @@ public class TaxReportGrpcMapper {
             .setRecords(file.records()).build();
     }
 
-    private static Row607 toRow(Report607.Row r) {
+    private static Row607 toRow(Report607.Row reportRow) {
         var row = Row607.newBuilder()
-            .setKind(proto(Row607Kind.class, "ROW_607_KIND_", r.kind())).setInvoiceId(r.invoiceId().toString())
-            .setNumber(r.number()).setCustomerId(r.customerId().toString()).setCustomerName(r.customerName())
-            .setTaxId(orEmpty(r.taxId())).setNcf(r.ncf()).setModifiedNcf(orEmpty(r.modifiedNcf()))
-            .setIssueDate(r.issueDate().toString()).setWithheldOn(r.withheldOn() == null ? "" : r.withheldOn().toString())
-            .setAmount(money(r.amount())).setItbis(money(r.itbis())).setItbisWithheld(money(r.withheld().itbis()))
-            .setIsrWithheld(money(r.withheld().isr())).setPaymentForms(toForms(r.paymentForms()))
-            .setIncomeType(InvoiceGrpcMapper.incomeType(r.incomeType())).setTaxes(InvoiceGrpcMapper.taxes(r.taxes()));
-        r.problems().forEach(p -> row.addProblems(proto(Problem607.class, "PROBLEM_607_", p)));
+            .setKind(toProto(Row607Kind.class, "ROW_607_KIND_", reportRow.kind()))
+            .setInvoiceId(reportRow.invoiceId().toString())
+            .setNumber(reportRow.number()).setCustomerId(reportRow.customerId().toString())
+            .setCustomerName(reportRow.customerName())
+            .setTaxId(orEmpty(reportRow.taxId())).setNcf(reportRow.ncf())
+            .setModifiedNcf(orEmpty(reportRow.modifiedNcf()))
+            .setIssueDate(reportRow.issueDate().toString())
+            .setWithheldOn(reportRow.withheldOn() == null ? "" : reportRow.withheldOn().toString())
+            .setAmount(formatMoney(reportRow.amount())).setItbis(formatMoney(reportRow.itbis()))
+            .setItbisWithheld(formatMoney(reportRow.withheld().itbis()))
+            .setIsrWithheld(formatMoney(reportRow.withheld().isr())).setPaymentForms(toForms(reportRow.paymentForms()))
+            .setIncomeType(InvoiceGrpcMapper.incomeType(reportRow.incomeType()))
+            .setTaxes(InvoiceGrpcMapper.toTaxes(reportRow.taxes()));
+        reportRow.problems().forEach(problem -> row.addProblems(toProto(Problem607.class, "PROBLEM_607_", problem)));
         return row.build();
     }
 
-    private static PaymentForms607 toForms(Report607.PaymentForms f) {
-        return PaymentForms607.newBuilder().setCash(money(f.cash())).setTransfer(money(f.transfer())).setCard(money(f.card()))
-            .setCredit(money(f.credit())).build();
+    private static PaymentForms607 toForms(Report607.PaymentForms paymentForms) {
+        return PaymentForms607.newBuilder().setCash(formatMoney(paymentForms.cash()))
+            .setTransfer(formatMoney(paymentForms.transfer())).setCard(formatMoney(paymentForms.card()))
+            .setCredit(formatMoney(paymentForms.credit())).build();
     }
 }

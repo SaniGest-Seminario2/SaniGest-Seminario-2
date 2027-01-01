@@ -33,7 +33,7 @@ export function CashSessionsRoute() {
   return <CashGuard need="see"><CashSessionsPage /></CashGuard>
 }
 
-const money = (v: string | null) => (v === null ? '—' : formatMoney(v))
+const formatOptionalMoney = (value: string | null) => (value === null ? '—' : formatMoney(value))
 
 /**
  * `/cash/sessions`: shift history, from most recent to oldest (the server accepts no other order). Without
@@ -52,31 +52,31 @@ function CashSessionsPage() {
   })
   // There is no list of cashiers that ACCOUNTANT can read: the options come from the most recent shifts.
   const { data: recent } = useGetSessionsQuery(canReadAll ? { companyId, size: CASHIERS_SIZE } : skipToken)
-  const cashiers = new Map((recent?.items ?? []).map((s) => [s.cashierId, s.openedBy]))
-  for (const s of data?.items ?? []) cashiers.set(s.cashierId, s.openedBy)
+  const cashiers = new Map((recent?.items ?? []).map((session) => [session.cashierId, session.openedBy]))
+  for (const item of data?.items ?? []) cashiers.set(item.cashierId, item.openedBy)
   const statusFilter = {
     label: t('status'), value: list.status ?? '', options: STATUS_OPTIONS,
     onChange: (value: string) => list.setStatus(value === '' ? undefined : (value as SessionStatus)),
   }
   const cashierFilter = {
     label: CASHIER_FILTER, value: cashierId,
-    options: [{ value: '', label: common('all') }, ...[...cashiers].sort((a, b) => a[1].localeCompare(b[1])).map(([value, label]) => ({ value, label }))],
+    options: [{ value: '', label: common('all') }, ...[...cashiers].sort((left, right) => left[1].localeCompare(right[1])).map(([value, label]) => ({ value, label }))],
     onChange: (value: string) => { setCashierId(value); list.setPage(0) },
   }
 
   const columns: readonly Column<CashSession>[] = [
-    { key: 'number', header: t('shift'), render: (s) => <Link to={`/cash/sessions/${s.id}`}>{s.number}</Link> },
-    { key: 'cashier', header: t('cashier'), render: (s) => s.openedBy },
-    { key: 'openedAt', header: t('openedAt'), render: (s) => formatDateTime(s.openedAt) },
-    { key: 'closedAt', header: t('closedAt'), render: (s) => formatDateTime(s.closedAt) },
-    { key: 'float', header: t('float'), align: 'end', render: (s) => formatMoney(s.openingFloat) },
-    { key: 'expected', header: t('expected'), align: 'end', render: (s) => formatMoney(s.totals.expectedCash) },
-    { key: 'counted', header: t('counted'), render: (s) => money(s.countedCash) },
+    { key: 'number', header: t('shift'), render: (session) => <Link to={`/cash/sessions/${session.id}`}>{session.number}</Link> },
+    { key: 'cashier', header: t('cashier'), render: (session) => session.openedBy },
+    { key: 'openedAt', header: t('openedAt'), render: (session) => formatDateTime(session.openedAt) },
+    { key: 'closedAt', header: t('closedAt'), render: (session) => formatDateTime(session.closedAt) },
+    { key: 'float', header: t('float'), align: 'end', render: (session) => formatMoney(session.openingFloat) },
+    { key: 'expected', header: t('expected'), align: 'end', render: (session) => formatMoney(session.totals.expectedCash) },
+    { key: 'counted', header: t('counted'), render: (session) => formatOptionalMoney(session.countedCash) },
     {
       key: 'difference', header: t('difference'),
-      render: (s) => (s.difference === null ? '—' : <span className={styles[differenceTone(s.difference)]}>{formatMoney(s.difference)}</span>),
+      render: (session) => (session.difference === null ? '—' : <span className={styles[differenceTone(session.difference)]}>{formatMoney(session.difference)}</span>),
     },
-    { key: 'status', header: t('status'), render: (s) => { const { tone, label } = sessionBadge(s); return <Badge tone={tone}>{label}</Badge> } },
+    { key: 'status', header: t('status'), render: (session) => { const { tone, label } = sessionBadge(session); return <Badge tone={tone}>{label}</Badge> } },
   ]
 
   return (
@@ -88,14 +88,14 @@ function CashSessionsPage() {
         filter={canReadAll ? [statusFilter, cashierFilter] : statusFilter}
         extraFilters={(
           <>
-            <label>{common('from')} <input type="date" value={from ?? ''} max={to} onChange={(e) => list.setDate('from', e.target.value || undefined)} /></label>
-            <label>{common('to')} <input type="date" value={to ?? ''} min={from} onChange={(e) => list.setDate('to', e.target.value || undefined)} /></label>
+            <label>{common('from')} <input type="date" value={from ?? ''} max={to} onChange={(event) => list.setDate('from', event.target.value || undefined)} /></label>
+            <label>{common('to')} <input type="date" value={to ?? ''} min={from} onChange={(event) => list.setDate('to', event.target.value || undefined)} /></label>
           </>
         )}
         filterError={rangeError}
         note={<>{!canReadAll && OWN_ONLY}{featureFlags.mockCash && <Badge tone="info">{MOCK_BADGE}</Badge>}</>}
         columns={columns}
-        rowKey={(s) => s.id}
+        rowKey={(session) => session.id}
         data={rangeError ? undefined : data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

@@ -1,7 +1,7 @@
 package com.sanigest.gateway.controllers;
 
 import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
-import static com.sanigest.gateway.utils.RequestShape.IDEMPOTENCY_KEY;
+import static com.sanigest.gateway.utils.RequestValidator.IDEMPOTENCY_KEY;
 
 import com.sanigest.contract.catalog.v1.CloseStockTransferRequest;
 import com.sanigest.contract.catalog.v1.CreateStockTransferRequest;
@@ -17,8 +17,8 @@ import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.StockTransferBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.StockTransferRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -76,48 +76,50 @@ public class StockTransferGatewayController {
 
     /** From most recent to oldest, without their lines; it requires {@code INVENTORY_READ}. Safe to retry. */
     @GetMapping
-    @Returns(value = StockTransferBody.class, in = PageBody.class)
+    @ResponseBodyType(value = StockTransferBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = ListStockTransfersRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setStatus(shape.enumParam("status", status, StockTransferRestMapper::parseStatus,
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = ListStockTransfersRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setStatus(validator.enumParam("status", status, StockTransferRestMapper::parseStatus,
                 StockTransferStatus.STOCK_TRANSFER_STATUS_UNSPECIFIED, StockTransferRestMapper.STATUSES))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0)).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0)).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ListStockTransfers", observer -> client.listStockTransfers(request, authorization, observer), HttpStatus.OK,
-            LISTED_MESSAGE, StockTransferRestMapper::page);
+            LISTED_MESSAGE, StockTransferRestMapper::toPage);
     }
 
     /** With its lines; it requires {@code INVENTORY_READ}. Safe to retry. */
     @GetMapping("/{transferId}")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = GetStockTransferRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setTransferId(transferId).build();
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = GetStockTransferRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setTransferId(transferId).build();
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetStockTransfer", observer -> client.getStockTransfer(request, authorization, observer), HttpStatus.OK,
             FOUND_MESSAGE, StockTransferRestMapper::transfer);
     }
 
     /** A draft, which does not touch the stock; it requires {@code INVENTORY_MANAGE} and {@code Idempotency-Key}, like the rest. */
     @PostMapping
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, CREATE_PROPERTIES, (json, shape) -> {
-            var request = CreateStockTransferRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setIdempotencyKey(key(shape, idempotencyKey)).setDraft(draft(json, shape)).build();
+        return write(authorization, body, CREATE_PROPERTIES, (json, validator) -> {
+            var request = CreateStockTransferRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setIdempotencyKey(requireIdempotencyKey(validator, idempotencyKey))
+                .setDraft(parseDraft(json, validator)).build();
             return () -> unary("CreateStockTransfer", observer -> client.createStockTransfer(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -125,14 +127,15 @@ public class StockTransferGatewayController {
 
     /** Replaces all the fields of a draft; it requires {@code INVENTORY_MANAGE}. 409 if the version is not the current one. */
     @PutMapping("/{transferId}")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, UPDATE_PROPERTIES, (json, shape) -> {
-            var request = UpdateStockTransferRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setTransferId(transferId)
-                .setVersion(shape.requiredLong(json, "version")).setDraft(draft(json, shape)).build();
+        return write(authorization, body, UPDATE_PROPERTIES, (json, validator) -> {
+            var request = UpdateStockTransferRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setTransferId(transferId)
+                .setVersion(validator.requiredLong(json, "version")).setDraft(parseDraft(json, validator)).build();
             return () -> unary("UpdateStockTransfer", observer -> client.updateStockTransfer(request, authorization, observer),
                 HttpStatus.OK, UPDATED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -141,14 +144,14 @@ public class StockTransferGatewayController {
     /** Takes the goods out of the source. 400 in {@code lines[i].quantity} if they are not available there; in
      * {@code lines[i].lot} if the chosen lot expired. */
     @PostMapping("/{transferId}/send")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> send(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, Set.of("version"), (json, shape) -> {
-            var request = action(companyId, transferId, idempotencyKey, json, shape);
+        return write(authorization, body, Set.of("version"), (json, validator) -> {
+            var request = toActionRequest(companyId, transferId, idempotencyKey, json, validator);
             return () -> unary("SendStockTransfer", observer -> client.sendStockTransfer(request, authorization, observer),
                 HttpStatus.OK, SENT_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -156,15 +159,16 @@ public class StockTransferGatewayController {
 
     /** Puts in the destination what arrived now ({@code lines}). When everything has arrived, the transfer is finished. */
     @PostMapping("/{transferId}/receive")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> receive(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, Set.of("version", "lines"), (json, shape) -> {
+        return write(authorization, body, Set.of("version", "lines"), (json, validator) -> {
             var request = ReceiveStockTransferRequest.newBuilder()
-                .setAction(action(companyId, transferId, idempotencyKey, json, shape)).addAllLines(lines(json, shape, ARRIVED_LINE_PROPERTIES)).build();
+                .setAction(toActionRequest(companyId, transferId, idempotencyKey, json, validator))
+                .addAllLines(parseLines(json, validator, ARRIVED_LINE_PROPERTIES)).build();
             return () -> unary("ReceiveStockTransfer", observer -> client.receiveStockTransfer(request, authorization, observer),
                 HttpStatus.OK, RECEIVED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -172,16 +176,16 @@ public class StockTransferGatewayController {
 
     /** Finishes it with something missing, which leaves the stock with an adjustment. It requires a {@code reason}. */
     @PostMapping("/{transferId}/close")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> close(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, Set.of("version", "reason"), (json, shape) -> {
+        return write(authorization, body, Set.of("version", "reason"), (json, validator) -> {
             var request = CloseStockTransferRequest.newBuilder()
-                .setAction(action(companyId, transferId, idempotencyKey, json, shape))
-                .setReason(orEmpty(shape.requiredText(json, "reason"))).build();
+                .setAction(toActionRequest(companyId, transferId, idempotencyKey, json, validator))
+                .setReason(orEmpty(validator.requiredText(json, "reason"))).build();
             return () -> unary("CloseStockTransfer", observer -> client.closeStockTransfer(request, authorization, observer),
                 HttpStatus.OK, CLOSED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -189,14 +193,14 @@ public class StockTransferGatewayController {
 
     /** Only a draft: one already sent is received or closed. */
     @PostMapping("/{transferId}/cancel")
-    @Returns(StockTransferBody.class)
+    @ResponseBodyType(StockTransferBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> cancel(@PathVariable("companyId") String companyId,
             @PathVariable("transferId") String transferId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        return write(authorization, body, Set.of("version"), (json, shape) -> {
-            var request = action(companyId, transferId, idempotencyKey, json, shape);
+        return write(authorization, body, Set.of("version"), (json, validator) -> {
+            var request = toActionRequest(companyId, transferId, idempotencyKey, json, validator);
             return () -> unary("CancelStockTransfer", observer -> client.cancelStockTransfer(request, authorization, observer),
                 HttpStatus.OK, CANCELLED_MESSAGE, StockTransferRestMapper::transfer);
         });
@@ -208,47 +212,53 @@ public class StockTransferGatewayController {
 
     /** Builds the request, and only calls if its form is right. */
     private static Mono<ResponseEntity<ApiResponse<?>>> write(String authorization, Mono<Map<String, Object>> body,
-            Set<String> properties, BiFunction<Map<String, Object>, RequestShape, Call> request) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, properties);
-            var call = request.apply(json, shape);
-            return shape.hasProblems() ? Mono.just(shape.badRequest()) : call.run();
+            Set<String> properties, BiFunction<Map<String, Object>, RequestValidator, Call> request) {
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, properties);
+            var call = request.apply(json, validator);
+            return validator.hasProblems() ? Mono.just(validator.badRequest()) : call.run();
         });
     }
 
-    private static StockTransferActionRequest action(String companyId, String transferId, String idempotencyKey,
-            Map<String, Object> json, RequestShape shape) {
-        return StockTransferActionRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setTransferId(transferId)
-            .setIdempotencyKey(key(shape, idempotencyKey)).setVersion(shape.requiredLong(json, "version")).build();
+    private static StockTransferActionRequest toActionRequest(String companyId, String transferId,
+        String idempotencyKey,
+            Map<String, Object> json, RequestValidator validator) {
+        return StockTransferActionRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setTransferId(transferId)
+            .setIdempotencyKey(requireIdempotencyKey(validator, idempotencyKey))
+            .setVersion(validator.requiredLong(json, "version")).build();
     }
 
-    private static String key(RequestShape shape, String value) {
+    private static String requireIdempotencyKey(RequestValidator validator, String value) {
         if (value == null || value.isBlank()) {
-            shape.add(IDEMPOTENCY_KEY + ": required");
+            validator.add(IDEMPOTENCY_KEY + ": required");
             return "";
         }
-        return shape.uuid(IDEMPOTENCY_KEY, value.strip());
+        return validator.requireUuid(IDEMPOTENCY_KEY, value.strip());
     }
 
-    private static StockTransferDraft draft(Map<String, Object> json, RequestShape shape) {
-        return StockTransferDraft.newBuilder().setFromWarehouseId(shape.requiredUuid(json, "fromWarehouseId"))
-            .setToWarehouseId(shape.requiredUuid(json, "toWarehouseId")).setNotes(shape.optionalText(json, "notes"))
-            .addAllLines(lines(json, shape, DRAFT_LINE_PROPERTIES)).build();
+    private static StockTransferDraft parseDraft(Map<String, Object> json, RequestValidator validator) {
+        return StockTransferDraft.newBuilder().setFromWarehouseId(validator.requiredUuid(json, "fromWarehouseId"))
+            .setToWarehouseId(validator.requiredUuid(json, "toWarehouseId"))
+            .setNotes(validator.optionalText(json, "notes"))
+            .addAllLines(parseLines(json, validator, DRAFT_LINE_PROPERTIES)).build();
     }
 
-    private static List<StockTransferQuantity> lines(Map<String, Object> json, RequestShape shape, Set<String> properties) {
+    private static List<StockTransferQuantity> parseLines(Map<String, Object> json, RequestValidator validator,
+        Set<String> properties) {
         var result = new ArrayList<StockTransferQuantity>();
-        var lines = shape.objectList(json, "lines", MAX_LINES);
+        var lines = validator.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
-            var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, properties);
-            result.add(StockTransferQuantity.newBuilder().setProductId(lineShape.requiredUuid(line, "productId"))
-                .setQuantity(orEmpty(lineShape.requiredText(line, "quantity"))).setLot(lineShape.optionalText(line, "lot"))
-                .addAllSerials(lineShape.serials(line)).build());
+            var lineValidator = validator.atPath("lines[" + i + "]");
+            lineValidator.onlyAllowed(line, properties);
+            result.add(StockTransferQuantity.newBuilder().setProductId(lineValidator.requiredUuid(line, "productId"))
+                .setQuantity(orEmpty(lineValidator.requiredText(line, "quantity")))
+                .setLot(lineValidator.optionalText(line, "lot"))
+                .addAllSerials(lineValidator.parseSerials(line)).build());
         }
         return result;
     }
@@ -259,7 +269,7 @@ public class StockTransferGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
 import { useGetMeQuery } from '@/apis/session/sessionApi'
-import { MembershipStatusBadge, RoleBadge } from '@/components/common/badges'
+import { MembershipStatusBadge, RoleBadge } from '@/components/common/memberBadges'
 import { formatDateTime } from '@/shared/lib/formatDate'
 import {
   ROLE_LABELS, type MembershipStatus, type Role,
@@ -34,7 +34,7 @@ const ROLES = Object.keys(ROLE_LABELS) as Role[]
 
 const STATUS_FILTER_LABELS: Record<MembershipStatus, string> = { ACTIVE: t('activeMembers'), SUSPENDED: t('suspendedMembers'), INACTIVE: common('membershipInactive') }
 
-type Dialog = { kind: MemberAction | 'detail'; member: MembershipBody; display: MemberDisplay }
+type MemberDialog = { kind: MemberAction | 'detail'; member: MembershipBody; display: MemberDisplay }
 
 /** The filters live in the URL (they are not sensitive data): they survive reloading and can be shared. */
 function useMemberFilters() {
@@ -45,7 +45,7 @@ function useMemberFilters() {
   const status = STATUSES.includes(rawStatus as MembershipStatus) ? (rawStatus as MembershipStatus) : undefined
   const role = ROLES.includes(rawRole as Role) ? (rawRole as Role) : undefined
   const page = Number.isInteger(rawPage) && rawPage >= 0 && rawPage <= MAX_PAGE ? rawPage : 0
-  const q = (params.get('q') ?? '').trim().slice(0, SEARCH_MAX)
+  const searchText = (params.get('q') ?? '').trim().slice(0, SEARCH_MAX)
 
   function update(changes: { status?: string; role?: string; q?: string; page?: number }) {
     setParams((current) => {
@@ -59,18 +59,18 @@ function useMemberFilters() {
       return next
     })
   }
-  return { status, role, q, page, update }
+  return { status, role, q: searchText, page, update }
 }
 
 export function MembersTab() {
   const companyId = useActiveCompanyId() as number
-  const { status, role, q, page, update } = useMemberFilters()
+  const { status, role, q: searchText, page, update } = useMemberFilters()
   const { data, error, isFetching, refetch } = useGetMembersQuery({
-    companyId, page, size: PAGE_SIZE, status, role, ...(q ? { q } : {}),
+    companyId, page, size: PAGE_SIZE, status, role, ...(searchText ? { q: searchText } : {}),
   })
   const { data: me } = useGetMeQuery()
   const actor = useActor()
-  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [dialog, setDialog] = useState<MemberDialog | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [inviting, setInviting] = useState(false)
   // Only for the transfer's confirmation text (the company's name).
@@ -78,28 +78,28 @@ export function MembersTab() {
 
   const columns: Column<MembershipBody>[] = [
     {
-      key: 'member', header: t('user'), render: (m) => {
+      key: 'member', header: t('user'), render: (member) => {
         // The email has its own column: here only the name.
-        const display = memberDisplayName(m, me?.id)
+        const display = memberDisplayName(member, me?.id)
         return <span className={styles.memberName} title={display.title ?? undefined}>{display.name}</span>
       },
     },
     {
       key: 'email', header: common('emailShort'),
       // Null if the user service did not respond: the list is shown anyway.
-      render: (m) => m.email ?? <span className={styles.muted}>—</span>,
+      render: (member) => member.email ?? <span className={styles.muted}>—</span>,
     },
-    { key: 'role', header: common('role'), render: (m) => <RoleBadge role={m.role} /> },
-    { key: 'status', header: doc('status'), render: (m) => <MembershipStatusBadge status={m.status} /> },
-    { key: 'joinedAt', header: t('joined'), render: (m) => formatDateTime(m.joinedAt) },
+    { key: 'role', header: common('role'), render: (member) => <RoleBadge role={member.role} /> },
+    { key: 'status', header: doc('status'), render: (member) => <MembershipStatusBadge status={member.status} /> },
+    { key: 'joinedAt', header: t('joined'), render: (member) => formatDateTime(member.joinedAt) },
   ]
 
-  function open(kind: Dialog['kind'], member: MembershipBody) {
+  function openDialog(kind: MemberDialog['kind'], member: MembershipBody) {
     setNotice(null)
     setDialog({ kind, member, display: memberDisplayName(member, me?.id) })
   }
 
-  function done(message: string) {
+  function finishDialog(message: string) {
     setDialog(null)
     setNotice(message)
   }
@@ -113,14 +113,14 @@ export function MembersTab() {
         </Can>
       </div>
       <div className={styles.filters}>
-        <SearchFilter label={t('searchUser')} maxLength={SEARCH_MAX} value={q} onChange={(value) => update({ q: value })} />
-        <select aria-label={doc('status')} value={status ?? ''} onChange={(e) => update({ status: e.target.value })}>
+        <SearchFilter label={t('searchUser')} maxLength={SEARCH_MAX} value={searchText} onChange={(value) => update({ q: value })} />
+        <select aria-label={doc('status')} value={status ?? ''} onChange={(event) => update({ status: event.target.value })}>
           <option value="">{t('activeOrSuspended')}</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{STATUS_FILTER_LABELS[s]}</option>)}
+          {STATUSES.map((text) => <option key={text} value={text}>{STATUS_FILTER_LABELS[text]}</option>)}
         </select>
-        <select aria-label={common('role')} value={role ?? ''} onChange={(e) => update({ role: e.target.value })}>
+        <select aria-label={common('role')} value={role ?? ''} onChange={(event) => update({ role: event.target.value })}>
           <option value="">{t('allRoles')}</option>
-          {ROLES.map((r) => <option key={r} value={r}>{ROLE_LABELS[r]}</option>)}
+          {ROLES.map((row) => <option key={row} value={row}>{ROLE_LABELS[row]}</option>)}
         </select>
       </div>
       {notice && <Alert variant="success">{notice}</Alert>}
@@ -129,12 +129,12 @@ export function MembersTab() {
         caption={t('companyUsers')}
         columns={columns}
         rows={data?.items}
-        rowKey={(m) => m.membershipId}
+        rowKey={(member) => member.membershipId}
         loading={isFetching}
         error={error}
         onRetry={() => void refetch()}
-        emptyState={<EmptyState title={q ? t('noMatch', { query: q }) : t('noMembers')} />}
-        actions={(m) => <Button variant="secondary" onClick={() => open('detail', m)}>{common('viewDetail')}</Button>}
+        emptyState={<EmptyState title={searchText ? t('noMatch', { query: searchText }) : t('noMembers')} />}
+        actions={(member) => <Button variant="secondary" onClick={() => openDialog('detail', member)}>{common('viewDetail')}</Button>}
         footer={data && <Pagination page={data} disabled={isFetching} onPageChange={(next) => update({ page: next })} />}
       />
 
@@ -145,20 +145,20 @@ export function MembersTab() {
       {dialog?.kind === 'detail' && (
         <MemberDetailModal companyId={companyId} member={dialog.member} display={dialog.display}
           actions={actor ? getMemberActions(actor, dialog.member) : []}
-          onAction={(action) => open(action, dialog.member)} onClose={() => setDialog(null)} />
+          onAction={(action) => openDialog(action, dialog.member)} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'changeRole' && actor && (
         <ChangeRoleModal companyId={companyId} member={dialog.member} display={dialog.display}
-          roles={getAssignableRoles(actor.role)} onClose={() => setDialog(null)} onDone={done} />
+          roles={getAssignableRoles(actor.role)} onClose={() => setDialog(null)} onDone={finishDialog} />
       )}
       {(dialog?.kind === 'suspend' || dialog?.kind === 'reactivate' || dialog?.kind === 'remove') && (
         <MemberStatusDialog kind={dialog.kind} companyId={companyId} member={dialog.member} display={dialog.display}
-          onClose={() => setDialog(null)} onDone={done} />
+          onClose={() => setDialog(null)} onDone={finishDialog} />
       )}
       {dialog?.kind === 'transferOwnership' && company && (
         <TransferOwnershipDialog open companyId={companyId} companyName={company.name}
           newOwnerUserId={dialog.member.userId} newOwnerLabel={dialog.display.name}
-          onClose={() => setDialog(null)} onTransferred={() => done(t('transferred'))} />
+          onClose={() => setDialog(null)} onTransferred={() => finishDialog(t('transferred'))} />
       )}
     </Panel>
   )

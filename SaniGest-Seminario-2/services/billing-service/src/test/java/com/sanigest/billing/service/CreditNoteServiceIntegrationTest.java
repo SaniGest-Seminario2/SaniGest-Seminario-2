@@ -27,7 +27,7 @@ import com.sanigest.billing.enums.PaymentMethod;
 import com.sanigest.billing.enums.PaymentStatus;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.exceptions.CreditNoteErrors;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.support.Invoices;
@@ -73,7 +73,7 @@ class CreditNoteServiceIntegrationTest {
     @Autowired private NcfSequence sequences;
     @Autowired private ElectronicInvoiceService electronic;
     @Autowired private ElectronicInvoiceSender sender;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
 
@@ -103,36 +103,38 @@ class CreditNoteServiceIntegrationTest {
             WITH_TAX_ID, ITEMS, ACTOR);
     }
 
-    private static CreateCreditNoteCommand command(Invoice i, List<Line> lines, CashPayment refund) {
-        return new CreateCreditNoteCommand(10, i.getId(), i.getVersion(), "Mercancía defectuosa", true, lines, refund,
+    private static CreateCreditNoteCommand command(Invoice invoice, List<Line> lines, CashPayment refund) {
+        return new CreateCreditNoteCommand(10, invoice.getId(), invoice.getVersion(), "Mercancía defectuosa", true,
+            lines, refund,
             UUID.randomUUID());
     }
 
-    private CreditNote credit(Invoice i, List<Line> lines, CashPayment refund) {
-        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", TODAY);
+    private CreditNote credit(Invoice invoice, List<Line> lines, CashPayment refund) {
+        return service.create(command(invoice, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", TODAY);
     }
 
-    private String rejected(Invoice i, List<Line> lines, CashPayment refund) {
-        var e = assertThrows(ServiceException.class, () -> credit(i, lines, refund));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e.getMessage();
+    private String rejected(Invoice invoice, List<Line> lines, CashPayment refund) {
+        var exception = assertThrows(ServiceException.class, () -> credit(invoice, lines, refund));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception.getMessage();
     }
 
-    private Invoice reload(Invoice i) {
-        return invoices.get(10, i.getId());
+    private Invoice reload(Invoice invoice) {
+        return invoices.get(10, invoice.getId());
     }
 
     private static void assertMoney(String expected, BigDecimal actual) {
         assertEquals(new BigDecimal(expected), actual);
     }
 
-    private <T> List<T> events(String type, Class<T> as) {
+    private <T> List<T> events(String type, Class<T> payloadType) {
         return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE event_type = ? ORDER BY created_at",
-            String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, as)).toList();
+            String.class, type).stream().map(json -> JsonMapper.builder().build().readValue(json, payloadType))
+            .toList();
     }
 
-    private CreditNote creditOn(LocalDate day, Invoice i, List<Line> lines, CashPayment refund) {
-        return service.create(command(i, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", day);
+    private CreditNote creditOn(LocalDate day, Invoice invoice, List<Line> lines, CashPayment refund) {
+        return service.create(command(invoice, lines, refund), TRADITIONAL, ACTOR, "Ana Gómez", day);
     }
 
     @Test
@@ -198,13 +200,14 @@ class CreditNoteServiceIntegrationTest {
 
         var stock = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class);
         assertEquals(2, stock.size());
-        var in = stock.stream().filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
-        assertEquals(invoice.getId(), in.source().documentId());
-        assertEquals(note.getId(), in.partId());
-        assertEquals(note.getNumber(), in.partNumber());
-        assertEquals(note.getIssueDate(), in.documentDate());
-        assertEquals(PRODUCT, in.lines().getFirst().productId());
-        assertEquals(0, BigDecimal.ONE.compareTo(in.lines().getFirst().quantity()));
+        var stockMovementEvent = stock.stream().filter(event -> event.direction() == StockMovementEvent.Direction.IN)
+            .findFirst().orElseThrow();
+        assertEquals(invoice.getId(), stockMovementEvent.source().documentId());
+        assertEquals(note.getId(), stockMovementEvent.partId());
+        assertEquals(note.getNumber(), stockMovementEvent.partNumber());
+        assertEquals(note.getIssueDate(), stockMovementEvent.documentDate());
+        assertEquals(PRODUCT, stockMovementEvent.lines().getFirst().productId());
+        assertEquals(0, BigDecimal.ONE.compareTo(stockMovementEvent.lines().getFirst().quantity()));
 
         var sale = events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data();
         assertEquals(invoice.getId(), sale.saleId());
@@ -262,9 +265,9 @@ class CreditNoteServiceIntegrationTest {
             TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
         credit(reload(invoice), List.of(new Line(0, BigDecimal.ONE)), CashPayment.NONE);
 
-        var in = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
-            .filter(s -> s.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
-        assertEquals(warehouse, in.lines().getFirst().warehouseId());
+        var stockMovementEvent = events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).stream()
+            .filter(event -> event.direction() == StockMovementEvent.Direction.IN).findFirst().orElseThrow();
+        assertEquals(warehouse, stockMovementEvent.lines().getFirst().warehouseId());
     }
 
     /** The line keeps the lot that was chosen, and what is credited goes back to it. */

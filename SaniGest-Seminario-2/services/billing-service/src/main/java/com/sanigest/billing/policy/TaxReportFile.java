@@ -26,13 +26,15 @@ public record TaxReportFile(String name, String content, int records) {
     private static final int RNC_LENGTH = 9;
 
     public static TaxReportFile of(Report607 report) {
-        return write("607", report.taxId(), report.month(), report.valid().stream().map(TaxReportFile::line).toList());
+        return write("607", report.taxId(), report.month(),
+            report.valid().stream().map(TaxReportFile::toLine).toList());
     }
 
     public static TaxReportFile of(Report608 report) {
         return write("608", report.taxId(), report.month(), report.valid().stream()
-            .flatMap(r -> LongStream.rangeClosed(r.from(), r.to())
-                .mapToObj(n -> String.join("|", r.series() + String.format("%08d", n), r.voidedOn().format(DATE), r.type().code())))
+            .flatMap(range -> LongStream.rangeClosed(range.from(), range.to())
+                .mapToObj(sequence -> String.join("|", range.series() + String.format("%08d", sequence),
+                    range.voidedOn().format(DATE), range.type().code())))
             .toList());
     }
 
@@ -43,28 +45,28 @@ public record TaxReportFile(String name, String content, int records) {
             String.join("\r\n", Stream.concat(Stream.of(header), lines.stream()).toList()), lines.size());
     }
 
-    private static String line(Report607.Row r) {
+    private static String toLine(Report607.Row row) {
         return String.join("|",
-            text(r.taxId()),                                 // 1  RNC or national ID
-            idType(r.taxId()),                               // 2  Identification type
-            r.ncf(),                                         // 3  NCF
-            text(r.modifiedNcf()),                           // 4  Modified NCF
-            r.incomeType().code(),                           // 5  Income type
-            r.issueDate().format(DATE),                      // 6  Receipt date
-            date(r.withheldOn()),                            // 7  Withholding date
-            money(r.amount()),                               // 8  Amount invoiced
-            money(r.itbis()),                                // 9  ITBIS invoiced
-            optional(r.withheld().itbis()),                  // 10 ITBIS withheld by third parties
+            nullToEmpty(row.taxId()),                                 // 1  RNC or national ID
+            idType(row.taxId()),                               // 2  Identification type
+            row.ncf(),                                         // 3  NCF
+            nullToEmpty(row.modifiedNcf()),                           // 4  Modified NCF
+            row.incomeType().code(),                           // 5  Income type
+            row.issueDate().format(DATE),                      // 6  Receipt date
+            formatDate(row.withheldOn()),                            // 7  Withholding date
+            formatMoney(row.amount()),                               // 8  Amount invoiced
+            formatMoney(row.itbis()),                                // 9  ITBIS invoiced
+            formatOptionalMoney(row.withheld().itbis()),                  // 10 ITBIS withheld by third parties
             "",                                              // 11 ITBIS collected in advance: the DGII has not enabled it yet
-            optional(r.withheld().isr()),                    // 12 Income tax withheld by third parties
+            formatOptionalMoney(row.withheld().isr()),                    // 12 Income tax withheld by third parties
             "",                                              // 13 ISR collected in advance: the DGII has not enabled it yet
-            optional(r.taxes().selectiveTax()),              // 14 Selective consumption tax
-            optional(r.taxes().otherTaxes()),                // 15 Other taxes or fees
-            optional(r.taxes().legalTip()),                  // 16 Legal tip
-            optional(r.paymentForms().cash()),               // 17 Cash
-            optional(r.paymentForms().transfer()),           // 18 Check, transfer or deposit
-            optional(r.paymentForms().card()),               // 19 Card
-            optional(r.paymentForms().credit()),             // 20 Credit sale
+            formatOptionalMoney(row.taxes().selectiveTax()),              // 14 Selective consumption tax
+            formatOptionalMoney(row.taxes().otherTaxes()),                // 15 Other taxes or fees
+            formatOptionalMoney(row.taxes().legalTip()),                  // 16 Legal tip
+            formatOptionalMoney(row.paymentForms().cash()),               // 17 Cash
+            formatOptionalMoney(row.paymentForms().transfer()),           // 18 Check, transfer or deposit
+            formatOptionalMoney(row.paymentForms().card()),               // 19 Card
+            formatOptionalMoney(row.paymentForms().credit()),             // 20 Credit sale
             "",                                              // 21 Gift vouchers or certificates
             "",                                              // 22 Barter
             "");                                             // 23 Other forms of sale
@@ -75,19 +77,19 @@ public record TaxReportFile(String name, String content, int records) {
         return taxId.length() == RNC_LENGTH ? "1" : "2";
     }
 
-    private static String text(String value) {
+    private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
 
-    private static String date(LocalDate value) {
+    private static String formatDate(LocalDate value) {
         return value == null ? "" : value.format(DATE);
     }
 
-    private static String optional(BigDecimal value) {
-        return value.signum() == 0 ? "" : money(value);
+    private static String formatOptionalMoney(BigDecimal value) {
+        return value.signum() == 0 ? "" : formatMoney(value);
     }
 
-    private static String money(BigDecimal value) {
+    private static String formatMoney(BigDecimal value) {
         return value.setScale(2).toPlainString();
     }
 

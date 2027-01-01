@@ -61,10 +61,10 @@ class PurchaseGrpcMapperTest {
     }
 
     private static ServiceException invalid(PurchaseInput.Builder input, String key) {
-        var e = assertThrows(ServiceException.class, () -> new PurchaseGrpcMapper().toCommand(
+        var exception = assertThrows(ServiceException.class, () -> new PurchaseGrpcMapper().toCommand(
             CreatePurchaseRequest.newBuilder().setPurchase(input).setIdempotencyKey(key).build()));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e;
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception;
     }
 
     @Test
@@ -87,10 +87,10 @@ class PurchaseGrpcMapperTest {
 
     @Test
     void reportsEveryProblemWithLinePaths() {
-        var e = invalid(purchase().clearLines()
+        var exception = invalid(purchase().clearLines()
             .addLines(productLine().setQuantity("0").setUnitCost("1.234"))
             .addLines(productLine().setProductId("").setItbisRate("18.01").setDiscountPercent("x")));
-        String details = e.getMessage();
+        String details = exception.getMessage();
         assertTrue(details.contains("lines[0].quantity: greaterThan(min=0)"), details);
         assertTrue(details.contains("lines[0].unitCost: maxDecimals(max=2)"), details);
         assertTrue(details.contains("lines[1].productId: required"), details);
@@ -164,10 +164,10 @@ class PurchaseGrpcMapperTest {
 
     @Test
     void fieldsOfAnotherTypeAreRejected() {
-        var e = invalid(purchase().setAssetCategory(AssetCategory.ASSET_CATEGORY_FURNITURE)
+        var exception = invalid(purchase().setAssetCategory(AssetCategory.ASSET_CATEGORY_FURNITURE)
             .setExpense(ExpenseInput.newBuilder().setConcept("x")));
-        assertTrue(e.getMessage().contains("assetCategory: fieldNotAllowed"), e.getMessage());
-        assertTrue(e.getMessage().contains("expense: fieldNotAllowed"), e.getMessage());
+        assertTrue(exception.getMessage().contains("assetCategory: fieldNotAllowed"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("expense: fieldNotAllowed"), exception.getMessage());
     }
 
     @Test
@@ -177,22 +177,23 @@ class PurchaseGrpcMapperTest {
         assertTrue(invalid(expense).getMessage().contains("expense: required"));
         assertTrue(invalid(expense).getMessage().contains("lines: fieldNotAllowed"));
 
-        var ok = expense.clearLines().setExpense(ExpenseInput.newBuilder()
+        var builder = expense.clearLines().setExpense(ExpenseInput.newBuilder()
             .setCategory(ExpenseCategory.EXPENSE_CATEGORY_RENT).setConcept("Alquiler").setAmount("25000")
             .setItbisRate("18"));
-        var command = mapper.toCommand(CreatePurchaseRequest.newBuilder().setPurchase(ok).setIdempotencyKey(KEY)
+        var command = mapper.toCommand(CreatePurchaseRequest.newBuilder().setPurchase(builder).setIdempotencyKey(KEY)
             .build());
         assertEquals("Alquiler", command.values().expense().concept());
         assertNull(command.values().costType());
         assertNull(command.values().servicesAmount());
 
         // The effective rate may be other than 18, 16 or 0: construction carries the ITBIS on 10 % of the amount.
-        ok.getExpenseBuilder().setItbisRate("1.8");
+        builder.getExpenseBuilder().setItbisRate("1.8");
         var services = mapper.toCommand(CreatePurchaseRequest.newBuilder().setIdempotencyKey(KEY)
-            .setPurchase(ok.setCostType(CostType.COST_TYPE_INSURANCE).setServicesAmount("25000")).build()).values();
+            .setPurchase(builder.setCostType(CostType.COST_TYPE_INSURANCE).setServicesAmount("25000")).build())
+            .values();
         assertEquals(com.sanigest.purchasing.enums.CostType.INSURANCE, services.costType());
         assertEquals(new BigDecimal("25000"), services.servicesAmount());
-        assertTrue(invalid(ok.setServicesAmount("25000.01")).getMessage()
+        assertTrue(invalid(builder.setServicesAmount("25000.01")).getMessage()
             .contains("servicesAmount: servicesOverNet"));
     }
 
@@ -229,9 +230,9 @@ class PurchaseGrpcMapperTest {
     void assetLinesNeedADescriptionAndNoProduct() {
         var asset = purchase().setType(PurchaseType.PURCHASE_TYPE_ASSET).clearReceptionStatus()
             .setAssetCategory(AssetCategory.ASSET_CATEGORY_IT_EQUIPMENT);
-        var e = invalid(asset);
-        assertTrue(e.getMessage().contains("lines[0].description: required"), e.getMessage());
-        assertTrue(e.getMessage().contains("lines[0].productId: fieldNotAllowed"), e.getMessage());
+        var exception = invalid(asset);
+        assertTrue(exception.getMessage().contains("lines[0].description: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("lines[0].productId: fieldNotAllowed"), exception.getMessage());
     }
 
     @Test
@@ -244,11 +245,12 @@ class PurchaseGrpcMapperTest {
         assertEquals("MAY-1 2027-05-31 JUN-1 null",
             lines.get(0).lot() + " " + lines.get(0).expiresOn() + " " + lines.get(1).lot() + " " + lines.get(1).expiresOn());
 
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(request
             .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1").setLot("MAY-1"))
             .addLines(ReceptionLineInput.newBuilder().setProductId(SUPPLIER).setQuantity("1").setExpiresOn("2027-05-31"))
             .addLines(ReceptionLineInput.newBuilder().setProductId(SUPPLIER).setQuantity("1").setLot("L".repeat(61))).build()));
-        assertEquals("lines[2].lot: repeated; lines[3].lot: lotRequired; lines[4].lot: maxCharacters(max=60)", e.getMessage());
+        assertEquals("lines[2].lot: repeated; lines[3].lot: lotRequired; lines[4].lot: maxCharacters(max=60)",
+            exception.getMessage());
     }
 
     @Test
@@ -258,9 +260,9 @@ class PurchaseGrpcMapperTest {
             .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("1.5"));
         assertEquals(new BigDecimal("1.5"), mapper.toCommand(request.build()).lines().getFirst().quantity());
 
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("")
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("")
             .addLines(ReceptionLineInput.newBuilder().setProductId(PRODUCT).setQuantity("0")).build()));
-        assertEquals("lines[1].productId: productRepeated; lines[1].quantity: greaterThan(min=0); receptionDate: required", e.getMessage());
+        assertEquals("lines[1].productId: productRepeated; lines[1].quantity: greaterThan(min=0); receptionDate: required", exception.getMessage());
         assertTrue(assertThrows(ServiceException.class, () -> mapper.toCommand(request.setReceptionDate("2026-03-11")
             .clearLines().build())).getMessage().contains("lines: linesBetween(min=1|max=200)"));
     }
@@ -269,22 +271,22 @@ class PurchaseGrpcMapperTest {
     void linesAreBetweenOneAndTwoHundred() {
         assertTrue(invalid(purchase().clearLines()).getMessage().contains("lines: linesBetween(min=1|max=200)"));
         var many = purchase().clearLines();
-        IntStream.range(0, 201).forEach(i -> many.addLines(productLine()));
+        IntStream.range(0, 201).forEach(index -> many.addLines(productLine()));
         assertTrue(invalid(many).getMessage().contains("lines: linesBetween(min=1|max=200)"));
     }
 
     @Test
     void invalidCompanyIdIsRejectedFirst() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreatePurchaseRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreatePurchaseRequest.newBuilder()
             .setPurchase(purchase().setCompanyId(0)).setIdempotencyKey(KEY).build()));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @Test
     void nonCanonicalIdIsNotFound() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdatePurchaseRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdatePurchaseRequest.newBuilder()
             .setPurchaseId("1-2-3-4-5").setPurchase(purchase()).build()));
-        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
     }
 
     @Test
@@ -293,8 +295,8 @@ class PurchaseGrpcMapperTest {
         assertEquals(20, query.size());
         assertEquals(PurchaseSort.DOCUMENT_DATE_DESC, query.sort());
 
-        var e = assertThrows(ServiceException.class, () -> mapper.toQuery(ListPurchasesRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toQuery(ListPurchasesRequest.newBuilder()
             .setCompanyId(10).setFrom("2026-03-10").setTo("2026-03-01").build()));
-        assertEquals("from: fromAfterTo", e.getMessage());
+        assertEquals("from: fromAfterTo", exception.getMessage());
     }
 }

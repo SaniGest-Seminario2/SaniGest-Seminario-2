@@ -14,18 +14,18 @@ const common = translator('common')
 const doc = translator('documents')
 
 /** Payments made in Cuentas por pagar: only a document on credit has them. */
-export function PurchasePayments({ purchase: p }: { purchase: PurchaseDetail }) {
+export function PurchasePayments({ purchase }: { purchase: PurchaseDetail }) {
   const { canRead } = usePayablesAccess()
-  if (p.status === 'DRAFT') return <p>{DRAFT_PAYMENTS}</p>
-  if (p.paymentCondition === 'CASH') return <p>{CASH_PAYMENTS}</p>
+  if (purchase.status === 'DRAFT') return <p>{DRAFT_PAYMENTS}</p>
+  if (purchase.paymentCondition === 'CASH') return <p>{CASH_PAYMENTS}</p>
   if (!canRead) return <Alert variant="info">{NO_PAYABLES_ACCESS}</Alert>
-  return <CreditPayments purchase={p} />
+  return <CreditPayments purchase={purchase} />
 }
 
-function CreditPayments({ purchase: p }: { purchase: PurchaseDetail }) {
+function CreditPayments({ purchase }: { purchase: PurchaseDetail }) {
   const { data, error, isFetching, refetch } = useGetPayableQuery(
-    { companyId: p.companyId, purchaseId: p.id }, { refetchOnMountOrArgChange: true })
-  const from: FromList = { from: `/purchases/${p.id}?tab=payments` }
+    { companyId: purchase.companyId, purchaseId: purchase.id }, { refetchOnMountOrArgChange: true })
+  const from: FromList = { from: `/purchases/${purchase.id}?tab=payments` }
   if (!data) {
     if (isFetching || !error) return <Spinner label={t('loadingPayments')} />
     return (
@@ -38,7 +38,7 @@ function CreditPayments({ purchase: p }: { purchase: PurchaseDetail }) {
   return (
     <>
       <PaymentHistory title={doc('paymentHistory')} numberHeader={doc('paymentNumber')} payments={data.payments} canRead emptyText={NO_PAYMENTS} />
-      <LinkButton to={`/payables/${p.id}`} state={from}>{t('seeInPayables')}</LinkButton>
+      <LinkButton to={`/payables/${purchase.id}`} state={from}>{t('seeInPayables')}</LinkButton>
     </>
   )
 }

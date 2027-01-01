@@ -1,6 +1,6 @@
 import { translator } from '@/shared/i18n'
 import { formatBusinessDate } from '@/shared/lib/businessDate'
-import type { Bucket, Granularity } from '@/services/dashboard/days'
+import type { SalesBucket, ChartGranularity } from '@/services/dashboard/salesByPeriod'
 import styles from './Dashboard.module.css'
 
 const t = translator('dashboard')
@@ -23,10 +23,10 @@ export const MONTHLY_SERIES = [
 export const monthLabel = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(2, 4)}`
 
 /** Short label of the axis: "05/12" by day or week, "dic 26" by month. */
-export function bucketLabel(b: Bucket, g: Granularity): string {
-  if (g === 'month') return monthLabel(b.from)
-  return `${b.from.slice(8, 10)}/${b.from.slice(5, 7)}`
+export function bucketLabel(bucket: SalesBucket, granularity: ChartGranularity): string {
+  if (granularity === 'month') return monthLabel(bucket.from)
+  return `${bucket.from.slice(8, 10)}/${bucket.from.slice(5, 7)}`
 }
-export const bucketTitle = (b: Bucket, g: Granularity) =>
-  g === 'day' ? formatBusinessDate(b.from) : `${formatBusinessDate(b.from)} – ${formatBusinessDate(b.to)}`
+export const bucketTitle = (bucket: SalesBucket, granularity: ChartGranularity) =>
+  granularity === 'day' ? formatBusinessDate(bucket.from) : `${formatBusinessDate(bucket.from)} – ${formatBusinessDate(bucket.to)}`
 

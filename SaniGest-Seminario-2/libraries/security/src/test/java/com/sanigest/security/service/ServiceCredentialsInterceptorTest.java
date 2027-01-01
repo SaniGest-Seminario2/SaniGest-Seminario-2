@@ -54,9 +54,10 @@ class ServiceCredentialsInterceptorTest {
             }
         };
         var definition = ServerServiceDefinition.builder("sanigest.user.v1.UserService")
-            .addMethod(method(METHOD), ServerCalls.asyncUnaryCall((String r, io.grpc.stub.StreamObserver<String> o) -> {
-                o.onNext("ok");
-                o.onCompleted();
+            .addMethod(method(METHOD), ServerCalls.asyncUnaryCall((String request,
+                io.grpc.stub.StreamObserver<String> streamObserver) -> {
+                streamObserver.onNext("ok");
+                streamObserver.onCompleted();
             })).build();
         server = InProcessServerBuilder.forName(name).directExecutor()
             .addService(ServerInterceptors.intercept(definition, capture)).build().start();
@@ -87,10 +88,10 @@ class ServiceCredentialsInterceptorTest {
         var provider = new StubProvider(null);
         var intercepted = ClientInterceptors.intercept(channel, new ServiceCredentialsInterceptor(provider.provider));
 
-        var e = assertThrows(StatusRuntimeException.class,
+        var exception = assertThrows(StatusRuntimeException.class,
             () -> ClientCalls.blockingUnaryCall(intercepted, method(METHOD), CallOptions.DEFAULT, "r"));
 
-        assertEquals(Status.Code.UNAVAILABLE, e.getStatus().getCode());
+        assertEquals(Status.Code.UNAVAILABLE, exception.getStatus().getCode());
         assertTrue(received.isEmpty(), "The call did not reach the server");
     }
 
@@ -118,10 +119,10 @@ class ServiceCredentialsInterceptorTest {
                 provider = new ServiceTokenProvider(new ServiceClientProperties("c", "s",
                     URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/token"), Duration.ofSeconds(60),
                     Duration.ofSeconds(5)), HttpClient.newHttpClient(), Clock.systemUTC());
-                provider.token();
+                provider.getToken();
                 server.stop(0);
-            } catch (java.io.IOException e) {
-                throw new IllegalStateException(e);
+            } catch (java.io.IOException exception) {
+                throw new IllegalStateException(exception);
             }
         }
     }

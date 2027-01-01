@@ -19,12 +19,12 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 const FULL = ['INVITATIONS_READ', 'INVITATIONS_REVOKE', 'INVITATIONS_RESEND', 'MEMBERS_INVITE']
-const iso = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
+const isoFromNow = (offsetMs: number) => new Date(Date.now() + offsetMs).toISOString()
 
-function invitation(id: string, overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
+function createInvitation(id: string, overrides: Partial<InvitationDetailBody> = {}): InvitationDetailBody {
   return {
     id, companyId: 1, email: `${id}@example.com`, role: 'CASHIER', status: 'PENDING', invitedBy: ANA,
-    createdAt: iso(-3_600_000), expiresAt: iso(86_400_000), updatedAt: iso(-3_600_000), resendCount: 0, lastSentAt: iso(-120_000),
+    createdAt: isoFromNow(-3_600_000), expiresAt: isoFromNow(86_400_000), updatedAt: isoFromNow(-3_600_000), resendCount: 0, lastSentAt: isoFromNow(-120_000),
     acceptedAt: null, acceptedBy: null, revokedAt: null, revokedBy: null, declinedAt: null, declinedBy: null, ...overrides,
   }
 }
@@ -39,7 +39,7 @@ function mockList(items: InvitationDetailBody[]) {
       return ok(pageOf(items))
     }),
     http.get(apiUrl('/companies/1/invitations/:id'), ({ params }) => {
-      const found = items.find((i) => i.id === params.id)
+      const found = items.find((invitation) => invitation.id === params.id)
       return found ? ok(found) : fail(404)
     }),
   )
@@ -52,7 +52,7 @@ const cardOf = async (email: string) => (await screen.findByText(email)).closest
 describe('Invitations: list and filters', () => {
   it('Pendientes by default, most recent first', async () => {
     mockActorBackend('OWNER', FULL)
-    const state = mockList([invitation('laura')])
+    const state = mockList([createInvitation('laura')])
     renderTab()
     expect(await screen.findByText('laura@example.com')).toBeTruthy()
     expect(state.urls[0].searchParams.get('status')).toBe('PENDING')
@@ -63,9 +63,9 @@ describe('Invitations: list and filters', () => {
   it('each status with its badge', async () => {
     mockActorBackend('OWNER', FULL)
     mockList([
-      invitation('p'), invitation('a', { status: 'ACCEPTED', acceptedAt: iso(-1000) }),
-      invitation('e', { status: 'EXPIRED' }), invitation('r', { status: 'REVOKED', revokedAt: iso(-1000) }),
-      invitation('d', { status: 'DECLINED', declinedAt: iso(-1000) }),
+      createInvitation('p'), createInvitation('a', { status: 'ACCEPTED', acceptedAt: isoFromNow(-1000) }),
+      createInvitation('e', { status: 'EXPIRED' }), createInvitation('r', { status: 'REVOKED', revokedAt: isoFromNow(-1000) }),
+      createInvitation('d', { status: 'DECLINED', declinedAt: isoFromNow(-1000) }),
     ])
     renderTab('/team/invitations?status=ALL')
     const expected: Record<string, string> = { p: 'Pendiente', a: 'Aceptada', e: 'Vencida', r: 'Revocada', d: 'Rechazada' }
@@ -76,14 +76,14 @@ describe('Invitations: list and filters', () => {
 
   it('filters go to the URL and to the query (debounced email)', async () => {
     mockActorBackend('OWNER', FULL)
-    const state = mockList([invitation('laura')])
+    const state = mockList([createInvitation('laura')])
     const { router } = renderTab()
     await screen.findByText('laura@example.com')
     await userEvent.type(screen.getByLabelText('Buscar por correo'), 'lau')
     expect(router.state.location.search).toBe('')
     await waitFor(() => expect(router.state.location.search).toBe('?email=lau'))
     await waitFor(() => expect(state.urls.at(-1)?.searchParams.get('email')).toBe('lau'))
-    expect(state.urls.filter((u) => u.searchParams.get('email') === 'l')).toHaveLength(0)
+    expect(state.urls.filter((url) => url.searchParams.get('email') === 'l')).toHaveLength(0)
 
     await userEvent.selectOptions(screen.getByLabelText('Estado'), 'ACCEPTED')
     await userEvent.selectOptions(screen.getByLabelText('Rol'), 'CASHIER')
@@ -127,8 +127,8 @@ describe('Resend', () => {
 
   it('202: confirms and notifies', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura', { resendCount: 2 })])
-    const state = mockResend(() => ok(invitation('laura'), 202))
+    mockList([createInvitation('laura', { resendCount: 2 })])
+    const state = mockResend(() => ok(createInvitation('laura'), 202))
     renderTab()
     await confirmResend()
     expect(await screen.findByText('Invitación reenviada a laura@example.com.')).toBeTruthy()
@@ -137,7 +137,7 @@ describe('Resend', () => {
 
   it('countdown until 60 s have passed', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura', { lastSentAt: iso(-20_000) })])
+    mockList([createInvitation('laura', { lastSentAt: isoFromNow(-20_000) })])
     renderTab()
     const button = within(await cardOf('laura@example.com')).getByRole('button', { name: /^Reenviar en 0:4\d$/ }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
@@ -145,7 +145,7 @@ describe('Resend', () => {
 
   it('429 for waiting: shows the detail and refreshes', async () => {
     mockActorBackend('OWNER', FULL)
-    const list = mockList([invitation('laura', { resendCount: 2 })])
+    const list = mockList([createInvitation('laura', { resendCount: 2 })])
     mockResend(() => fail(429, 'Demasiadas solicitudes', 'Debe esperar antes de volver a enviar esta invitación'))
     renderTab()
     await screen.findByText('laura@example.com')
@@ -157,14 +157,14 @@ describe('Resend', () => {
 
   it('429 for the maximum: revokes and opens "Invitar usuario" prefilled', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura', { resendCount: 2, role: 'BILLER' })])
+    mockList([createInvitation('laura', { resendCount: 2, role: 'BILLER' })])
     const limit = 'Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva'
     mockResend(() => HttpResponse.json({
       success: false, message: 'Demasiadas solicitudes', data: limit,
       errors: [{ field: null, code: 'resendLimit', params: {}, message: limit }],
     }, { status: 429 }))
     let revokes = 0
-    server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { revokes++; return ok(invitation('laura', { status: 'REVOKED' })) }))
+    server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { revokes++; return ok(createInvitation('laura', { status: 'REVOKED' })) }))
     renderTab()
     const dialog = await confirmResend()
     expect(await within(dialog).findByText('Se alcanzó el máximo de reenvíos; revoque la invitación y cree una nueva')).toBeTruthy()
@@ -177,7 +177,7 @@ describe('Resend', () => {
 
   it('504: warns, refreshes and does not retry', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura', { resendCount: 2 })])
+    mockList([createInvitation('laura', { resendCount: 2 })])
     const state = mockResend(() => fail(504, 'Tiempo agotado'))
     renderTab()
     await confirmResend()
@@ -197,9 +197,9 @@ describe('Revoke', () => {
 
   it('200: confirms and notifies', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura')])
+    mockList([createInvitation('laura')])
     let calls = 0
-    server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { calls++; return ok(invitation('laura', { status: 'REVOKED' })) }))
+    server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => { calls++; return ok(createInvitation('laura', { status: 'REVOKED' })) }))
     renderTab()
     const dialog = await openRevoke()
     expect(calls).toBe(0)
@@ -210,7 +210,7 @@ describe('Revoke', () => {
 
   it('400: it can no longer be revoked', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura')])
+    mockList([createInvitation('laura')])
     server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => fail(400, 'Solicitud inválida')))
     renderTab()
     await userEvent.click(within(await openRevoke()).getByRole('button', { name: 'Revocar invitación' }))
@@ -219,11 +219,11 @@ describe('Revoke', () => {
 
   it('504: offers "Reintentar" and does not do it on its own', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura')])
+    mockList([createInvitation('laura')])
     let calls = 0
     server.use(http.post(apiUrl('/companies/1/invitations/laura/revoke'), () => {
       calls++
-      return calls === 1 ? fail(504, 'Tiempo agotado') : ok(invitation('laura', { status: 'REVOKED' }))
+      return calls === 1 ? fail(504, 'Tiempo agotado') : ok(createInvitation('laura', { status: 'REVOKED' }))
     }))
     renderTab()
     const dialog = await openRevoke()
@@ -239,7 +239,7 @@ describe('Revoke', () => {
 describe('Detail', () => {
   it('only the fields with a value and "Tú" in "Invitada por"', async () => {
     mockActorBackend('OWNER', FULL)
-    mockList([invitation('laura', { invitedBy: ME, resendCount: 1 })])
+    mockList([createInvitation('laura', { invitedBy: ME, resendCount: 1 })])
     renderTab()
     await userEvent.click(within(await cardOf('laura@example.com')).getByRole('button', { name: 'Ver detalle' }))
     const dialog = await screen.findByRole('dialog', { name: 'laura@example.com' })

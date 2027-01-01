@@ -22,10 +22,10 @@ type Props = {
 export function WarehouseField({ companyId, value, onChange, label = t('warehouse'), emptyLabel, ...rest }: Props) {
   const { warehouses, active, several, defaultId } = useWarehouses(companyId)
   // That of a draft whose warehouse was deactivated later: it has to be seen to be changed.
-  const inactive = warehouses.find((w) => w.id === value && !w.active)
+  const inactive = warehouses.find((warehouse) => warehouse.id === value && !warehouse.active)
   if (!several && !inactive && !rest.error) return null
-  const options = [...active, ...(inactive ? [inactive] : [])].map((w) => ({
-    value: w.id, label: w.active ? warehouseName(w) : t('inactiveOption', { name: warehouseName(w) }), disabled: !w.active,
+  const options = [...active, ...(inactive ? [inactive] : [])].map((warehouse) => ({
+    value: warehouse.id, label: warehouse.active ? warehouseName(warehouse) : t('inactiveOption', { name: warehouseName(warehouse) }), disabled: !warehouse.active,
   }))
   return (
     <SelectField label={label} options={emptyLabel === undefined ? options : [{ value: '', label: emptyLabel }, ...options]}

@@ -73,28 +73,28 @@ public class PayableService {
         };
         var page = purchases.findAll(PayableSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new PayablePage<>(PageResult.of(page, mapper), totals.totals(query));
+        return new PayablePage<>(PageResult.of(page, mapper), totals.calculateTotals(query));
     }
 
     /** Aging of balances per supplier: the page and the total of all of them. */
     @Transactional(readOnly = true)
     public SupplierAgingPage bySupplier(PayableQuery query) {
-        return new SupplierAgingPage(totals.bySupplier(query), totals.balances(query), query.today());
+        return new SupplierAgingPage(totals.bySupplier(query), totals.calculateBalances(query), query.today());
     }
 
     @Transactional(readOnly = true)
     public PayableDetail get(long companyId, UUID purchaseId, LocalDate today) {
-        var purchase = payable(purchases.findByCompanyIdAndId(companyId, purchaseId));
+        var purchase = requirePayable(purchases.findByCompanyIdAndId(companyId, purchaseId));
         return new PayableDetail(purchase,
             payments.findByCompanyIdAndPurchaseIdOrderByPaymentDateAscNumberAsc(companyId, purchaseId), today,
-            withholdings.withholdable(purchase));
+            withholdings.calculateWithholdable(purchase));
     }
 
     @Transactional(readOnly = true)
     public Optional<SupplierPaymentResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
         return payments.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
-            .map(p -> result(p,
-                purchases.findByCompanyIdAndId(companyId, p.getPurchaseId()).orElseThrow()));
+            .map(supplierPayment -> toPaymentResult(supplierPayment,
+                purchases.findByCompanyIdAndId(companyId, supplierPayment.getPurchaseId()).orElseThrow()));
     }
 
     /**
@@ -108,10 +108,11 @@ public class PayableService {
             UUID actorId, String actorName, LocalDate today) {
         var existing = payments.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return result(existing.get(),
+            return toPaymentResult(existing.get(),
                 purchases.findByCompanyIdAndId(command.companyId(), existing.get().getPurchaseId()).orElseThrow());
         }
-        var purchase = payable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
+        var purchase = requirePayable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(),
+            command.purchaseId()));
         if (!visibleTypes.contains(purchase.getType())) {
             throw PayableErrors.denied();
         }
@@ -130,7 +131,8 @@ public class PayableService {
         } else if (command.paymentDate().isAfter(today)) {
             errors.reject("paymentDate", SupplierPaymentPolicy.DATE_IN_FUTURE);
         }
-        var withholding = withholdings.withhold(command.withholding(), purchase, command.paymentDate(), errors);
+        var withholding = withholdings.createWithholding(command.withholding(), purchase, command.paymentDate(),
+            errors);
         if (withholding.getTotal().compareTo(command.amount()) >= 0) {
             errors.reject("amount", SupplierPaymentPolicy.WITHHELD_OVER_AMOUNT);
         }
@@ -145,20 +147,20 @@ public class PayableService {
         SupplierPaymentResult result;
         try {
             // The saved instance is the one that carries createdAt.
-            result = result(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+            result = toPaymentResult(payments.saveAndFlush(payment), purchases.saveAndFlush(purchase));
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        outbox.registered(result.payment(), purchase);
+        outbox.appendPayment(result.payment(), purchase);
         return result;
     }
 
-    private SupplierPaymentResult result(SupplierPayment payment, Purchase purchase) {
-        return new SupplierPaymentResult(payment, purchase, withholdings.withholdable(purchase));
+    private SupplierPaymentResult toPaymentResult(SupplierPayment payment, Purchase purchase) {
+        return new SupplierPaymentResult(payment, purchase, withholdings.calculateWithholdable(purchase));
     }
 
     /** Only a document on credit is a payable; any other responds as nonexistent. */
-    private static Purchase payable(Optional<Purchase> purchase) {
+    private static Purchase requirePayable(Optional<Purchase> purchase) {
         return purchase.filter(Purchase::isPayable).orElseThrow(PayableErrors::notFound);
     }
 }

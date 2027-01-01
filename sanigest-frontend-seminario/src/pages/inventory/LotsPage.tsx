@@ -10,7 +10,7 @@ import { translator } from '@/shared/i18n'
 import { BackLink, PageHeader, type Column } from '@/components/ui'
 import { useGetStockLotsQuery } from '@/apis/inventory/inventoryApi'
 import type { StockLot } from '@/types/inventory'
-import { warehouseColumn } from '@/components/inventory/columns'
+import { warehouseColumn } from '@/components/inventory/stockColumns'
 import { lotColumn, lotStockColumns } from '@/components/inventory/lotColumns'
 import { EXPIRY_FILTERS, expiresUntil, expiryFilterLabel, type ExpiryFilter } from '@/services/inventory/lots'
 import { useWarehouses, warehouseName } from '@/hooks/warehouses/useWarehouses'
@@ -23,7 +23,7 @@ const PAGE_SIZE = 20
 const EXPIRY_OPTIONS = [
   { value: '', label: t('allLots') }, ...EXPIRY_FILTERS.map((value) => ({ value, label: expiryFilterLabel(value) })),
 ]
-const rowKey = (l: StockLot) => `${l.productId}:${l.warehouseId}:${l.lot ?? ''}`
+const rowKey = (stockLot: StockLot) => `${stockLot.productId}:${stockLot.warehouseId}:${stockLot.lot ?? ''}`
 
 export function LotsRoute() {
   return <ProductsGuard need="inventory"><LotsPage /></ProductsGuard>
@@ -35,7 +35,7 @@ function LotsPage() {
   const { warehouses, several, isLoading, nameOf } = useWarehouses(companyId)
   const { expiryAlertDays } = useDocumentDefaults(companyId)
   const list = useListQueryParams<never, { warehouse: string; expiry: ExpiryFilter }>({
-    filters: { warehouse: warehouses.map((w) => w.id), expiry: EXPIRY_FILTERS },
+    filters: { warehouse: warehouses.map((warehouse) => warehouse.id), expiry: EXPIRY_FILTERS },
   })
   const { warehouse, expiry } = list.filters
   // The warehouse in the URL is only known to be valid once they have loaded.
@@ -45,7 +45,7 @@ function LotsPage() {
 
   const columns: readonly Column<StockLot>[] = [
     lotColumn,
-    { key: 'name', header: products('product'), render: (l) => <RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink> },
+    { key: 'name', header: products('product'), render: (lot) => <RecordLink to={`/products/${lot.productId}`}>{lot.productName}</RecordLink> },
     ...(several ? [warehouseColumn(nameOf)] : []),
     ...lotStockColumns(expiryAlertDays),
   ]
@@ -55,7 +55,7 @@ function LotsPage() {
   }
   const warehouseFilter = {
     label: t('warehouse'), value: warehouse ?? '',
-    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((w) => ({ value: w.id, label: warehouseName(w) }))],
+    options: [{ value: '', label: t('allWarehouses') }, ...warehouses.map((warehouse) => ({ value: warehouse.id, label: warehouseName(warehouse) }))],
     onChange: (value: string) => list.setFilter('warehouse', value || undefined),
   }
   return (

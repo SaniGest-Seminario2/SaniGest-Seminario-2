@@ -22,7 +22,7 @@ public class It1SalesQuery {
         this.entityManager = entityManager;
     }
 
-    public List<Sales> sales(long companyId, LocalDate from, LocalDate to) {
+    public List<Sales> findSales(long companyId, LocalDate from, LocalDate to) {
         return entityManager.createQuery("""
                 SELECT i.receiptType, i.paymentCondition, i.paymentMethod, i.incomeType, COUNT(i), SUM(i.subtotal - i.discount),
                        SUM(i.total)
@@ -32,7 +32,7 @@ public class It1SalesQuery {
             .setParameter("from", from).setParameter("to", to).getResultList();
     }
 
-    public List<Notes> notes(long companyId, LocalDate from, LocalDate to) {
+    public List<Notes> findNotes(long companyId, LocalDate from, LocalDate to) {
         return entityManager.createQuery("""
                 SELECT n.itbisExcluded, n.incomeType, COUNT(n), SUM(n.subtotal - n.discount)
                 FROM CreditNote n WHERE n.companyId = :companyId AND n.issueDate BETWEEN :from AND :to

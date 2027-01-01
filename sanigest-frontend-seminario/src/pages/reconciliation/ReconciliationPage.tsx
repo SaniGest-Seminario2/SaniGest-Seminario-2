@@ -36,11 +36,11 @@ const UNCERTAIN = t('uncertain')
 const PAGE_SIZE = 20
 const PENDING_SIZE = 10
 const VIEWS = { PENDING: t('view_PENDING'), RECONCILED: t('view_RECONCILED'), ALL: t('view_ALL') } as const
-type View = keyof typeof VIEWS
+type StatementView = keyof typeof VIEWS
 
 const number = new Intl.NumberFormat(locale)
 /** For a singular or plural sentence: `count` chooses it and `n` is what is shown. */
-const counted = (count: number) => ({ count, n: number.format(count) })
+const toCountParams = (count: number) => ({ count, n: number.format(count) })
 
 export function ReconciliationRoute() {
   return <MovementsGuard><ReconciliationPage /></MovementsGuard>
@@ -51,9 +51,9 @@ function ReconciliationPage() {
   const companyId = useActiveCompanyId() as number
   const [params, setParams] = useSearchParams()
   const { data, error, refetch } = useGetMoneyAccountsQuery({ companyId })
-  const accounts = (data ?? []).filter((a) => a.type !== 'CASH')
-  const account = accounts.find((a) => a.id === params.get('account'))
-    ?? accounts.find((a) => a.active && a.type === 'BANK') ?? accounts.at(0)
+  const accounts = (data ?? []).filter((account) => account.type !== 'CASH')
+  const account = accounts.find((account) => account.id === params.get('account'))
+    ?? accounts.find((account) => account.active && account.type === 'BANK') ?? accounts.at(0)
   if (account) {
     return (
       <AccountReconciliation key={account.id} companyId={companyId} accountId={account.id} accounts={accounts}
@@ -83,18 +83,18 @@ type Props = {
   accounts: readonly { id: string; name: string }[]
   onAccount: (id: string) => void
 }
-type Dialog = { kind: 'choose' | 'register'; line: StatementLine } | { kind: 'delete' }
+type ReconciliationDialog = { kind: 'choose' | 'register'; line: StatementLine } | { kind: 'delete' }
 
 function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Props) {
   const { canCreate: canManage } = useMovementsAccess()
-  const list = useListQueryParams<never, { status: View }, 'from' | 'to'>({ filters: { status: ['RECONCILED', 'ALL'] }, dates: ['from', 'to'] })
+  const list = useListQueryParams<never, { status: StatementView }, 'from' | 'to'>({ filters: { status: ['RECONCILED', 'ALL'] }, dates: ['from', 'to'] })
   const today = todayIso()
   const period = { from: list.dates.from ?? `${today.slice(0, 7)}-01`, to: list.dates.to ?? today }
   const rangeError = period.from > period.to ? RANGE_ERROR : isTooLong(period) ? TOO_LONG : null
   const scope: AccountPeriod = { companyId, accountId, ...period }
   const view = list.filters.status ?? 'PENDING'
   const { data, error, isFetching, refetch } = useGetReconciliationQuery(
-    rangeError ? skipToken : { ...scope, status: LINE_STATUSES.find((s) => s === view), page: list.page, size: PAGE_SIZE },
+    rangeError ? skipToken : { ...scope, status: LINE_STATUSES.find((text) => text === view), page: list.page, size: PAGE_SIZE },
     // Collections and payments are recorded on other screens.
     { refetchOnMountOrArgChange: true })
   const shown = rangeError ? undefined : data
@@ -105,68 +105,68 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
   const [undo] = useUndoReconciliationMutation()
   const [reconcileSuggested, { isLoading: matching }] = useReconcileSuggestedMutation()
   const [deleteLines, { isLoading: deleting }] = useDeleteStatementLinesMutation()
-  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [dialog, setDialog] = useState<ReconciliationDialog | null>(null)
   const [busyLine, setBusyLine] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
   const [toast, showToast] = useToast()
 
   /** `true` if it was applied; if not, it leaves the reason in view. */
-  async function run(action: Promise<unknown>, done: string): Promise<boolean> {
+  async function runAction(action: Promise<unknown>, done: string): Promise<boolean> {
     setProblem(null)
     try {
       await action
       showToast(done)
       return true
-    } catch (e) {
-      setProblem(isUncertainWrite(e) ? UNCERTAIN : reconciliationError(e))
+    } catch (error) {
+      setProblem(isUncertainWrite(error) ? UNCERTAIN : reconciliationError(error))
       return false
     }
   }
-  async function change(line: StatementLine, action: Promise<unknown>, done: string) {
+  async function changeLine(line: StatementLine, action: Promise<unknown>, done: string) {
     setBusyLine(line.id)
-    await run(action, done)
+    await runAction(action, done)
     setBusyLine(null)
   }
-  const match = (line: StatementLine, movementId: string) =>
+  const matchLine = (line: StatementLine, movementId: string) =>
     reconcile({ companyId, accountId, lineId: line.id, movementIds: [movementId] }).unwrap()
 
   async function onRegistered(line: StatementLine, movementNumber: string, movementId: string) {
     // With another amount or in another account it does not reconcile: the movement is recorded and the line stays pending.
-    if (!await run(match(line, movementId), t('recordedAndReconciled', { number: movementNumber }))) showToast(registeredToast(movementNumber))
+    if (!await runAction(matchLine(line, movementId), t('recordedAndReconciled', { number: movementNumber }))) showToast(registeredToast(movementNumber))
   }
   async function confirmDelete() {
     setProblem(null)
     try {
       const { count } = await deleteLines(scope).unwrap()
-      showToast(t('deleted', counted(count)))
-    } catch (e) {
-      setProblem(isUncertainWrite(e) ? UNCERTAIN : reconciliationError(e))
+      showToast(t('deleted', toCountParams(count)))
+    } catch (error) {
+      setProblem(isUncertainWrite(error) ? UNCERTAIN : reconciliationError(error))
     }
     setDialog(null)
   }
 
   const columns: Column<StatementLine>[] = [
-    { key: 'date', header: doc('date'), render: (l) => formatBusinessDate(l.date) },
-    { key: 'description', header: t('bankLine'), render: (l) => (
-      <div className={styles.description}>{l.description}{l.reference && <small>{l.reference}</small>}</div>
+    { key: 'date', header: doc('date'), render: (line) => formatBusinessDate(line.date) },
+    { key: 'description', header: t('bankLine'), render: (line) => (
+      <div className={styles.description}>{line.description}{line.reference && <small>{line.reference}</small>}</div>
     ) },
-    { key: 'amount', header: t('amount'), align: 'end', render: (l) => <span className={styles.nowrap}>{signedMoney(l.amount)}</span> },
-    { key: 'match', header: t('movement'), render: (l) => <Match line={l} /> },
+    { key: 'amount', header: t('amount'), align: 'end', render: (line) => <span className={styles.nowrap}>{signedMoney(line.amount)}</span> },
+    { key: 'match', header: t('movement'), render: (line) => <LineMatch line={line} /> },
   ]
-  const actions = (l: StatementLine) => (
+  const renderLineActions = (statementLine: StatementLine) => (
     <ListRowActions>
-      {l.movements.length > 0 && canManage && (
-        <Button variant="secondary" loading={busyLine === l.id} loadingText={t('undoing')} disabled={busyLine !== null}
-          onClick={() => void change(l, undo({ companyId, accountId, lineId: l.id }).unwrap(), t('undone'))}>{t('undo')}</Button>
+      {statementLine.movements.length > 0 && canManage && (
+        <Button variant="secondary" loading={busyLine === statementLine.id} loadingText={t('undoing')} disabled={busyLine !== null}
+          onClick={() => void changeLine(statementLine, undo({ companyId, accountId, lineId: statementLine.id }).unwrap(), t('undone'))}>{t('undo')}</Button>
       )}
-      {l.movements.length === 0 && canReconcile && (
+      {statementLine.movements.length === 0 && canReconcile && (
         <>
-          <Button variant="secondary" disabled={busyLine !== null} onClick={() => setDialog({ kind: 'choose', line: l })}>
-            {l.suggestion ? t('chooseOther') : t('find')}
+          <Button variant="secondary" disabled={busyLine !== null} onClick={() => setDialog({ kind: 'choose', line: statementLine })}>
+            {statementLine.suggestion ? t('chooseOther') : t('find')}
           </Button>
-          {l.suggestion && (
-            <Button loading={busyLine === l.id} loadingText={t('reconciling')} disabled={busyLine !== null}
-              onClick={() => l.suggestion && void change(l, match(l, l.suggestion.id), t('lineReconciled'))}>{t('reconcile')}</Button>
+          {statementLine.suggestion && (
+            <Button loading={busyLine === statementLine.id} loadingText={t('reconciling')} disabled={busyLine !== null}
+              onClick={() => statementLine.suggestion && void changeLine(statementLine, matchLine(statementLine, statementLine.suggestion.id), t('lineReconciled'))}>{t('reconcile')}</Button>
           )}
         </>
       )}
@@ -183,8 +183,8 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
             {canReconcile && <LinkButton variant={noLines ? 'primary' : 'secondary'} to={`/movements/reconciliation/import?account=${accountId}`}>{IMPORT_LABEL}</LinkButton>}
             {canReconcile && summary && summary.suggestedLines > 0 && (
               <Button loading={matching} loadingText={t('reconciling')}
-                onClick={() => void run(reconcileSuggested(scope).unwrap(), t('matchesReconciled'))}>
-                {t('reconcileMatches', counted(summary.suggestedLines))}
+                onClick={() => void runAction(reconcileSuggested(scope).unwrap(), t('matchesReconciled'))}>
+                {t('reconcileMatches', toCountParams(summary.suggestedLines))}
               </Button>
             )}
           </>
@@ -201,10 +201,10 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
       <ListPanel
         caption={t('statementLines')}
         filter={[
-          { label: doc('account'), value: accountId, onChange: onAccount, options: accounts.map((a) => ({ value: a.id, label: a.name })) },
+          { label: doc('account'), value: accountId, onChange: onAccount, options: accounts.map((account) => ({ value: account.id, label: account.name })) },
           {
             label: doc('status'), value: view, options: Object.entries(VIEWS).map(([value, label]) => ({ value, label })),
-            onChange: (value) => list.setFilter('status', value === 'PENDING' ? undefined : value as View),
+            onChange: (value) => list.setFilter('status', value === 'PENDING' ? undefined : value as StatementView),
           },
         ]}
         extraFilters={(
@@ -215,8 +215,8 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
         )}
         filterError={rangeError}
         columns={columns}
-        rowKey={(l) => l.id}
-        actions={canManage ? actions : undefined}
+        rowKey={(line) => line.id}
+        actions={canManage ? renderLineActions : undefined}
         data={shown}
         showTotal
         noun={t('lineNoun')}
@@ -240,7 +240,7 @@ function AccountReconciliation({ companyId, accountId, accounts, onAccount }: Pr
         onRegistered={(movementNumber, id) => { if (dialog?.kind === 'register') void onRegistered(dialog.line, movementNumber, id) }} />
       <ConfirmDialog open={dialog?.kind === 'delete'} title={DELETE_LABEL} danger confirmLabel={common('delete')} loading={deleting}
         description={t('deleteText', {
-          ...counted(summary?.pendingLines ?? 0), from: formatBusinessDate(period.from), to: formatBusinessDate(period.to),
+          ...toCountParams(summary?.pendingLines ?? 0), from: formatBusinessDate(period.from), to: formatBusinessDate(period.to),
         })}
         onConfirm={() => void confirmDelete()} onCancel={() => setDialog(null)} />
       <Toast {...toast} />
@@ -259,11 +259,11 @@ function movementFrom(line: StatementLine, accountId: string): Partial<MovementF
   }
 }
 
-function Match({ line: { movements, suggestion, reconciledBy } }: { line: StatementLine }) {
+function LineMatch({ line: { movements, suggestion, reconciledBy } }: { line: StatementLine }) {
   if (movements.length > 0) {
     return (
       <div className={styles.match}>
-        {movements.map((m) => <p key={m.id}>{movementText(m)}</p>)}
+        {movements.map((movement) => <p key={movement.id}>{movementText(movement)}</p>)}
         <small>{t('reconciledBy', { name: reconciledBy ?? '' })}</small>
       </div>
     )
@@ -273,10 +273,10 @@ function Match({ line: { movements, suggestion, reconciledBy } }: { line: Statem
 }
 
 const MOVEMENT_COLUMNS: readonly Column<AccountMovement>[] = [
-  { key: 'number', header: doc('reference'), render: (m) => <span className={styles.nowrap}>{m.number}</span> },
-  { key: 'date', header: doc('date'), render: (m) => formatBusinessDate(m.date) },
-  { key: 'concept', header: doc('concept'), render: (m) => <div className={styles.description}>{conceptLabel(m)}{m.party && <small>{m.party}</small>}</div> },
-  { key: 'amount', header: t('amount'), align: 'end', render: (m) => <span className={styles.nowrap}>{signedMoney(m.amount)}</span> },
+  { key: 'number', header: doc('reference'), render: (movement) => <span className={styles.nowrap}>{movement.number}</span> },
+  { key: 'date', header: doc('date'), render: (movement) => formatBusinessDate(movement.date) },
+  { key: 'concept', header: doc('concept'), render: (movement) => <div className={styles.description}>{conceptLabel(movement)}{movement.party && <small>{movement.party}</small>}</div> },
+  { key: 'amount', header: t('amount'), align: 'end', render: (movement) => <span className={styles.nowrap}>{signedMoney(movement.amount)}</span> },
 ]
 
 function PendingMovements({ scope }: { scope: AccountPeriod }) {
@@ -287,7 +287,7 @@ function PendingMovements({ scope }: { scope: AccountPeriod }) {
       <h2>{t('unreconciledTitle')}</h2>
       <ListPanel caption={t('unreconciled')} filter={[]}
         note={t('unreconciledNote')}
-        columns={MOVEMENT_COLUMNS} rowKey={(m) => m.id} data={data} showTotal
+        columns={MOVEMENT_COLUMNS} rowKey={(movement) => movement.id} data={data} showTotal
         noun={t('noun')} loading={isFetching} errorMessage={error ? getErrorMessage(error) : null} onRetry={() => void refetch()}
         onPageChange={setPage} emptyText={NOTHING_PENDING} noResultsText={NOTHING_PENDING} filtered={false} />
     </section>

@@ -45,7 +45,7 @@ public class CustomerAutomationGrpcService extends CustomerAutomationServiceGrpc
     private static UUID customerId(String value) {
         try {
             return UUID.fromString(value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "customerId: mustBeUuid");
         }
     }

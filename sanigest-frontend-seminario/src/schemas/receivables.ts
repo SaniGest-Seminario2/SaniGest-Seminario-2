@@ -1,7 +1,7 @@
 import {
   ledgerPaymentSchema, toLedgerPaymentFields, type LedgerPaymentMessages, type PaymentFormOutput,
 } from './sharedLedger'
-import type { Bases } from '@/services/shared-ledger/withholding'
+import type { WithholdingBases } from '@/services/shared-ledger/withholding'
 import { translator } from '@/shared/i18n'
 import type { CreatePaymentRequest } from '@/types/receivables'
 
@@ -19,7 +19,7 @@ export const DATE_BEFORE_ISSUE = t('dateBeforeIssue')
 export const RECEIVABLE_PAYMENT_MESSAGES: LedgerPaymentMessages = { amountRequired: AMOUNT_REQUIRED, dateBeforeMin: DATE_BEFORE_ISSUE }
 
 /** What the collection needs to know about the invoice and the day: the balance, the issue date and today (`YYYY-MM-DD`). */
-export type PaymentContext = { balance: string; issueDate: string; today: string; withholdable: Bases }
+export type PaymentContext = { balance: string; issueDate: string; today: string; withholdable: WithholdingBases }
 
 export const paymentSchema = ({ balance, issueDate, today, withholdable }: PaymentContext) =>
   ledgerPaymentSchema({ balance, minDate: issueDate, today, withholding: { by: 'customer', ...withholdable } }, RECEIVABLE_PAYMENT_MESSAGES)

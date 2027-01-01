@@ -18,13 +18,13 @@ const pageStyle = (width: PaperWidth, height: number) => `
  * Prints only that element, on a single page of the paper's width and as long as the receipt. A copy hung from `body`
  * is printed: hiding the rest with `visibility` would leave its gap, and the printer would feed blank paper.
  */
-export function printReceipt(el: HTMLElement | null, width: PaperWidth): void {
-  if (!el) return
+export function printReceipt(element: HTMLElement | null, width: PaperWidth): void {
+  if (!element) return
   document.querySelectorAll('[data-receipt-print], style[data-receipt-style]').forEach((old) => old.remove())
   const copy = document.createElement('div')
   copy.setAttribute('data-receipt-print', '')
   copy.setAttribute('aria-hidden', 'true')
-  copy.append(el.cloneNode(true))
+  copy.append(element.cloneNode(true))
   const style = document.createElement('style')
   style.setAttribute('data-receipt-style', '')
   style.textContent = pageStyle(width, 100)
@@ -32,11 +32,11 @@ export function printReceipt(el: HTMLElement | null, width: PaperWidth): void {
   document.body.append(copy)
   style.textContent = pageStyle(width, Math.ceil(copy.offsetHeight / PX_PER_MM) + TAIL_MM)
 
-  const done = () => {
+  const cleanUp = () => {
     copy.remove()
     style.remove()
-    window.removeEventListener('afterprint', done)
+    window.removeEventListener('afterprint', cleanUp)
   }
-  window.addEventListener('afterprint', done)
+  window.addEventListener('afterprint', cleanUp)
   window.print()
 }

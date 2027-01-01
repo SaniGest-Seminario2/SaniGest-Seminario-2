@@ -1,6 +1,6 @@
-import { columnTexts, type ImportColumn } from '@/services/data-import/columns'
-import type { ImportSpec } from '@/services/data-import/importer'
-import { AMBIGUOUS_AMOUNT, amountOf, dateOf, hasDecimalComma, INVALID_DATE } from '@/services/data-import/values'
+import { columnTexts, type ImportColumn } from '@/services/data-import/importColumns'
+import type { ImportSpec } from '@/services/data-import/importFile'
+import { AMBIGUOUS_AMOUNT, amountOf, dateOf, hasDecimalComma, INVALID_DATE } from '@/services/data-import/cellValues'
 import { DATE_IN_FUTURE, NOT_AN_AMOUNT } from '@/services/shared-ledger/openingBalance'
 import { translator } from '@/shared/i18n'
 import { formatBusinessDate, todayIso } from '@/shared/lib/businessDate'
@@ -21,14 +21,14 @@ const MAX_REFERENCE = 50
 export type StatementField = 'date' | 'description' | 'reference' | 'debit' | 'credit' | 'amount'
 
 /** `05/12/2026 10:33`: some banks add the time. */
-const day = (text: string) => dateOf(text.split(' ')[0])
+const parseDay = (text: string) => dateOf(text.split(' ')[0])
 /** The same spaces the server removes: recognizing two equal lines depends on it. */
-const collapse = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max).trim()
+const collapseSpaces = (text: string, max: number) => text.replace(/\s+/g, ' ').trim().slice(0, max).trim()
 
 export const STATEMENT_COLUMNS: readonly ImportColumn<StatementField>[] = [
   {
     field: 'date', ...columnTexts('statementDate'), required: true, width: 14, example: '15/12/2026',
-    show: (text) => { const date = day(text); return date ? formatBusinessDate(date) : text },
+    show: (text) => { const date = parseDay(text); return date ? formatBusinessDate(date) : text },
   },
   { field: 'description', ...columnTexts('statementDescription'), required: true, width: 44, example: text('example_statementDescription') },
   { field: 'reference', ...columnTexts('statementReference'), width: 22, text: true, example: '451823' },
@@ -45,11 +45,11 @@ function signedAmount(text: string): { negative: boolean; amount: string } {
 
 export function parseStatement(values: Record<StatementField, string>, today = todayIso()): { request: StatementRow } | { errors: Partial<Record<StatementField, string>> } {
   const errors: Partial<Record<StatementField, string>> = {}
-  const date = day(values.date)
+  const date = parseDay(values.date)
   if (!values.date) errors.date = REQUIRED
   else if (!date) errors.date = INVALID_DATE
   else if (date > today) errors.date = DATE_IN_FUTURE
-  const description = collapse(values.description, MAX_DESCRIPTION)
+  const description = collapseSpaces(values.description, MAX_DESCRIPTION)
   if (!description) errors.description = REQUIRED
 
   const read = { debit: signedAmount(values.debit), credit: signedAmount(values.credit), amount: signedAmount(values.amount) }
@@ -58,17 +58,17 @@ export function parseStatement(values: Record<StatementField, string>, today = t
     else if (read[field].amount !== '' && !NORMALIZED_MONEY.test(read[field].amount)) errors[field] = NOT_AN_AMOUNT
   }
   // Some banks fill the column that does not apply with 0.
-  const has = (field: 'debit' | 'credit' | 'amount') => toCents(read[field].amount) !== 0n
+  const hasAmount = (field: 'debit' | 'credit' | 'amount') => toCents(read[field].amount) !== 0n
   let amount = ''
   if (!errors.debit && !errors.credit && !errors.amount) {
-    if (has('debit') && has('credit')) errors.debit = BOTH_AMOUNTS
-    else if (has('debit')) amount = `-${read.debit.amount}`
-    else if (has('credit')) amount = read.credit.amount
-    else if (has('amount')) amount = `${read.amount.negative ? '-' : ''}${read.amount.amount}`
+    if (hasAmount('debit') && hasAmount('credit')) errors.debit = BOTH_AMOUNTS
+    else if (hasAmount('debit')) amount = `-${read.debit.amount}`
+    else if (hasAmount('credit')) amount = read.credit.amount
+    else if (hasAmount('amount')) amount = `${read.amount.negative ? '-' : ''}${read.amount.amount}`
     else errors.amount = AMOUNT_REQUIRED
   }
   if (Object.keys(errors).length > 0 || !date) return { errors }
-  return { request: { date, description, reference: collapse(values.reference, MAX_REFERENCE) || null, amount, occurrence: 1 } }
+  return { request: { date, description, reference: collapseSpaces(values.reference, MAX_REFERENCE) || null, amount, occurrence: 1 } }
 }
 
 export const statementImport: ImportSpec<StatementField, StatementRow> = {

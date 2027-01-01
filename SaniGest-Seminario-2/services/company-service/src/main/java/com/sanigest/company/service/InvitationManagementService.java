@@ -70,13 +70,13 @@ public class InvitationManagementService {
     private final InvitationTokenGenerator tokenGenerator;
     private final InvitationDeliveryOutbox deliveryOutbox;
     private final InvitationProperties properties;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public InvitationManagementService(CompanyInvitationRepository invitations,
             CompanyAuthorizationService authorization, MembershipManagementPolicy policy,
             InvitationTokenGenerator tokenGenerator, InvitationDeliveryOutbox deliveryOutbox,
-            InvitationProperties properties, AuditTrail audit, Clock clock) {
+            InvitationProperties properties, AuditService audit, Clock clock) {
         this.invitations = invitations;
         this.authorization = authorization;
         this.policy = policy;
@@ -97,14 +97,14 @@ public class InvitationManagementService {
         String filter = query.status() == null ? "ALL" : query.status().name();
         var pageable = PageRequest.of(query.page().page(), query.page().size(), sort(query.sort()));
         return PageResult.of(invitations.search(companyId, roles, email, filter, now, pageable),
-            i -> InvitationView.of(i, companyId, now));
+            companyInvitation -> InvitationView.of(companyInvitation, companyId, now));
     }
 
     @Transactional(readOnly = true)
     public InvitationView get(Long companyId, UUID actorId, UUID invitationId) {
         authorization.requirePermission(companyId, actorId, CompanyPermission.INVITATIONS_READ);
         return invitations.findByCompanyIdAndId(companyId, Objects.requireNonNull(invitationId, "invitationId"))
-            .map(i -> InvitationView.of(i, companyId, clock.instant()))
+            .map(companyInvitation -> InvitationView.of(companyInvitation, companyId, clock.instant()))
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, InvitationErrors.NOT_FOUND));
     }
 
@@ -198,7 +198,8 @@ public class InvitationManagementService {
             throw CommonErrors.emailNotVerified();
         }
         CompanyInvitation invitation = invitations.findByIdForUpdate(Objects.requireNonNull(invitationId, "invitationId"))
-            .filter(i -> i.getEmail().equals(EmailNormalizer.canonical(recipient.email())))
+            .filter(companyInvitation -> companyInvitation.getEmail()
+                .equals(EmailNormalizer.toCanonical(recipient.email())))
             .orElseThrow(() -> new ServiceException(ErrorCode.PERMISSION_DENIED, InvitationErrors.INVALID_INVITATION));
         Long companyId = invitation.getCompany().getId();
         Instant now = clock.instant();
@@ -229,11 +230,13 @@ public class InvitationManagementService {
         if (!recipient.emailVerified()) {
             throw CommonErrors.emailNotVerified();
         }
-        String email = EmailNormalizer.canonical(recipient.email());
+        String email = EmailNormalizer.toCanonical(recipient.email());
         return invitations.findPendingForRecipient(email, clock.instant(), PageRequest.of(0, MAX_RECIPIENT_INVITATIONS))
             .stream()
-            .map(i -> new MyInvitationView(i.getId(), i.getCompany().getId(), i.getCompany().getName(), i.getRole(),
-                i.getCreatedAt(), i.getExpiresAt()))
+            .map(companyInvitation -> new MyInvitationView(companyInvitation.getId(),
+                companyInvitation.getCompany().getId(), companyInvitation.getCompany().getName(),
+                companyInvitation.getRole(),
+                companyInvitation.getCreatedAt(), companyInvitation.getExpiresAt()))
             .toList();
     }
 
@@ -245,7 +248,7 @@ public class InvitationManagementService {
     private void save(CompanyInvitation invitation) {
         try {
             invitations.saveAndFlush(invitation);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (OptimisticLockingFailureException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }

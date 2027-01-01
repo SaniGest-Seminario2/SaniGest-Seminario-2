@@ -24,8 +24,8 @@ public final class StatementPolicy {
      */
     public static StatementRow apply(StatementRow row, LocalDate today) {
         var errors = new ValidationErrors();
-        String description = collapse(row.description());
-        String reference = collapse(row.reference());
+        String description = collapseSpaces(row.description());
+        String reference = collapseSpaces(row.reference());
         int occurrence = row.occurrence() == 0 ? 1 : row.occurrence();
         if (row.date() == null) errors.reject("date", PaymentPolicy.REQUIRED);
         else if (row.date().isAfter(today)) errors.reject("date", PaymentPolicy.DATE_IN_FUTURE);
@@ -38,11 +38,12 @@ public final class StatementPolicy {
         else if (row.amount().abs().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "overMaximum");
         if (occurrence < 1 || occurrence > MAX_OCCURRENCE) errors.reject("occurrence", "between(min=1|max=" + MAX_OCCURRENCE + ")");
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
-        return new StatementRow(row.date(), description, reference, InvoiceCalculator.round2(row.amount()), occurrence);
+        return new StatementRow(row.date(), description, reference, InvoiceCalculator.roundToCents(row.amount()),
+            occurrence);
     }
 
     /** The same text may arrive with different space padding depending on how the file was downloaded. */
-    private static String collapse(String text) {
+    private static String collapseSpaces(String text) {
         return text == null ? "" : text.replaceAll("[\\s\\u00A0]+", " ").strip();
     }
 

@@ -31,15 +31,15 @@ public class EmailDeliveryMetrics {
         this.registry = registry;
     }
 
-    public void accepted(MailDeliveryMode mode, Duration duration) {
+    public void recordAccepted(MailDeliveryMode mode, Duration duration) {
         Counter.builder("sanigest.notification.email.accepted")
             .description("Emails accepted by the SMTP server (in CAPTURE: captured by Mailpit)")
             .tag("mode", mode.name())
             .register(registry).increment();
-        timer("ACCEPTED").record(duration);
+        timerFor("ACCEPTED").record(duration);
     }
 
-    public void failure(MailDeliveryFailure failure, Duration duration) {
+    public void recordFailure(MailDeliveryFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.email.failure")
             .description("Emails not accepted by the SMTP server or with an unknown result")
             .tag("errorCategory", failure.name())
@@ -56,10 +56,10 @@ public class EmailDeliveryMetrics {
                 .description("Sends whose result is unknown (the server may have accepted the message)")
                 .register(registry).increment();
         }
-        timer("FAILED").record(duration);
+        timerFor("FAILED").record(duration);
     }
 
-    private Timer timer(String result) {
+    private Timer timerFor(String result) {
         return Timer.builder("sanigest.notification.email.duration")
             .description("Duration of an SMTP delivery attempt")
             .tag("result", result)

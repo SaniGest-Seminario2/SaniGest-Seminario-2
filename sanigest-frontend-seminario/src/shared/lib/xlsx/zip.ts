@@ -45,7 +45,7 @@ export function openZip(buffer: ArrayBuffer): ZipReader {
       const start = entry.offset + 30 + view.getUint16(entry.offset + 26, true) + view.getUint16(entry.offset + 28, true)
       const data = new Uint8Array(buffer, start, entry.compressedSize)
       if (entry.method === 0) return decoder.decode(data)
-      if (entry.method === 8) return decoder.decode(await inflate(data))
+      if (entry.method === 8) return decoder.decode(await inflateData(data))
     } catch (error) {
       if (error instanceof XlsxError) throw error
     }
@@ -72,7 +72,7 @@ function readDirectory(view: DataView): Map<string, ZipEntry> {
   return entries
 }
 
-async function inflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
+async function inflateData(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   const stream = new DecompressionStream('deflate-raw')
   const writer = stream.writable.getWriter()
   // Corrupt data also rejects the read, which is where it is handled.
@@ -100,10 +100,10 @@ async function inflate(data: Uint8Array<ArrayBuffer>): Promise<Uint8Array> {
   return result
 }
 
-const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
-  let c = n
-  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
-  return c
+const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, count) => {
+  let checksum = count
+  for (let k = 0; k < 8; k++) checksum = checksum & 1 ? 0xedb88320 ^ (checksum >>> 1) : checksum >>> 1
+  return checksum
 })
 
 function crc32(data: Uint8Array): number {

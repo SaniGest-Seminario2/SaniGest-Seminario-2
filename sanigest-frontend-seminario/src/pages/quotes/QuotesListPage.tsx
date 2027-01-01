@@ -26,12 +26,12 @@ const FILTERS = { status: QUOTE_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: t('all') }, ...QUOTE_STATUSES.map((value) => ({ value, label: QUOTE_STATUS_LABELS[value] }))]
 
 const COLUMNS: readonly Column<QuoteSummary>[] = [
-  { key: 'number', header: doc('number'), render: (q) => <RecordLink to={quotePath(q.id)}>{q.number}</RecordLink> },
-  { key: 'customer', header: doc('customer'), render: (q) => q.customerName },
-  { key: 'issueDate', header: doc('date'), render: (q) => formatBusinessDate(q.issueDate) },
-  { key: 'validUntil', header: doc('validUntil'), render: (q) => formatBusinessDate(q.validUntil) },
-  { key: 'total', header: doc('total'), align: 'end', render: (q) => formatMoney(q.total) },
-  { key: 'status', header: doc('status'), render: (q) => <QuoteStatusBadge status={q.status} /> },
+  { key: 'number', header: doc('number'), render: (quote) => <RecordLink to={quotePath(quote.id)}>{quote.number}</RecordLink> },
+  { key: 'customer', header: doc('customer'), render: (quote) => quote.customerName },
+  { key: 'issueDate', header: doc('date'), render: (quote) => formatBusinessDate(quote.issueDate) },
+  { key: 'validUntil', header: doc('validUntil'), render: (quote) => formatBusinessDate(quote.validUntil) },
+  { key: 'total', header: doc('total'), align: 'end', render: (quote) => formatMoney(quote.total) },
+  { key: 'status', header: doc('status'), render: (quote) => <QuoteStatusBadge status={quote.status} /> },
 ]
 
 export function QuotesListRoute() {
@@ -63,8 +63,8 @@ function QuotesListPage() {
         }]}
         note={featureFlags.mockInvoices && <Badge tone="info">{common('mockBadge')}</Badge>}
         columns={COLUMNS}
-        rowKey={(q) => q.id}
-        actions={(q) => <LinkButton to={quotePath(q.id)} state={fromList}>{common('viewDetail')}</LinkButton>}
+        rowKey={(quote) => quote.id}
+        actions={(quote) => <LinkButton to={quotePath(quote.id)} state={fromList}>{common('viewDetail')}</LinkButton>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

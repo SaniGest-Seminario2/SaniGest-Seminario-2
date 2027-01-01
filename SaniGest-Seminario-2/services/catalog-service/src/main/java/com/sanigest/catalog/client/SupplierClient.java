@@ -42,11 +42,11 @@ public class SupplierClient {
     public String requireName(long companyId, UUID supplierId, String authorization) {
         try {
             return fetchName(companyId, supplierId, authorization);
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + SupplierErrors.NOT_FOUND);
             }
-            throw RemoteErrors.translate(e.getStatus(), "suppliers");
+            throw RemoteErrors.translate(exception.getStatus(), "suppliers");
         }
     }
 
@@ -57,8 +57,8 @@ public class SupplierClient {
     public String findName(long companyId, UUID supplierId, String authorization) {
         try {
             return fetchName(companyId, supplierId, authorization);
-        } catch (StatusRuntimeException e) {
-            var code = e.getStatus().getCode();
+        } catch (StatusRuntimeException exception) {
+            var code = exception.getStatus().getCode();
             if (code != Status.Code.PERMISSION_DENIED) {
                 log.warn("Could not obtain the main supplier: companyId={}, supplierId={}, grpc={}", companyId,
                     supplierId, code);

@@ -27,7 +27,7 @@ export function StockSerialsField({ companyId, productId, warehouseId, label = t
   if (!serialized && field.value.length === 0 && !field.error) return null
   return (
     <div className={className}>
-      <SerialsField {...field} label={label} options={currentData?.items.map((s) => s.serial)}
+      <SerialsField {...field} label={label} options={currentData?.items.map((serial) => serial.serial)}
         partial={currentData !== undefined && currentData.totalElements > currentData.items.length} />
     </div>
   )

@@ -31,19 +31,19 @@ public class InvoiceSenderClient {
 
     /** Prefix of the quotes' number, from the company's settings. */
     public String quotePrefix(long companyId, String authorization) {
-        String prefix = blankToNull(response(companyId, authorization).getQuotePrefix());
+        String prefix = blankToNull(fetchSender(companyId, authorization).getQuotePrefix());
         return prefix == null ? "COT-" : prefix;
     }
 
     /** Prefix of the collection receipts' number, from the company's settings. */
     public String receiptPrefix(long companyId, String authorization) {
-        String prefix = blankToNull(response(companyId, authorization).getReceiptPrefix());
+        String prefix = blankToNull(fetchSender(companyId, authorization).getReceiptPrefix());
         return prefix == null ? "REC-" : prefix;
     }
 
     /** @throws com.sanigest.errors.ServiceException if Company Service denies, does not answer or fails */
     public InvoiceSender get(long companyId, String authorization) {
-        return sender(response(companyId, authorization));
+        return toSender(fetchSender(companyId, authorization));
     }
 
     /**
@@ -53,16 +53,16 @@ public class InvoiceSenderClient {
      * fails
      */
     public Optional<InvoiceSender> forReminders(long companyId, String authorization) {
-        return Optional.of(response(companyId, authorization)).filter(InvoiceSenderResponse::getCollectionReminders)
-            .map(InvoiceSenderClient::sender);
+        return Optional.of(fetchSender(companyId, authorization)).filter(InvoiceSenderResponse::getCollectionReminders)
+            .map(InvoiceSenderClient::toSender);
     }
 
     /** Whether the company's plan includes bank reconciliation. */
     public boolean includesBankReconciliation(long companyId, String authorization) {
-        return response(companyId, authorization).getBankReconciliation();
+        return fetchSender(companyId, authorization).getBankReconciliation();
     }
 
-    private static InvoiceSender sender(InvoiceSenderResponse response) {
+    private static InvoiceSender toSender(InvoiceSenderResponse response) {
         return new InvoiceSender(response.getDisplayName(), blankToNull(response.getEmail()),
                 response.getEmailInvoiceOnIssue(), blankToNull(response.getInvoiceFooter()),
                 blankToNull(response.getTaxId()), response.getElectronicInvoicing(),
@@ -72,11 +72,11 @@ public class InvoiceSenderClient {
                 Set.copyOf(response.getEnabledReceiptTypesList()), blankToNull(response.getLanguage()));
     }
 
-    private InvoiceSenderResponse response(long companyId, String authorization) {
+    private InvoiceSenderResponse fetchSender(long companyId, String authorization) {
         try {
             return client.getInvoiceSender(GetInvoiceSenderRequest.newBuilder().setCompanyId(companyId).build(), authorization);
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "companies");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "companies");
         }
     }
 

@@ -29,10 +29,10 @@ public record OutboxMessage(
 
     public OutboxMessage {
         Objects.requireNonNull(eventId, "eventId");
-        text(eventType, "eventType", 150);
-        text(aggregateType, "aggregateType", 100);
-        text(aggregateId, "aggregateId", 100);
-        text(partitionKey, "partitionKey", 200);
+        requireText(eventType, "eventType", 150);
+        requireText(aggregateType, "aggregateType", 100);
+        requireText(aggregateId, "aggregateId", 100);
+        requireText(partitionKey, "partitionKey", 200);
         Objects.requireNonNull(payload, "payload");
         if (eventVersion < 1) {
             throw new IllegalArgumentException("eventVersion must be positive");
@@ -45,7 +45,7 @@ public record OutboxMessage(
         }
     }
 
-    private static void text(String value, String name, int max) {
+    private static void requireText(String value, String name, int max) {
         if (value == null || value.isBlank() || value.length() > max) {
             throw new IllegalArgumentException(name + " is required and allows up to " + max + " characters");
         }

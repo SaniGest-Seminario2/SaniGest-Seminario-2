@@ -55,40 +55,40 @@ function PlatformCompanyPage({ companyId }: { companyId: number }) {
   )
 }
 
-function CompanyCard({ detail: { company: c, legalName, email, payments }, onChange }: {
+function CompanyCard({ detail: { company, legalName, email, payments }, onChange }: {
   detail: PlatformCompanyDetail
   onChange: (detail: PlatformCompanyDetail) => void
 }) {
   return (
     <Panel as="article">
       <div className={styles.title}>
-        <h2>{c.name}</h2>
-        <PlatformStatusBadge status={c.status} />
+        <h2>{company.name}</h2>
+        <PlatformStatusBadge status={company.status} />
       </div>
       <DetailList items={[
         { label: common('legalName'), value: legalName },
-        { label: taxIdLabel(c.taxId), value: formatTaxId(c.taxId) },
+        { label: taxIdLabel(company.taxId), value: formatTaxId(company.taxId) },
         { label: t('contactEmail'), value: email },
-        { label: t('registeredOn'), value: formatDate(c.createdAt) },
-        { label: t('lastActivity'), value: formatActivity(c) },
-        { label: common('plan'), value: PLAN_LABELS[c.plan] },
-        ...(c.complimentary ? [{ label: t('billing'), value: t('freeForever') }] : [
-          { label: c.paid ? t('periodEnd') : t('trialEnd'), value: formatDate(c.periodEnd) },
+        { label: t('registeredOn'), value: formatDate(company.createdAt) },
+        { label: t('lastActivity'), value: formatActivity(company) },
+        { label: common('plan'), value: PLAN_LABELS[company.plan] },
+        ...(company.complimentary ? [{ label: t('billing'), value: t('freeForever') }] : [
+          { label: company.paid ? t('periodEnd') : t('trialEnd'), value: formatDate(company.periodEnd) },
         ]),
-        ...(c.complimentary || c.status === 'SUSPENDED' ? [] : [
-          { label: t('becomesReadOnly'), value: c.autoRenew && c.failedRenewals === 0 ? t('ifRenewalFails') : formatDate(c.blockedAt) },
-          { label: t('autoRenewal'), value: c.autoRenew ? common('yes') : common('no') },
+        ...(company.complimentary || company.status === 'SUSPENDED' ? [] : [
+          { label: t('becomesReadOnly'), value: company.autoRenew && company.failedRenewals === 0 ? t('ifRenewalFails') : formatDate(company.blockedAt) },
+          { label: t('autoRenewal'), value: company.autoRenew ? common('yes') : common('no') },
         ]),
-        ...(c.failedRenewals > 0 ? [{ label: t('declinedPayments'), value: String(c.failedRenewals) }] : []),
-        { label: t('activeUsers'), value: formatUsage(c.users) },
-        { label: t('invoicesThisMonth'), value: formatUsage(c.invoices) },
-        { label: t('questionsThisMonth'), value: formatUsage(c.assistantQuestions) },
+        ...(company.failedRenewals > 0 ? [{ label: t('declinedPayments'), value: String(company.failedRenewals) }] : []),
+        { label: t('activeUsers'), value: formatUsage(company.users) },
+        { label: t('invoicesThisMonth'), value: formatUsage(company.invoices) },
+        { label: t('questionsThisMonth'), value: formatUsage(company.assistantQuestions) },
       ]} />
-      <CompanyActions company={c} onChange={onChange} />
+      <CompanyActions company={company} onChange={onChange} />
       <h3 className={styles.heading}>{t('lastPayments')}</h3>
       {payments.length === 0
         ? <p>{t('neverCharged')}</p>
-        : <DataTable caption={t('lastPayments')} columns={PAYMENT_COLUMNS} rows={payments} rowKey={(p: SubscriptionPaymentBody) => p.id} />}
+        : <DataTable caption={t('lastPayments')} columns={PAYMENT_COLUMNS} rows={payments} rowKey={(subscriptionPayment: SubscriptionPaymentBody) => subscriptionPayment.id} />}
     </Panel>
   )
 }

@@ -15,7 +15,7 @@ export const recurringInvoicesApi = baseApi.injectEndpoints({
     getRecurringInvoices: build.query<RecurringPage, RecurringListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/recurring-invoices'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['RecurringInvoice'],
     }),

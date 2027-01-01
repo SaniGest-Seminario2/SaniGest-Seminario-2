@@ -26,26 +26,32 @@ public final class ReportRestMapper {
      * Operating result from Analytics plus the other income and expenses: the operating manual movements. Those from
      * partners and loans are not a result, and the others are already in the sales, the cost and the expenses.
      */
-    public static ReportBodies.IncomeStatement incomeStatement(IncomeStatementResponse r, CashFlowResponse flow) {
+    public static ReportBodies.IncomeStatement incomeStatement(IncomeStatementResponse response,
+        CashFlowResponse flow) {
         requireKnown(flow);
-        var income = lines(flow, l -> isOther(l) && l.getType() == MovementType.MOVEMENT_TYPE_INCOME);
-        var expense = lines(flow, l -> isOther(l) && l.getType() == MovementType.MOVEMENT_TYPE_EXPENSE);
+        var income = toLines(flow, cashFlowLine -> isOther(cashFlowLine)
+            && cashFlowLine.getType() == MovementType.MOVEMENT_TYPE_INCOME);
+        var expense = toLines(flow, cashFlowLine -> isOther(cashFlowLine)
+            && cashFlowLine.getType() == MovementType.MOVEMENT_TYPE_EXPENSE);
         return new ReportBodies.IncomeStatement(
-            new ReportBodies.Range(r.getRange().getFrom(), r.getRange().getTo()), r.getSales(), r.getDiscounts(),
-            r.getNetSales(), r.getCostOfSales(), r.getGrossProfit(),
-            r.getExpensesList().stream().map(e -> new CategoryTotal(e.getCategory(), e.getTotal())).toList(),
-            r.getTotalExpenses(), r.getOperatingProfit(), income, text(sum(income)), expense, text(sum(expense)),
-            text(new BigDecimal(r.getOperatingProfit()).add(sum(income)).subtract(sum(expense))),
-            new ReportBodies.Uncosted(r.getUncostedSales(), r.getUncostedProducts()));
+            new ReportBodies.Range(response.getRange().getFrom(), response.getRange().getTo()), response.getSales(),
+            response.getDiscounts(),
+            response.getNetSales(), response.getCostOfSales(), response.getGrossProfit(),
+            response.getExpensesList().stream()
+            .map(expenseTotal -> new CategoryTotal(expenseTotal.getCategory(), expenseTotal.getTotal())).toList(),
+            response.getTotalExpenses(), response.getOperatingProfit(), income, formatMoney(sum(income)), expense,
+            formatMoney(sum(expense)),
+            formatMoney(new BigDecimal(response.getOperatingProfit()).add(sum(income)).subtract(sum(expense))),
+            new ReportBodies.Uncosted(response.getUncostedSales(), response.getUncostedProducts()));
     }
 
     public static ReportBodies.CashFlow cashFlow(CashFlowRequest request, CashFlowResponse flow) {
         requireKnown(flow);
-        var operating = activity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING);
-        var investing = activity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_INVESTING);
-        var financing = activity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_FINANCING);
+        var operating = toActivity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING);
+        var investing = toActivity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_INVESTING);
+        var financing = toActivity(flow, CashFlowActivity.CASH_FLOW_ACTIVITY_FINANCING);
         return new ReportBodies.CashFlow(new ReportBodies.Range(request.getFrom(), request.getTo()), operating,
-            investing, financing, text(new BigDecimal(operating.net()).add(new BigDecimal(investing.net()))
+            investing, financing, formatMoney(new BigDecimal(operating.net()).add(new BigDecimal(investing.net()))
                 .add(new BigDecimal(financing.net()))),
             emptyToNull(flow.getOpeningBalance()), emptyToNull(flow.getClosingBalance()));
     }
@@ -56,17 +62,20 @@ public final class ReportRestMapper {
             && line.getActivity() == CashFlowActivity.CASH_FLOW_ACTIVITY_OPERATING;
     }
 
-    private static ReportBodies.Activity activity(CashFlowResponse flow, CashFlowActivity activity) {
-        var income = lines(flow, l -> l.getActivity() == activity && l.getType() == MovementType.MOVEMENT_TYPE_INCOME);
-        var expense = lines(flow,
-            l -> l.getActivity() == activity && l.getType() == MovementType.MOVEMENT_TYPE_EXPENSE);
-        return new ReportBodies.Activity(income, expense, text(sum(income)), text(sum(expense)),
-            text(sum(income).subtract(sum(expense))));
+    private static ReportBodies.Activity toActivity(CashFlowResponse flow, CashFlowActivity activity) {
+        var income = toLines(flow, cashFlowLine -> cashFlowLine.getActivity() == activity
+            && cashFlowLine.getType() == MovementType.MOVEMENT_TYPE_INCOME);
+        var expense = toLines(flow,
+            cashFlowLine -> cashFlowLine.getActivity() == activity
+            && cashFlowLine.getType() == MovementType.MOVEMENT_TYPE_EXPENSE);
+        return new ReportBodies.Activity(income, expense, formatMoney(sum(income)), formatMoney(sum(expense)),
+            formatMoney(sum(income).subtract(sum(expense))));
     }
 
-    private static List<MovementTotal> lines(CashFlowResponse flow, Predicate<CashFlowLine> filter) {
+    private static List<MovementTotal> toLines(CashFlowResponse flow, Predicate<CashFlowLine> filter) {
         return flow.getLinesList().stream().filter(filter)
-            .map(l -> new MovementTotal(MovementRestMapper.categoryName(l.getCategory()), l.getTotal())).toList();
+            .map(cashFlowLine -> new MovementTotal(MovementRestMapper.categoryName(cashFlowLine.getCategory()),
+                cashFlowLine.getTotal())).toList();
     }
 
     /** A line that falls in no section would silently unbalance the report: misaligned contracts. */
@@ -85,10 +94,11 @@ public final class ReportRestMapper {
     }
 
     private static BigDecimal sum(List<MovementTotal> lines) {
-        return lines.stream().map(l -> new BigDecimal(l.total())).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return lines.stream().map(movementTotal -> new BigDecimal(movementTotal.total()))
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private static String text(BigDecimal value) {
+    private static String formatMoney(BigDecimal value) {
         return value.setScale(2).toPlainString();
     }
 

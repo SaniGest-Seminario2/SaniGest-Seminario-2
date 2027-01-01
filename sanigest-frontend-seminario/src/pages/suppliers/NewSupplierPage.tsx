@@ -9,7 +9,7 @@ import { translator } from '@/shared/i18n'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { Alert, Button, DetailList, formStyles as styles, LinkButton, PageHeader, Panel } from '@/components/ui'
 import { useCreateSupplierMutation } from '@/apis/suppliers/suppliersApi'
-import { toCreateSupplierRequest } from '@/services/suppliers/mappers'
+import { toCreateSupplierRequest } from '@/services/suppliers/supplierMappers'
 import { SUPPLIER_FORM_DEFAULTS, SUPPLIER_FORM_FIELDS, type SupplierFormInput, type SupplierFormOutput } from '@/schemas/suppliers'
 import { useSuppliersAccess } from '@/hooks/access/suppliersAccess'
 import {
@@ -47,7 +47,7 @@ export function NewSupplierPage() {
     <>
       <PageHeader nested title={t('title')} />
       {created
-        ? <CreatedSupplier supplier={created} onAnother={() => { setCreated(null); setFormKey((k) => k + 1) }} />
+        ? <CreatedSupplier supplier={created} onAnother={() => { setCreated(null); setFormKey((key) => key + 1) }} />
         : <NewSupplierForm key={formKey} onCreated={setCreated} />}
     </>
   )

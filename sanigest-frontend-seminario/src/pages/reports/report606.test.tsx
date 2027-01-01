@@ -10,7 +10,7 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createReport606Handlers, mockReport606 } from '@/mocks/report606'
-import { respond } from '@/mocks/support'
+import { respondWith } from '@/mocks/mockSupport'
 import { downloadFile } from '@/shared/lib/download'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
@@ -56,7 +56,7 @@ function setup(permissions: string[] = ALL, path = '/reports/606') {
   return { user: userEvent.setup(), router }
 }
 
-const respondWith = (change: object) =>
+const serveReport606 = (change: object) =>
   server.use(http.get(apiUrl('/companies/1/reports/606'), () => ok({ ...mockReport606('2026-11'), ...change })))
 
 describe('606', () => {
@@ -99,14 +99,14 @@ describe('606', () => {
 
   it("without the company's RNC it is not downloaded", async () => {
     setup()
-    respondWith({ taxId: null })
+    serveReport606({ taxId: null })
     expect(await screen.findByText('Falta el RNC de la empresa')).toBeTruthy()
     expect(screen.queryByRole('button', { name: DOWNLOAD_TXT })).toBeNull()
   })
 
   it('if the download fails it says so and saves nothing', async () => {
     const { user } = setup()
-    server.use(http.get(apiUrl('/companies/1/reports/606/file'), () => respond(503, false, 'Servicio no disponible', null)))
+    server.use(http.get(apiUrl('/companies/1/reports/606/file'), () => respondWith(503, false, 'Servicio no disponible', null)))
     await user.click(await screen.findByRole('button', { name: DOWNLOAD_TXT }))
     expect((await screen.findAllByRole('alert')).length).toBeGreaterThan(0)
     await waitFor(() => expect(screen.getByRole('button', { name: DOWNLOAD_TXT }).hasAttribute('disabled')).toBe(false))
@@ -121,7 +121,7 @@ describe('606', () => {
 
   it('a company from another country has the financial reports, but none of the DGII formats', async () => {
     vi.stubEnv('VITE_FEATURE_PURCHASES', 'true')
-    const other = [...ALL, 'INVOICES_READ', 'PAYMENTS_READ'].filter((p) => p !== 'DGII_MODULES')
+    const other = [...ALL, 'INVOICES_READ', 'PAYMENTS_READ'].filter((part) => part !== 'DGII_MODULES')
     setup(other, '/reports/month-closing')
     expect(await screen.findByRole('tab', { name: 'Estado de resultados' })).toBeTruthy()
     for (const name of ['606', '607', '608', 'IT-1']) expect(screen.queryByRole('tab', { name })).toBeNull()
@@ -134,7 +134,7 @@ describe('606', () => {
   })
 
   it('without seeing expenses there is no 606', async () => {
-    setup(ALL.filter((p) => p !== 'EXPENSES_READ'))
+    setup(ALL.filter((part) => part !== 'EXPENSES_READ'))
     expect(await screen.findByText(/Sin acceso/i)).toBeTruthy()
     expect(screen.queryByRole('tab', { name: '606' })).toBeNull()
   })

@@ -74,9 +74,9 @@ class QuoteServiceIntegrationTest {
     }
 
     private static void assertConflict(String message, Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     private List<String> listed(QuoteStatus status, String text, LocalDate today) {
@@ -143,7 +143,7 @@ class QuoteServiceIntegrationTest {
         assertEquals(quote.getTotal(), draft.getTotal());
         assertEquals(quote.getId(), draft.getQuoteId());
         assertEquals("COT-000001", draft.getQuoteNumber());
-        assertEquals(new BigDecimal("1000.00"), service.prices(10, quote.getId()).get(PRODUCT));
+        assertEquals(new BigDecimal("1000.00"), service.getQuotedPrices(10, quote.getId()).get(PRODUCT));
 
         // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());

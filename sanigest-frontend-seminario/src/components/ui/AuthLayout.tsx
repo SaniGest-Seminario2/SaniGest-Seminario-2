@@ -38,10 +38,10 @@ export function AuthLayout({ title, subtitle, children, actions }: AuthLayoutPro
           <h2>{t('heroTitle')}</h2>
           <p>{t('heroText')}</p>
           <ul className={styles.benefits}>
-            {BENEFITS.map((b) => (
-              <li key={b.label}>
-                <svg viewBox="0 0 24 24" aria-hidden="true">{b.icon}</svg>
-                <span>{b.label}</span>
+            {BENEFITS.map((right) => (
+              <li key={right.label}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">{right.icon}</svg>
+                <span>{right.label}</span>
               </li>
             ))}
           </ul>

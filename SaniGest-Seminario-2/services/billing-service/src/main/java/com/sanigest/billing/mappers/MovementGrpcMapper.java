@@ -1,16 +1,16 @@
 package com.sanigest.billing.mappers;
 
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.canonicalUuid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.decimal;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDate;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDecimal;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toTimestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseUuid;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 import com.google.protobuf.ByteString;
 import com.sanigest.billing.dtos.AccountBalance;
@@ -91,73 +91,79 @@ public class MovementGrpcMapper {
     static final int MAX_PAGE = 10_000;
     static final int MAX_QUERY = 100;
 
-    public MovementQuery toQuery(ListMovementsRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+    public MovementQuery toQuery(ListMovementsRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        if (r.getPage() < 0 || r.getPage() > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
-        int size = r.getSize() == 0 ? DEFAULT_SIZE : r.getSize();
+        if (request.getPage() < 0 || request.getPage() > MAX_PAGE) errors.reject("page",
+            "between(min=0|max=" + MAX_PAGE + ")");
+        int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
-        String text = r.getQuery().strip();
+        String text = request.getQuery().strip();
         if (text.length() > MAX_QUERY) errors.reject("search", "maxCharactersExceeded(max=" + MAX_QUERY + ")");
-        LocalDate from = date(r.getFrom(), "from", errors);
-        LocalDate to = date(r.getTo(), "to", errors);
+        LocalDate from = parseDate(request.getFrom(), "from", errors);
+        LocalDate to = parseDate(request.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
-        var query = new MovementQuery(r.getCompanyId(), r.getPage(), size, text, from, to,
-            toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
-            toDomain(MovementOrigin.class, r.getOrigin(), ORIGIN, null, "origin", errors),
-            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
-            category(r.getCategory(), errors));
+        var query = new MovementQuery(request.getCompanyId(), request.getPage(), size, text, from, to,
+            toDomain(MovementType.class, request.getType(), TYPE, null, "type", errors),
+            toDomain(MovementOrigin.class, request.getOrigin(), ORIGIN, null, "origin", errors),
+            toDomain(PaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            toCategory(request.getCategory(), errors));
         throwIfInvalid(errors);
         return query;
     }
 
-    public RegisterMovementCommand toCommand(RegisterMovementRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+    public RegisterMovementCommand toCommand(RegisterMovementRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        var command = new RegisterMovementCommand(r.getCompanyId(),
-            toDomain(MovementType.class, r.getType(), TYPE, null, "type", errors),
-            date(r.getDate(), "date", errors), category(r.getCategory(), errors), blankToNull(r.getConcept()),
-            toDomain(PaymentMethod.class, r.getMethod(), METHOD, null, "method", errors),
-            uuid(r.getAccountId(), "account", errors),
-            uuid(r.getDestinationAccountId(), "destinationAccount", errors),
-            blankToNull(r.getParty()), blankToNull(r.getReference()), decimal(r.getAmount(), "amount", errors),
-            blankToNull(r.getNotes()), uuid(r.getIdempotencyKey(), "idempotencyKey", errors));
+        var command = new RegisterMovementCommand(request.getCompanyId(),
+            toDomain(MovementType.class, request.getType(), TYPE, null, "type", errors),
+            parseDate(request.getDate(), "date", errors), toCategory(request.getCategory(), errors),
+            blankToNull(request.getConcept()),
+            toDomain(PaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
+            parseUuid(request.getAccountId(), "account", errors),
+            parseUuid(request.getDestinationAccountId(), "destinationAccount", errors),
+            blankToNull(request.getParty()), blankToNull(request.getReference()),
+            parseDecimal(request.getAmount(), "amount", errors),
+            blankToNull(request.getNotes()), parseUuid(request.getIdempotencyKey(), "idempotencyKey", errors));
         MovementPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public VoidMovementCommand toCommand(VoidMovementRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        var command = new VoidMovementCommand(r.getCompanyId(), toMovementId(r.getMovementId()), blankToNull(r.getReason()));
+    public VoidMovementCommand toCommand(VoidMovementRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var command = new VoidMovementCommand(request.getCompanyId(), toMovementId(request.getMovementId()),
+            blankToNull(request.getReason()));
         var errors = new ValidationErrors();
         MovementPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public AttachSupportCommand toCommand(AttachSupportRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        var command = new AttachSupportCommand(r.getCompanyId(), toMovementId(r.getMovementId()),
-            SupportPolicy.cleanName(r.getFileName()), r.getContentType(), r.getContent().toByteArray());
+    public AttachSupportCommand toCommand(AttachSupportRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var command = new AttachSupportCommand(request.getCompanyId(), toMovementId(request.getMovementId()),
+            SupportPolicy.cleanName(request.getFileName()), request.getContentType(),
+            request.getContent().toByteArray());
         var errors = new ValidationErrors();
         SupportPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public SupportFile toFile(MovementSupport s) {
-        return SupportFile.newBuilder().setFileName(s.getFileName()).setContentType(s.getContentType())
-            .setContent(ByteString.copyFrom(s.getContent())).build();
+    public SupportFile toFile(MovementSupport movementSupport) {
+        return SupportFile.newBuilder().setFileName(movementSupport.getFileName())
+            .setContentType(movementSupport.getContentType())
+            .setContent(ByteString.copyFrom(movementSupport.getContent())).build();
     }
 
     /** The language of whoever exports. */
-    public String toLanguage(ExportMovementsRequest r) {
-        if (!Languages.SUPPORTED.contains(r.getLanguage())) {
+    public String toLanguage(ExportMovementsRequest request) {
+        if (!Languages.SUPPORTED.contains(request.getLanguage())) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
                 "language: valueNotAllowedList(values=" + String.join(", ", Languages.SUPPORTED) + ")");
         }
-        return r.getLanguage();
+        return request.getLanguage();
     }
 
     public MovementExport toExport(List<Movement> movements, String language) {
@@ -171,54 +177,61 @@ public class MovementGrpcMapper {
         return id;
     }
 
-    public com.sanigest.contract.billing.v1.Movement toRow(Movement m) {
+    public com.sanigest.contract.billing.v1.Movement toRow(Movement movement) {
         var builder = com.sanigest.contract.billing.v1.Movement.newBuilder()
-            .setId(m.getId().toString())
-            .setNumber(m.getNumber())
-            .setDate(m.getDate().toString())
-            .setConcept(orEmpty(m.getConcept()))
-            .setSourceNumber(orEmpty(m.getSourceNumber()))
-            .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, m.getType()))
-            .setOrigin(proto(com.sanigest.contract.billing.v1.MovementOrigin.class, ORIGIN, m.getOrigin()))
-            .setAmount(money(m.getAmount()))
-            .setVoided(m.isVoided());
-        if (m.getMethod() != null) {
-            builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, m.getMethod()));
+            .setId(movement.getId().toString())
+            .setNumber(movement.getNumber())
+            .setDate(movement.getDate().toString())
+            .setConcept(orEmpty(movement.getConcept()))
+            .setSourceNumber(orEmpty(movement.getSourceNumber()))
+            .setType(toProto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, movement.getType()))
+            .setOrigin(toProto(com.sanigest.contract.billing.v1.MovementOrigin.class, ORIGIN, movement.getOrigin()))
+            .setAmount(formatMoney(movement.getAmount()))
+            .setVoided(movement.isVoided());
+        if (movement.getMethod() != null) {
+            builder.setMethod(toProto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,
+                movement.getMethod()));
         }
-        if (m.getCategory() != null) builder.setCategory(code(m.getCategory()));
-        if (m.getConceptCode() != null) builder.setConceptCode(proto(MovementConcept.class, CONCEPT, m.getConceptCode()));
+        if (movement.getCategory() != null) builder.setCategory(toCode(movement.getCategory()));
+        if (movement.getConceptCode() != null) builder.setConceptCode(toProto(MovementConcept.class, CONCEPT,
+            movement.getConceptCode()));
         return builder.build();
     }
 
-    private static com.sanigest.contract.billing.v1.MovementCategory code(MovementCategory category) {
-        return proto(com.sanigest.contract.billing.v1.MovementCategory.class, CATEGORY, category);
+    private static com.sanigest.contract.billing.v1.MovementCategory toCode(MovementCategory category) {
+        return toProto(com.sanigest.contract.billing.v1.MovementCategory.class, CATEGORY, category);
     }
 
-    private static MovementCategory category(com.sanigest.contract.billing.v1.MovementCategory category, ValidationErrors errors) {
+    private static MovementCategory toCategory(com.sanigest.contract.billing.v1.MovementCategory category,
+        ValidationErrors errors) {
         return toDomain(MovementCategory.class, category, CATEGORY, null, "category", errors);
     }
 
-    public MovementDetailResponse toDetail(Movement m) {
+    public MovementDetailResponse toDetail(Movement movement) {
         var builder = MovementDetailResponse.newBuilder()
-            .setMovement(toRow(m))
-            .setParty(orEmpty(m.getParty()))
-            .setReference(orEmpty(m.getReference()))
-            .setNotes(orEmpty(m.getNotes()))
-            .setSourceId(m.getSourceId() == null ? "" : m.getSourceId().toString())
-            .setCreatedBy(orEmpty(m.getCreatedByName()))
-            .setCreatedAt(timestamp(m.getCreatedAt()));
-        if (m.isVoided()) {
-            builder.setVoidReason(m.getVoidReason()).setVoidedBy(m.getVoidedByName())
-                .setVoidedAt(timestamp(m.getVoidedAt()));
+            .setMovement(toRow(movement))
+            .setParty(orEmpty(movement.getParty()))
+            .setReference(orEmpty(movement.getReference()))
+            .setNotes(orEmpty(movement.getNotes()))
+            .setSourceId(movement.getSourceId() == null ? "" : movement.getSourceId().toString())
+            .setCreatedBy(orEmpty(movement.getCreatedByName()))
+            .setCreatedAt(toTimestamp(movement.getCreatedAt()));
+        if (movement.isVoided()) {
+            builder.setVoidReason(movement.getVoidReason()).setVoidedBy(movement.getVoidedByName())
+                .setVoidedAt(toTimestamp(movement.getVoidedAt()));
         }
-        if (m.getSupportName() != null) {
+        if (movement.getSupportName() != null) {
             builder.setSupport(com.sanigest.contract.billing.v1.MovementSupport.newBuilder()
-                .setFileName(m.getSupportName()).setContentType(m.getSupportType()).setSize(m.getSupportSize())
-                .setUploadedBy(m.getSupportUploadedByName()).setUploadedAt(timestamp(m.getSupportUploadedAt())));
+                .setFileName(movement.getSupportName()).setContentType(movement.getSupportType())
+                .setSize(movement.getSupportSize())
+                .setUploadedBy(movement.getSupportUploadedByName())
+                .setUploadedAt(toTimestamp(movement.getSupportUploadedAt())));
         }
-        if (m.getAccountId() != null) builder.setAccount(ref(m.getAccountId(), m.getAccountName()));
-        if (m.getDestinationAccountId() != null) {
-            builder.setDestinationAccount(ref(m.getDestinationAccountId(), m.getDestinationAccountName()));
+        if (movement.getAccountId() != null) builder.setAccount(toAccountRef(movement.getAccountId(),
+            movement.getAccountName()));
+        if (movement.getDestinationAccountId() != null) {
+            builder.setDestinationAccount(toAccountRef(movement.getDestinationAccountId(),
+                movement.getDestinationAccountName()));
         }
         return builder.build();
     }
@@ -227,16 +240,17 @@ public class MovementGrpcMapper {
         var page = result.page();
         var totals = result.summary();
         var summary = MovementSummary.newBuilder()
-            .setIncome(money(totals.income()))
-            .setExpense(money(totals.expense()))
-            .setNet(money(totals.net()))
-            .addAllCategories(totals.categories().stream().map(MovementGrpcMapper::code).toList())
+            .setIncome(formatMoney(totals.income()))
+            .setExpense(formatMoney(totals.expense()))
+            .setNet(formatMoney(totals.net()))
+            .addAllCategories(totals.categories().stream().map(MovementGrpcMapper::toCode).toList())
             .setOpeningBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::opening)))
             .setClosingBalance(optionalMoney(AccountBalance.total(result.balances(), AccountBalance::closing)));
-        totals.byDay().forEach(d -> summary.addByDay(MovementDayFlow.newBuilder().setDay(d.day().toString())
-            .setIncome(money(d.income())).setExpense(money(d.expense()))));
-        totals.expensesByCategory().forEach(c -> summary.addExpensesByCategory(MovementCategoryTotal.newBuilder()
-            .setCategory(code(c.category())).setTotal(money(c.total()))));
+        totals.byDay().forEach(dayFlow -> summary.addByDay(MovementDayFlow.newBuilder().setDay(dayFlow.day().toString())
+            .setIncome(formatMoney(dayFlow.income())).setExpense(formatMoney(dayFlow.expense()))));
+        totals.expensesByCategory().forEach(categoryTotal ->
+            summary.addExpensesByCategory(MovementCategoryTotal.newBuilder()
+            .setCategory(toCode(categoryTotal.category())).setTotal(formatMoney(categoryTotal.total()))));
         return ListMovementsResponse.newBuilder()
             .addAllMovements(page.items())
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
@@ -245,18 +259,18 @@ public class MovementGrpcMapper {
             .build();
     }
 
-    public SaveMoneyAccountCommand toCommand(CreateMoneyAccountRequest r) {
-        return account(r.getCompanyId(), null, r.getName(), r.getType(), true);
+    public SaveMoneyAccountCommand toCommand(CreateMoneyAccountRequest request) {
+        return toAccountCommand(request.getCompanyId(), null, request.getName(), request.getType(), true);
     }
 
-    public SaveMoneyAccountCommand toCommand(UpdateMoneyAccountRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        UUID id = canonicalUuid(r.getAccountId());
+    public SaveMoneyAccountCommand toCommand(UpdateMoneyAccountRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID id = canonicalUuid(request.getAccountId());
         if (id == null) throw MoneyAccountErrors.notFound();
-        return account(r.getCompanyId(), id, r.getName(), r.getType(), r.getActive());
+        return toAccountCommand(request.getCompanyId(), id, request.getName(), request.getType(), request.getActive());
     }
 
-    private static SaveMoneyAccountCommand account(long companyId, UUID id, String name,
+    private static SaveMoneyAccountCommand toAccountCommand(long companyId, UUID id, String name,
             com.sanigest.contract.billing.v1.MoneyAccountType type, boolean active) {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
@@ -267,10 +281,11 @@ public class MovementGrpcMapper {
         return command;
     }
 
-    public com.sanigest.contract.billing.v1.MoneyAccount toAccount(MoneyAccount a) {
-        return com.sanigest.contract.billing.v1.MoneyAccount.newBuilder().setId(a.getId().toString())
-            .setName(a.getName()).setActive(a.isActive())
-            .setType(proto(com.sanigest.contract.billing.v1.MoneyAccountType.class, ACCOUNT, a.getType())).build();
+    public com.sanigest.contract.billing.v1.MoneyAccount toAccount(MoneyAccount moneyAccount) {
+        return com.sanigest.contract.billing.v1.MoneyAccount.newBuilder().setId(moneyAccount.getId().toString())
+            .setName(moneyAccount.getName()).setActive(moneyAccount.isActive())
+            .setType(toProto(com.sanigest.contract.billing.v1.MoneyAccountType.class, ACCOUNT, moneyAccount.getType()))
+            .build();
     }
 
     public ListMoneyAccountsResponse toAccounts(List<MoneyAccount> accounts) {
@@ -279,21 +294,21 @@ public class MovementGrpcMapper {
     }
 
     /** Period of the balances, already validated. */
-    public BalanceRange toRange(ListAccountBalancesRequest r) {
-        return range(r.getCompanyId(), r.getFrom(), r.getTo(), new ValidationErrors());
+    public BalanceRange toRange(ListAccountBalancesRequest request) {
+        return toBalanceRange(request.getCompanyId(), request.getFrom(), request.getTo(), new ValidationErrors());
     }
 
     /** A cash flow belongs to a period: here both dates are required. */
-    public BalanceRange toRange(CashFlowRequest r) {
+    public BalanceRange toRange(CashFlowRequest request) {
         var errors = new ValidationErrors();
-        if (r.getFrom().isBlank()) errors.reject("from", "required");
-        if (r.getTo().isBlank()) errors.reject("to", "required");
-        return range(r.getCompanyId(), r.getFrom(), r.getTo(), errors);
+        if (request.getFrom().isBlank()) errors.reject("from", "required");
+        if (request.getTo().isBlank()) errors.reject("to", "required");
+        return toBalanceRange(request.getCompanyId(), request.getFrom(), request.getTo(), errors);
     }
 
-    private static BalanceRange range(long companyId, String from, String to, ValidationErrors errors) {
+    private static BalanceRange toBalanceRange(long companyId, String from, String to, ValidationErrors errors) {
         if (companyId <= 0) throw CommonErrors.invalidCompanyId();
-        var range = new BalanceRange(companyId, date(from, "from", errors), date(to, "to", errors));
+        var range = new BalanceRange(companyId, parseDate(from, "from", errors), parseDate(to, "to", errors));
         if (range.from() != null && range.to() != null && range.from().isAfter(range.to())) {
             errors.reject("from", "fromAfterTo");
         }
@@ -306,33 +321,35 @@ public class MovementGrpcMapper {
     public CashFlowResponse toCashFlow(CashFlow flow) {
         return CashFlowResponse.newBuilder()
             .addAllLines(flow.lines().stream().map(line -> CashFlowLine.newBuilder()
-                .setActivity(proto(CashFlowActivity.class, ACTIVITY, line.activity()))
-                .setType(proto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, line.type()))
-                .setCategory(code(line.category())).setTotal(money(line.total()))
+                .setActivity(toProto(CashFlowActivity.class, ACTIVITY, line.activity()))
+                .setType(toProto(com.sanigest.contract.billing.v1.MovementType.class, TYPE, line.type()))
+                .setCategory(toCode(line.category())).setTotal(formatMoney(line.total()))
                 .setManual(line.manual()).build()).toList())
             .setOpeningBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::opening)))
             .setClosingBalance(optionalMoney(AccountBalance.total(flow.balances(), AccountBalance::closing)))
             .build();
     }
 
-    public StartingBalanceCommand toCommand(SetStartingBalanceRequest r) {
-        if (r.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-        UUID id = canonicalUuid(r.getAccountId());
+    public StartingBalanceCommand toCommand(SetStartingBalanceRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        UUID id = canonicalUuid(request.getAccountId());
         if (id == null) throw MoneyAccountErrors.notFound();
         var errors = new ValidationErrors();
-        var command = new StartingBalanceCommand(r.getCompanyId(), id, decimal(r.getAmount(), "amount", errors),
-            date(r.getDate(), "date", errors));
+        var command = new StartingBalanceCommand(request.getCompanyId(), id,
+            parseDecimal(request.getAmount(), "amount", errors),
+            parseDate(request.getDate(), "date", errors));
         MovementPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
     }
 
-    public com.sanigest.contract.billing.v1.AccountBalance toBalance(AccountBalance b) {
-        var account = b.account();
+    public com.sanigest.contract.billing.v1.AccountBalance toBalance(AccountBalance accountBalance) {
+        var account = accountBalance.account();
         return com.sanigest.contract.billing.v1.AccountBalance.newBuilder().setAccount(toAccount(account))
             .setStartingBalance(optionalMoney(account.getStartingBalance()))
             .setStartingDate(account.getStartingDate() == null ? "" : account.getStartingDate().toString())
-            .setOpeningBalance(optionalMoney(b.opening())).setClosingBalance(optionalMoney(b.closing())).build();
+            .setOpeningBalance(optionalMoney(accountBalance.opening()))
+            .setClosingBalance(optionalMoney(accountBalance.closing())).build();
     }
 
     public ListAccountBalancesResponse toBalances(List<AccountBalance> balances) {
@@ -341,10 +358,10 @@ public class MovementGrpcMapper {
     }
 
     private static String optionalMoney(BigDecimal value) {
-        return value == null ? "" : money(value);
+        return value == null ? "" : formatMoney(value);
     }
 
-    private static MoneyAccountRef ref(UUID id, String name) {
+    private static MoneyAccountRef toAccountRef(UUID id, String name) {
         return MoneyAccountRef.newBuilder().setId(id.toString()).setName(name).build();
     }
 }

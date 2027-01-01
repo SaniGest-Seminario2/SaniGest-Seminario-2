@@ -24,7 +24,7 @@ export function CompanyActions(props: Props) {
       <ul className={styles.companyActions}>
         {!suspended && !company.paid && !company.complimentary && <ExtendTrial {...props} />}
         {!suspended && <ComplimentaryPlan {...props} />}
-        <Suspension {...props} suspend={!suspended} />
+        <SuspensionAction {...props} suspend={!suspended} />
       </ul>
     </>
   )
@@ -41,7 +41,7 @@ function ExtendTrial({ company, onChange }: Props) {
   const valid = endsOn >= min && endsOn <= max
   if (min >= max) return null
   return (
-    <Action title={t('extendTrial')} text={t('extendText')} confirmLabel={t('extend')}
+    <CompanyActionForm title={t('extendTrial')} text={t('extendText')} confirmLabel={t('extend')}
       error={error && getErrorMessage(error, { 409: t('extendConflict') })}
       loading={isLoading} valid={valid} placeholder={t('extendExample')} onOpen={reset}
       onConfirm={async (reason) => (await extend({ companyId: company.companyId, endsOn, reason })).data} onChange={onChange}>
@@ -49,7 +49,7 @@ function ExtendTrial({ company, onChange }: Props) {
       <TextField label={t('newEnd')} type="date" required min={min} max={max} value={endsOn} disabled={isLoading}
         hint={t('newEndHint', { max: TRIAL_MAX_DAYS })}
         onChange={(event) => setEndsOn(event.target.value)} />
-    </Action>
+    </CompanyActionForm>
   )
 }
 
@@ -58,7 +58,7 @@ function ComplimentaryPlan({ company, onChange }: Props) {
   const [change, { error, isLoading, reset }] = useSetComplimentaryPlanMutation()
   const grant = !company.complimentary
   return (
-    <Action title={grant ? t('giveFree') : t('removeFree')} confirmLabel={grant ? t('giveFree') : t('remove')}
+    <CompanyActionForm title={grant ? t('giveFree') : t('removeFree')} confirmLabel={grant ? t('giveFree') : t('remove')}
       text={grant
         ? t('giveFreeText')
         : t('hasFreeText')}
@@ -67,14 +67,14 @@ function ComplimentaryPlan({ company, onChange }: Props) {
       <p>
         {t(grant ? 'giveFreeEffect' : 'removeFreeEffect', { company: company.name })}
       </p>
-    </Action>
+    </CompanyActionForm>
   )
 }
 
-function Suspension({ company, suspend, onChange }: Props & { suspend: boolean }) {
+function SuspensionAction({ company, suspend, onChange }: Props & { suspend: boolean }) {
   const [change, { error, isLoading, reset }] = useSetSuspensionMutation()
   return (
-    <Action title={suspend ? t('suspendCompany') : t('reactivateCompany')} confirmLabel={suspend ? t('suspend') : t('reactivate')}
+    <CompanyActionForm title={suspend ? t('suspendCompany') : t('reactivateCompany')} confirmLabel={suspend ? t('suspend') : t('reactivate')}
       text={suspend
         ? t('suspendText')
         : t('suspendedText')}
@@ -85,7 +85,7 @@ function Suspension({ company, suspend, onChange }: Props & { suspend: boolean }
       <p>
         {t(suspend ? 'suspendEffect' : 'reactivateEffect', { company: company.name })}
       </p>
-    </Action>
+    </CompanyActionForm>
   )
 }
 
@@ -108,7 +108,7 @@ type ActionProps = {
 }
 
 /** An action with its button and the dialog that explains what will happen and asks for the reason. */
-function Action({ title, text, confirmLabel, placeholder, reasonLabel = doc('reason'), loading, error, danger = false, valid = true, children, onOpen, onConfirm, onChange }: ActionProps) {
+function CompanyActionForm({ title, text, confirmLabel, placeholder, reasonLabel = doc('reason'), loading, error, danger = false, valid = true, children, onOpen, onConfirm, onChange }: ActionProps) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState('')
   const ready = valid && reason.trim().length >= REASON_MIN

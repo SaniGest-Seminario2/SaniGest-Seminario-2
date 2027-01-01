@@ -109,18 +109,21 @@ class SupplierNoteServiceIntegrationTest {
         return create(purchase(10, supplier, PurchaseStatus.REGISTERED, condition, ReceptionStatus.COMPLETE));
     }
 
-    private Purchase reload(Purchase p) {
-        return purchases.get(p.getCompanyId(), p.getId());
+    private Purchase reload(Purchase purchase) {
+        return purchases.get(purchase.getCompanyId(), purchase.getId());
     }
 
-    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+    private RegisterSupplierNoteCommand note(Purchase purchase, SupplierNoteKind kind, String ncf, String goods,
+        String itbis,
             CashPayment settlement, ReceptionLineCommand... returned) {
-        return note(p, kind, ncf, goods, itbis, AddedTaxes.NONE, settlement, returned);
+        return note(purchase, kind, ncf, goods, itbis, AddedTaxes.NONE, settlement, returned);
     }
 
-    private RegisterSupplierNoteCommand note(Purchase p, SupplierNoteKind kind, String ncf, String goods, String itbis,
+    private RegisterSupplierNoteCommand note(Purchase purchase, SupplierNoteKind kind, String ncf, String goods,
+        String itbis,
             AddedTaxes taxes, CashPayment settlement, ReceptionLineCommand... returned) {
-        return new RegisterSupplierNoteCommand(p.getCompanyId(), p.getId(), reload(p).getVersion(), kind, ncf,
+        return new RegisterSupplierNoteCommand(purchase.getCompanyId(), purchase.getId(), reload(purchase).getVersion(),
+            kind, ncf,
             DATE.plusDays(5), "Mercancía dañada", new BigDecimal(goods), new BigDecimal("0.00"), new BigDecimal(itbis),
             taxes, List.of(returned), settlement, UUID.randomUUID(), null, false);
     }
@@ -139,9 +142,10 @@ class SupplierNoteServiceIntegrationTest {
         return error.getMessage();
     }
 
-    private void pay(Purchase p, String amount) {
-        payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), DATE.plusDays(2),
-            SupplierPaymentMethod.CASH, ACCOUNT, null, null, reload(p).getVersion(), UUID.randomUUID()),
+    private void pay(Purchase purchase, String amount) {
+        payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount),
+            DATE.plusDays(2),
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null, reload(purchase).getVersion(), UUID.randomUUID()),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Carla Contable", TODAY);
     }
 
@@ -306,11 +310,16 @@ class SupplierNoteServiceIntegrationTest {
     /** They go apart from the amount but inside the total, and a credit one does not return more than what the purchase carried. */
     @Test
     void theAddedTaxesAreInTheTotalUpToWhatIsLeftOfEach() {
-        var p = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT, ReceptionStatus.COMPLETE);
-        var purchase = create(new PurchaseCommand(p.companyId(), p.type(), p.supplierId(), p.documentDate(),
-            p.supplierInvoiceNumber(), p.receiptType(), p.ncf(), p.paymentCondition(), p.dueDate(), p.notes(), p.status(),
-            p.lines(), p.receptionStatus(), p.warehouse(), p.assetCategory(), p.expense(), p.cashPayment(), p.costType(),
-            p.servicesAmount(), p.withholding(), new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
+        var command = purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CREDIT,
+            ReceptionStatus.COMPLETE);
+        var purchase = create(new PurchaseCommand(command.companyId(), command.type(), command.supplierId(),
+            command.documentDate(),
+            command.supplierInvoiceNumber(), command.receiptType(), command.ncf(), command.paymentCondition(),
+            command.dueDate(), command.notes(), command.status(),
+            command.lines(), command.receptionStatus(), command.warehouse(), command.assetCategory(), command.expense(),
+            command.cashPayment(), command.costType(),
+            command.servicesAmount(), command.withholding(),
+            new PurchaseTaxes(new BigDecimal("18.00"), new BigDecimal("3.60"),
                 BigDecimal.ZERO, null, null), null));
         assertMoney("234.00", purchase.getTotal());
 

@@ -52,7 +52,7 @@ class PurchaseGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -67,7 +67,7 @@ class PurchaseGatewayControllerTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(),
             ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new PurchaseGatewayController(new PurchaseServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -101,7 +101,7 @@ class PurchaseGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec post(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/purchases").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/purchases").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -109,7 +109,7 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/purchases").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/purchases").exchange().expectStatus().isUnauthorized();
         assertTrue(listed.isEmpty());
     }
 
@@ -144,7 +144,7 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void listsTheReceptionsOfAPurchase() {
-        web.get().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.receptionStatus").isEqualTo("PARTIAL")
@@ -152,7 +152,7 @@ class PurchaseGatewayControllerTest {
             .jsonPath("$.data.products[0].pending").isEqualTo("1.5")
             .jsonPath("$.data.receptions[0].number").isEqualTo("RCP-000001")
             .jsonPath("$.data.receptions[0].notes").doesNotExist();
-        web.get().uri("/companies/10/purchases/" + ID + "/receptions").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/purchases/" + ID + "/receptions").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
@@ -194,14 +194,15 @@ class PurchaseGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec reception(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/purchases/" + ID + "/receptions").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec note(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/purchases/" + ID + "/supplier-notes").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/purchases/" + ID + "/supplier-notes")
+            .header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -251,13 +252,15 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void listsTheNotesAndWhatCanStillBeReturned() {
-        web.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").header("Authorization", TOKEN)
+            .exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.purchaseVersion").isEqualTo(4)
             .jsonPath("$.data.notes[0].total").isEqualTo("59.00")
             .jsonPath("$.data.returnable[0].quantity").isEqualTo("1.5");
-        web.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/purchases/" + ID + "/supplier-notes").exchange().expectStatus()
+            .isUnauthorized();
     }
 
     @Test
@@ -325,7 +328,7 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void listForwardsFiltersAndReturnsTheSummary() {
-        web.get().uri("/companies/10/purchases?search=luz&type=EXPENSE&status=DRAFT&from=2026-01-01&to=2026-03-31"
+        webClient.get().uri("/companies/10/purchases?search=luz&type=EXPENSE&status=DRAFT&from=2026-01-01&to=2026-03-31"
                 + "&sort=documentDate&page=1&size=5")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
@@ -346,7 +349,7 @@ class PurchaseGatewayControllerTest {
 
     @Test
     void invalidListFiltersAreRejected() {
-        web.get().uri("/companies/10/purchases?type=OTRO&sort=-number").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/purchases?type=OTRO&sort=-number").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("type: Value not allowed. Values: PURCHASE, EXPENSE, ASSET; sort: Value not allowed. Values: -documentDate, documentDate");
         assertTrue(listed.isEmpty());
@@ -355,20 +358,20 @@ class PurchaseGatewayControllerTest {
     @Test
     void updateRequiresTheVersionAndMapsConflicts() {
         var body = purchaseBody();
-        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isBadRequest()
             .expectBody().jsonPath("$.data").isEqualTo("version: Required");
 
         body.put("version", 3);
-        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isOk();
         assertEquals(3, updated.getFirst().getVersion());
         assertEquals(ID, updated.getFirst().getPurchaseId());
 
         failWith.set(Status.ALREADY_EXISTS.withDescription("The record is already registered and cannot be edited"));
-        web.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
+        webClient.put().uri("/companies/10/purchases/" + ID).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange()
             .expectStatus().isEqualTo(409);
     }

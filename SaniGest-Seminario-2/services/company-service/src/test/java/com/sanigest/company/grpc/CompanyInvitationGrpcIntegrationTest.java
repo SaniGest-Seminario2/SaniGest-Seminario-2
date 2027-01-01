@@ -96,9 +96,13 @@ import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
+        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
-    ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class
+    ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, CompanyService.class,
+    com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNoticeOutbox.class,
+    com.sanigest.company.config.SubscriptionConfig.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -230,14 +234,18 @@ class CompanyInvitationGrpcIntegrationTest {
         var companyC = companyOwnedBy(user("third-owner"));
 
         call(actor.token, request(companyA.getId(), "a@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
-        var inB = failure(actor.token, request(companyB.getId(), "b@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
-        var inC = failure(actor.token, request(companyC.getId(), "c@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
+        var inCompanyB = failure(actor.token,
+            request(companyB.getId(), "b@example.com",
+                com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
+        var inCompanyC = failure(actor.token,
+            request(companyC.getId(), "c@example.com",
+                com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
         var missing = failure(actor.token, request(9_999_999L, "d@example.com", com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
 
-        assertEquals(Status.Code.PERMISSION_DENIED, inB.getCode(), "CASHIER in B does not have MEMBERS_INVITE");
-        assertEquals(Status.Code.PERMISSION_DENIED, inC.getCode(), "No membership in C");
+        assertEquals(Status.Code.PERMISSION_DENIED, inCompanyB.getCode(), "CASHIER in B does not have MEMBERS_INVITE");
+        assertEquals(Status.Code.PERMISSION_DENIED, inCompanyC.getCode(), "No membership in C");
         assertEquals(Status.Code.PERMISSION_DENIED, missing.getCode(), "It does not reveal whether the company exists");
-        assertEquals(inC.getDescription(), missing.getDescription());
+        assertEquals(inCompanyC.getDescription(), missing.getDescription());
         assertEquals(1, invitationCount(companyA));
         assertEquals(0, invitationCount(companyB));
         assertEquals(0, invitationCount(companyC));
@@ -323,8 +331,8 @@ class CompanyInvitationGrpcIntegrationTest {
                         call(owner.token, request(company.getId(), "carrera@example.com",
                             com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_VIEWER));
                         return Status.Code.OK;
-                    } catch (java.util.concurrent.ExecutionException e) {
-                        return Status.fromThrowable(e.getCause()).getCode();
+                    } catch (java.util.concurrent.ExecutionException exception) {
+                        return Status.fromThrowable(exception.getCause()).getCode();
                     }
                 }));
             }
@@ -332,8 +340,9 @@ class CompanyInvitationGrpcIntegrationTest {
             List<Status.Code> codes = new ArrayList<>();
             for (var result : results) codes.add(result.get(60, TimeUnit.SECONDS));
 
-            assertEquals(1, codes.stream().filter(c -> c == Status.Code.OK).count(), codes.toString());
-            assertTrue(codes.stream().allMatch(c -> c == Status.Code.OK || c == Status.Code.ALREADY_EXISTS), codes.toString());
+            assertEquals(1, codes.stream().filter(code -> code == Status.Code.OK).count(), codes.toString());
+            assertTrue(codes.stream().allMatch(code -> code == Status.Code.OK || code == Status.Code.ALREADY_EXISTS),
+                codes.toString());
         } finally {
             executor.shutdownNow();
         }
@@ -405,7 +414,7 @@ class CompanyInvitationGrpcIntegrationTest {
         var result = new CompletableFuture<CompanyInvitationResponse>();
         client.createInvitation(request, authorization, new StreamObserver<>() {
             @Override public void onNext(CompanyInvitationResponse value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;

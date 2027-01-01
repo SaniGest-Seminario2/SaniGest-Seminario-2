@@ -124,7 +124,7 @@ class CompanyGrpcIntegrationTest {
                 var created = validStub.createCompany(request.toBuilder().clearLegalName().clearAddress().build());
                 assertEquals(INTERNAL_ID.toString(), created.getOwnerId());
                 assertNotEquals("owner-123", created.getOwnerId(), "It must not use the Keycloak subject");
-                var captured = org.mockito.ArgumentCaptor.forClass(CompanyRequest.class);
+                var captured = org.mockito.ArgumentCaptor.forClass(CreateCompanyCommand.class);
                 verify(service).create(captured.capture(), eq(INTERNAL_ID));
                 // Invalid requests are rejected before querying User Service.
                 verify(resolver, times(1)).resolve();
@@ -134,8 +134,8 @@ class CompanyGrpcIntegrationTest {
         }
     }
 
-    private static String description(StatusRuntimeException e) {
-        var description = e.getStatus().getDescription();
+    private static String description(StatusRuntimeException exception) {
+        var description = exception.getStatus().getDescription();
         assertNotNull(description);
         return description;
     }

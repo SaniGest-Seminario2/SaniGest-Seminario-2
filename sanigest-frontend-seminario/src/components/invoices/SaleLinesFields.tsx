@@ -12,13 +12,13 @@ import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { ProductPicker } from '@/components/products/ProductPicker'
 import { translator } from '@/shared/i18n'
 import { trimPercent } from '@/shared/lib/businessDate'
-import { taxableOf, type Amounts } from '@/shared/lib/decimal'
+import { taxableOf, type LineAmounts } from '@/shared/lib/decimal'
 import { formatMoney } from '@/shared/lib/money'
 import { Button, MoneyInput, SelectField, TextField } from '@/components/ui'
 import { InactiveProductNote } from './InactiveNotes'
-import { itbisOfProduct } from '@/services/invoices/mappers'
+import { itbisOfProduct } from '@/services/invoices/invoiceMappers'
 import { emptyInvoiceLine, EXEMPT, ITBIS_OPTIONS, MAX_LINES, rateOf, type InvoiceLineFormValues } from '@/schemas/invoices'
-import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stock'
+import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stockAvailability'
 import type { InvoiceLine } from '@/types/invoices'
 import styles from './InvoiceForm.module.css'
 import { EMPTY_CATALOG } from '@/constants/invoices'
@@ -39,7 +39,7 @@ type Props = {
   /** Stored lines of the document being edited. */
   savedLines?: readonly InvoiceLine[]
   /** Amounts of each line. */
-  amounts: readonly (Amounts | undefined)[]
+  amounts: readonly (LineAmounts | undefined)[]
   /** The one the goods leave from, if there are several and the document says it: its stock is the one that counts. */
   warehouseId?: string
   /** In the documents that take goods out: the lot or the serial numbers of each line can be chosen. */
@@ -71,14 +71,14 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
       }
     })
   }, [fixedPrices, getValues, onStocks, setValue])
-  const productIds = [...new Set(watchedLines.map((l) => l.productId).filter(Boolean))]
-  const overStock = new Map(linesOverStock(watchedLines, stocks, allowNegativeStock).map((o) => [o.index, o.available]))
+  const productIds = [...new Set(watchedLines.map((watchedLine) => watchedLine.productId).filter(Boolean))]
+  const overStock = new Map(linesOverStock(watchedLines, stocks, allowNegativeStock).map((option) => [option.index, option.available]))
 
   // The mockup's rates and, if the document stored another one, that one too.
-  const allItbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((l) => !l.itbisExempt).map((l) => l.itbisRate))]
-    .filter((rate) => !ITBIS_OPTIONS.some((o) => o.value === rate))
+  const allItbisOptions = [...ITBIS_OPTIONS, ...[...new Set((savedLines ?? []).filter((savedLine) => !savedLine.itbisExempt).map((savedLine) => savedLine.itbisRate))]
+    .filter((rate) => !ITBIS_OPTIONS.some((option) => option.value === rate))
     .map((rate) => ({ value: rate, label: `${trimPercent(rate)}%` }))]
-  const itbisOptions = withoutItbis ? allItbisOptions.filter((o) => rateOf(o.value) === NO_ITBIS) : allItbisOptions
+  const itbisOptions = withoutItbis ? allItbisOptions.filter((allItbisOption) => rateOf(allItbisOption.value) === NO_ITBIS) : allItbisOptions
   const defaultItbis = withoutItbis ? NO_ITBIS : itbisRate
 
   async function pickProduct(index: number, id: string, price: string | null) {

@@ -45,22 +45,31 @@ public final class ReceivedInvoiceRestMapper {
         };
     }
 
-    public static ReceivedInvoicePageBody page(ListReceivedInvoicesResponse r) {
-        var page = r.getPage();
-        return new ReceivedInvoicePageBody(r.getInvoicesList().stream().map(ReceivedInvoiceRestMapper::invoice).toList(),
-            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(), r.getAvailable(), r.getSimulated());
+    public static ReceivedInvoicePageBody toPage(ListReceivedInvoicesResponse response) {
+        var page = response.getPage();
+        return new ReceivedInvoicePageBody(response.getInvoicesList().stream().map(ReceivedInvoiceRestMapper::toInvoice)
+            .toList(),
+            page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(), response.getAvailable(),
+            response.getSimulated());
     }
 
-    public static ReceivedInvoiceBody invoice(ReceivedInvoiceResponse r) {
-        return new ReceivedInvoiceBody(r.getId(), r.getIssuerTaxId(), r.getIssuerName(), r.getNcf(), r.getIssueDate(),
-            domainName(r.getPaymentCondition(), CONDITION), emptyToNull(r.getDueDate()), r.getSubtotal(), r.getDiscount(),
-            r.getItbis(), PurchaseRestMapper.taxes(r.getTaxes()), r.getTotal(), instant(r.getReceivedAt()), domainName(r.getStatus(), STATUS),
-            emptyToNull(r.getReason()), emptyToNull(r.getRespondedBy()),
-            r.hasRespondedAt() ? instant(r.getRespondedAt()) : null, r.getResponseSent(), emptyToNull(r.getSupplierId()),
-            r.getPurchaseId().isEmpty() ? null
-                : new ReceivedInvoiceBody.Purchase(r.getPurchaseId(), r.getPurchaseNumber()),
-            r.getLinesList().stream().map(l -> new ReceivedInvoiceBody.Line(l.getDescription(), l.getQuantity(),
-                l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.getTotal())).toList());
+    public static ReceivedInvoiceBody toInvoice(ReceivedInvoiceResponse response) {
+        return new ReceivedInvoiceBody(response.getId(), response.getIssuerTaxId(), response.getIssuerName(),
+            response.getNcf(), response.getIssueDate(),
+            domainName(response.getPaymentCondition(), CONDITION), emptyToNull(response.getDueDate()),
+            response.getSubtotal(), response.getDiscount(),
+            response.getItbis(), PurchaseRestMapper.toTaxes(response.getTaxes()), response.getTotal(),
+            toInstant(response.getReceivedAt()), domainName(response.getStatus(), STATUS),
+            emptyToNull(response.getReason()), emptyToNull(response.getRespondedBy()),
+            response.hasRespondedAt() ? toInstant(response.getRespondedAt()) : null, response.getResponseSent(),
+            emptyToNull(response.getSupplierId()),
+            response.getPurchaseId().isEmpty() ? null
+                : new ReceivedInvoiceBody.Purchase(response.getPurchaseId(), response.getPurchaseNumber()),
+            response.getLinesList().stream()
+            .map(receivedInvoiceLine -> new ReceivedInvoiceBody.Line(receivedInvoiceLine.getDescription(),
+                receivedInvoiceLine.getQuantity(),
+                receivedInvoiceLine.getUnitPrice(), receivedInvoiceLine.getDiscountPercent(),
+                receivedInvoiceLine.getItbisRate(), receivedInvoiceLine.getTotal())).toList());
     }
 
     private static String domainName(Enum<?> value, String prefix) {
@@ -75,7 +84,7 @@ public final class ReceivedInvoiceRestMapper {
         return value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 }

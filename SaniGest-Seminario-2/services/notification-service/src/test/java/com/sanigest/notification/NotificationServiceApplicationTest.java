@@ -96,8 +96,8 @@ class NotificationServiceApplicationTest {
         assertEquals(0, context.getBeanNamesForType(MessagingService.class).length);
         assertFalse(ClassUtils.isPresent("org.springframework.kafka.annotation.KafkaListener", null),
             "without spring-kafka: consumption goes through kafka-messaging");
-        assertFalse(Arrays.stream(context.getBeanDefinitionNames()).anyMatch(n ->
-            n.equals("org.springframework.context.annotation.internalScheduledAnnotationProcessor")),
+        assertFalse(Arrays.stream(context.getBeanDefinitionNames()).anyMatch(beanName ->
+            beanName.equals("org.springframework.context.annotation.internalScheduledAnnotationProcessor")),
             "without @EnableScheduling");
     }
 

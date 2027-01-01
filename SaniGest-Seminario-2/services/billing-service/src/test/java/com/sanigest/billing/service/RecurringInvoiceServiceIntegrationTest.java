@@ -89,9 +89,9 @@ class RecurringInvoiceServiceIntegrationTest {
     }
 
     private static void assertConflict(String message, Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     @Test
@@ -123,7 +123,7 @@ class RecurringInvoiceServiceIntegrationTest {
         var recurring = create(WITHOUT_TAX_ID, JAN_31, null, 0);
         assertEquals(3, createDrafts(recurring.getId(), LocalDate.parse("2027-04-15")));
         assertEquals(List.of("2027-01-31", "2027-02-28", "2027-03-31"),
-            drafts().stream().map(i -> i.getIssueDate().toString()).toList());
+            drafts().stream().map(invoice -> invoice.getIssueDate().toString()).toList());
         assertEquals(LocalDate.parse("2027-04-30"), service.get(10, recurring.getId()).getNextDate());
         assertEquals(PaymentCondition.CASH, drafts().getFirst().getPaymentCondition());
         assertNull(drafts().getFirst().getDueDate());

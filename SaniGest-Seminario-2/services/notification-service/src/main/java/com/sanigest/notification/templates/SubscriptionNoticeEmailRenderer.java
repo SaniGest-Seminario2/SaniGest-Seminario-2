@@ -74,84 +74,91 @@ public class SubscriptionNoticeEmailRenderer implements NotificationRenderer {
         long start = System.nanoTime();
         try {
             RenderedEmail email = doRender(notification, claimId);
-            metrics.success(supportedType().name(), email.template().key(), email.template().version(),
+            metrics.recordSuccess(supportedType().name(), email.template().key(), email.template().version(),
                 Duration.ofNanos(System.nanoTime() - start));
             return email;
-        } catch (NotificationRenderingException e) {
-            metrics.failure(supportedType().name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
+        } catch (NotificationRenderingException exception) {
+            metrics.recordFailure(supportedType().name(), exception.failure(),
+                Duration.ofNanos(System.nanoTime() - start));
             log.warn("Subscription email not prepared: notificationId={}, reason={}", notification.notificationId(),
-                e.failure());
-            throw e;
+                exception.failure());
+            throw exception;
         }
     }
 
-    private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
-        requireEligible(n, claimId);
-        JsonNode t = read(n, SubscriptionNoticeEventValidator.SOURCE_SERVICE);
+    private RenderedEmail doRender(NotificationDeliveryData delivery, UUID claimId) {
+        requireEligible(delivery, claimId);
+        JsonNode recipient = read(delivery, SubscriptionNoticeEventValidator.SOURCE_SERVICE);
         // The notices from before data.language and the messages for SaniGest do not carry it: the default one.
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), locale(t, properties));
+        TemplateIdentifier template = catalog.identify(delivery.type(), delivery.templateKey(),
+            delivery.templateVersion(), resolveLocale(recipient, properties));
         var texts = EmailTexts.of(template);
-        if (!t.path("companyId").asString("").equals(n.referenceId()) || !recipientMatches(text(t, "recipientEmail"), n.recipient())) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        if (!recipient.path("companyId").asString("")
+            .equals(delivery.referenceId())
+            || !recipientMatches(requireText(recipient, "recipientEmail"), delivery.recipient())) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        String company = safeName(text(t, "companyName"));
-        String plan = switch (text(t, "plan")) {
+        String company = safeName(requireText(recipient, "companyName"));
+        String plan = switch (requireText(recipient, "plan")) {
             case "BASIC" -> texts.text("plan.BASIC");
             case "PRO" -> texts.text("plan.PRO");
-            default -> throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+            default -> throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         };
-        String date = texts.format("dateTime").format(instant(text(t, "date")).atZone(properties.zone()));
-        Kind kind = kind(text(t, "kind"));
+        String date = texts.format("dateTime")
+            .format(parseInstant(requireText(recipient, "date")).atZone(properties.zone()));
+        Kind kind = parseKind(requireText(recipient, "kind"));
         boolean support = kind == Kind.SUPPORT_REQUEST;
-        String replyTo = support ? email(text(t, "replyTo")) : null;
+        String replyTo = support ? requireEmail(requireText(recipient, "replyTo")) : null;
         String notice = "subscription." + kind + ".";
         var values = new HashMap<>(Map.of("company", company, "date", date));
         if (support) values.put("replyTo", replyTo);
 
-        Map<String, Object> v = new HashMap<>();
-        v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
-        v.put("companyName", company);
-        v.put("heading", texts.text(notice + "heading", values));
-        v.put("message", texts.text(notice + "message", values));
-        v.put("planName", plan);
-        v.put("actionLabel", texts.text(notice + "action"));
-        v.put("actionLink", frontend.baseUrl() + (support ? PLATFORM_COMPANY_PATH + n.referenceId() : SUBSCRIPTION_PATH));
-        v.put("dateLabel", texts.text(notice + "dateLabel"));
-        v.put("date", date);
-        String amount = optional(t, "amount");
-        if (amount != null) v.put("amount", money(amount));
-        String card = optional(t, "card");
-        if (card != null) v.put("card", card);
-        String reason = optional(t, "declineReason");
-        if (reason != null) v.put("declineReason", reason);
+        Map<String, Object> value = new HashMap<>();
+        value.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
+        value.put("companyName", company);
+        value.put("heading", texts.text(notice + "heading", values));
+        value.put("message", texts.text(notice + "message", values));
+        value.put("planName", plan);
+        value.put("actionLabel", texts.text(notice + "action"));
+        value.put("actionLink", frontend.baseUrl()
+            + (support ? PLATFORM_COMPANY_PATH + delivery.referenceId() : SUBSCRIPTION_PATH));
+        value.put("dateLabel", texts.text(notice + "dateLabel"));
+        value.put("date", date);
+        String amount = optionalText(recipient, "amount");
+        if (amount != null) value.put("amount", formatMoney(amount));
+        String card = optionalText(recipient, "card");
+        if (card != null) value.put("card", card);
+        String reason = optionalText(recipient, "declineReason");
+        if (reason != null) value.put("declineReason", reason);
 
-        if (support) v.put("supportMessage", text(t, "message"));
+        if (support) value.put("supportMessage", requireText(recipient, "message"));
 
-        return new RenderedEmail(n.notificationId(), template, n.recipient(), EmailSubjectPolicy.requireSafe(texts.text(notice + "subject", values)),
-            templates.renderHtml(template, v), templates.renderText(template, v), null, replyTo);
+        return new RenderedEmail(delivery.notificationId(), template, delivery.recipient(),
+            EmailSubjectPolicy.requireSafe(texts.text(notice + "subject", values)),
+            templates.renderHtml(template, value), templates.renderText(template, value), null, replyTo);
     }
 
-    private static String email(String value) {
+    private static String requireEmail(String value) {
         try {
             return RecipientPolicy.normalize(NotificationChannel.EMAIL, value);
-        } catch (IllegalArgumentException e) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        } catch (IllegalArgumentException exception) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
     }
 
-    private static Kind kind(String value) {
+    private static Kind parseKind(String value) {
         try {
             return Kind.valueOf(value);
-        } catch (IllegalArgumentException e) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        } catch (IllegalArgumentException exception) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
     }
 
-    private static Instant instant(String value) {
+    private static Instant parseInstant(String value) {
         try {
             return Instant.parse(value);
-        } catch (DateTimeParseException e) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        } catch (DateTimeParseException exception) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
     }
 }

@@ -27,14 +27,14 @@ public class BillingOperationMetrics {
         this.registry = registry;
     }
 
-    public void succeeded(String operation, Duration elapsed) {
+    public void recordSuccess(String operation, Duration elapsed) {
         count(operation, "SUCCESS");
-        timer(operation, "success").record(elapsed);
+        timerFor(operation, "success").record(elapsed);
     }
 
-    public void failed(String operation, ErrorCode code, Duration elapsed) {
+    public void recordFailure(String operation, ErrorCode code, Duration elapsed) {
         count(operation, code.name());
-        timer(operation, "failure").record(elapsed);
+        timerFor(operation, "failure").record(elapsed);
     }
 
     private void count(String operation, String outcome) {
@@ -42,7 +42,7 @@ public class BillingOperationMetrics {
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
-    private Timer timer(String operation, String outcome) {
+    private Timer timerFor(String operation, String outcome) {
         return Timer.builder(DURATION).description("Duration of Billing Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }

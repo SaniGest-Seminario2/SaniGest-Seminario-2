@@ -23,7 +23,7 @@ export type RecordEditorNotice =
   /** The screen's own explanation. */
   | { kind: 'custom'; content: ReactNode }
 
-type Options<Detail, Input extends FieldValues, Output> = {
+type RecordEditorOptions<Detail, Input extends FieldValues, Output> = {
   /** The detail's query; it must be requested with `refetchOnMountOrArgChange` so as not to edit an old copy. */
   query: { data?: Detail; isFetching: boolean; fulfilledTimeStamp?: number }
   fields: readonly Path<Input>[]
@@ -51,7 +51,7 @@ type Options<Detail, Input extends FieldValues, Output> = {
 export function useRecordEditor<Detail extends { version: number }, Input extends FieldValues, Output>({
   query, fields, uniqueField, duplicateMessage = DUPLICATE, save, reload, detailPath, from, explainConflict: explainOwn,
   uncertainNotice,
-}: Options<Detail, Input, Output>) {
+}: RecordEditorOptions<Detail, Input, Output>) {
   const navigate = useNavigate()
   const [openedAt] = useState(() => Date.now())
   const [record, setRecord] = useState<Detail | null>(null)

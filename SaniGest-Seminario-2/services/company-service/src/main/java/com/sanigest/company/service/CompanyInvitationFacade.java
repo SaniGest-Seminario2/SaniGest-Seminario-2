@@ -67,14 +67,14 @@ public class CompanyInvitationFacade {
         try {
             var identity = currentUser.resolveWithTokenEmail();
             var accepted = acceptance.acceptInvitation(command, identity);
-            acceptanceMetrics.succeeded(accepted.replayed(), Duration.ofNanos(System.nanoTime() - started));
+            acceptanceMetrics.recordSuccess(accepted.replayed(), Duration.ofNanos(System.nanoTime() - started));
             return accepted;
-        } catch (ServiceException e) {
-            acceptanceMetrics.failed(e.getCode(), Duration.ofNanos(System.nanoTime() - started));
-            throw e;
-        } catch (RuntimeException e) {
-            acceptanceMetrics.failed(ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
-            throw e;
+        } catch (ServiceException exception) {
+            acceptanceMetrics.recordFailure(exception.getCode(), Duration.ofNanos(System.nanoTime() - started));
+            throw exception;
+        } catch (RuntimeException exception) {
+            acceptanceMetrics.recordFailure(ErrorCode.INTERNAL, Duration.ofNanos(System.nanoTime() - started));
+            throw exception;
         }
     }
 }

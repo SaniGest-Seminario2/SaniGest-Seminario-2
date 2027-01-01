@@ -34,15 +34,17 @@ public record PurchaseReceptions(UUID purchaseId, ReceptionStatus status, long p
         for (PurchaseLine line : purchase.getLines()) {
             products.merge(line.getProductId(),
                 new ReceptionProduct(line.getProductId(), line.getProductName(), line.getQuantity(), BigDecimal.ZERO),
-                (a, b) -> new ReceptionProduct(a.productId(), a.productName(), a.ordered().add(b.ordered()), a.received()));
+                (left, right) -> new ReceptionProduct(left.productId(), left.productName(),
+                    left.ordered().add(right.ordered()), left.received()));
         }
-        products.replaceAll((id, p) -> new ReceptionProduct(id, p.productName(), p.ordered(),
-            complete ? p.ordered() : received.getOrDefault(id, BigDecimal.ZERO)));
+        products.replaceAll((id, receptionProduct) -> new ReceptionProduct(id, receptionProduct.productName(),
+            receptionProduct.ordered(),
+            complete ? receptionProduct.ordered() : received.getOrDefault(id, BigDecimal.ZERO)));
         return new PurchaseReceptions(purchase.getId(), purchase.getReceptionStatus(), purchase.getVersion(),
             List.copyOf(products.values()), List.copyOf(receptions));
     }
 
     public boolean nothingPending() {
-        return products.stream().allMatch(p -> p.pending().signum() == 0);
+        return products.stream().allMatch(receptionProduct -> receptionProduct.pending().signum() == 0);
     }
 }

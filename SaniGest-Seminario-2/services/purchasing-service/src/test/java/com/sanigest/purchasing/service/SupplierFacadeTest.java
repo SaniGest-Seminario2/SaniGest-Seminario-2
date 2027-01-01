@@ -40,7 +40,7 @@ class SupplierFacadeTest {
         InOrder order = inOrder(users, permissions, service);
         order.verify(users).resolve(TOKEN);
         order.verify(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
-        order.verify(service).create(argThat(c -> RNC.equals(c.taxId())), eq(ACTOR));
+        order.verify(service).create(argThat(command -> RNC.equals(command.taxId())), eq(ACTOR));
     }
 
     @Test
@@ -49,8 +49,8 @@ class SupplierFacadeTest {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "SUPPLIERS_CREATE", TOKEN);
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(cash(10, RNC), TOKEN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.create(cash(10, RNC), TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         verifyNoInteractions(service);
     }
 
@@ -66,9 +66,9 @@ class SupplierFacadeTest {
 
     @Test
     void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> facade.importAll(10, List.of(cash(10, RNC), cash(10, null)), false, TOKEN));
-        assertEquals("rows[1].taxId: required", e.getMessage());
+        assertEquals("rows[1].taxId: required", exception.getMessage());
 
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
@@ -84,7 +84,7 @@ class SupplierFacadeTest {
 
         grant("SUPPLIERS_READ");
 
-        facade.list(query, TOKEN, (s, owed) -> s);
+        facade.list(query, TOKEN, (supplier, owed) -> supplier);
 
         // Without PAYABLES_READ there are no visible types: the balance is not queried.
         verify(service).list(eq(query), eq(Set.of()), any());
@@ -97,7 +97,7 @@ class SupplierFacadeTest {
         var query = new com.sanigest.purchasing.dtos.SupplierQuery(10, 0, 20, "", null,
             com.sanigest.purchasing.enums.SupplierSort.NAME_ASC);
 
-        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (s, owed) -> s));
+        assertThrows(ServiceException.class, () -> facade.list(query, TOKEN, (supplier, owed) -> supplier));
         verifyNoInteractions(service);
     }
 
@@ -142,13 +142,13 @@ class SupplierFacadeTest {
     void theBalanceOnlyAddsThePayableTypesTheUserCanRead() {
         UUID id = UUID.randomUUID();
         grant("SUPPLIERS_READ", "PAYABLES_READ", "PURCHASES_READ");
-        when(service.outstanding(10, id, EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET)))
+        when(service.getOutstandingBalance(10, id, EnumSet.of(PurchaseType.PURCHASE, PurchaseType.ASSET)))
             .thenReturn(new BigDecimal("50.00"));
         assertEquals(new BigDecimal("50.00"), facade.get(10, id, TOKEN).outstanding());
 
         grant("SUPPLIERS_READ", "PURCHASES_READ", "EXPENSES_READ");
         facade.get(10, id, TOKEN);
-        verify(service).outstanding(10, id, Set.of());
+        verify(service).getOutstandingBalance(10, id, Set.of());
     }
 
     private void grant(String... granted) {

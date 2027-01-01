@@ -54,22 +54,22 @@ public record NotificationDeliveryProperties(
     public static final int LEASE_SAFETY_FACTOR = 2;
 
     public NotificationDeliveryProperties {
-        positive(pollInterval, "poll-interval");
-        positive(leaseDuration, "lease-duration");
-        positive(initialBackoff, "initial-backoff");
-        positive(maxBackoff, "max-backoff");
-        positive(shutdownTimeout, "shutdown-timeout");
-        positive(cleanupInterval, "cleanup-interval");
-        range(batchSize, 1, MAX_BATCH_SIZE, "batch-size");
-        range(maxConcurrency, 1, MAX_CONCURRENCY, "max-concurrency");
-        range(maxAttempts, 1, MAX_ATTEMPTS, "max-attempts");
-        range(cleanupBatchSize, 1, MAX_CLEANUP_BATCH_SIZE, "cleanup-batch-size");
+        requirePositive(pollInterval, "poll-interval");
+        requirePositive(leaseDuration, "lease-duration");
+        requirePositive(initialBackoff, "initial-backoff");
+        requirePositive(maxBackoff, "max-backoff");
+        requirePositive(shutdownTimeout, "shutdown-timeout");
+        requirePositive(cleanupInterval, "cleanup-interval");
+        requireRange(batchSize, 1, MAX_BATCH_SIZE, "batch-size");
+        requireRange(maxConcurrency, 1, MAX_CONCURRENCY, "max-concurrency");
+        requireRange(maxAttempts, 1, MAX_ATTEMPTS, "max-attempts");
+        requireRange(cleanupBatchSize, 1, MAX_CLEANUP_BATCH_SIZE, "cleanup-batch-size");
         if (maxBackoff.compareTo(initialBackoff) < 0) {
-            throw invalid("max-backoff must be greater than or equal to initial-backoff");
+            throw invalidProperty("max-backoff must be greater than or equal to initial-backoff");
         }
         // On shutdown, the deliveries in progress must be able to finish before their lease expires.
         if (shutdownTimeout.compareTo(leaseDuration) >= 0) {
-            throw invalid("shutdown-timeout must be less than lease-duration");
+            throw invalidProperty("shutdown-timeout must be less than lease-duration");
         }
     }
 
@@ -88,24 +88,24 @@ public record NotificationDeliveryProperties(
     public void requireLeaseCovers(Duration smtpWorstCase) {
         Objects.requireNonNull(smtpWorstCase, "smtpWorstCase");
         if (leaseDuration.compareTo(smtpWorstCase.multipliedBy(LEASE_SAFETY_FACTOR)) < 0) {
-            throw invalid("lease-duration must be at least " + LEASE_SAFETY_FACTOR
+            throw invalidProperty("lease-duration must be at least " + LEASE_SAFETY_FACTOR
                 + " times the sum of the SMTP timeouts (" + smtpWorstCase + ")");
         }
     }
 
-    private static void positive(Duration value, String name) {
+    private static void requirePositive(Duration value, String name) {
         if (value == null || value.isZero() || value.isNegative()) {
-            throw invalid(name + " must be positive");
+            throw invalidProperty(name + " must be positive");
         }
     }
 
-    private static void range(int value, int min, int max, String name) {
+    private static void requireRange(int value, int min, int max, String name) {
         if (value < min || value > max) {
-            throw invalid(name + " must be between " + min + " and " + max);
+            throw invalidProperty(name + " must be between " + min + " and " + max);
         }
     }
 
-    private static IllegalArgumentException invalid(String message) {
+    private static IllegalArgumentException invalidProperty(String message) {
         return new IllegalArgumentException("notification.delivery." + message);
     }
 }

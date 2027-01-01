@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.company.v1.CompanyRole;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -9,7 +9,7 @@ import java.util.List;
 public record EffectivePermissionsBody(
     long companyId,
     String membershipId,
-    @Values(of = CompanyRole.class) String role,
+    @AllowedValues(of = CompanyRole.class) String role,
     List<String> permissions,
     boolean readOnly
 ) {}

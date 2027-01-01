@@ -46,7 +46,7 @@ class Report606FacadeTest {
     @BeforeEach
     void company() {
         when(companies.taxId(10, TOKEN)).thenReturn("401007551");
-        when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, "401007551", List.of(), null,
+        when(service.buildReport(anyLong(), any(), any())).thenReturn(new Report606(MONTH, "401007551", List.of(), null,
             List.of(), 0, List.of()));
     }
 
@@ -62,14 +62,14 @@ class Report606FacadeTest {
     void aPartialReportIsNeverShown() {
         grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.get(10, MONTH, TOKEN)).getCode());
-        verify(service, never()).report(anyLong(), any(), any());
+        verify(service, never()).buildReport(anyLong(), any(), any());
     }
 
     @Test
     void aCompanyOutsideTheDgiiHasNoFormat() {
         grant("REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
         assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.get(10, MONTH, TOKEN)).getCode());
-        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.it1(10, MONTH, TOKEN)).getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, rejects(() -> facade.getPurchasesIt1(10, MONTH, TOKEN)).getCode());
     }
 
     @Test
@@ -84,7 +84,8 @@ class Report606FacadeTest {
         grant("DGII_MODULES", "REPORTS_READ", "PURCHASES_READ", "EXPENSES_READ", "REPORTS_EXPORT");
         assertEquals(Report606Errors.FUTURE_MONTH, rejects(() -> facade.get(10, MONTH.plusMonths(1), TOKEN)).getMessage());
         assertEquals(Report606Errors.WITHOUT_ROWS, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
-        when(service.report(anyLong(), any(), any())).thenReturn(new Report606(MONTH, null, List.of(), null, List.of(), 0,
+        when(service.buildReport(anyLong(), any(), any()))
+            .thenReturn(new Report606(MONTH, null, List.of(), null, List.of(), 0,
             List.of()));
         assertEquals(Report606Errors.WITHOUT_TAX_ID, rejects(() -> facade.export(10, MONTH, TOKEN)).getMessage());
     }

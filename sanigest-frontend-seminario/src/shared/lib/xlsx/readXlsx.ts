@@ -11,7 +11,7 @@ const MAX_COLUMNS = 200
 /** Container of the `.xls` files and of the encrypted `.xlsx` ones. */
 const OLE_SIGNATURE = 0xd0cf11e0
 
-const all = (parent: Document | Element, name: string) => [...parent.getElementsByTagNameNS('*', name)]
+const elementsNamed = (parent: Document | Element, name: string) => [...parent.getElementsByTagNameNS('*', name)]
 
 /**
  * Texts of the first visible sheet. The numbers arrive as Excel stores them (`1250.5`), without the cell's format; of
@@ -22,41 +22,41 @@ const all = (parent: Document | Element, name: string) => [...parent.getElements
 export async function readXlsx(buffer: ArrayBuffer): Promise<SheetRow[]> {
   if (buffer.byteLength >= 4 && new DataView(buffer).getUint32(0) === OLE_SIGNATURE) throw new XlsxError(PROTECTED_OR_OLD)
   const zip = openZip(buffer)
-  const xml = async (name: string) => {
+  const readXmlEntry = async (name: string) => {
     const text = await zip(name)
-    return text === null ? null : parse(text)
+    return text === null ? null : parseXml(text)
   }
   const [workbook, relations, strings] = await Promise.all([
-    xml('xl/workbook.xml'), xml('xl/_rels/workbook.xml.rels'), xml('xl/sharedStrings.xml'),
+    readXmlEntry('xl/workbook.xml'), readXmlEntry('xl/_rels/workbook.xml.rels'), readXmlEntry('xl/sharedStrings.xml'),
   ])
   if (!workbook || !relations) throw new XlsxError(NOT_XLSX)
-  const first = all(workbook, 'sheet').find((sheet) => (sheet.getAttribute('state') ?? 'visible') === 'visible')
+  const first = elementsNamed(workbook, 'sheet').find((sheet) => (sheet.getAttribute('state') ?? 'visible') === 'visible')
   // `r:id`: whoever writes the file chooses the prefix.
-  const relationId = first && [...first.attributes].find((a) => a.localName === 'id')?.value
-  const target = all(relations, 'Relationship').find((r) => r.getAttribute('Id') === relationId)?.getAttribute('Target')
-  const sheet = target && await xml(target.startsWith('/') ? target.slice(1) : `xl/${target}`)
+  const relationId = first && [...first.attributes].find((attr) => attr.localName === 'id')?.value
+  const target = elementsNamed(relations, 'Relationship').find((element) => element.getAttribute('Id') === relationId)?.getAttribute('Target')
+  const sheet = target && await readXmlEntry(target.startsWith('/') ? target.slice(1) : `xl/${target}`)
   if (!sheet) throw new XlsxError(NOT_XLSX)
-  return readRows(sheet, strings ? all(strings, 'si').map(richText) : [])
+  return readRows(sheet, strings ? elementsNamed(strings, 'si').map(richText) : [])
 }
 
-function parse(text: string): Document {
+function parseXml(text: string): Document {
   const doc = new DOMParser().parseFromString(text, 'application/xml')
   if (doc.getElementsByTagName('parsererror').length > 0) throw new XlsxError(NOT_XLSX)
   return doc
 }
 
 /** Text of a cell, which may come in runs with format; without the phonetic guides (`rPh`). */
-const richText = (item: Element) => all(item, 't')
-  .filter((t) => (t.parentNode as Element).localName !== 'rPh').map((t) => t.textContent ?? '').join('')
+const richText = (item: Element) => elementsNamed(item, 't')
+  .filter((element) => (element.parentNode as Element).localName !== 'rPh').map((element) => element.textContent ?? '').join('')
 
 function readRows(sheet: Document, strings: readonly string[]): SheetRow[] {
   const rows: SheetRow[] = []
   let number = 0
-  for (const row of all(sheet, 'row')) {
+  for (const row of elementsNamed(sheet, 'row')) {
     number = Number(row.getAttribute('r')) || number + 1
     const cells: string[] = []
     let column = -1
-    for (const cell of all(row, 'c')) {
+    for (const cell of elementsNamed(row, 'c')) {
       column = columnOf(cell.getAttribute('r')) ?? column + 1
       if (column < MAX_COLUMNS) cells[column] = cellText(cell, strings).trim()
     }
@@ -68,13 +68,13 @@ function readRows(sheet: Document, strings: readonly string[]): SheetRow[] {
 /** `"AB12"` → 27. */
 function columnOf(reference: string | null): number | null {
   const letters = /^[A-Z]+/.exec(reference ?? '')?.[0]
-  return letters ? [...letters].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) - 1 : null
+  return letters ? [...letters].reduce((total, letter) => total * 26 + letter.charCodeAt(0) - 64, 0) - 1 : null
 }
 
 function cellText(cell: Element, strings: readonly string[]): string {
   const type = cell.getAttribute('t') ?? 'n'
   if (type === 'inlineStr') return richText(cell)
-  const value = all(cell, 'v')[0]?.textContent ?? ''
+  const value = elementsNamed(cell, 'v')[0]?.textContent ?? ''
   if (type === 's') return strings[Number(value)] ?? ''
   if (type === 'b') return value === '1' ? 'Sí' : 'No'
   return type === 'n' ? numberText(value) : value

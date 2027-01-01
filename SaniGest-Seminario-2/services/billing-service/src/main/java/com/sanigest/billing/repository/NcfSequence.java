@@ -89,7 +89,7 @@ public class NcfSequence {
         if (expires != null && issueDate.isAfter(expires)) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, EXPIRED);
         }
-        return new AssignedNcf(series + String.format("%0" + digits(series) + "d", value), expires);
+        return new AssignedNcf(series + String.format("%0" + digitsOf(series) + "d", value), expires);
     }
 
     /**
@@ -182,17 +182,17 @@ public class NcfSequence {
                 "SELECT series, last_value, range_end, expires_on FROM ncf_sequences WHERE company_id = :companyId")
             .setParameter("companyId", companyId).getResultList();
         return SERIES.stream().map(series -> rows.stream().map(Object[].class::cast)
-            .filter(r -> series.equals(r[0]))
-            .map(r -> new FiscalSequence(series, ((Number) r[1]).longValue() + 1,
-                r[2] == null ? null : ((Number) r[2]).longValue(), localDate(r[3])))
+            .filter(columns -> series.equals(columns[0]))
+            .map(columns -> new FiscalSequence(series, ((Number) columns[1]).longValue() + 1,
+                columns[2] == null ? null : ((Number) columns[2]).longValue(), localDate(columns[3])))
             .findFirst().orElseGet(() -> new FiscalSequence(series, 1, null, null))).toList();
     }
 
     public static long maxNumber(String series) {
-        return digits(series) == 10 ? 9_999_999_999L : 99_999_999L;
+        return digitsOf(series) == 10 ? 9_999_999_999L : 99_999_999L;
     }
 
-    private static int digits(String series) {
+    private static int digitsOf(String series) {
         return series.startsWith("E") ? 10 : 8;
     }
 

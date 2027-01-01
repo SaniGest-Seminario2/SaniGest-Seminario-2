@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.QuoteStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -11,7 +11,7 @@ public record QuotePageBody(List<Item> items, int page, int size, long totalElem
     public record Item(
         String id,
         String number,
-        @Values(of = QuoteStatus.class) String status,
+        @AllowedValues(of = QuoteStatus.class) String status,
         String customerName,
         String issueDate,
         String validUntil,

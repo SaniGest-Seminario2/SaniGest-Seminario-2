@@ -2,13 +2,14 @@ package com.sanigest.catalog.mappers;
 
 import static com.sanigest.catalog.utils.ContractValues.REQUIRED;
 import static com.sanigest.catalog.utils.ContractValues.nameOrUnspecified;
-import static com.sanigest.catalog.utils.ContractValues.money;
+import static com.sanigest.catalog.utils.ContractValues.parseMoney;
 import static com.sanigest.catalog.utils.ContractValues.orEmpty;
 import static com.sanigest.catalog.utils.ContractValues.parseUuid;
-import static com.sanigest.catalog.utils.ContractValues.quantity;
-import static com.sanigest.catalog.utils.ContractValues.timestamp;
+import static com.sanigest.catalog.utils.ContractValues.formatQuantity;
+import static com.sanigest.catalog.utils.ContractValues.parseQuantity;
+import static com.sanigest.catalog.utils.ContractValues.toTimestamp;
 import static com.sanigest.catalog.utils.ContractValues.toDomain;
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 import com.sanigest.catalog.dtos.CreateProductCommand;
 import com.sanigest.catalog.dtos.ImportResult;
@@ -117,15 +118,15 @@ public class ProductGrpcMapper {
             blankToNull(request.getBarcode()),
             toDomain(ProductUnit.class, request.getUnit(), "PRODUCT_UNIT_", null, "unit", errors),
             blankToNull(request.getDescription()),
-            money(request.getCost(), "cost", errors),
-            money(request.getPrice(), "price", errors),
+            parseMoney(request.getCost(), "cost", errors),
+            parseMoney(request.getPrice(), "price", errors),
             taxRate(request.getTaxRate(), errors),
             request.getTaxExempt(),
             request.getTrackInventory(),
             toDomain(ProductTracking.class, request.getTracking(), "PRODUCT_TRACKING_", null, "tracking", errors),
-            quantity(request.getInitialStock(), "initialStock", errors),
-            quantity(request.getMinStock(), "minStock", errors),
-            quantity(request.getMaxStock(), "maxStock", errors),
+            parseQuantity(request.getInitialStock(), "initialStock", errors),
+            parseQuantity(request.getMinStock(), "minStock", errors),
+            parseQuantity(request.getMaxStock(), "maxStock", errors),
             blankToNull(request.getLocation()),
             supplierId(request.getMainSupplierId(), errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
@@ -170,14 +171,14 @@ public class ProductGrpcMapper {
             .setId(product.getId().toString())
             .setSku(product.getSku())
             .setName(product.getName())
-            .setType(type(product))
-            .setCategory(category(product))
+            .setType(toType(product))
+            .setCategory(toCategory(product))
             .setCost(costVisible ? product.getCost().toPlainString() : "")
             .setPrice(product.getPrice().toPlainString())
-            .setMinStock(quantity(product.getMinStock()))
-            .setCurrentStock(quantity(product.getCurrentStock()))
+            .setMinStock(formatQuantity(product.getMinStock()))
+            .setCurrentStock(formatQuantity(product.getCurrentStock()))
             .setStockStatus(stockStatus(product))
-            .setStatus(status(product))
+            .setStatus(toStatus(product))
             .build();
     }
 
@@ -204,10 +205,10 @@ public class ProductGrpcMapper {
         var builder = ProductResponse.newBuilder()
             .setId(product.getId().toString())
             .setCompanyId(product.getCompanyId())
-            .setType(type(product))
+            .setType(toType(product))
             .setName(product.getName())
             .setSku(product.getSku())
-            .setCategory(category(product))
+            .setCategory(toCategory(product))
             .setBarcode(orEmpty(product.getBarcode()))
             .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
             .setDescription(orEmpty(product.getDescription()))
@@ -216,17 +217,17 @@ public class ProductGrpcMapper {
             .setTaxExempt(product.isTaxExempt())
             .setTrackInventory(product.isTrackInventory())
             .setTracking(com.sanigest.contract.catalog.v1.ProductTracking.valueOf("PRODUCT_TRACKING_" + product.getTracking().name()))
-            .setMinStock(quantity(product.getMinStock()))
-            .setMaxStock(quantity(product.getMaxStock()))
+            .setMinStock(formatQuantity(product.getMinStock()))
+            .setMaxStock(formatQuantity(product.getMaxStock()))
             .setLocation(orEmpty(product.getLocation()))
             .setMainSupplierId(product.getMainSupplierId() == null ? "" : product.getMainSupplierId().toString())
             .setMainSupplierName(orEmpty(detail.mainSupplierName()))
-            .setStatus(status(product))
+            .setStatus(toStatus(product))
             .setAvailableForSale(product.isAvailableForSale())
             .setAvailableForPurchase(product.isAvailableForPurchase())
             .setFinalPrice(ProductPricing.finalPrice(product.getPrice(), product.getTaxRate()).toPlainString())
-            .setCurrentStock(quantity(stock))
-            .setInTransit(stock == null ? "" : quantity(product.getInTransit()))
+            .setCurrentStock(formatQuantity(stock))
+            .setInTransit(stock == null ? "" : formatQuantity(product.getInTransit()))
             .setStockStatus(stockStatus(product))
             .setCreatedBy(product.getCreatedBy().toString())
             .setVersion(product.getVersion());
@@ -239,8 +240,8 @@ public class ProductGrpcMapper {
                 .setStockValue(stock == null ? "" : product.getInventoryValue().setScale(2).toPlainString());
         }
         if (product.getWarrantyMonths() != null) builder.setWarrantyMonths(product.getWarrantyMonths());
-        if (product.getCreatedAt() != null) builder.setCreatedAt(timestamp(product.getCreatedAt()));
-        if (product.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(product.getUpdatedAt()));
+        if (product.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(product.getCreatedAt()));
+        if (product.getUpdatedAt() != null) builder.setUpdatedAt(toTimestamp(product.getUpdatedAt()));
         return builder.build();
     }
 
@@ -278,15 +279,15 @@ public class ProductGrpcMapper {
         return id;
     }
 
-    private static com.sanigest.contract.catalog.v1.ProductType type(Product product) {
+    private static com.sanigest.contract.catalog.v1.ProductType toType(Product product) {
         return com.sanigest.contract.catalog.v1.ProductType.valueOf("PRODUCT_TYPE_" + product.getType().name());
     }
 
-    private static com.sanigest.contract.catalog.v1.ProductStatus status(Product product) {
+    private static com.sanigest.contract.catalog.v1.ProductStatus toStatus(Product product) {
         return com.sanigest.contract.catalog.v1.ProductStatus.valueOf("PRODUCT_STATUS_" + product.getStatus().name());
     }
 
-    private static com.sanigest.contract.catalog.v1.ProductCategory category(Product product) {
+    private static com.sanigest.contract.catalog.v1.ProductCategory toCategory(Product product) {
         return com.sanigest.contract.catalog.v1.ProductCategory.valueOf(
             "PRODUCT_CATEGORY_" + nameOrUnspecified(product.getCategory()));
     }

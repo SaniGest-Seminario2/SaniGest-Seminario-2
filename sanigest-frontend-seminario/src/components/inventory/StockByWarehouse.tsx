@@ -3,7 +3,7 @@ import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { translator } from '@/shared/i18n'
 import { DataTable } from '@/components/ui'
 import { useGetStockLevelsQuery } from '@/apis/inventory/inventoryApi'
-import { quantityColumns, warehouseColumn } from './columns'
+import { quantityColumns, warehouseColumn } from './stockColumns'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
 
 const t = translator('inventory')
@@ -16,7 +16,7 @@ export function StockByWarehouse({ companyId, productId }: { companyId: number; 
     several && canSeeHistory ? { companyId, productId, allProducts: true, size: 100 } : skipToken, { refetchOnMountOrArgChange: true })
   if (!several) return null
   return (
-    <DataTable caption={t('stockByWarehouse')} columns={[warehouseColumn(nameOf), ...quantityColumns(data?.items)]} rows={data?.items} rowKey={(l) => l.warehouseId}
+    <DataTable caption={t('stockByWarehouse')} columns={[warehouseColumn(nameOf), ...quantityColumns(data?.items)]} rows={data?.items} rowKey={(level) => level.warehouseId}
       loading={isFetching} error={error} onRetry={() => void refetch()} />
   )
 }

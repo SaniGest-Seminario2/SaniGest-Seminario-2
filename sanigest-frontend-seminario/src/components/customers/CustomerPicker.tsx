@@ -46,31 +46,31 @@ export function CustomerPicker({ companyId, value, onChange, onBlur, name, ref, 
   const [initial] = useState(value ? { id: value, name: currentName ?? t('currentCustomer') } : null)
   const [picked, setPicked] = useState<PickedCustomer | null>(null)
   const [searchText, setSearchText] = useState('')
-  const [q, setQ] = useState('')
+  const [searchQuery, setQ] = useState('')
   useEffect(() => {
     const id = setTimeout(() => setQ(searchText.trim()), LIST_SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(id)
   }, [searchText])
 
   const list = useGetCustomersQuery(canRead
-    ? { companyId, status: 'ACTIVE', size: PAGE_SIZE, q: q || undefined, sort: 'name,asc' }
+    ? { companyId, status: 'ACTIVE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
     : skipToken)
   const found = list.data?.items ?? []
-  const isListed = (id: string) => found.some((c) => c.id === id)
+  const isListed = (id: string) => found.some((customer) => customer.id === id)
   const options = [{ value: '', label: emptyLabel }]
   if (initial && !isListed(initial.id)) options.push({ value: initial.id, label: initial.name })
   // The chosen one stays in view even if another is searched for.
   if (picked && picked.id === value && picked.id !== initial?.id && !isListed(picked.id)) options.push({ value: picked.id, label: picked.name })
-  options.push(...found.map((c) => ({ value: c.id, label: c.taxId ? `${c.fullName} · ${formatTaxId(c.taxId)}` : c.fullName })))
+  options.push(...found.map((customer) => ({ value: customer.id, label: customer.taxId ? `${customer.fullName} · ${formatTaxId(customer.taxId)}` : customer.fullName })))
 
-  const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
+  const searchable = searchText !== '' || searchQuery !== '' || (list.data?.totalPages ?? 0) > 1
   return (
     <div className={styles.picker}>
       <SelectField label={doc('customer')} required={required} options={options} name={name} ref={ref} value={value} disabled={!canRead}
         hint={canRead ? undefined : NO_ACCESS} error={error} onBlur={onBlur}
         onChange={(event) => {
           const id = event.target.value
-          const row = found.find((c) => c.id === id)
+          const row = found.find((customer) => customer.id === id)
           const chosen = row
             ? { id, name: row.fullName, taxId: row.taxId }
             : picked?.id === id ? picked : null

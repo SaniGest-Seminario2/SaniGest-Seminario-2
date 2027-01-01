@@ -6,7 +6,7 @@ import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
 import com.sanigest.contract.billing.v1.InvoiceReceiptType;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.PaymentMethod;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -25,23 +25,23 @@ public record InvoiceBody(
     String id,
     long companyId,
     String number,
-    @Values(of = InvoiceStatus.class) String status,
-    @Values(of = InvoiceReceiptType.class) String receiptType,
+    @AllowedValues(of = InvoiceStatus.class) String status,
+    @AllowedValues(of = InvoiceReceiptType.class) String receiptType,
     @Nullable String ncf,
     String customerId,
     String customerName,
     @Nullable String customerTaxId,
-    @Values(of = InvoicePaymentCondition.class) String paymentCondition,
+    @AllowedValues(of = InvoicePaymentCondition.class) String paymentCondition,
     String issueDate,
     @Nullable String dueDate,
     @Nullable String notes,
-    @Values(of = PaymentMethod.class) @Nullable String paymentMethod,
+    @AllowedValues(of = PaymentMethod.class) @Nullable String paymentMethod,
     @Nullable String paymentAccount,
     @Nullable String paymentReference,
     List<InvoiceLineBody> lines,
     InvoiceAmountsBody totals,
     String balance,
-    @Values(of = InvoicePaymentStatus.class) @Nullable String paymentStatus,
+    @AllowedValues(of = InvoicePaymentStatus.class) @Nullable String paymentStatus,
     long version,
     Instant createdAt,
     Instant updatedAt,
@@ -55,7 +55,7 @@ public record InvoiceBody(
     String itbisWithheld,
     @Nullable DocumentRefBody quote,
     @Nullable String recurringInvoiceId,
-    @Values(of = IncomeType.class) String incomeType,
+    @AllowedValues(of = IncomeType.class) String incomeType,
     SaleTaxesBody taxes,
     @Nullable String warehouseId
 ) {

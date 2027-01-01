@@ -115,7 +115,8 @@ class MovementServiceIntegrationTest {
     }
 
     private UUID accountId(String name) {
-        return accounts.list(10).stream().filter(a -> a.getName().equals(name)).findFirst().orElseThrow().getId();
+        return accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getName().equals(name)).findFirst()
+            .orElseThrow().getId();
     }
 
     private RegisterMovementCommand manual(MovementType type, MovementCategory category, String concept, String amount,
@@ -178,7 +179,8 @@ class MovementServiceIntegrationTest {
             new CategoryTotal(MovementCategory.OTHER_EXPENSE, new BigDecimal("30.00"))), summary.expensesByCategory());
         assertEquals(List.of(MovementCategory.OTHER_EXPENSE, MovementCategory.CUSTOMER_PAYMENT, MovementCategory.RENT), summary.categories());
 
-        var collection = service.list(query("", null, null, MovementOrigin.COLLECTION, null), m -> m).page().items()
+        var collection = service.list(query("", null, null, MovementOrigin.COLLECTION, null), movement -> movement)
+            .page().items()
             .getFirst();
         assertEquals(invoice.getId(), collection.getSourceId());
         assertNull(collection.getConcept());
@@ -192,7 +194,8 @@ class MovementServiceIntegrationTest {
     /** "section type category total" of each line; the manual ones, with an asterisk. */
     private List<String> cashFlow(String from, String to) {
         return service.cashFlow(10, LocalDate.parse(from), LocalDate.parse(to)).lines().stream()
-            .map(l -> l.activity() + " " + l.type() + " " + l.category() + " " + l.total() + (l.manual() ? " *" : ""))
+            .map(line -> line.activity() + " " + line.type() + " " + line.category() + " " + line.total()
+                + (line.manual() ? " *" : ""))
             .toList();
     }
 
@@ -277,7 +280,7 @@ class MovementServiceIntegrationTest {
     }
 
     private Movement byOrigin(MovementOrigin origin) {
-        var page = service.list(query("", null, null, origin, null), m -> m).page();
+        var page = service.list(query("", null, null, origin, null), movement -> movement).page();
         assertEquals(1, page.totalElements());
         return page.items().getFirst();
     }
@@ -331,10 +334,11 @@ class MovementServiceIntegrationTest {
         // From another company, and an old one without a method or account: none goes to quarantine.
         receive(cashPurchase(SupplierPaymentRegisteredEvent.Method.CASH, accounts.list(11).getFirst().getId()), 2);
         receive(cashPurchase(null, null), 3);
-        var rows = service.list(query("", null, null, MovementOrigin.CASH_PURCHASE, null), m -> m).page().items();
+        var rows = service.list(query("", null, null, MovementOrigin.CASH_PURCHASE, null), movement -> movement).page()
+            .items();
         assertEquals(3, rows.size());
-        assertEquals(1, rows.stream().filter(m -> m.getAccountId() != null).count());
-        assertEquals(1, rows.stream().filter(m -> m.getMethod() == null).count());
+        assertEquals(1, rows.stream().filter(movement -> movement.getAccountId() != null).count());
+        assertEquals(1, rows.stream().filter(movement -> movement.getMethod() == null).count());
     }
 
     private static SupplierPaymentRegisteredEvent note(SupplierPaymentRegisteredEvent.NoteKind kind,
@@ -397,7 +401,8 @@ class MovementServiceIntegrationTest {
     @Test
     void otherCompaniesSeeNothing() {
         var movement = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Venta de equipo", "10.00", "2027-01-20");
-        assertEquals(0, service.list(new MovementQuery(11, 0, 20, "", null, null, null, null, null, null), m -> m)
+        assertEquals(0, service.list(new MovementQuery(11, 0, 20, "", null, null, null, null, null, null),
+            candidate -> candidate)
             .page().totalElements());
         var foreign = assertThrows(ServiceException.class, () -> service.get(11, movement.getId()));
         assertEquals(ErrorCode.NOT_FOUND, foreign.getCode());
@@ -448,8 +453,10 @@ class MovementServiceIntegrationTest {
 
     /** "opening → closing" of each account, by name. */
     private List<String> balances(String from, String to) {
-        return accounts.balances(10, from == null ? null : LocalDate.parse(from), to == null ? null : LocalDate.parse(to))
-            .stream().map(b -> b.account().getName() + ": " + b.opening() + " → " + b.closing()).toList();
+        return accounts.calculateBalances(10, from == null ? null : LocalDate.parse(from),
+            to == null ? null : LocalDate.parse(to))
+            .stream().map(accountBalance -> accountBalance.account()
+                .getName() + ": " + accountBalance.opening() + " → " + accountBalance.closing()).toList();
     }
 
     @Test
@@ -461,7 +468,7 @@ class MovementServiceIntegrationTest {
         collect("300.00", "2027-01-20", "TRX-77");
         assertEquals(List.of("Caja chica: null → null", "Caja general: null → null", "Tarjetas por liquidar: null → null"),
             balances(null, null));
-        assertTrue(list(all()).balances().stream().allMatch(b -> b.opening() == null));
+        assertTrue(list(all()).balances().stream().allMatch(accountBalance -> accountBalance.opening() == null));
 
         startWith("Caja general", "1000.00", "2027-01-10");
         startWith("Caja chica", "50.00", "2027-01-15");
@@ -489,7 +496,7 @@ class MovementServiceIntegrationTest {
     }
 
     private Movement attach(java.util.UUID id, String name, byte[] content) {
-        return service.attach(new AttachSupportCommand(10, id, name, "application/pdf", content), ACTOR, "Ana");
+        return service.attachSupport(new AttachSupportCommand(10, id, name, "application/pdf", content), ACTOR, "Ana");
     }
 
     @Test
@@ -526,7 +533,7 @@ class MovementServiceIntegrationTest {
     @Test
     void onlyManualMovementsOfTheCompanyCanBeVoided() {
         collect("300.00", "2027-01-20", "TRX-77");
-        var collection = service.list(all(), m -> m).page().items().getFirst();
+        var collection = service.list(all(), movement -> movement).page().items().getFirst();
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> voidIt(collection.getId()));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> attach(collection.getId(), "a.pdf", PDF));
         assertFails(ErrorCode.NOT_FOUND, () -> voidIt(UUID.randomUUID()));
@@ -538,7 +545,7 @@ class MovementServiceIntegrationTest {
     @Test
     void keepsOneSupportThatCanBeReplacedAndSurvivesTheVoid() {
         var id = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Con soporte", "1.00", "2027-01-12").getId();
-        assertFails(ErrorCode.NOT_FOUND, () -> service.support(10, id));
+        assertFails(ErrorCode.NOT_FOUND, () -> service.getSupport(10, id));
         attach(id, "borrador.pdf", PDF);
         byte[] large = java.util.Arrays.copyOf(PDF, 5 * 1024 * 1024);
         var movement = attach(id, "Recibo ñ.pdf", large);
@@ -546,8 +553,8 @@ class MovementServiceIntegrationTest {
         assertEquals(large.length, movement.getSupportSize());
         assertEquals("Ana", movement.getSupportUploadedByName());
         voidIt(id);
-        assertArrayEquals(large, service.support(10, id).getContent());
-        assertFails(ErrorCode.NOT_FOUND, () -> service.support(11, id));
+        assertArrayEquals(large, service.getSupport(10, id).getContent());
+        assertFails(ErrorCode.NOT_FOUND, () -> service.getSupport(11, id));
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM movement_supports", Integer.class));
     }
 
@@ -627,7 +634,8 @@ class MovementServiceIntegrationTest {
     void theStartingBalanceCanBeCorrectedButNotDatedInTheFuture() {
         startWith("Caja general", "10.00", "2027-01-10");
         startWith("Caja general", "20.00", "2027-01-11");
-        var account = accounts.list(10).stream().filter(a -> a.getName().equals("Caja general")).findFirst().orElseThrow();
+        var account = accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getName().equals("Caja general"))
+            .findFirst().orElseThrow();
         assertEquals(new BigDecimal("20.00"), account.getStartingBalance());
         assertEquals(LocalDate.parse("2027-01-11"), account.getStartingDate());
 

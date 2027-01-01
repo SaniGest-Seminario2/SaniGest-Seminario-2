@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { Page } from '@/types/api'
-import type { ImportResult } from '@/services/data-import/importer'
+import type { ImportResult } from '@/services/data-import/importFile'
 import type {
   CreateSupplierRequest, SupplierBody, SupplierDetail, SupplierListItem, SupplierListParams, UpdateSupplierRequest,
 } from '@/types/suppliers'
@@ -17,7 +17,7 @@ export const suppliersApi = baseApi.injectEndpoints({
     getSuppliers: build.query<Page<SupplierListItem>, SupplierListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/suppliers'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Supplier'],
     }),

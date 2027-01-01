@@ -48,20 +48,20 @@ public class Withholding {
 
     public void withholdIsr(WithholdingConcept concept, BigDecimal rate, BigDecimal base) {
         isrConcept = concept;
-        isrRate = PurchaseCalculator.round2(rate);
-        isrBase = PurchaseCalculator.round2(base);
-        isrAmount = percent(base, rate);
+        isrRate = PurchaseCalculator.roundToCents(rate);
+        isrBase = PurchaseCalculator.roundToCents(base);
+        isrAmount = percentOf(base, rate);
     }
 
     public void withholdItbis(WithholdingConcept concept, BigDecimal rate, BigDecimal base) {
         itbisConcept = concept;
-        itbisRate = PurchaseCalculator.round2(rate);
-        itbisBase = PurchaseCalculator.round2(base);
-        itbisAmount = percent(base, rate);
+        itbisRate = PurchaseCalculator.roundToCents(rate);
+        itbisBase = PurchaseCalculator.roundToCents(base);
+        itbisAmount = percentOf(base, rate);
     }
 
-    private static BigDecimal percent(BigDecimal base, BigDecimal rate) {
-        return PurchaseCalculator.round2(base.multiply(rate).movePointLeft(2));
+    private static BigDecimal percentOf(BigDecimal base, BigDecimal rate) {
+        return PurchaseCalculator.roundToCents(base.multiply(rate).movePointLeft(2));
     }
 
     public WithholdingConcept getIsrConcept() { return isrConcept; }

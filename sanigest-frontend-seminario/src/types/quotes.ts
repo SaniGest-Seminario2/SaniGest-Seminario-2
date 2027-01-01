@@ -29,4 +29,4 @@ export type QuotesPage = Schemas['QuotePageBody']
 export type QuoteListParams = { companyId: number; page?: number; size?: number; search?: string; status?: QuoteStatus }
 
 /** An expired one is edited to extend its validity. */
-export const isEditable = (q: Pick<QuoteDetail, 'status'>) => q.status === 'OPEN' || q.status === 'EXPIRED'
+export const isEditable = (searchText: Pick<QuoteDetail, 'status'>) => searchText.status === 'OPEN' || searchText.status === 'EXPIRED'

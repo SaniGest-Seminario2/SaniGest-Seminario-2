@@ -28,8 +28,8 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -99,7 +99,7 @@ public class InvoiceGatewayController {
      * effects: safe to retry.
      */
     @GetMapping
-    @Returns(InvoicePageBody.class)
+    @ResponseBodyType(InvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -110,34 +110,34 @@ public class InvoiceGatewayController {
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("search: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListInvoicesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, InvoiceRestMapper::parseListStatus,
+            .setStatus(validator.enumParam("status", status, InvoiceRestMapper::parseListStatus,
                 InvoiceListStatus.INVOICE_LIST_STATUS_UNSPECIFIED, InvoiceRestMapper.LIST_STATUSES))
-            .setPaymentCondition(shape.enumParam("paymentCondition", paymentCondition,
+            .setPaymentCondition(validator.enumParam("paymentCondition", paymentCondition,
                 InvoiceRestMapper::parsePaymentCondition, InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED,
                 InvoiceRestMapper.PAYMENT_CONDITIONS))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setSort(shape.enumParam("sort", sort, InvoiceRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, InvoiceRestMapper::parseSort,
                 InvoiceSort.INVOICE_SORT_UNSPECIFIED, InvoiceRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListInvoices", observer -> client.listInvoices(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, InvoiceRestMapper::invoices);
+            HttpStatus.OK, LISTED_MESSAGE, InvoiceRestMapper::toInvoices);
     }
 
     /**
@@ -146,31 +146,31 @@ public class InvoiceGatewayController {
      * It answers 201 with the record, also when the key had already been used (it is the same invoice).
      */
     @PostMapping
-    @Returns(InvoiceBody.class)
+    @ResponseBodyType(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestValidator.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
+                validator.add(RequestValidator.IDEMPOTENCY_KEY + ": required");
             } else {
-                key = shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip());
+                key = validator.requireUuid(RequestValidator.IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
             var request = CreateInvoiceRequest.newBuilder()
-                .setInvoice(invoiceInput(shape.companyId(companyId), json, shape, Set.of()))
+                .setInvoice(invoiceInput(validator.companyId(companyId), json, validator, Set.of()))
                 .setIdempotencyKey(key)
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateInvoice", observer -> client.createInvoice(request, authorization, observer),
-                HttpStatus.CREATED, CREATED_MESSAGE, InvoiceRestMapper::detail);
+                HttpStatus.CREATED, CREATED_MESSAGE, InvoiceRestMapper::toDetail);
         });
     }
 
@@ -179,19 +179,19 @@ public class InvoiceGatewayController {
      * requires {@code SALES_READ}.
      */
     @GetMapping("/usage")
-    @Returns(InvoiceUsageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> usage(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(InvoiceUsageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getUsage(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetInvoiceUsageRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetInvoiceUsageRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetInvoiceUsage", observer -> client.getInvoiceUsage(request, authorization, observer),
-            HttpStatus.OK, "Usage retrieved", InvoiceRestMapper::usage);
+            HttpStatus.OK, "Usage retrieved", InvoiceRestMapper::toUsage);
     }
 
     /**
@@ -199,23 +199,23 @@ public class InvoiceGatewayController {
      * does not exist in the company. Safe to retry.
      */
     @GetMapping("/{invoiceId}")
-    @Returns(InvoiceBody.class)
+    @ResponseBodyType(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetInvoiceRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setInvoiceId(invoiceId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetInvoice", observer -> client.getInvoice(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, InvoiceRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, InvoiceRestMapper::toDetail);
     }
 
     /**
@@ -224,26 +224,26 @@ public class InvoiceGatewayController {
      * immutable.
      */
     @PutMapping("/{invoiceId}")
-    @Returns(InvoiceBody.class)
+    @ResponseBodyType(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdateInvoiceRequest.newBuilder()
                 .setInvoiceId(invoiceId)
-                .setInvoice(invoiceInput(shape.companyId(companyId), json, shape, Set.of("version")))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setInvoice(invoiceInput(validator.companyId(companyId), json, validator, Set.of("version")))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateInvoice", observer -> client.updateInvoice(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, InvoiceRestMapper::detail);
+                HttpStatus.OK, UPDATED_MESSAGE, InvoiceRestMapper::toDetail);
         });
     }
 
@@ -252,38 +252,38 @@ public class InvoiceGatewayController {
      * it is not rejected.
      */
     @PostMapping("/{invoiceId}/electronic/resend")
-    @Returns(InvoiceBody.class)
+    @ResponseBodyType(InvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resend(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ResendElectronicInvoiceRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId)).setInvoiceId(invoiceId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+            .setCompanyId(validator.companyId(companyId)).setInvoiceId(invoiceId).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ResendElectronicInvoice",
             observer -> client.resendElectronicInvoice(request, authorization, observer),
-            HttpStatus.OK, "Invoice resent to the DGII", InvoiceRestMapper::detail);
+            HttpStatus.OK, "Invoice resent to the DGII", InvoiceRestMapper::toDetail);
     }
 
     /** An invoice's credit notes, from first to last; it requires {@code INVOICES_READ}. */
     @GetMapping("/{invoiceId}/credit-notes")
-    @Returns(value = CreditNoteBody.class, in = List.class)
+    @ResponseBodyType(value = CreditNoteBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> creditNotes(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListCreditNotesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId)).setInvoiceId(invoiceId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+            .setCompanyId(validator.companyId(companyId)).setInvoiceId(invoiceId).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListCreditNotes", observer -> client.listCreditNotes(request, authorization, observer),
             HttpStatus.OK, "Credit notes retrieved", InvoiceRestMapper::creditNotes);
@@ -295,48 +295,50 @@ public class InvoiceGatewayController {
      * {@code INVOICES_CANCEL} and {@code Idempotency-Key}. 409 if the invoice changed.
      */
     @PostMapping("/{invoiceId}/credit-notes")
-    @Returns(CreditNoteBody.class)
+    @ResponseBodyType(CreditNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> createCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("invoiceId") String invoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestValidator.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, CREDIT_NOTE_PROPERTIES);
-            String reason = shape.requiredText(json, "reason");
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, CREDIT_NOTE_PROPERTIES);
+            String reason = validator.requiredText(json, "reason");
             var builder = CreateCreditNoteRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setInvoiceId(invoiceId)
-                .setInvoiceVersion(shape.requiredLong(json, "invoiceVersion"))
+                .setInvoiceVersion(validator.requiredLong(json, "invoiceVersion"))
                 .setReason(reason == null ? "" : reason)
-                .setRestock(shape.requiredBoolean(json, "restock"))
-                .setRefundMethod(shape.enumParam("refundMethod", shape.optionalText(json, "refundMethod"),
+                .setRestock(validator.requiredBoolean(json, "restock"))
+                .setRefundMethod(validator.enumParam("refundMethod", validator.optionalText(json, "refundMethod"),
                     ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
                     ReceivableRestMapper.METHODS))
-                .setRefundAccountId(shape.optionalUuid(json, "refundAccount"))
-                .setRefundReference(shape.optionalText(json, "refundReference"));
+                .setRefundAccountId(validator.optionalUuid(json, "refundAccount"))
+                .setRefundReference(validator.optionalText(json, "refundReference"));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
+                validator.add(RequestValidator.IDEMPOTENCY_KEY + ": required");
             } else {
-                builder.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                builder.setIdempotencyKey(validator.requireUuid(RequestValidator.IDEMPOTENCY_KEY,
+                    idempotencyKey.strip()));
             }
-            var lines = shape.objectList(json, "lines", InvoiceRequestMapper.MAX_LINES);
+            var lines = validator.objectList(json, "lines", InvoiceRequestMapper.MAX_LINES);
             for (int i = 0; i < lines.size(); i++) {
                 var line = lines.get(i);
                 if (line == null) continue;
-                var lineShape = shape.nested("lines[" + i + "]");
-                lineShape.onlyAllowed(line, CREDIT_NOTE_LINE_PROPERTIES);
+                var lineValidator = validator.atPath("lines[" + i + "]");
+                lineValidator.onlyAllowed(line, CREDIT_NOTE_LINE_PROPERTIES);
                 builder.addLines(CreditNoteLineInput.newBuilder()
-                    .setLine((int) Math.clamp(lineShape.requiredLong(line, "line"), -1, InvoiceRequestMapper.MAX_LINES))
-                    .setQuantity(lineShape.optionalText(line, "quantity"))
-                    .addAllSerials(lineShape.serials(line)));
+                    .setLine((int) Math.clamp(lineValidator.requiredLong(line, "line"), -1,
+                        InvoiceRequestMapper.MAX_LINES))
+                    .setQuantity(lineValidator.optionalText(line, "quantity"))
+                    .addAllSerials(lineValidator.parseSerials(line)));
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateCreditNote",
                 observer -> client.createCreditNote(builder.build(), authorization, observer),
@@ -346,67 +348,67 @@ public class InvoiceGatewayController {
 
     /** Resends a rejected credit note to the DGII, with another e-NCF; it requires {@code INVOICES_RESEND}. */
     @PostMapping("/credit-notes/{creditNoteId}/electronic/resend")
-    @Returns(CreditNoteBody.class)
+    @ResponseBodyType(CreditNoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resendCreditNote(@PathVariable("companyId") String companyId,
             @PathVariable("creditNoteId") String creditNoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ResendCreditNoteRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId)).setCreditNoteId(creditNoteId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+            .setCompanyId(validator.companyId(companyId)).setCreditNoteId(creditNoteId).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ResendCreditNote", observer -> client.resendCreditNote(request, authorization, observer),
             HttpStatus.OK, "Credit note resent to the DGII", InvoiceRestMapper::creditNote);
     }
 
     /** Body common to creation and editing. */
-    private static InvoiceInput invoiceInput(long companyId, Map<String, Object> json, RequestShape shape,
+    private static InvoiceInput invoiceInput(long companyId, Map<String, Object> json, RequestValidator validator,
             Set<String> extra) {
         var allowed = new HashSet<>(PROPERTIES);
         allowed.addAll(extra);
-        shape.onlyAllowed(json, allowed);
+        validator.onlyAllowed(json, allowed);
 
-        String customerId = shape.requiredText(json, "customerId");
-        String issueDate = shape.requiredText(json, "issueDate");
+        String customerId = validator.requiredText(json, "customerId");
+        String issueDate = validator.requiredText(json, "issueDate");
         var builder = InvoiceInput.newBuilder()
             .setCompanyId(companyId)
             .setCustomerId(customerId == null ? "" : customerId)
-            .setReceiptType(shape.requiredEnum(json, "receiptType", InvoiceRestMapper::parseReceiptType,
+            .setReceiptType(validator.requiredEnum(json, "receiptType", InvoiceRestMapper::parseReceiptType,
                 InvoiceReceiptType.INVOICE_RECEIPT_TYPE_UNSPECIFIED, InvoiceRestMapper.RECEIPT_TYPES))
-            .setPaymentCondition(shape.requiredEnum(json, "paymentCondition",
+            .setPaymentCondition(validator.requiredEnum(json, "paymentCondition",
                 InvoiceRestMapper::parsePaymentCondition, InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_UNSPECIFIED,
                 InvoiceRestMapper.PAYMENT_CONDITIONS))
             .setIssueDate(issueDate == null ? "" : issueDate)
-            .setDueDate(shape.optionalText(json, "dueDate"))
-            .setNotes(shape.optionalText(json, "notes"))
-            .setPaymentMethod(shape.enumParam("paymentMethod", shape.optionalText(json, "paymentMethod"),
+            .setDueDate(validator.optionalText(json, "dueDate"))
+            .setNotes(validator.optionalText(json, "notes"))
+            .setPaymentMethod(validator.enumParam("paymentMethod", validator.optionalText(json, "paymentMethod"),
                 ReceivableRestMapper::parseMethod, PaymentMethod.PAYMENT_METHOD_UNSPECIFIED,
                 ReceivableRestMapper.METHODS))
-            .setPaymentAccountId(shape.optionalUuid(json, "paymentAccount"))
-            .setPaymentReference(shape.optionalText(json, "paymentReference"))
-            .setStatus(shape.requiredEnum(json, "status", InvoiceRestMapper::parseStatus,
+            .setPaymentAccountId(validator.optionalUuid(json, "paymentAccount"))
+            .setPaymentReference(validator.optionalText(json, "paymentReference"))
+            .setStatus(validator.requiredEnum(json, "status", InvoiceRestMapper::parseStatus,
                 InvoiceStatus.INVOICE_STATUS_UNSPECIFIED, InvoiceRestMapper.STATUSES))
-            .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
-            .setIncomeType(InvoiceRequestMapper.incomeType(shape, json));
-        var taxes = shape.optionalObject(json, "taxes");
+            .setWarehouseId(validator.optionalUuid(json, "warehouseId"))
+            .setIncomeType(InvoiceRequestMapper.incomeType(validator, json));
+        var taxes = validator.optionalObject(json, "taxes");
         if (taxes != null) {
-            var taxesShape = shape.nested("taxes");
-            taxesShape.onlyAllowed(taxes, TAX_PROPERTIES);
+            var taxesValidator = validator.atPath("taxes");
+            taxesValidator.onlyAllowed(taxes, TAX_PROPERTIES);
             builder.setTaxes(SaleTaxes.newBuilder()
-                .setSelectiveTax(taxesShape.optionalText(taxes, "selectiveTax"))
-                .setOtherTaxes(taxesShape.optionalText(taxes, "otherTaxes"))
-                .setLegalTip(taxesShape.optionalText(taxes, "legalTip")));
+                .setSelectiveTax(taxesValidator.optionalText(taxes, "selectiveTax"))
+                .setOtherTaxes(taxesValidator.optionalText(taxes, "otherTaxes"))
+                .setLegalTip(taxesValidator.optionalText(taxes, "legalTip")));
         }
-        return builder.addAllLines(InvoiceRequestMapper.invoiceLineInputs(json, shape)).build();
+        return builder.addAllLines(InvoiceRequestMapper.invoiceLineInputs(json, validator)).build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

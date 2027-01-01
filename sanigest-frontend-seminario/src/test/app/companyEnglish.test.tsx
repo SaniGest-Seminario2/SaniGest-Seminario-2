@@ -42,8 +42,8 @@ const PERMISSIONS = [
   'MEMBERS_READ', 'MEMBERS_INVITE', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE',
   'INVITATIONS_READ', 'INVITATIONS_REVOKE', 'INVITATIONS_RESEND',
 ]
-const token = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`
-const PLATFORM = token({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['otp'] })
+const createToken = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`
+const PLATFORM = createToken({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['otp'] })
 
 const ME = { id: 'u1', firstName: 'Ana', lastName: 'Lora', email: 'ana@example.com', locale: 'en-US' }
 const COMPANY = {
@@ -70,7 +70,7 @@ const PLATFORM_COMPANY = {
   complimentary: false, paid: false,
 }
 const PAYMENT = SUBSCRIPTION.payments[0]
-const page = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
+const createPage = (items: unknown[]) => ({ items, page: 0, size: 20, totalElements: items.length, totalPages: 1 })
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 beforeEach(() => {
@@ -88,9 +88,9 @@ afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
 type Options = { accessToken?: string; subscription?: Partial<SubscriptionBody>; readOnly?: boolean; invitations?: unknown[]; accountant?: boolean }
 
-function open(path: string, { accessToken = 't', subscription, readOnly = false, invitations = [], accountant = false }: Options = {}) {
+function openScreen(path: string, { accessToken = 't', subscription, readOnly = false, invitations = [], accountant = false }: Options = {}) {
   const bodies: Record<string, unknown>[] = []
-  const save = async (request: Request) => { bodies.push(await request.json() as Record<string, unknown>) }
+  const captureBody = async (request: Request) => { bodies.push(await request.json() as Record<string, unknown>) }
   vi.mocked(initAuth).mockImplementation(async (store) => { store.dispatch(tokenReceived(accessToken)); return true })
   const companies = (accountant ? [1, 2] : [1]).map((companyId) => ({
     companyId, companyName: `Colmado ${companyId}`, membershipId: `m-${companyId}`, role: accountant ? 'ACCOUNTANT' : 'OWNER', membershipStatus: 'ACTIVE', joinedAt: SOON, country: 'DO',
@@ -103,11 +103,11 @@ function open(path: string, { accessToken = 't', subscription, readOnly = false,
     http.get(apiUrl('/companies/:id/permissions/me'), ({ params }) =>
       ok({ companyId: Number(params.id), membershipId: 'm1', role: accountant ? 'ACCOUNTANT' : 'OWNER', permissions: PERMISSIONS, readOnly })),
     http.get(apiUrl('/companies/1'), () => ok(COMPANY)),
-    http.post(apiUrl('/companies'), async ({ request }) => { await save(request); return ok(COMPANY, 201) }),
+    http.post(apiUrl('/companies'), async ({ request }) => { await captureBody(request); return ok(COMPANY, 201) }),
     http.get(apiUrl('/companies/1/settings'), () => ok(initialCompanySettings(1))),
-    http.get(apiUrl('/companies/1/members'), () => ok(page([MEMBER]))),
+    http.get(apiUrl('/companies/1/members'), () => ok(createPage([MEMBER]))),
     http.get(apiUrl('/companies/1/members/u2'), () => ok(MEMBER)),
-    http.get(apiUrl('/companies/1/invitations'), () => ok(page([INVITATION]))),
+    http.get(apiUrl('/companies/1/invitations'), () => ok(createPage([INVITATION]))),
     http.get(apiUrl('/companies/1/invitations/i1'), () => ok(INVITATION)),
     http.get(apiUrl('/companies/1/subscription'), () => ok({ ...SUBSCRIPTION, ...subscription })),
     http.get(apiUrl('/companies/1/fiscal-sequences'), () => ok({
@@ -122,10 +122,10 @@ function open(path: string, { accessToken = 't', subscription, readOnly = false,
       currency: 'DOP', statuses: { ACTIVE: 7, TRIAL: 5, PAST_DUE: 1, READ_ONLY: 2, CANCELED: 0, SUSPENDED: 0 }, expectedMonthly: '19500.00',
       months: [{ month: '2026-12', newCompanies: 3, cancellations: 0, collected: '12500.00' }], finishedTrials: 8, convertedTrials: 6, endingTrials: 2, failedRenewals: 1,
     })),
-    http.get(apiUrl('/platform/companies'), () => ok(page([PLATFORM_COMPANY]))),
+    http.get(apiUrl('/platform/companies'), () => ok(createPage([PLATFORM_COMPANY]))),
     http.post(apiUrl('/platform/companies/2/open'), () => ok({ company: PLATFORM_COMPANY, legalName: 'Demo SRL', email: 'demo@example.com', payments: [PAYMENT] })),
-    http.get(apiUrl('/platform/payments'), () => ok(page([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))),
-    http.get(apiUrl('/platform/accesses'), () => ok(page([
+    http.get(apiUrl('/platform/payments'), () => ok(createPage([{ companyId: 2, companyName: 'Comercial Demo', payment: PAYMENT }]))),
+    http.get(apiUrl('/platform/accesses'), () => ok(createPage([
       { id: 'a1', occurredAt: SOON, actorEmail: 'ana@example.com', action: 'COMPANY_OPENED', companyId: 2, companyName: 'Comercial Demo', reason: 'Check' },
     ]))),
     ...createReport606Handlers({ latencyMs: 0 }), ...createSalesTaxReportHandlers({ latencyMs: 0 }), ...createIt1Handlers({ latencyMs: 0 }),
@@ -137,22 +137,22 @@ function open(path: string, { accessToken = 't', subscription, readOnly = false,
   render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes, { initialEntries: [path] })} /></Provider>)
   return bodies
 }
-const click = async (name: string | RegExp) => userEvent.click((await screen.findAllByRole('button', { name }))[0])
+const clickButton = async (name: string | RegExp) => userEvent.click((await screen.findAllByRole('button', { name }))[0])
 
 /** What `leftInSpanish` does not see: sentences with data. Province names and the examples are in Spanish. */
 const SPANISH_WORDS = /[¿¡áéíóúñ]|\b(?:de|del|el|la|los|las|para|con|sin|tu|una?|por|hasta|desde|que|se|más)\b/i
 const DATA = [/Ferretería El Progreso/, /Gracias por su compra/, /^http/]
-function untranslated(): string[] {
+function findUntranslated(): string[] {
   const texts: string[] = []
-  document.querySelectorAll('body *:not(option):not(script):not(style)').forEach((el) => {
-    el.childNodes.forEach((n) => { if (n.nodeType === Node.TEXT_NODE) texts.push(n.textContent ?? '') })
-    for (const name of ['aria-label', 'placeholder', 'title']) texts.push(el.getAttribute(name) ?? '')
+  document.querySelectorAll('body *:not(option):not(script):not(style)').forEach((element) => {
+    element.childNodes.forEach((childNode) => { if (childNode.nodeType === Node.TEXT_NODE) texts.push(childNode.textContent ?? '') })
+    for (const name of ['aria-label', 'placeholder', 'title']) texts.push(element.getAttribute(name) ?? '')
   })
   return texts.filter((text) => SPANISH_WORDS.test(text.replace(/cédula/gi, '')) && !DATA.some((data) => data.test(text)))
 }
 const expectEnglish = async () => {
   await vi.waitFor(() => expect(document.querySelector('[class*=keleton], [class*=spinner]')).toBeNull())
-  expect([...leftInSpanish(), ...untranslated()]).toEqual([])
+  expect([...leftInSpanish(), ...findUntranslated()]).toEqual([])
 }
 
 it.each<[string, string | RegExp, Options?]>([
@@ -180,144 +180,144 @@ it.each<[string, string | RegExp, Options?]>([
   ['/platform/subscriptions', 'Subscriptions and billing', { accessToken: PLATFORM }],
   ['/platform/subscriptions?view=TRIAL_ENDING', 'Subscriptions and billing', { accessToken: PLATFORM }],
   ['/platform/accesses', 'Access log', { accessToken: PLATFORM }],
-  ['/platform/summary', 'Verification code required', { accessToken: token({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['pwd'] }) }],
+  ['/platform/summary', 'Verification code required', { accessToken: createToken({ realm_access: { roles: ['PLATFORM_ADMIN'] }, amr: ['pwd'] }) }],
 ])('%s is in English: %s', async (path, title, options) => {
-  open(path, options)
+  openScreen(path, options)
   expect((await screen.findAllByRole('heading', { name: title })).length).toBeGreaterThan(0)
   await expectEnglish()
 })
 
 it('registering a company: errors in English and the usual values', async () => {
-  const bodies = open('/companies/new')
-  await click('Register company')
+  const bodies = openScreen('/companies/new')
+  await clickButton('Register company')
   expect((await screen.findAllByText('Required')).length).toBeGreaterThan(3)
   await expectEnglish()
   await userEvent.type(screen.getByRole('textbox', { name: /Trade name/ }), 'Colmado Uno')
   await userEvent.type(screen.getByRole('textbox', { name: /RNC or cédula/ }), '131234567')
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Business activity/ }), 'Services')
-  expect(within(screen.getByRole('combobox', { name: /Company type/ })).getAllByRole('option').map((o) => o.textContent)).toEqual(['Company', 'Individual'])
+  expect(within(screen.getByRole('combobox', { name: /Company type/ })).getAllByRole('option').map((option) => option.textContent)).toEqual(['Company', 'Individual'])
   await userEvent.type(screen.getByRole('textbox', { name: /Company email/ }), 'uno@example.com')
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Province/ }), 'Azua')
   await userEvent.selectOptions(screen.getByRole('combobox', { name: /Municipality/ }), 'Azua')
   await userEvent.clear(screen.getByRole('textbox', { name: /RNC or cédula/ }))
   await userEvent.type(screen.getByRole('textbox', { name: /RNC or cédula/ }), '401007551')
-  await click('Register company')
+  await clickButton('Register company')
   await vi.waitFor(() => expect(bodies).toHaveLength(1))
   expect(bodies[0]).toMatchObject({ companyType: 'PERSONA_JURIDICA', economicActivity: 'SERVICIOS', province: 'Azua', currency: 'DOP' })
 })
 
 it('settings: options, tabs with changes and errors in English', async () => {
-  open('/team/settings?section=general')
-  await click('Edit')
+  openScreen('/team/settings?section=general')
+  await clickButton('Edit')
   const language = screen.getByRole('combobox', { name: /Language/ })
-  expect(within(language).getAllByRole('option').map((o) => o.textContent)).toEqual(['Spanish', 'English'])
+  expect(within(language).getAllByRole('option').map((option) => option.textContent)).toEqual(['Spanish', 'English'])
   expect(screen.getByText(/^For the application, unless a user chose another one/)).toBeTruthy()
   const start = screen.getByRole('combobox', { name: /Fiscal year start/ })
-  expect(within(start).getAllByRole('option').map((o) => o.textContent)).toEqual(['January', 'April', 'July', 'October'])
-  expect(within(screen.getByRole('combobox', { name: /Decimals/ })).getAllByRole('option').map((o) => o.textContent))
+  expect(within(start).getAllByRole('option').map((option) => option.textContent)).toEqual(['January', 'April', 'July', 'October'])
+  expect(within(screen.getByRole('combobox', { name: /Decimals/ })).getAllByRole('option').map((option) => option.textContent))
     .toEqual(['No decimals', '1 decimal', '2 decimals', '3 decimals', '4 decimals'])
   await userEvent.selectOptions(start, 'April')
   expect(screen.getByRole('tab', { name: 'General (with unsaved changes)' })).toBeTruthy()
   await userEvent.click(screen.getByRole('tab', { name: 'Documents' }))
   await userEvent.clear(screen.getByRole('textbox', { name: /Quote prefix/ }))
   await userEvent.type(screen.getByRole('textbox', { name: /Quote prefix/ }), 'A_')
-  await click('Save settings')
+  await clickButton('Save settings')
   expect(await screen.findByText('Only capital letters, numbers and hyphens')).toBeTruthy()
   await expectEnglish()
 })
 
 it('fiscal receipts: load a range and void numbers', async () => {
-  open('/team/receipts')
+  openScreen('/team/receipts')
   expect(await screen.findByText('B01 · Tax credit')).toBeTruthy()
   expect(screen.getByText('10 · Lost or stolen receipt books')).toBeTruthy()
-  await click('Load range')
+  await clickButton('Load range')
   expect(screen.getByRole('dialog', { name: 'Range B01 · Tax credit' })).toBeTruthy()
   expect(screen.getByText(/^If you won’t use the ones left \(5 to 90\)/)).toBeTruthy()
   await expectEnglish()
-  await click('Cancel')
-  await click('Void unused')
+  await clickButton('Cancel')
+  await clickButton('Void unused')
   expect(screen.getByRole('dialog', { name: 'Void B01 numbers · Tax credit' })).toBeTruthy()
   expect(screen.getByRole('option', { name: '09 · Business closure' }).getAttribute('value')).toBe('09')
   await expectEnglish()
 })
 
 it('the actions on a member and on an invitation are in English', async () => {
-  open('/team/members')
+  openScreen('/team/members')
   for (const [action, title] of [
     ['Change role', 'Change role'], ['Suspend', 'Suspend member'], ['Remove access', 'Remove access'], ['Transfer ownership', 'Transfer ownership'],
   ]) {
-    await click('View details')
+    await clickButton('View details')
     expect(await screen.findByText('Last updated')).toBeTruthy()
     await expectEnglish()
-    await click(action)
+    await clickButton(action)
     expect(await screen.findByRole('dialog', { name: title })).toBeTruthy()
     await expectEnglish()
-    await click('Cancel')
+    await clickButton('Cancel')
   }
-  await click('+ Invite user')
-  await click('Send invitation')
+  await clickButton('+ Invite user')
+  await clickButton('Send invitation')
   expect(await screen.findByText('Required')).toBeTruthy()
   await expectEnglish()
   cleanup()
 
-  open('/team/invitations')
-  await click('View details')
+  openScreen('/team/invitations')
+  await clickButton('View details')
   expect(await screen.findByText('1 of 5')).toBeTruthy()
   await expectEnglish()
-  await click('Close')
+  await clickButton('Close')
   for (const action of ['Resend', 'Revoke invitation']) {
-    await click(action)
+    await clickButton(action)
     await expectEnglish()
-    await click('Cancel')
+    await clickButton('Cancel')
   }
 })
 
 it('pay for a plan with the test card and write to SaniGest', async () => {
   server.use(http.post(apiUrl('/companies/1/subscription/checkouts'), () => ok(
     { checkoutId: 'c1', plan: 'BASIC', amount: '1500.00', currency: 'DOP', provider: 'SIMULATED', expiresAt: SOON, upgrade: false }, 201)))
-  open('/team/subscription')
-  await click('Pay for Basic plan')
+  openScreen('/team/subscription')
+  await clickButton('Pay for Basic plan')
   const dialog = await screen.findByRole('dialog', { name: 'Pay subscription' })
   expect(within(dialog).getByText('Visa ending in 4242')).toBeTruthy()
   expect(dialog.textContent).toContain('Basic plan: RD$ 1,500.00 per month.')
   await expectEnglish()
   cleanup()
-  open('/team/subscription', { subscription: { status: 'SUSPENDED', suspensionReason: 'Misuse' }, readOnly: true })
-  await click('Contact SaniGest')
+  openScreen('/team/subscription', { subscription: { status: 'SUSPENDED', suspensionReason: 'Misuse' }, readOnly: true })
+  await clickButton('Contact SaniGest')
   expect(await screen.findByText('Tell us what happened. We’ll reply to ana@example.com.')).toBeTruthy()
   await expectEnglish()
 })
 
 it("a company's detail page in the platform panel and its actions", async () => {
-  open('/platform/companies/2', { accessToken: PLATFORM })
+  openScreen('/platform/companies/2', { accessToken: PLATFORM })
   await screen.findByRole('heading', { name: 'Why do you need to see this company?' })
   await expectEnglish()
   await userEvent.type(screen.getByRole('textbox', { name: /Reason/ }), 'Check the plan')
-  await click('View record')
+  await clickButton('View record')
   await screen.findByRole('heading', { name: 'Latest payments' })
   await expectEnglish()
   for (const action of ['Extend the trial', 'Give Pro free of charge', 'Suspend company']) {
-    await click(action)
+    await clickButton(action)
     expect(await screen.findByRole('dialog', { name: action })).toBeTruthy()
     await expectEnglish()
-    await click('Cancel')
+    await clickButton('Cancel')
   }
 })
 
 it('every action in the access log is a full sentence', () => {
-  const text = (action: PlatformActionCode, companyName: string | null) => actionText({ action, companyName })
-  expect(text('SUMMARY_VIEWED', null)).toBe('Viewed the summary')
-  expect(text('TRIAL_EXTENDED', 'Demo')).toBe('Extended the trial of Demo')
+  const describeAction = (action: PlatformActionCode, companyName: string | null) => actionText({ action, companyName })
+  expect(describeAction('SUMMARY_VIEWED', null)).toBe('Viewed the summary')
+  expect(describeAction('TRIAL_EXTENDED', 'Demo')).toBe('Extended the trial of Demo')
 })
 
 it('accepting an invitation without ticking the checkbox says so in English', async () => {
-  open('/invitations', { invitations: [{ invitationId: INVITATION_ID, companyId: 3, companyName: 'Colmado Tres', role: 'CASHIER', createdAt: SOON, expiresAt: SOON }] })
-  await click('Decline')
+  openScreen('/invitations', { invitations: [{ invitationId: INVITATION_ID, companyId: 3, companyName: 'Colmado Tres', role: 'CASHIER', createdAt: SOON, expiresAt: SOON }] })
+  await clickButton('Decline')
   expect(await screen.findByText('Decline the invitation from Colmado Tres? You won’t be able to accept it later.')).toBeTruthy()
   await expectEnglish()
-  await click('Cancel')
-  await click('Accept')
-  await click('Accept invitation')
+  await clickButton('Cancel')
+  await clickButton('Accept')
+  await clickButton('Accept invitation')
   expect(await screen.findByText('You must check the box to accept the invitation.')).toBeTruthy()
   expect(await screen.findByText('Role: Cashier')).toBeTruthy()
   await expectEnglish()
@@ -325,14 +325,14 @@ it('accepting an invitation without ticking the checkbox says so in English', as
 
 it('the entry from the invitation email is in English', async () => {
   render(<InvitationLanding />)
-  await click('Create account')
+  await clickButton('Create account')
   expect(await screen.findByText(/^We couldn’t connect to the sign-in service/)).toBeTruthy()
   await expectEnglish()
 })
 
 it('the assistant is in English; the server writes its questions and answers', async () => {
   const languages: unknown[] = []
-  open('/team/company')
+  openScreen('/team/company')
   server.use(
     http.get(apiUrl('/companies/1/assistant/capabilities'), ({ request }) => {
       languages.push(new URL(request.url).searchParams.get('language'))
@@ -343,12 +343,12 @@ it('the assistant is in English; the server writes its questions and answers', a
       return ok({ answer: 'You sold RD$ 10.00.', outcome: 'ANSWERED', links: [], suggestions: [] })
     }),
   )
-  await click('Assistant')
+  await clickButton('Assistant')
   const panel = await screen.findByRole('dialog', { name: 'Assistant' })
   expect(await within(panel).findByText(/^Hi\. I answer questions/)).toBeTruthy()
   expect(within(panel).getByPlaceholderText('Type your question…')).toBeTruthy()
   expect(within(panel).getByText(/^Answers come from a third-party AI/)).toBeTruthy()
-  await click('What can I ask?')
+  await clickButton('What can I ask?')
   expect(within(panel).getByText('With your role you can ask about:')).toBeTruthy()
   await userEvent.type(within(panel).getByLabelText('Your question'), 'Sales?{Enter}')
   expect(await within(panel).findByText('You sold RD$ 10.00.')).toBeTruthy()

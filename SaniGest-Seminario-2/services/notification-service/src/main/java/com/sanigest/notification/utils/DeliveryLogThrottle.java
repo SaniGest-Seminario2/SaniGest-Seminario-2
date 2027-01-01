@@ -26,7 +26,7 @@ public final class DeliveryLogThrottle {
     public void warn(Logger log, String key, String message, Object... args) {
         Integer suppressed = admit(key);
         if (suppressed != null) {
-            log.warn(message + suffix(suppressed), args);
+            log.warn(message + suppressedSuffix(suppressed), args);
         }
     }
 
@@ -34,7 +34,7 @@ public final class DeliveryLogThrottle {
     public Integer admit(String key) {
         Instant now = clock.instant();
         int[] result = {-1};
-        windows.compute(key, (k, window) -> {
+        windows.compute(key, (sameKey, window) -> {
             if (window == null || !now.isBefore(window.since.plus(interval))) {
                 result[0] = window == null ? 0 : window.suppressed;
                 return new Window(now, 0);
@@ -44,7 +44,7 @@ public final class DeliveryLogThrottle {
         return result[0] < 0 ? null : result[0];
     }
 
-    private static String suffix(int suppressed) {
+    private static String suppressedSuffix(int suppressed) {
         return suppressed == 0 ? "" : " [" + suppressed + " repeticiones omitidas]";
     }
 

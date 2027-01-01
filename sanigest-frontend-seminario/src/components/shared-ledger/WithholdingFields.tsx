@@ -9,7 +9,7 @@ import { trimPercent } from '@/shared/lib/businessDate'
 import { formatMoney } from '@/shared/lib/money'
 import { Alert, Button, CheckboxField, MoneyInput, SelectField, Spinner } from '@/components/ui'
 import {
-  calculateWithholding, CONCEPT_LABELS, isElectronicCompany, itbisConceptsFor, rateOn, toWithholding, type Bases, type WithholdingConcept,
+  calculateWithholding, CONCEPT_LABELS, isElectronicCompany, itbisConceptsFor, rateOn, toWithholding, type WithholdingBases, type WithholdingConcept,
   type WithholdingRate, type WithholdingValues,
 } from '@/services/shared-ledger/withholding'
 import { ISR_CONCEPTS, type IsrConcept } from '@/types/sharedLedger'
@@ -29,8 +29,8 @@ type Props = {
   /** What this payment settles, including what is withheld. */
   amount: string
   /** Bases that are proposed when choosing a concept. */
-  proposed: Bases
-  available: Bases
+  proposed: WithholdingBases
+  available: WithholdingBases
   /** The concept another payment of the same invoice already used. */
   usedIsrConcept?: IsrConcept | null
   /** RNC (9 digits) or national ID (11); `null` if it is not known. */
@@ -49,15 +49,15 @@ export function WithholdingFields({ hint, disabled, ...props }: Props) {
         <CheckboxField label={WITHHOLD_LABEL} hint={hint} disabled={disabled} checked={value} {...field}
           onChange={(event) => onChange(event.target.checked)} />
       )} />
-      {withholds && <Fields {...props} />}
+      {withholds && <WithholdingFieldset {...props} />}
     </div>
   )
 }
 
-function Fields(props: Omit<Props, 'hint' | 'disabled'>) {
+function WithholdingFieldset(props: Omit<Props, 'hint' | 'disabled'>) {
   const companyId = useActiveCompanyId() as number
   const { data, error, refetch, isFetching } = useGetWithholdingRatesQuery({ companyId })
-  if (data) return <Taxes {...props} rates={data} />
+  if (data) return <WithheldTaxes {...props} rates={data} />
   if (!error || isFetching) return <Spinner label={t('loadingRates')} />
   return (
     <Alert variant="error">
@@ -67,7 +67,7 @@ function Fields(props: Omit<Props, 'hint' | 'disabled'>) {
   )
 }
 
-function Taxes({ control, setValue, date, amount, proposed, available, usedIsrConcept, supplierTaxId, ncf, rates }:
+function WithheldTaxes({ control, setValue, date, amount, proposed, available, usedIsrConcept, supplierTaxId, ncf, rates }:
   Omit<Props, 'hint' | 'disabled'> & { rates: readonly WithholdingRate[] }) {
   const withholding = useWatch({ control, name: 'withholding' })
   const { isrConcept, itbisConcept } = withholding
@@ -84,7 +84,7 @@ function Taxes({ control, setValue, date, amount, proposed, available, usedIsrCo
   const clearItbis = useEffectEvent(() => setValue('withholding.itbisConcept', '', { shouldDirty: true }))
   useEffect(() => { if (!allowed) clearItbis() }, [allowed])
 
-  const option = (concept: WithholdingConcept) => {
+  const toConceptOption = (concept: WithholdingConcept) => {
     const rate = rateOn(rates, concept, date)
     return { value: concept, label: rate === null ? CONCEPT_LABELS[concept] : `${CONCEPT_LABELS[concept]} · ${trimPercent(rate)} %` }
   }
@@ -96,7 +96,7 @@ function Taxes({ control, setValue, date, amount, proposed, available, usedIsrCo
       <div className={styles.withholdingGrid}>
         <Controller control={control} name="withholding.isrConcept" render={({ field, fieldState }) => (
           <SelectField label={t('isrWithholding')} disabled={noIsr} hint={noIsr ? NO_SERVICES : undefined} {...field} error={fieldState.error?.message}
-            options={[{ value: '', label: t('noWithholding') }, ...(usedIsrConcept ? [usedIsrConcept] : ISR_CONCEPTS).map(option)]} />
+            options={[{ value: '', label: t('noWithholding') }, ...(usedIsrConcept ? [usedIsrConcept] : ISR_CONCEPTS).map(toConceptOption)]} />
         )} />
         {isrConcept !== '' && (
           <Controller control={control} name="withholding.isrBase" render={({ field, fieldState }) => (
@@ -108,7 +108,7 @@ function Taxes({ control, setValue, date, amount, proposed, available, usedIsrCo
         <Controller control={control} name="withholding.itbisConcept" render={({ field, fieldState }) => (
           <SelectField label={t('itbisWithholding')} disabled={noItbis} {...field} error={fieldState.error?.message}
             hint={noItbis ? NO_ITBIS : isElectronicCompany(supplier) ? ELECTRONIC_HINT : supplierTaxId?.length === 11 ? PERSON_HINT : undefined}
-            options={[{ value: '', label: t('noWithholding') }, ...itbisConcepts.map(option)]} />
+            options={[{ value: '', label: t('noWithholding') }, ...itbisConcepts.map(toConceptOption)]} />
         )} />
         {itbisConcept !== '' && (
           <Controller control={control} name="withholding.itbisBase" render={({ field, fieldState }) => (

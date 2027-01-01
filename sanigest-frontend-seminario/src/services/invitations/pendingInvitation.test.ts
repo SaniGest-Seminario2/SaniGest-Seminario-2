@@ -7,18 +7,18 @@ import {
 const ID = '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f'
 const TOKEN = 'A'.repeat(40) + '_-9'
 
-function visit(url: string) {
+function visitUrl(url: string) {
   window.history.replaceState(null, '', url)
 }
 
 beforeEach(() => {
   sessionStorage.clear()
-  visit('/')
+  visitUrl('/')
 })
 
 describe('pendingInvitation', () => {
   it('captures the invitation from the fragment, as it comes in the email, and cleans the URL', () => {
-    visit(`/invitations/accept#invitationId=${ID}&token=${TOKEN}`)
+    visitUrl(`/invitations/accept#invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(window.location.pathname).toBe('/invitations/accept')
     expect(window.location.hash).toBe('')
@@ -26,7 +26,7 @@ describe('pendingInvitation', () => {
   })
 
   it('an invalid fragment stores nothing but is removed from the URL', () => {
-    visit(`/invitations/accept#invitationId=${ID}&token=abc`)
+    visitUrl(`/invitations/accept#invitationId=${ID}&token=abc`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)
     expect(window.location.hash).toBe('')
@@ -39,7 +39,7 @@ describe('pendingInvitation', () => {
   })
 
   it('captures the invitation and cleans the query from the URL', () => {
-    visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
+    visitUrl(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(window.location.pathname).toBe('/invitations/accept')
     expect(window.location.search).toBe('')
@@ -48,7 +48,7 @@ describe('pendingInvitation', () => {
   })
 
   it('take deletes: the second read is null', () => {
-    visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
+    visitUrl(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     takePendingInvitation()
     expect(takePendingInvitation()).toBeNull()
@@ -56,7 +56,7 @@ describe('pendingInvitation', () => {
   })
 
   it('expired returns null and is also deleted', () => {
-    visit(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
+    visitUrl(`/invitations/accept?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation(1_000)
     expect(takePendingInvitation(1_000 + PENDING_INVITATION_TTL_MS + 1)).toBeNull()
     expect(sessionStorage.getItem('sanigest.pendingInvitation')).toBeNull()
@@ -69,14 +69,14 @@ describe('pendingInvitation', () => {
     ['a token with invalid characters', `invitationId=${ID}&token=${'A'.repeat(42)}=`],
     ['no token', `invitationId=${ID}`],
   ])('with %s it stores nothing but cleans the URL', (_name, query) => {
-    visit(`/invitations/accept?${query}`)
+    visitUrl(`/invitations/accept?${query}`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)
     expect(window.location.search).toBe('')
   })
 
   it('does nothing outside /invitations/accept', () => {
-    visit(`/team?invitationId=${ID}&token=${TOKEN}`)
+    visitUrl(`/team?invitationId=${ID}&token=${TOKEN}`)
     capturePendingInvitation()
     expect(sessionStorage.length).toBe(0)
     expect(window.location.search).not.toBe('')

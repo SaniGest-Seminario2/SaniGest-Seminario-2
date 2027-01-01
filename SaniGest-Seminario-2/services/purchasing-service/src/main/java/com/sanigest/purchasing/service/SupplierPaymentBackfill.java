@@ -47,15 +47,15 @@ public class SupplierPaymentBackfill {
         try {
             int total = run();
             if (total > 0) log.info("Earlier supplier payments and cash purchases recorded in the outbox: {}", total);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             log.warn("The initial load of supplier payments was not completed ({}); it will be retried on startup",
-                e.getClass().getSimpleName());
+                exception.getClass().getSimpleName());
         }
     }
 
     /** In batches, each one in its own transaction. Returns how many it recorded. */
     public int run() {
-        return run(this::payments) + run(this::cashPurchases);
+        return run(this::publishPendingPayments) + run(this::cashPurchases);
     }
 
     private int run(IntSupplier batch) {
@@ -68,11 +68,13 @@ public class SupplierPaymentBackfill {
         return total;
     }
 
-    private int payments() {
+    private int publishPendingPayments() {
         var pending = payments.findWithoutEvent(SupplierPaymentRegisteredEvent.AGGREGATE_TYPE, BATCH);
-        var documents = purchases.findAllById(pending.stream().map(p -> p.getPurchaseId()).distinct().toList())
+        var documents = purchases.findAllById(pending.stream().map(supplierPayment -> supplierPayment.getPurchaseId())
+            .distinct().toList())
             .stream().collect(Collectors.toMap(Purchase::getId, Function.identity()));
-        pending.forEach(p -> outbox.registered(p, documents.get(p.getPurchaseId())));
+        pending.forEach(supplierPayment -> outbox.appendPayment(supplierPayment,
+            documents.get(supplierPayment.getPurchaseId())));
         return pending.size();
     }
 

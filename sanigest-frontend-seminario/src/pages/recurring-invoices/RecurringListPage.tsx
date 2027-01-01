@@ -26,11 +26,11 @@ const FILTERS = { status: RECURRING_STATUSES } as const
 const STATUS_OPTIONS = [{ value: '', label: t('all') }, ...RECURRING_STATUSES.map((value) => ({ value, label: RECURRING_STATUS_LABELS[value] }))]
 
 const COLUMNS: readonly Column<RecurringSummary>[] = [
-  { key: 'customer', header: doc('customer'), render: (r) => <RecordLink to={recurringPath(r.id)}>{r.customerName}</RecordLink> },
-  { key: 'frequency', header: t('frequency'), render: (r) => FREQUENCY_LABELS[r.frequency] },
-  { key: 'nextDate', header: t('nextInvoice'), render: (r) => (r.status === 'ACTIVE' ? formatBusinessDate(r.nextDate) : '—') },
-  { key: 'total', header: doc('total'), align: 'end', render: (r) => formatMoney(r.total) },
-  { key: 'status', header: doc('status'), render: (r) => <RecurringStatusBadge status={r.status} /> },
+  { key: 'customer', header: doc('customer'), render: (recurringInvoice) => <RecordLink to={recurringPath(recurringInvoice.id)}>{recurringInvoice.customerName}</RecordLink> },
+  { key: 'frequency', header: t('frequency'), render: (recurringInvoice) => FREQUENCY_LABELS[recurringInvoice.frequency] },
+  { key: 'nextDate', header: t('nextInvoice'), render: (recurringInvoice) => (recurringInvoice.status === 'ACTIVE' ? formatBusinessDate(recurringInvoice.nextDate) : '—') },
+  { key: 'total', header: doc('total'), align: 'end', render: (recurringInvoice) => formatMoney(recurringInvoice.total) },
+  { key: 'status', header: doc('status'), render: (recurringInvoice) => <RecurringStatusBadge status={recurringInvoice.status} /> },
 ]
 
 export function RecurringListRoute() {
@@ -62,8 +62,8 @@ function RecurringListPage() {
         }]}
         note={featureFlags.mockInvoices && <Badge tone="info">{common('mockBadge')}</Badge>}
         columns={COLUMNS}
-        rowKey={(r) => r.id}
-        actions={(r) => <LinkButton to={recurringPath(r.id)} state={fromList}>{common('viewDetail')}</LinkButton>}
+        rowKey={(recurringInvoice) => recurringInvoice.id}
+        actions={(recurringInvoice) => <LinkButton to={recurringPath(recurringInvoice.id)} state={fromList}>{common('viewDetail')}</LinkButton>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

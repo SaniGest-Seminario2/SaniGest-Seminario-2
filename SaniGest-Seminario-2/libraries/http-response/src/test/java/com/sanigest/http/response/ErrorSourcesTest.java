@@ -37,11 +37,11 @@ class ErrorSourcesTest {
         + "|[\\w.]+(?:" + CALL + "(?:\\s*\\.\\w+" + CALL + ")*)?))*");
     /** The statement reports an error to the user. */
     private static final Pattern REPORTS = Pattern.compile("INVALID_ARGUMENT|RESOURCE_EXHAUSTED|UNSUPPORTED_MEDIA_TYPE"
-        + "|\\b(?:reject|invalid|put|putIfAbsent|validation|requireSeat)\\(|\\b(?:shape|problems)\\.add|problems::add|\\bmessage\\s*=|String message\\(\\) default");
+        + "|\\b(?:reject|invalid|invalidArgument|invalidSettings|invalidEmail|put|putIfAbsent|validationResponse|requireSeat)\\(|\\b(?:validator|problems)\\.add|problems::add|\\bmessage\\s*=|String message\\(\\) default");
     private static final Pattern CONSTANT = Pattern.compile("static final String (?!\\w+_MESSAGE )(\\w+) = ");
     /** The statement uses the constant where the text does not reach the user: another status, a log or a success. */
     private static final Pattern HIDDEN = Pattern.compile("ALREADY_EXISTS|NOT_FOUND,|PERMISSION_DENIED|UNAUTHENTICATED"
-        + "|UNAVAILABLE|ErrorCode\\.INTERNAL|\\b(?:conflict|denied|unary|execute)\\(|Illegal(?:Argument|State)Exception");
+        + "|UNAVAILABLE|ErrorCode\\.INTERNAL|\\b(?:conflict|versionConflict|denied|deniedError|unary|execute)\\(|Illegal(?:Argument|State)Exception");
     /** Only a code, with or without field and data: {@code taxId: required}, {@code between(min=1|max=9)}. */
     private static final Pattern CODED = Pattern.compile("(?:[^\\s:]*: )?[a-z][a-zA-Z0-9]+(?:\\(\\w+=.*\\))?");
 
@@ -55,7 +55,7 @@ class ErrorSourcesTest {
 
     /** Errors of the Python services: {@code InvalidRange(f"{field}: invalidDate")}. */
     private static final Pattern PYTHON = Pattern.compile("(?:INVALID_ARGUMENT,|RESOURCE_EXHAUSTED,|InvalidRange\\(|LimitExceeded\\("
-        + "|BackendExhausted\\(e\\.details\\(\\) or)\\s*f?\"([^\"]+)\"");
+        + "|BackendExhausted\\(error\\.details\\(\\) or)\\s*f?\"([^\"]+)\"");
 
     /** Lone words that the search takes for a code. */
     private static final Set<String> NOT_CODES = Set.of("authorization", "earliest", "all", "true", "bootstrapServers", "otp", "status",
@@ -128,17 +128,18 @@ class ErrorSourcesTest {
     /** A statement's codes, with «9» in place of each piece of data. */
     private static List<String> texts(String statement, Source source) {
         var result = new ArrayList<String>();
-        for (Matcher m = CONCATENATION.matcher(statement); m.find();) {
+        for (Matcher matcher = CONCATENATION.matcher(statement); matcher.find();) {
             var text = new StringBuilder();
-            for (String part : m.group().split("\\s*\\+\\s*(?![^(]*\\))")) {
+            for (String part : matcher.group().split("\\s*\\+\\s*(?![^(]*\\))")) {
                 Matcher mark = MARK.matcher(part);
                 text.append(mark.matches() ? source.literals().get(Integer.parseInt(mark.group(1))) : "9");
             }
             String clean = text.toString().replaceAll("%,?[ds]", "9").replaceFirst("^(?:9*\\[9])?: ", "").strip();
             if (clean.endsWith(":") || text.toString().endsWith(" ")) clean += " 9";
             // Alone, a word may also be the name of the field: the code is the last argument.
-            boolean last = statement.substring(m.end()).matches("(?s)\\s*(?:\\)|$).*|\\s*\\.formatted.*");
-            if (clean.contains(": ") || clean.contains("(") || last || ErrorCatalog.item(null, clean).code() != null) {
+            boolean last = statement.substring(matcher.end()).matches("(?s)\\s*(?:\\)|$).*|\\s*\\.formatted.*");
+            if (clean.contains(": ") || clean.contains("(") || last || ErrorCatalog.toItem(null, clean)
+                .code() != null) {
                 if (CODED.matcher(clean).matches() && !NOT_CODES.contains(clean)) result.add(clean);
             }
         }
@@ -150,7 +151,7 @@ class ErrorSourcesTest {
         var seen = new HashSet<Path>();
         for (String group : List.of("services", "libraries")) {
             try (var files = Files.walk(ROOT.resolve(group))) {
-                for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                for (Path file : files.filter(candidate -> candidate.toString().endsWith(".java")).toList()) {
                     String path = file.toString().replace('\\', '/');
                     if (path.contains("/src/main/") && !SKIPPED.matcher(path).find() && seen.add(file)) result.add(read(file));
                 }
@@ -162,8 +163,8 @@ class ErrorSourcesTest {
     private static Source read(Path file) throws IOException {
         var literals = new ArrayList<String>();
         String code = COMMENT.matcher(Files.readString(file)).replaceAll(" ");
-        code = LITERAL.matcher(code).replaceAll(m -> {
-            literals.add(m.group(1) == null ? "" : unescape(m.group(1)).replaceAll("\\s+", " "));
+        code = LITERAL.matcher(code).replaceAll(matchResult -> {
+            literals.add(matchResult.group(1) == null ? "" : unescape(matchResult.group(1)).replaceAll("\\s+", " "));
             return "\u0001" + (literals.size() - 1) + "\u0002";
         });
         String name = file.getFileName().toString().replace(".java", "");
@@ -176,9 +177,10 @@ class ErrorSourcesTest {
         var result = new ArrayList<String>();
         for (String service : List.of("analytics-service", "assistant-service", "document-service")) {
             try (var files = Files.walk(ROOT.resolve("services").resolve(service).resolve("app"))) {
-                for (Path file : files.filter(f -> f.toString().endsWith(".py")).toList()) {
+                for (Path file : files.filter(candidate -> candidate.toString().endsWith(".py")).toList()) {
                     PYTHON.matcher(Files.readString(file)).results()
-                        .map(m -> m.group(1).replaceFirst("^\\{\\w+}", "field").replaceAll("\\{\\w+}", "9")).forEach(result::add);
+                        .map(matchResult -> matchResult.group(1).replaceFirst("^\\{\\w+}", "field")
+                            .replaceAll("\\{\\w+}", "9")).forEach(result::add);
                 }
             }
         }
@@ -187,6 +189,7 @@ class ErrorSourcesTest {
 
     private static String unescape(String literal) {
         return Pattern.compile("(?<!\\\\)\\\\u([0-9a-fA-F]{4})").matcher(literal)
-            .replaceAll(m -> Character.toString(Integer.parseInt(m.group(1), 16))).translateEscapes();
+            .replaceAll(matchResult -> Character.toString(Integer.parseInt(matchResult.group(1), 16)))
+            .translateEscapes();
     }
 }

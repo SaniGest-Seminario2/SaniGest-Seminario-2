@@ -101,21 +101,25 @@ public class InvoiceLine {
     /** Already validated line of an invoice or quote, with the item's data that are stored. */
     static InvoiceLine of(InvoiceLineCommand line, CatalogItem item) {
         Objects.requireNonNull(item, "product");
-        var amounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(), line.itbisRate());
+        var amounts = InvoiceCalculator.calculateLine(line.quantity(), line.unitPrice(), line.discountPercent(),
+            line.itbisRate());
         return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), line.quantity(),
-            InvoiceCalculator.round2(line.unitPrice()), InvoiceCalculator.round2(line.discountPercent()),
-            InvoiceCalculator.round2(line.itbisRate()), line.itbisExempt(), amounts.subtotal(), amounts.discount(),
+            InvoiceCalculator.roundToCents(line.unitPrice()), InvoiceCalculator.roundToCents(line.discountPercent()),
+            InvoiceCalculator.roundToCents(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
+            amounts.discount(),
             amounts.itbis(), amounts.total(), line.lot(), line.serials());
     }
 
     /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
     public static Map<UUID, BigDecimal> prices(List<InvoiceLine> lines) {
-        return lines.stream().collect(Collectors.toMap(l -> l.productId, l -> l.unitPrice, (first, same) -> first));
+        return lines.stream().collect(Collectors.toMap(invoiceLine -> invoiceLine.productId,
+            invoiceLine -> invoiceLine.unitPrice, (first, same) -> first));
     }
 
     static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
         return InvoiceCalculator.sum(lines.stream()
-            .map(l -> new InvoiceCalculator.Amounts(l.subtotal, l.discount, l.itbis, l.total)).toList());
+            .map(invoiceLine -> new InvoiceCalculator.Amounts(invoiceLine.subtotal, invoiceLine.discount,
+                invoiceLine.itbis, invoiceLine.total)).toList());
     }
 
     /**
@@ -127,8 +131,8 @@ public class InvoiceLine {
      * @param withoutItbis the note only returns the price ({@link com.sanigest.billing.policy.TaxRules})
      */
     InvoiceLine credit(BigDecimal before, BigDecimal credited, List<String> chosen, boolean withoutItbis) {
-        var until = InvoiceCalculator.line(before.add(credited), unitPrice, discountPercent, itbisRate);
-        var already = InvoiceCalculator.line(before, unitPrice, discountPercent, itbisRate);
+        var until = InvoiceCalculator.calculateLine(before.add(credited), unitPrice, discountPercent, itbisRate);
+        var already = InvoiceCalculator.calculateLine(before, unitPrice, discountPercent, itbisRate);
         var creditedItbis = until.itbis().subtract(already.itbis());
         var creditedTotal = until.total().subtract(already.total());
         return new InvoiceLine(productId, productName, productType, unit, credited, unitPrice, discountPercent, itbisRate,

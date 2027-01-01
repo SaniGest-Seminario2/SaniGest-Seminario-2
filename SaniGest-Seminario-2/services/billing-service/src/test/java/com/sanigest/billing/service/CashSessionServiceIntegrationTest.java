@@ -111,7 +111,7 @@ class CashSessionServiceIntegrationTest {
     void collectsWithChangeAndClosesEven() {
         var session = open(CASHIER, "500.00");
         assertEquals("CAJ-000001", session.getNumber());
-        assertEquals(session.getId(), service.current(10, CASHIER).getId());
+        assertEquals(session.getId(), service.findCurrentSession(10, CASHIER).getId());
 
         var invoice = credit();
         var result = service.collect(collect(session, invoice, List.of(
@@ -132,7 +132,7 @@ class CashSessionServiceIntegrationTest {
         assertEquals(CashSessionStatus.CLOSED, closed.getStatus());
         assertEquals(0, closed.getDifference().signum());
         assertEquals(1, service.get(10, session.getId(), CASHIER).collections().size());
-        var none = assertThrows(ServiceException.class, () -> service.current(10, CASHIER));
+        var none = assertThrows(ServiceException.class, () -> service.findCurrentSession(10, CASHIER));
         assertEquals(ErrorCode.NOT_FOUND, none.getCode());
     }
 
@@ -211,7 +211,7 @@ class CashSessionServiceIntegrationTest {
         assertConflict(CashSessionErrors.SESSION_EXPIRED,
             () -> service.extend(new ExtendSessionCommand(10, session.getId(), 1, session.getVersion()), CASHIER));
         // It is still their current shift: they cannot open another one without the count.
-        assertEquals(session.getId(), service.current(10, CASHIER).getId());
+        assertEquals(session.getId(), service.findCurrentSession(10, CASHIER).getId());
         assertConflict(CashSessionErrors.ALREADY_OPEN, () -> open(CASHIER, "0.00"));
 
         var closed = service.close(count(session, "150.00"), CASHIER, "Ana", false);
@@ -347,10 +347,12 @@ class CashSessionServiceIntegrationTest {
     }
 
     private static com.sanigest.billing.dtos.InvoiceCommand paidWith(PaymentMethod method) {
-        var c = Invoices.cash(10, InvoiceStatus.ISSUED);
-        return new com.sanigest.billing.dtos.InvoiceCommand(c.companyId(), c.customerId(), c.receiptType(),
-            c.paymentCondition(), c.issueDate(), c.dueDate(), c.notes(), c.status(), c.lines(),
-            new CashPayment(method, Invoices.account(10), null), c.incomeType(), c.taxes(), null);
+        var command = Invoices.cash(10, InvoiceStatus.ISSUED);
+        return new com.sanigest.billing.dtos.InvoiceCommand(command.companyId(), command.customerId(),
+            command.receiptType(),
+            command.paymentCondition(), command.issueDate(), command.dueDate(), command.notes(), command.status(),
+            command.lines(),
+            new CashPayment(method, Invoices.account(10), null), command.incomeType(), command.taxes(), null);
     }
 
     @Test

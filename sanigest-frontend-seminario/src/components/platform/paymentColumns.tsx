@@ -10,12 +10,12 @@ const common = translator('common')
 const doc = translator('documents')
 
 export const PAYMENT_COLUMNS: readonly Column<SubscriptionPaymentBody>[] = [
-  { key: 'date', header: doc('date'), render: (p) => formatDateTime(p.createdAt) },
-  { key: 'plan', header: common('plan'), render: (p) => PLAN_LABELS[p.plan] },
-  { key: 'amount', header: t('amount'), align: 'end', render: (p) => formatMoney(p.amount) },
+  { key: 'date', header: doc('date'), render: (payment) => formatDateTime(payment.createdAt) },
+  { key: 'plan', header: common('plan'), render: (payment) => PLAN_LABELS[payment.plan] },
+  { key: 'amount', header: t('amount'), align: 'end', render: (payment) => formatMoney(payment.amount) },
   {
-    key: 'result', header: t('result'), render: (p) => (p.approved
+    key: 'result', header: t('result'), render: (payment) => (payment.approved
       ? <Badge tone="success">{t('approved')}</Badge>
-      : <><Badge tone="danger">{t('declined')}</Badge>{p.declineReason && <span className={styles.sub}>{p.declineReason}</span>}</>),
+      : <><Badge tone="danger">{t('declined')}</Badge>{payment.declineReason && <span className={styles.sub}>{payment.declineReason}</span>}</>),
   },
 ]

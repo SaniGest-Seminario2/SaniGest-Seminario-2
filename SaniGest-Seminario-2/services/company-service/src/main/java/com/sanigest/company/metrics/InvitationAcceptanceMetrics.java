@@ -28,23 +28,23 @@ public class InvitationAcceptanceMetrics {
         this.registry = registry;
     }
 
-    public void succeeded(boolean replayed, Duration elapsed) {
+    public void recordSuccess(boolean replayed, Duration elapsed) {
         Counter.builder(SUCCESS).description("Accepted invitations (replayed=true: repeated without effects)")
             .tag("replayed", Boolean.toString(replayed)).register(registry).increment();
-        timer("success").record(elapsed);
+        timerFor("success").record(elapsed);
     }
 
     /** {@code ALREADY_EXISTS} is also counted as a conflict (existing membership or race). */
-    public void failed(ErrorCode code, Duration elapsed) {
+    public void recordFailure(ErrorCode code, Duration elapsed) {
         Counter.builder(FAILURE).description("Rejected or failed acceptances, by code")
             .tag("code", code.name()).register(registry).increment();
         if (code == ErrorCode.ALREADY_EXISTS) {
             Counter.builder(CONFLICT).description("Conflicting acceptances").register(registry).increment();
         }
-        timer("failure").record(elapsed);
+        timerFor("failure").record(elapsed);
     }
 
-    private Timer timer(String outcome) {
+    private Timer timerFor(String outcome) {
         return Timer.builder(DURATION).description("Duration of AcceptInvitation in Company Service")
             .tag("outcome", outcome).register(registry);
     }

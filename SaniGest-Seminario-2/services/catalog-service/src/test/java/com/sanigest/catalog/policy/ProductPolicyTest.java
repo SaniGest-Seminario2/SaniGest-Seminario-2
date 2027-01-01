@@ -109,8 +109,8 @@ class ProductPolicyTest {
     }
 
     private static void assertInvalid(String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 }

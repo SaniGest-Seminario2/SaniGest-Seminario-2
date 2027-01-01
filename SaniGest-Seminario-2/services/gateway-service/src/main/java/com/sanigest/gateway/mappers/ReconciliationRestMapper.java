@@ -25,37 +25,48 @@ public final class ReconciliationRestMapper {
         };
     }
 
-    public static ReconciliationBody reconciliation(ReconciliationResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new ReconciliationBody(r.getLinesList().stream().map(ReconciliationRestMapper::line).toList(),
+    public static ReconciliationBody toReconciliation(ReconciliationResponse response) {
+        var page = response.getPage();
+        var reconciliationSummary = response.getSummary();
+        return new ReconciliationBody(response.getLinesList().stream().map(ReconciliationRestMapper::toLine).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new ReconciliationBody.Summary(s.getLines(), s.getPendingLines(), s.getSuggestedLines(), s.getPendingMovements(),
-                s.getStatementNet(), s.getMovementsNet(), s.getDifference()),
-            r.getIncluded());
+            new ReconciliationBody.Summary(reconciliationSummary.getLines(), reconciliationSummary.getPendingLines(),
+                reconciliationSummary.getSuggestedLines(), reconciliationSummary.getPendingMovements(),
+                reconciliationSummary.getStatementNet(), reconciliationSummary.getMovementsNet(),
+                reconciliationSummary.getDifference()),
+            response.getIncluded());
     }
 
-    public static ReconciliationBody.MovementPage movements(ListUnreconciledMovementsResponse r) {
-        var page = r.getPage();
-        return new ReconciliationBody.MovementPage(r.getMovementsList().stream().map(ReconciliationRestMapper::movement).toList(),
+    public static ReconciliationBody.MovementPage toMovements(ListUnreconciledMovementsResponse response) {
+        var page = response.getPage();
+        return new ReconciliationBody.MovementPage(response.getMovementsList().stream()
+            .map(ReconciliationRestMapper::toMovement).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    public static ReconciliationBody.Line line(StatementLine l) {
-        return new ReconciliationBody.Line(l.getId(), l.getDate(), l.getDescription(), emptyToNull(l.getReference()),
-            l.getAmount(), l.getMovementsList().stream().map(ReconciliationRestMapper::movement).toList(),
-            l.hasSuggestion() ? movement(l.getSuggestion()) : null, emptyToNull(l.getReconciledBy()),
-            l.hasReconciledAt() ? Instant.ofEpochSecond(l.getReconciledAt().getSeconds(), l.getReconciledAt().getNanos()) : null);
+    public static ReconciliationBody.Line toLine(StatementLine statementLine) {
+        return new ReconciliationBody.Line(statementLine.getId(), statementLine.getDate(),
+            statementLine.getDescription(), emptyToNull(statementLine.getReference()),
+            statementLine.getAmount(), statementLine.getMovementsList().stream()
+            .map(ReconciliationRestMapper::toMovement).toList(),
+            statementLine.hasSuggestion() ? toMovement(statementLine.getSuggestion()) : null,
+            emptyToNull(statementLine.getReconciledBy()),
+            statementLine.hasReconciledAt()
+            ? Instant.ofEpochSecond(statementLine.getReconciledAt().getSeconds(),
+                statementLine.getReconciledAt().getNanos()) : null);
     }
 
-    public static ReconciliationBody.Count count(ReconciliationCount r) {
-        return new ReconciliationBody.Count(r.getCount());
+    public static ReconciliationBody.Count count(ReconciliationCount reconciliationCount) {
+        return new ReconciliationBody.Count(reconciliationCount.getCount());
     }
 
-    private static ReconciliationBody.Movement movement(AccountMovement m) {
-        return new ReconciliationBody.Movement(m.getId(), m.getNumber(), m.getDate(), emptyToNull(m.getConcept()),
-            MovementRestMapper.conceptName(m.getConceptCode()), emptyToNull(m.getSourceNumber()), emptyToNull(m.getParty()),
-            emptyToNull(m.getReference()), m.getAmount(), MovementRestMapper.originName(m.getOrigin()));
+    private static ReconciliationBody.Movement toMovement(AccountMovement accountMovement) {
+        return new ReconciliationBody.Movement(accountMovement.getId(), accountMovement.getNumber(),
+            accountMovement.getDate(), emptyToNull(accountMovement.getConcept()),
+            MovementRestMapper.conceptName(accountMovement.getConceptCode()),
+            emptyToNull(accountMovement.getSourceNumber()), emptyToNull(accountMovement.getParty()),
+            emptyToNull(accountMovement.getReference()), accountMovement.getAmount(),
+            MovementRestMapper.originName(accountMovement.getOrigin()));
     }
 
     private static String emptyToNull(String value) {

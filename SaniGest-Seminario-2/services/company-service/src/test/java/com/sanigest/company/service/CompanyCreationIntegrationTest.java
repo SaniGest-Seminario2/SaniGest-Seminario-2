@@ -57,7 +57,11 @@ import com.sanigest.company.client.CurrentUserResolver;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, com.sanigest.company.service.CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
+@Import({CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.service.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    com.sanigest.company.service.CompanyAuthorizationService.class,
+    com.sanigest.company.service.SubscriptionAccessService.class, com.sanigest.company.service.AuditService.class,
+    com.sanigest.company.config.ClockConfig.class, LocalValidatorFactoryBean.class})
 @DirtiesContext
 class CompanyCreationIntegrationTest {
 
@@ -194,11 +198,11 @@ class CompanyCreationIntegrationTest {
             grpc.createCompany(request(name),
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { result.set(value); }
-                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onError(Throwable throwable) { error.set(throwable); }
                     @Override public void onCompleted() { }
                 });
         }
-        if (error.get() instanceof StatusRuntimeException e) throw e;
+        if (error.get() instanceof StatusRuntimeException exception) throw exception;
         assertNull(error.get());
         return result.get();
     }
@@ -217,8 +221,8 @@ class CompanyCreationIntegrationTest {
     }
 
     private static boolean causeChainContains(Throwable error, String text) {
-        for (var t = error; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(text)) return true;
+        for (var throwable = error; throwable != null; throwable = throwable.getCause()) {
+            if (throwable.getMessage() != null && throwable.getMessage().contains(text)) return true;
         }
         return false;
     }

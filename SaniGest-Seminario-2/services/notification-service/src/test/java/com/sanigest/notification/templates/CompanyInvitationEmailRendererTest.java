@@ -84,8 +84,9 @@ class CompanyInvitationEmailRendererTest {
         stack(consumed, InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.TEST_KEY_BASE64);
         logs = new ListAppender<>();
         logs.start();
-        for (var c : List.of(CompanyInvitationEmailRenderer.class, NotificationSecretResolver.class, NotificationTemplateEngine.class)) {
-            var logger = (Logger) LoggerFactory.getLogger(c);
+        for (var loggedClass : List.of(CompanyInvitationEmailRenderer.class, NotificationSecretResolver.class,
+            NotificationTemplateEngine.class)) {
+            var logger = (Logger) LoggerFactory.getLogger(loggedClass);
             logger.setLevel(Level.DEBUG);
             logger.addAppender(logs);
         }
@@ -93,8 +94,9 @@ class CompanyInvitationEmailRendererTest {
 
     @AfterEach
     void tearDown() {
-        for (var c : List.of(CompanyInvitationEmailRenderer.class, NotificationSecretResolver.class, NotificationTemplateEngine.class)) {
-            var logger = (Logger) LoggerFactory.getLogger(c);
+        for (var loggedClass : List.of(CompanyInvitationEmailRenderer.class, NotificationSecretResolver.class,
+            NotificationTemplateEngine.class)) {
+            var logger = (Logger) LoggerFactory.getLogger(loggedClass);
             logger.detachAppender(logs);
             logger.setLevel(null);
         }
@@ -140,8 +142,9 @@ class CompanyInvitationEmailRendererTest {
         assertEquals(new TemplateIdentifier("company-invitation", 1, TemplateTestSupport.ES_DO), email.template());
 
         // Locale without its own templates: documented fallback to es, same version.
-        var fr = renderer(NOW, new NotificationTemplateProperties("fr-FR", "America/Santo_Domingo", false), links, templates);
-        RenderedEmail fallback = fr.render(data(), null);
+        var frenchRenderer = renderer(NOW, new NotificationTemplateProperties("fr-FR", "America/Santo_Domingo", false),
+            links, templates);
+        RenderedEmail fallback = frenchRenderer.render(data(), null);
         assertEquals(new TemplateIdentifier("company-invitation", 1, java.util.Locale.forLanguageTag("es")), fallback.template());
         assertTrue(fallback.textBody().contains(EXPECTED_EXPIRATION));
     }
@@ -180,76 +183,91 @@ class CompanyInvitationEmailRendererTest {
 
     @Test
     void tc14Tc15ExpiredNotificationsAreNeverDecryptedOrRendered() {
-        var spy = spyResolver();
-        assertFailure(RenderingFailure.NOTIFICATION_EXPIRED, () -> renderer(EXPIRES, spy).render(data(), null));
-        assertFailure(RenderingFailure.NOTIFICATION_EXPIRED, () -> renderer(EXPIRES.plusSeconds(1), spy).render(data(), null));
-        verifyNoInteractions(spy);
-        assertTrue(renderer(EXPIRES.minusNanos(1000), spy).render(data(), null).textBody().contains(fixture.rawToken()),
+        var secretResolver = spyResolver();
+        assertFailure(RenderingFailure.NOTIFICATION_EXPIRED,
+            () -> renderer(EXPIRES, secretResolver).render(data(), null));
+        assertFailure(RenderingFailure.NOTIFICATION_EXPIRED,
+            () -> renderer(EXPIRES.plusSeconds(1), secretResolver).render(data(), null));
+        verifyNoInteractions(secretResolver);
+        assertTrue(renderer(EXPIRES.minusNanos(1000), secretResolver).render(data(), null).textBody()
+            .contains(fixture.rawToken()),
             "one microsecond earlier it is still valid");
         assertEquals(NotificationStatus.PENDING, consumed.notification().getStatus(), "the renderer does not mark it EXPIRED");
     }
 
     @Test
     void tc16Tc17CancelledSentAndOtherTerminalStatesAreNotEligible() {
-        var spy = spyResolver();
+        var secretResolver = spyResolver();
         for (NotificationStatus status : new NotificationStatus[] {NotificationStatus.CANCELLED, NotificationStatus.SENT,
             NotificationStatus.FAILED, NotificationStatus.EXPIRED}) {
-            var d = data(n -> ReflectionTestUtils.setField(n, "status", status));
-            assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, () -> renderer(NOW, spy).render(d, null));
+            var delivery = data(notification -> ReflectionTestUtils.setField(notification, "status", status));
+            assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE,
+                () -> renderer(NOW, secretResolver).render(delivery, null));
         }
         // PROCESSING requires the lease's claimId.
         UUID claim = UUID.randomUUID();
-        var processing = data(n -> {
-            ReflectionTestUtils.setField(n, "status", NotificationStatus.PROCESSING);
-            ReflectionTestUtils.setField(n, "claimId", claim);
+        var processing = data(notification -> {
+            ReflectionTestUtils.setField(notification, "status", NotificationStatus.PROCESSING);
+            ReflectionTestUtils.setField(notification, "claimId", claim);
         });
-        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, () -> renderer(NOW, spy).render(processing, null));
-        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, () -> renderer(NOW, spy).render(processing, UUID.randomUUID()));
-        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, () -> renderer(NOW, spy).render(data(), UUID.randomUUID()));
-        verifyNoInteractions(spy);
+        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE,
+            () -> renderer(NOW, secretResolver).render(processing, null));
+        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE,
+            () -> renderer(NOW, secretResolver).render(processing, UUID.randomUUID()));
+        assertFailure(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE,
+            () -> renderer(NOW, secretResolver).render(data(), UUID.randomUUID()));
+        verifyNoInteractions(secretResolver);
     }
 
     @Test
     void tc18NotificationWithoutPayloadFailsBeforeDecrypting() {
-        var spy = spyResolver();
-        var d = NotificationDeliveryData.of(consumed.notification(), null);
-        assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> renderer(NOW, spy).render(d, null));
-        verifyNoInteractions(spy);
+        var secretResolver = spyResolver();
+        var delivery = NotificationDeliveryData.of(consumed.notification(), null);
+        assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA,
+            () -> renderer(NOW, secretResolver).render(delivery, null));
+        verifyNoInteractions(secretResolver);
     }
 
     @Test
     void tc19Tc20IncompatibleTypeOrChannel() {
-        var spy = spyResolver();
+        var secretResolver = spyResolver();
         var base = data();
         var noType = copy(base, null, base.channel(), base.templateKey(), base.templateVersion(), base.templateData());
         var noChannel = copy(base, base.type(), null, base.templateKey(), base.templateVersion(), base.templateData());
-        assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE, () -> renderer(NOW, spy).render(noType, null));
-        assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL, () -> renderer(NOW, spy).render(noChannel, null));
+        assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE,
+            () -> renderer(NOW, secretResolver).render(noType, null));
+        assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL,
+            () -> renderer(NOW, secretResolver).render(noChannel, null));
         // Registry by type/channel: without a renderer → unsupported type or channel; duplicates prevent startup.
-        var registry = new NotificationRendererRegistry(List.of(renderer(NOW, spy)));
+        var registry = new NotificationRendererRegistry(List.of(renderer(NOW, secretResolver)));
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_TYPE, () -> registry.render(noType, null));
         assertFailure(RenderingFailure.UNSUPPORTED_NOTIFICATION_CHANNEL, () -> registry.render(noChannel, null));
         assertThrows(IllegalStateException.class,
-            () -> new NotificationRendererRegistry(List.of(renderer(NOW, spy), renderer(NOW, spy))));
-        verifyNoInteractions(spy);
+            () -> new NotificationRendererRegistry(List.of(renderer(NOW, secretResolver),
+                renderer(NOW, secretResolver))));
+        verifyNoInteractions(secretResolver);
     }
 
     @Test
     void templateKeyAndVersionMustMatchTheCatalog() {
-        var spy = spyResolver();
+        var secretResolver = spyResolver();
         var base = data();
-        var v2 = copy(base, base.type(), base.channel(), base.templateKey(), 2, base.templateData());
+        var notificationDeliveryData =
+            copy(base, base.type(), base.channel(), base.templateKey(), 2, base.templateData());
         var otherKey = copy(base, base.type(), base.channel(), "invoice-created", 1, base.templateData());
         var traversal = copy(base, base.type(), base.channel(), "../company-invitation", 1, base.templateData());
-        assertFailure(RenderingFailure.TEMPLATE_VERSION_NOT_SUPPORTED, () -> renderer(NOW, spy).render(v2, null));
-        assertFailure(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER, () -> renderer(NOW, spy).render(otherKey, null));
-        assertFailure(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER, () -> renderer(NOW, spy).render(traversal, null));
-        verifyNoInteractions(spy);
+        assertFailure(RenderingFailure.TEMPLATE_VERSION_NOT_SUPPORTED,
+            () -> renderer(NOW, secretResolver).render(notificationDeliveryData, null));
+        assertFailure(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER,
+            () -> renderer(NOW, secretResolver).render(otherKey, null));
+        assertFailure(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER,
+            () -> renderer(NOW, secretResolver).render(traversal, null));
+        verifyNoInteractions(secretResolver);
     }
 
     @Test
     void inconsistentSnapshotIsRejectedBeforeDecrypting() {
-        var spy = spyResolver();
+        var secretResolver = spyResolver();
         var base = data();
         String json = base.templateData();
         for (String tampered : new String[] {
@@ -262,10 +280,12 @@ class CompanyInvitationEmailRendererTest {
             json.replace("Comercial del Caribe SRL", "A".repeat(151)),
             "{\"invitationId\":1}", "no-json", "[]",
             json.substring(0, json.length() - 1) + ",\"role\":\"ADMIN\"}"}) { // duplicate key
-            var d = copy(base, base.type(), base.channel(), base.templateKey(), base.templateVersion(), tampered);
-            assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> renderer(NOW, spy).render(d, null));
+            var delivery = copy(base, base.type(), base.channel(), base.templateKey(), base.templateVersion(),
+                tampered);
+            assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA,
+                () -> renderer(NOW, secretResolver).render(delivery, null));
         }
-        verifyNoInteractions(spy);
+        verifyNoInteractions(secretResolver);
     }
 
     // ---------- 21-24: decryption, link and template failures ----------
@@ -274,15 +294,17 @@ class CompanyInvitationEmailRendererTest {
     void tc21DecryptionFailuresAreClassified() {
         // Key not provisioned: retryable.
         stack(consumed, "other-key", InvitationEventFixtures.base64(InvitationEventFixtures.testKey(100)));
-        var e = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED, () -> renderer(NOW).render(data(), null));
-        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.decryptionFailure());
-        assertTrue(e.retryable());
+        var exception = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED,
+            () -> renderer(NOW).render(data(), null));
+        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, exception.decryptionFailure());
+        assertTrue(exception.retryable());
 
         // Same keyId with another key: the GCM tag does not verify; not retryable.
         stack(consumed, InvitationEventFixtures.TEST_KEY_ID, InvitationEventFixtures.base64(InvitationEventFixtures.testKey(7)));
-        e = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED, () -> renderer(NOW).render(data(), null));
-        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, e.decryptionFailure());
-        assertFalse(e.retryable());
+        exception = assertFailure(RenderingFailure.INVITATION_DECRYPTION_FAILED,
+            () -> renderer(NOW).render(data(), null));
+        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, exception.decryptionFailure());
+        assertFalse(exception.retryable());
         assertEquals(2.0, registry.get("sanigest.notification.template.render.failure")
             .tag("errorCategory", "INVITATION_DECRYPTION_FAILED").counter().count());
     }
@@ -291,8 +313,8 @@ class CompanyInvitationEmailRendererTest {
     void tc22LinkFailureClosesTheTokenAndRendersNothing() {
         var failingLinks = mock(InvitationLinkBuilder.class);
         var seen = new AtomicReference<DecryptedInvitationToken>();
-        when(failingLinks.build(any(), any())).thenAnswer(inv -> {
-            seen.set(inv.getArgument(1));
+        when(failingLinks.build(any(), any())).thenAnswer(invocation -> {
+            seen.set(invocation.getArgument(1));
             throw new NotificationRenderingException(RenderingFailure.INVALID_INVITATION_LINK);
         });
         var spyTemplates = spy(templates);
@@ -323,14 +345,15 @@ class CompanyInvitationEmailRendererTest {
 
     @Test
     void tc25NonInvitableRolesAreRejected() {
-        var spy = spyResolver();
+        var secretResolver = spyResolver();
         var base = data();
         for (String role : new String[] {"OWNER", "SUPERADMIN", "accountant", ""}) {
-            var d = copy(base, base.type(), base.channel(), base.templateKey(), base.templateVersion(),
+            var delivery = copy(base, base.type(), base.channel(), base.templateKey(), base.templateVersion(),
                 base.templateData().replace("\"ACCOUNTANT\"", "\"" + role + "\""));
-            assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA, () -> renderer(NOW, spy).render(d, null));
+            assertFailure(RenderingFailure.INVALID_TEMPLATE_DATA,
+                () -> renderer(NOW, secretResolver).render(delivery, null));
         }
-        verifyNoInteractions(spy);
+        verifyNoInteractions(secretResolver);
     }
 
     @Test
@@ -347,14 +370,14 @@ class CompanyInvitationEmailRendererTest {
 
     @Test
     void tc26To29RenderingHasNoSideEffects() {
-        var n = consumed.notification();
+        var notification = consumed.notification();
         renderer(NOW).render(data(), null);
-        verify(notifications).findById(n.getId());
-        verify(payloads).findById(n.getId());
+        verify(notifications).findById(notification.getId());
+        verify(payloads).findById(notification.getId());
         verifyNoMoreInteractions(notifications, payloads); // nothing is stored: neither status, nor attempts, nor the email
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertEquals(0, n.getAttempts());
-        assertNull(n.getSentAt());
+        assertEquals(NotificationStatus.PENDING, notification.getStatus());
+        assertEquals(0, notification.getAttempts());
+        assertNull(notification.getSentAt());
         assertTrue(consumed.payload().hasProtectedData(), "the encrypted material is not touched");
         // Without dependencies on SMTP, Kafka, Company/User Service or memberships in the renderer.
         for (var field : CompanyInvitationEmailRenderer.class.getDeclaredFields()) {
@@ -388,7 +411,7 @@ class CompanyInvitationEmailRendererTest {
             assertNull(event.getThrowableProxy(), "no traces with content");
         }
         assertFalse(email.toString().contains(fixture.rawToken()));
-        registry.getMeters().forEach(m -> m.getId().getTags().forEach(tag -> {
+        registry.getMeters().forEach(meter -> meter.getId().getTags().forEach(tag -> {
             assertFalse(tag.getValue().contains(fixture.rawToken()) || tag.getValue().contains("@")
                 || tag.getValue().contains(consumed.notification().getId().toString()));
         }));
@@ -411,8 +434,8 @@ class CompanyInvitationEmailRendererTest {
 
     // ---------- helpers ----------
 
-    private void stack(Consumed c, String keyId, String keyBase64) {
-        var repos = ConsumedInvitations.repositories(c.notification(), c.payload());
+    private void stack(Consumed loggedClass, String keyId, String keyBase64) {
+        var repos = ConsumedInvitations.repositories(loggedClass.notification(), loggedClass.payload());
         notifications = repos.notifications();
         payloads = repos.payloads();
         var keys = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, keyId, keyBase64, ""));
@@ -434,36 +457,39 @@ class CompanyInvitationEmailRendererTest {
         return renderer(now, secrets, links);
     }
 
-    private CompanyInvitationEmailRenderer renderer(Instant now, NotificationSecretResolver secrets, InvitationLinkBuilder l) {
-        return new CompanyInvitationEmailRenderer(secrets, l, templates, catalog, TemplateTestSupport.properties(),
+    private CompanyInvitationEmailRenderer renderer(Instant now, NotificationSecretResolver secrets,
+        InvitationLinkBuilder line) {
+        return new CompanyInvitationEmailRenderer(secrets, line, templates, catalog, TemplateTestSupport.properties(),
             new RenderingMetrics(registry), Clock.fixed(now, ZoneOffset.UTC));
     }
 
-    private CompanyInvitationEmailRenderer renderer(Instant now, NotificationTemplateProperties props, InvitationLinkBuilder l,
+    private CompanyInvitationEmailRenderer renderer(Instant now, NotificationTemplateProperties props,
+        InvitationLinkBuilder line,
                                                     NotificationTemplateEngine engine) {
-        return new CompanyInvitationEmailRenderer(resolver, l, engine, catalog, props, new RenderingMetrics(registry),
+        return new CompanyInvitationEmailRenderer(resolver, line, engine, catalog, props,
+            new RenderingMetrics(registry),
             Clock.fixed(now, ZoneOffset.UTC));
     }
 
     /** Real resolver wrapped to record the tokens it hands over (and to check that it is not called). */
     private NotificationSecretResolver spyResolver() {
-        var spy = spy(resolver);
-        doAnswer(inv -> {
-            var token = (DecryptedInvitationToken) inv.callRealMethod();
+        var secretResolver = spy(resolver);
+        doAnswer(invocation -> {
+            var token = (DecryptedInvitationToken) invocation.callRealMethod();
             issuedTokens.add(token);
             return token;
-        }).when(spy).resolveInvitationToken(any(), any());
-        return spy;
+        }).when(secretResolver).resolveInvitationToken(any(), any());
+        return secretResolver;
     }
 
     private InvitationLinkBuilder trackingLinks() {
-        var spy = spy(links);
-        doAnswer(inv -> {
-            var link = (SensitiveInvitationLink) inv.callRealMethod();
+        var linkBuilder = spy(links);
+        doAnswer(invocation -> {
+            var link = (SensitiveInvitationLink) invocation.callRealMethod();
             issuedLinks.add(link);
             return link;
-        }).when(spy).build(any(), any());
-        return spy;
+        }).when(linkBuilder).build(any(), any());
+        return linkBuilder;
     }
 
     private NotificationDeliveryData data() {
@@ -475,12 +501,14 @@ class CompanyInvitationEmailRendererTest {
         return data();
     }
 
-    private static NotificationDeliveryData copy(NotificationDeliveryData d,
+    private static NotificationDeliveryData copy(NotificationDeliveryData delivery,
                                                  com.sanigest.notification.enums.NotificationType type,
                                                  com.sanigest.notification.enums.NotificationChannel channel,
                                                  String key, Integer version, String templateData) {
-        return new NotificationDeliveryData(d.notificationId(), d.sourceEventId(), d.sourceService(), d.companyId(),
-            d.referenceId(), type, channel, d.recipient(), key, version, d.status(), d.claimId(), d.expiresAt(), templateData);
+        return new NotificationDeliveryData(delivery.notificationId(), delivery.sourceEventId(),
+            delivery.sourceService(), delivery.companyId(),
+            delivery.referenceId(), type, channel, delivery.recipient(), key, version, delivery.status(),
+            delivery.claimId(), delivery.expiresAt(), templateData);
     }
 
     private static String withCompanyName(String json, String companyName) {
@@ -488,14 +516,14 @@ class CompanyInvitationEmailRendererTest {
     }
 
     static String extractLink(String text) {
-        return text.lines().filter(l -> l.startsWith("http")).findFirst().orElseThrow();
+        return text.lines().filter(line -> line.startsWith("http")).findFirst().orElseThrow();
     }
 
     private static NotificationRenderingException assertFailure(RenderingFailure expected,
                                                                  org.junit.jupiter.api.function.Executable call) {
-        var e = assertThrows(NotificationRenderingException.class, call);
-        assertEquals(expected, e.failure());
-        assertNull(e.getCause());
-        return e;
+        var exception = assertThrows(NotificationRenderingException.class, call);
+        assertEquals(expected, exception.failure());
+        assertNull(exception.getCause());
+        return exception;
     }
 }

@@ -9,7 +9,7 @@ import { formatDateTime } from '@/shared/lib/formatDate'
 import { formatQuantity, formatSignedQuantity } from '@/shared/lib/quantity'
 import { Badge, DataTable, Pagination, type Column } from '@/components/ui'
 import { useGetStockMovementsQuery } from '@/apis/inventory/stockApi'
-import { ADJUSTMENT_REASON_LABELS } from '@/services/inventory/adjustments'
+import { ADJUSTMENT_REASON_LABELS } from '@/services/inventory/stockAdjustments'
 import { STOCK_MOVEMENT_LABELS, type StockMovement } from '@/types/inventory'
 import styles from './StockAdjustments.module.css'
 
@@ -36,17 +36,17 @@ export function StockHistory({ companyId, id, serialized }: { companyId: number;
   const { data, error, isFetching, refetch } = useGetStockMovementsQuery(
     { companyId, id, page, size: PAGE_SIZE }, { refetchOnMountOrArgChange: true })
   const columns: readonly Column<StockMovement>[] = [
-    { key: 'date', header: doc('date'), render: (m) => formatDateTime(m.occurredAt) },
-    { key: 'kind', header: t('movement'), render: (m) => <MovementCell movement={m} serialized={serialized} /> },
-    { key: 'document', header: t('document'), render: (m) => <DocumentLink movement={m} /> },
-    ...(several ? [{ key: 'warehouse', header: inventory('warehouse'), render: (m: StockMovement) => nameOf(m.warehouseId) ?? '—' }] : []),
-    { key: 'quantity', header: doc('quantity'), render: (m) => formatSignedQuantity(m.quantity) },
-    { key: 'stockAfter', header: t('stock'), align: 'end', render: (m) => formatQuantity(m.stockAfter) },
+    { key: 'date', header: doc('date'), render: (movement) => formatDateTime(movement.occurredAt) },
+    { key: 'kind', header: t('movement'), render: (movement) => <MovementCell movement={movement} serialized={serialized} /> },
+    { key: 'document', header: t('document'), render: (movement) => <DocumentLink movement={movement} /> },
+    ...(several ? [{ key: 'warehouse', header: inventory('warehouse'), render: (stockMovement: StockMovement) => nameOf(stockMovement.warehouseId) ?? '—' }] : []),
+    { key: 'quantity', header: doc('quantity'), render: (movement) => formatSignedQuantity(movement.quantity) },
+    { key: 'stockAfter', header: t('stock'), align: 'end', render: (movement) => formatQuantity(movement.stockAfter) },
   ]
   return (
     <>
       <p>{HISTORY_HINT}</p>
-      <DataTable caption={t('stockHistory')} columns={columns} rows={data?.items} rowKey={(m) => m.id} loading={isFetching}
+      <DataTable caption={t('stockHistory')} columns={columns} rows={data?.items} rowKey={(movement) => movement.id} loading={isFetching}
         error={error} onRetry={() => void refetch()} emptyState={<p>{NO_MOVEMENTS}</p>}
         footer={data && <Pagination page={data} onPageChange={setPage} disabled={isFetching} />} />
     </>
@@ -54,27 +54,27 @@ export function StockHistory({ companyId, id, serialized }: { companyId: number;
 }
 
 /** With its lots or serial numbers, if it has any, and a warning if the document takes out more than there was. */
-function MovementCell({ movement: m, serialized }: { movement: StockMovement; serialized: boolean }) {
-  const lots = serialized ? t('movedSerials', { serials: m.lots.map((l) => l.lot).join(', ') })
-    : t('movedLots', { lots: m.lots.map((l) => `${lotWithDate(l)} ${formatSignedQuantity(l.quantity)}`).join(', ') })
+function MovementCell({ movement, serialized }: { movement: StockMovement; serialized: boolean }) {
+  const lots = serialized ? t('movedSerials', { serials: movement.lots.map((lot) => lot.lot).join(', ') })
+    : t('movedLots', { lots: movement.lots.map((lot) => `${lotWithDate(lot)} ${formatSignedQuantity(lot.quantity)}`).join(', ') })
   return (
     <>
-      {movementLabel(m)}
-      {m.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(m.missing) })}</Badge></>}
-      {m.lots.length > 0 && <p className={styles.lots}>{lots}</p>}
+      {movementLabel(movement)}
+      {movement.missing !== null && <> <Badge tone="warning">{t('missingStock', { quantity: formatQuantity(movement.missing) })}</Badge></>}
+      {movement.lots.length > 0 && <p className={styles.lots}>{lots}</p>}
     </>
   )
 }
 
 /** Link to the purchase or the invoice, also from its returns, or to the transfer, if the user can open it; if not, only the number. */
-export function DocumentLink({ movement: m }: { movement: Pick<StockMovement, 'kind' | 'documentId' | 'documentNumber'> }) {
+export function DocumentLink({ movement: month }: { movement: Pick<StockMovement, 'kind' | 'documentId' | 'documentNumber'> }) {
   const { readableTypes } = usePurchasesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
-  if (m.documentId === null) return <>—</>
-  const label = m.documentNumber ?? t('viewDocument')
-  if ((m.kind === 'PURCHASE' || m.kind === 'SUPPLIER_RETURN') && readableTypes.includes('PURCHASE')) return <Link to={`/purchases/${m.documentId}`}>{label}</Link>
-  if ((m.kind === 'SALE' || m.kind === 'CUSTOMER_RETURN') && canReadInvoices) return <Link to={`/invoices/${m.documentId}`}>{label}</Link>
+  if (month.documentId === null) return <>—</>
+  const label = month.documentNumber ?? t('viewDocument')
+  if ((month.kind === 'PURCHASE' || month.kind === 'SUPPLIER_RETURN') && readableTypes.includes('PURCHASE')) return <Link to={`/purchases/${month.documentId}`}>{label}</Link>
+  if ((month.kind === 'SALE' || month.kind === 'CUSTOMER_RETURN') && canReadInvoices) return <Link to={`/invoices/${month.documentId}`}>{label}</Link>
   // Whoever sees the history sees the transfers.
-  if (m.kind === 'TRANSFER_OUT' || m.kind === 'TRANSFER_IN') return <Link to={`/inventory/transfers/${m.documentId}`}>{label}</Link>
-  return <>{m.documentNumber ?? '—'}</>
+  if (month.kind === 'TRANSFER_OUT' || month.kind === 'TRANSFER_IN') return <Link to={`/inventory/transfers/${month.documentId}`}>{label}</Link>
+  return <>{month.documentNumber ?? '—'}</>
 }

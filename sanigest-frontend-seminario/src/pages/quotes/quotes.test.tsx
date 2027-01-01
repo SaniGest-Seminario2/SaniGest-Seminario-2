@@ -17,7 +17,7 @@ import { createQuotesHandlers, mockQuoteId, resetQuotesMock } from '@/mocks/quot
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { NOT_EDITABLE, CHANGED, EXPIRED_NOTE } from '@/constants/quotes'
-import { DEFAULT_VALIDITY_DAYS, PAST_DATE } from '@/services/quotes/form'
+import { DEFAULT_VALIDITY_DAYS, PAST_DATE } from '@/services/quotes/quoteForm'
 import { quotePath } from '@/services/invoices/paths'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -70,17 +70,17 @@ function setup(entry: string, permissions = BILLER) {
   return { router, bodies, user: userEvent.setup() }
 }
 
-const field = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
+const getField = (label: RegExp | string) => screen.getByLabelText(label) as HTMLInputElement
 const waitForOption = (element: HTMLElement, value: string) =>
-  waitFor(() => expect([...(element as HTMLSelectElement).options].some((o) => o.value === value)).toBe(true))
-const button = (name: string) => screen.getByRole('button', { name })
+  waitFor(() => expect([...(element as HTMLSelectElement).options].some((option) => option.value === value)).toBe(true))
+const getButton = (name: string) => screen.getByRole('button', { name })
 
 it('reached from Facturación; the list shows and filters by status', async () => {
   const { user } = setup('/invoices')
   await user.click(await screen.findByRole('link', { name: 'Cotizaciones' }))
   const row = (await screen.findByRole('cell', { name: 'COT-000001' })).closest('tr') as HTMLElement
   expect(within(row).getByText('Vencida')).toBeTruthy()
-  await user.selectOptions(field('Estado'), 'Vigente')
+  await user.selectOptions(getField('Estado'), 'Vigente')
   await waitFor(() => expect(screen.queryByRole('cell', { name: 'COT-000001' })).toBeNull())
   expect(await screen.findByRole('cell', { name: 'COT-000003' })).toBeTruthy()
 })
@@ -88,21 +88,21 @@ it('reached from Facturación; the list shows and filters by status', async () =
 it('creates a quote with the catalog price and a proposed validity', async () => {
   const { router, bodies, user } = setup('/invoices/quotes/new')
   await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
-  expect(field(/^Válida hasta/).value).toBe(addDays(todayIso(), DEFAULT_VALIDITY_DAYS))
-  await user.selectOptions(field(/^Cliente/), CUSTOMER_2)
-  await waitForOption(field(/^Producto o servicio/), PRODUCT_0)
-  await user.selectOptions(field(/^Producto o servicio/), PRODUCT_0)
-  await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
+  expect(getField(/^Válida hasta/).value).toBe(addDays(todayIso(), DEFAULT_VALIDITY_DAYS))
+  await user.selectOptions(getField(/^Cliente/), CUSTOMER_2)
+  await waitForOption(getField(/^Producto o servicio/), PRODUCT_0)
+  await user.selectOptions(getField(/^Producto o servicio/), PRODUCT_0)
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('18,500.00'))
 
-  await user.clear(field(/^Válida hasta/))
-  await user.type(field(/^Válida hasta/), addDays(todayIso(), -1))
-  await user.click(button('Guardar cotización'))
+  await user.clear(getField(/^Válida hasta/))
+  await user.type(getField(/^Válida hasta/), addDays(todayIso(), -1))
+  await user.click(getButton('Guardar cotización'))
   expect(await screen.findByText(PAST_DATE)).toBeTruthy()
   expect(bodies).toHaveLength(0)
 
-  await user.clear(field(/^Válida hasta/))
-  await user.type(field(/^Válida hasta/), todayIso())
-  await user.click(button('Guardar cotización'))
+  await user.clear(getField(/^Válida hasta/))
+  await user.type(getField(/^Válida hasta/), todayIso())
+  await user.click(getButton('Guardar cotización'))
   expect(await screen.findByText('Cotización guardada')).toBeTruthy()
   expect(await screen.findByRole('heading', { name: 'COT-000004 · Ángel Manuel Francis Santana' })).toBeTruthy()
   expect(bodies[0]).toMatchObject({ customerId: CUSTOMER_2, validUntil: todayIso(), lines: [{ productId: PRODUCT_0, quantity: '1' }] })
@@ -114,15 +114,15 @@ it("is converted into a draft that keeps the quoted price even if the catalog's 
   await user.click(await screen.findByRole('button', { name: 'Convertir en factura' }))
   const product = await (await fetch(apiUrl(`/companies/1/products/${PRODUCT_0}`), { headers: { Authorization: 'Bearer t' } })).json() as { data: object }
   server.use(http.get(apiUrl(`/companies/1/products/${PRODUCT_0}`), () => ok({ ...product.data, price: '20000.00' })))
-  await user.click(button('Crear borrador'))
+  await user.click(getButton('Crear borrador'))
 
   expect(await screen.findByRole('heading', { name: 'Editar factura' })).toBeTruthy()
   expect(router.state.location.pathname).toMatch(/^\/invoices\/[^/]+\/edit$/)
   expect(await screen.findByText(/Precio cotizado en COT-000003/)).toBeTruthy()
   // With the product's record already read (it shows its rate), the price is still the quoted one.
-  await waitFor(() => expect(field(/^Precio unitario/).value).toContain('18,500.00'))
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('18,500.00'))
 
-  await user.click(button('Guardar borrador'))
+  await user.click(getButton('Guardar borrador'))
   await user.click(await screen.findByRole('link', { name: 'COT-000003' }))
   expect(await screen.findByText('Facturada')).toBeTruthy()
   expect(screen.getByRole('link', { name: 'FAC-000013' })).toBeTruthy()
@@ -135,9 +135,9 @@ it('an expired one is not invoiced: on editing it another validity is proposed a
   expect(screen.queryByRole('button', { name: 'Convertir en factura' })).toBeNull()
   await user.click(screen.getByRole('link', { name: 'Editar' }))
   expect((await screen.findByLabelText(/^Válida hasta/) as HTMLInputElement).value).toBe(addDays(todayIso(), DEFAULT_VALIDITY_DAYS))
-  await user.click(button('Guardar cotización'))
+  await user.click(getButton('Guardar cotización'))
   expect(await screen.findByText('Vigente')).toBeTruthy()
-  expect(button('Convertir en factura')).toBeTruthy()
+  expect(getButton('Convertir en factura')).toBeTruthy()
 })
 
 it('is rejected and reopened; a rejected one is not edited', async () => {
@@ -155,8 +155,8 @@ it('if another user changed it, it warns', async () => {
   const { user } = setup(OPEN)
   await screen.findByRole('button', { name: 'Convertir en factura' })
   server.use(http.post(apiUrl(`/companies/1/quotes/${mockQuoteId(1, 2)}/invoice`), () => fail(409, 'Conflicto')))
-  await user.click(button('Convertir en factura'))
-  await user.click(button('Crear borrador'))
+  await user.click(getButton('Convertir en factura'))
+  await user.click(getButton('Crear borrador'))
   expect(await screen.findByText(CHANGED)).toBeTruthy()
 })
 

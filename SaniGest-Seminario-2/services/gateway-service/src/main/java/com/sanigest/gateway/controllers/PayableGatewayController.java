@@ -27,8 +27,8 @@ import com.sanigest.gateway.dtos.SupplierAgingBody;
 import com.sanigest.gateway.dtos.WithholdingRateBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PayableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.purchasing.PayableServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -96,7 +96,7 @@ public class PayableGatewayController {
      * excluded unless {@code includePaid=true}. Read without effects: safe to retry.
      */
     @GetMapping("/payables")
-    @Returns(PayablePageBody.class)
+    @ResponseBodyType(PayablePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
@@ -110,39 +110,39 @@ public class PayableGatewayController {
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "includePaid", required = false) String includePaid,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("search: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListPayablesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, PayableRestMapper::parseStatus,
+            .setStatus(validator.enumParam("status", status, PayableRestMapper::parseStatus,
                 PayableStatusFilter.PAYABLE_STATUS_FILTER_UNSPECIFIED, PayableRestMapper.STATUSES))
-            .setAging(shape.enumParam("aging", aging, PayableRestMapper::parseAging,
+            .setAging(validator.enumParam("aging", aging, PayableRestMapper::parseAging,
                 PayableAging.PAYABLE_AGING_UNSPECIFIED, PayableRestMapper.AGINGS))
-            .setType(shape.enumParam("type", type, PayableRestMapper::parseType,
+            .setType(validator.enumParam("type", type, PayableRestMapper::parseType,
                 PurchaseType.PURCHASE_TYPE_UNSPECIFIED, PayableRestMapper.TYPES))
             .setSupplierId(supplierId == null || supplierId.isBlank() ? ""
-                : shape.uuid("supplierId", supplierId.strip()))
+                : validator.requireUuid("supplierId", supplierId.strip()))
             .setFrom(from == null ? "" : from.strip())
             .setTo(to == null ? "" : to.strip())
-            .setIncludePaid(shape.enumParam("includePaid", includePaid, PayableRestMapper::parseBoolean,
+            .setIncludePaid(validator.enumParam("includePaid", includePaid, PayableRestMapper::parseBoolean,
                 Boolean.FALSE, PayableRestMapper.BOOLEANS))
-            .setSort(shape.enumParam("sort", sort, PayableRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, PayableRestMapper::parseSort,
                 PayableSort.PAYABLE_SORT_UNSPECIFIED, PayableRestMapper.SORTS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListPayables", observer -> client.listPayables(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, PayableRestMapper::payables);
+            HttpStatus.OK, LISTED_MESSAGE, PayableRestMapper::toPayables);
     }
 
     /**
@@ -150,22 +150,22 @@ public class PayableGatewayController {
      * {@code summary}; it requires {@code PAYABLES_READ}. Safe to retry.
      */
     @GetMapping("/payables/by-supplier")
-    @Returns(value = SupplierAgingBody.class, in = AgingPageBody.class)
+    @ResponseBodyType(value = SupplierAgingBody.class, in = AgingPageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> bySupplier(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListPayablesBySupplierRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListPayablesBySupplier",
             observer -> client.listPayablesBySupplier(request, authorization, observer),
@@ -177,23 +177,23 @@ public class PayableGatewayController {
      * cash or the id is not a UUID; 403 if the user cannot read its type. Safe to retry.
      */
     @GetMapping("/payables/{purchaseId}")
-    @Returns(PayableBody.class)
+    @ResponseBodyType(PayableBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetPayableRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setPurchaseId(purchaseId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetPayable", observer -> client.getPayable(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, PayableRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, PayableRestMapper::toDetail);
     }
 
     /**
@@ -202,16 +202,16 @@ public class PayableGatewayController {
      * Safe to retry.
      */
     @GetMapping("/withholding-rates")
-    @Returns(value = WithholdingRateBody.class, in = List.class)
+    @ResponseBodyType(value = WithholdingRateBody.class, in = List.class)
     public Mono<ResponseEntity<ApiResponse<?>>> withholdingRates(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ListWithholdingRatesRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = ListWithholdingRatesRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListWithholdingRates", observer -> client.listWithholdingRates(request, authorization, observer),
             HttpStatus.OK, RATES_MESSAGE, PayableRestMapper::withholdingRates);
@@ -225,51 +225,51 @@ public class PayableGatewayController {
      * payment's date.
      */
     @PostMapping("/purchases/{purchaseId}/payments")
-    @Returns(RegisteredSupplierPaymentBody.class)
+    @ResponseBodyType(RegisteredSupplierPaymentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> registerPayment(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             String key = "";
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": required");
+                validator.add(IDEMPOTENCY_KEY + ": required");
             } else {
-                key = shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
+                key = validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip());
             }
-            shape.onlyAllowed(json, PAYMENT_PROPERTIES);
-            String amount = shape.requiredText(json, "amount");
-            String paymentDate = shape.requiredText(json, "paymentDate");
-            String method = shape.requiredText(json, "method");
-            var withholding = PayableRestMapper.withholding(shape, json);
+            validator.onlyAllowed(json, PAYMENT_PROPERTIES);
+            String amount = validator.requiredText(json, "amount");
+            String paymentDate = validator.requiredText(json, "paymentDate");
+            String method = validator.requiredText(json, "method");
+            var withholding = PayableRestMapper.parseWithholding(validator, json);
             var builder = RegisterSupplierPaymentRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setPurchaseId(purchaseId)
                 .setAmount(amount == null ? "" : amount)
                 .setPaymentDate(paymentDate == null ? "" : paymentDate)
                 .setMethod(method == null ? SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED
-                    : shape.enumParam("method", method, PayableRestMapper::parseMethod,
+                    : validator.enumParam("method", method, PayableRestMapper::parseMethod,
                         SupplierPaymentMethod.SUPPLIER_PAYMENT_METHOD_UNSPECIFIED, PayableRestMapper.METHODS))
-                .setAccountId(shape.requiredUuid(json, "account"))
-                .setReference(shape.optionalText(json, "reference"))
-                .setNotes(shape.optionalText(json, "notes"))
-                .setPurchaseVersion(shape.requiredLong(json, "purchaseVersion"))
+                .setAccountId(validator.requiredUuid(json, "account"))
+                .setReference(validator.optionalText(json, "reference"))
+                .setNotes(validator.optionalText(json, "notes"))
+                .setPurchaseVersion(validator.requiredLong(json, "purchaseVersion"))
                 .setIdempotencyKey(key);
             if (withholding != null) {
                 builder.setWithholding(withholding);
             }
             var request = builder.build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("RegisterSupplierPayment",
                 observer -> client.registerSupplierPayment(request, authorization, observer),
-                HttpStatus.CREATED, REGISTERED_MESSAGE, PayableRestMapper::registered);
+                HttpStatus.CREATED, REGISTERED_MESSAGE, PayableRestMapper::toRegistered);
         });
     }
 
@@ -280,42 +280,43 @@ public class PayableGatewayController {
      * It requires {@code PAYABLES_MANAGE}.
      */
     @PostMapping("/payables/opening-balances/import")
-    @Returns(ImportResultBody.class)
+    @ResponseBodyType(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importOpeningBalances(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = ImportOpeningPayablesRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
-                .addAllRows(shape.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
+                .setCompanyId(validator.companyId(companyId))
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, OPENING_PROPERTIES,
                     PayableGatewayController::openingPayable))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ImportOpeningPayables", observer -> client.importOpeningPayables(request, authorization, observer),
                 HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
-                (ImportOpeningPayablesResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+                (ImportOpeningPayablesResponse response) -> new ImportResultBody(response.getNewCount(),
+                    response.getExistingRowsList()));
         });
     }
 
     /** The service judges what is required: that way a file gets all its errors together. */
-    private static OpeningPayable openingPayable(Map<String, Object> row, RequestShape shape) {
+    private static OpeningPayable openingPayable(Map<String, Object> row, RequestValidator validator) {
         return OpeningPayable.newBuilder()
-            .setSupplierTaxId(shape.optionalText(row, "supplierTaxId"))
-            .setSupplierName(shape.optionalText(row, "supplierName"))
-            .setType(shape.enumParam("type", shape.optionalText(row, "type"), PayableRestMapper::parseType,
+            .setSupplierTaxId(validator.optionalText(row, "supplierTaxId"))
+            .setSupplierName(validator.optionalText(row, "supplierName"))
+            .setType(validator.enumParam("type", validator.optionalText(row, "type"), PayableRestMapper::parseType,
                 PurchaseType.PURCHASE_TYPE_UNSPECIFIED, PayableRestMapper.TYPES))
-            .setNumber(shape.optionalText(row, "number"))
-            .setDocumentDate(shape.optionalText(row, "documentDate"))
-            .setDueDate(shape.optionalText(row, "dueDate"))
-            .setBalance(shape.optionalText(row, "balance"))
-            .setItbis(shape.optionalText(row, "itbis"))
+            .setNumber(validator.optionalText(row, "number"))
+            .setDocumentDate(validator.optionalText(row, "documentDate"))
+            .setDueDate(validator.optionalText(row, "dueDate"))
+            .setBalance(validator.optionalText(row, "balance"))
+            .setItbis(validator.optionalText(row, "itbis"))
             .build();
     }
 
@@ -324,26 +325,26 @@ public class PayableGatewayController {
      * 409 if it already has payments.
      */
     @DeleteMapping("/payables/opening-balances/{purchaseId}")
-    @Returns(Void.class)
+    @ResponseBodyType(Void.class)
     public Mono<ResponseEntity<ApiResponse<?>>> deleteOpeningBalance(@PathVariable("companyId") String companyId,
             @PathVariable("purchaseId") String purchaseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = DeleteOpeningPayableRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        var validator = new RequestValidator();
+        var request = DeleteOpeningPayableRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setPurchaseId(purchaseId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("DeleteOpeningPayable", observer -> client.deleteOpeningPayable(request, authorization, observer),
-            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningPayableResponse r) -> null);
+            HttpStatus.OK, DELETED_MESSAGE, (DeleteOpeningPayableResponse response) -> null);
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

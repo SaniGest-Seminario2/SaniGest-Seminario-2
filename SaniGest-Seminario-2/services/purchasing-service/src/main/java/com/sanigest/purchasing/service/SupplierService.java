@@ -61,7 +61,7 @@ public class SupplierService {
         }
         try {
             return repository.saveAndFlush(Supplier.create(command, actorId));
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
     }
@@ -119,7 +119,7 @@ public class SupplierService {
         supplier.update(values);
         try {
             return repository.saveAndFlush(supplier);
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, SupplierErrors.DUPLICATE_TAX_ID);
         }
     }
@@ -128,17 +128,18 @@ public class SupplierService {
      * What is owed to the supplier in payables of the {@code visible} types; {@code null} if they cannot see any.
      */
     @Transactional(readOnly = true)
-    public BigDecimal outstanding(long companyId, UUID supplierId, Set<PurchaseType> visible) {
-        return outstanding(companyId, List.of(supplierId), visible).apply(supplierId);
+    public BigDecimal getOutstandingBalance(long companyId, UUID supplierId, Set<PurchaseType> visible) {
+        return getOutstandingBalance(companyId, List.of(supplierId), visible).apply(supplierId);
     }
 
     /** A single query for the whole page. */
-    private Function<UUID, BigDecimal> outstanding(long companyId, List<UUID> supplierIds, Set<PurchaseType> visible) {
+    private Function<UUID, BigDecimal> getOutstandingBalance(long companyId, List<UUID> supplierIds,
+        Set<PurchaseType> visible) {
         if (visible.isEmpty()) return id -> null;
         Map<UUID, BigDecimal> balances = supplierIds.isEmpty() ? Map.of()
             : purchases.outstandingBySupplier(companyId, supplierIds, visible).stream()
                 .collect(Collectors.toMap(SupplierBalance::supplierId, SupplierBalance::outstanding));
-        return id -> PurchaseCalculator.round2(balances.getOrDefault(id, BigDecimal.ZERO));
+        return id -> PurchaseCalculator.roundToCents(balances.getOrDefault(id, BigDecimal.ZERO));
     }
 
     /**
@@ -156,7 +157,7 @@ public class SupplierService {
             : Sort.by(Sort.Order.asc("name").ignoreCase(), Sort.Order.asc("id"));
         var page = repository.findAll(SupplierSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        var balances = outstanding(query.companyId(), page.map(Supplier::getId).getContent(), visible);
+        var balances = getOutstandingBalance(query.companyId(), page.map(Supplier::getId).getContent(), visible);
         return PageResult.of(page, supplier -> mapper.apply(supplier, balances.apply(supplier.getId())));
     }
 }

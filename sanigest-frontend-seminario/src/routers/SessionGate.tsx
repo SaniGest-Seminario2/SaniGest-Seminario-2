@@ -97,8 +97,8 @@ export function SessionGate({ children }: { children: ReactNode }) {
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (decided || companies.data === undefined) return
-    const active = companies.data.filter((c) => c.membershipStatus === 'ACTIVE')
-    const isActive = (id: number | null) => id !== null && active.some((c) => c.companyId === id)
+    const active = companies.data.filter((company) => company.membershipStatus === 'ACTIVE')
+    const isActive = (id: number | null) => id !== null && active.some((company) => company.companyId === id)
     // Invitation captured before the login (Keycloak always returns to `/`): it goes to accept it without asking for a company.
     const pendingInvitation = hasPendingInvitation()
     if (!isActive(companyId)) {

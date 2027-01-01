@@ -16,38 +16,45 @@ public final class SalesTaxReportRestMapper {
 
     private SalesTaxReportRestMapper() {}
 
-    public static Report607Body report607(Sales607Response r) {
-        var consumer = r.getConsumer();
-        return new Report607Body(r.getMonth(), emptyToNull(r.getTaxId()),
-            r.getRowsList().stream().map(SalesTaxReportRestMapper::row).toList(),
-            new Report607Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld(),
-                InvoiceRestMapper.taxes(r.getTaxes())),
+    public static Report607Body toReport607(Sales607Response response) {
+        var consumer = response.getConsumer();
+        return new Report607Body(response.getMonth(), emptyToNull(response.getTaxId()),
+            response.getRowsList().stream().map(SalesTaxReportRestMapper::toRow).toList(),
+            new Report607Body.Totals(response.getInvoiced(), response.getItbis(), response.getItbisWithheld(),
+                response.getIsrWithheld(),
+                InvoiceRestMapper.toTaxes(response.getTaxes())),
             new Report607Body.Consumer(consumer.getCount(), consumer.getAmount(), consumer.getItbis(),
-                paymentForms(consumer.getPaymentForms()), InvoiceRestMapper.taxes(consumer.getTaxes())),
-            r.getElectronic(), r.getDrafts(), new Report607Body.Withheld(r.getAllItbisWithheld(), r.getAllIsrWithheld()));
+                paymentForms(consumer.getPaymentForms()), InvoiceRestMapper.toTaxes(consumer.getTaxes())),
+            response.getElectronic(), response.getDrafts(),
+            new Report607Body.Withheld(response.getAllItbisWithheld(), response.getAllIsrWithheld()));
     }
 
-    public static Report608Body report608(Voided608Response r) {
-        return new Report608Body(r.getMonth(), emptyToNull(r.getTaxId()), r.getRangesList().stream()
-            .map(v -> new Report608Body.Range(v.getId(), v.getSeries(), v.getFrom(), v.getTo(), v.getVoidedOn(),
-                emptyToNull(v.getDgiiType()), v.getReason())).toList(), r.getRecords());
+    public static Report608Body toReport608(Voided608Response response) {
+        return new Report608Body(response.getMonth(), emptyToNull(response.getTaxId()),
+            response.getRangesList().stream()
+            .map(voidedRange -> new Report608Body.Range(voidedRange.getId(), voidedRange.getSeries(),
+                voidedRange.getFrom(), voidedRange.getTo(), voidedRange.getVoidedOn(),
+                emptyToNull(voidedRange.getDgiiType()), voidedRange.getReason())).toList(), response.getRecords());
     }
 
-    public static TaxReportFileBody file(SalesTaxReportFileResponse r) {
-        return new TaxReportFileBody(r.getFileName(), r.getContent(), r.getRecords());
+    public static TaxReportFileBody toFile(SalesTaxReportFileResponse response) {
+        return new TaxReportFileBody(response.getFileName(), response.getContent(), response.getRecords());
     }
 
-    private static Report607Body.Row row(Row607 r) {
-        return new Report607Body.Row(domainName(r.getKind(), "ROW_607_KIND_"), r.getInvoiceId(), r.getNumber(),
-            r.getCustomerId(), r.getCustomerName(), emptyToNull(r.getTaxId()), r.getNcf(), emptyToNull(r.getModifiedNcf()),
-            r.getIssueDate(), emptyToNull(r.getWithheldOn()), r.getAmount(), r.getItbis(), r.getItbisWithheld(),
-            r.getIsrWithheld(), paymentForms(r.getPaymentForms()),
-            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_607_")).toList(),
-            InvoiceRestMapper.incomeType(r.getIncomeType()), InvoiceRestMapper.taxes(r.getTaxes()));
+    private static Report607Body.Row toRow(Row607 row) {
+        return new Report607Body.Row(domainName(row.getKind(), "ROW_607_KIND_"), row.getInvoiceId(), row.getNumber(),
+            row.getCustomerId(), row.getCustomerName(), emptyToNull(row.getTaxId()), row.getNcf(),
+            emptyToNull(row.getModifiedNcf()),
+            row.getIssueDate(), emptyToNull(row.getWithheldOn()), row.getAmount(), row.getItbis(),
+            row.getItbisWithheld(),
+            row.getIsrWithheld(), paymentForms(row.getPaymentForms()),
+            row.getProblemsList().stream().map(problem -> domainName(problem, "PROBLEM_607_")).toList(),
+            InvoiceRestMapper.incomeType(row.getIncomeType()), InvoiceRestMapper.toTaxes(row.getTaxes()));
     }
 
-    static Report607Body.PaymentForms paymentForms(PaymentForms607 f) {
-        return new Report607Body.PaymentForms(f.getCash(), f.getTransfer(), f.getCard(), f.getCredit());
+    static Report607Body.PaymentForms paymentForms(PaymentForms607 paymentForms) {
+        return new Report607Body.PaymentForms(paymentForms.getCash(), paymentForms.getTransfer(),
+            paymentForms.getCard(), paymentForms.getCredit());
     }
 
     private static String domainName(Enum<?> value, String prefix) {

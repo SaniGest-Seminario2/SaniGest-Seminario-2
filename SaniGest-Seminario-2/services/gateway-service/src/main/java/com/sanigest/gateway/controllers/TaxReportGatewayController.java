@@ -6,8 +6,8 @@ import com.sanigest.contract.purchasing.v1.Purchases606Request;
 import com.sanigest.gateway.dtos.Report606Body;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.TaxReportRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.purchasing.PurchaseTaxReportServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -42,35 +42,35 @@ public class TaxReportGatewayController {
     }
 
     @GetMapping
-    @Returns(Report606Body.class)
+    @ResponseBodyType(Report606Body.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = request(shape, companyId, month);
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = toRequest(validator, companyId, month);
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("GetPurchases606", observer -> client.getPurchases606(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, TaxReportRestMapper::report606);
+            HttpStatus.OK, READ_MESSAGE, TaxReportRestMapper::toReport606);
     }
 
     /** The TXT, inside the response: {@code fileName}, {@code content} and {@code records}. */
     @GetMapping("/file")
-    @Returns(Report606Body.File.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> file(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(Report606Body.File.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> downloadFile(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        var request = request(shape, companyId, month);
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        var request = toRequest(validator, companyId, month);
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         return unary("ExportPurchases606", observer -> client.exportPurchases606(request, authorization, observer),
-            HttpStatus.OK, FILE_MESSAGE, TaxReportRestMapper::file);
+            HttpStatus.OK, FILE_MESSAGE, TaxReportRestMapper::toFile);
     }
 
-    private static Purchases606Request request(RequestShape shape, String companyId, String month) {
-        if (month == null || month.isBlank()) shape.add("month: required");
-        return Purchases606Request.newBuilder().setCompanyId(shape.companyId(companyId))
+    private static Purchases606Request toRequest(RequestValidator validator, String companyId, String month) {
+        if (month == null || month.isBlank()) validator.add("month: required");
+        return Purchases606Request.newBuilder().setCompanyId(validator.companyId(companyId))
             .setMonth(month == null ? "" : month.strip()).build();
     }
 }

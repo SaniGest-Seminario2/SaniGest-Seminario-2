@@ -132,21 +132,21 @@ public class CompanyInvitationEventHandler implements IncomingEventHandler {
         var token = event.protectedToken();
         ObjectNode node = JSON.createObjectNode();
         node.put("format", PROTECTED_FORMAT);
-        ObjectNode t = node.putObject("token");
-        t.put("algorithm", token.algorithm());
-        t.put("keyId", token.keyId());
-        t.put("nonce", token.nonce());
-        t.put("ciphertext", token.ciphertext());
-        ObjectNode aad = node.putObject("aad");
-        aad.put("version", "v1");
-        aad.put("eventId", event.eventId().toString());
-        aad.put("invitationId", data.invitationId().toString());
-        aad.put("companyId", data.companyId());
-        aad.put("recipientEmail", data.recipientEmail());
-        aad.put("eventType", event.eventType());
-        aad.put("eventVersion", event.eventVersion());
-        aad.put("role", data.role());
-        aad.put("expiresAt", DateTimeFormatter.ISO_INSTANT.format(data.expiresAt()));
+        ObjectNode objectNode = node.putObject("token");
+        objectNode.put("algorithm", token.algorithm());
+        objectNode.put("keyId", token.keyId());
+        objectNode.put("nonce", token.nonce());
+        objectNode.put("ciphertext", token.ciphertext());
+        ObjectNode authenticatedData = node.putObject("aad");
+        authenticatedData.put("version", "v1");
+        authenticatedData.put("eventId", event.eventId().toString());
+        authenticatedData.put("invitationId", data.invitationId().toString());
+        authenticatedData.put("companyId", data.companyId());
+        authenticatedData.put("recipientEmail", data.recipientEmail());
+        authenticatedData.put("eventType", event.eventType());
+        authenticatedData.put("eventVersion", event.eventVersion());
+        authenticatedData.put("role", data.role());
+        authenticatedData.put("expiresAt", DateTimeFormatter.ISO_INSTANT.format(data.expiresAt()));
         return JSON.writeValueAsString(node);
     }
 }

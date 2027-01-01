@@ -17,7 +17,7 @@ public class CompanyActivityRepository {
     }
 
     /** Never goes back: an earlier moment does not replace a later one. */
-    public void used(long companyId, Instant at) {
+    public void recordUse(long companyId, Instant at) {
         jdbc.sql("INSERT INTO company_activity (company_id, last_used_at) VALUES (:companyId, :now) "
                 + "ON CONFLICT (company_id) DO UPDATE SET last_used_at = GREATEST(company_activity.last_used_at, :now)")
             .param("companyId", companyId).param("now", Timestamp.from(at)).update();

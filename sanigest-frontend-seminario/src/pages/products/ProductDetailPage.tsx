@@ -101,54 +101,54 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
 }
 
 const yesNo = (value: boolean) => (value ? common('yes') : common('no'))
-const quantity = (value: string | null) => value && formatQuantity(value)
+const formatOptionalQuantity = (value: string | null) => value && formatQuantity(value)
 
-function Field({ label, value }: { label: string; value: string | null }) {
+function ProductDataField({ label, value }: { label: string; value: string | null }) {
   return <RecordField label={label} value={value} empty="—" />
 }
 
-function TabContent({ tab, product: p, canSeeCosts }: { tab: TabId; product: ProductDetail; canSeeCosts: boolean }) {
+function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: ProductDetail; canSeeCosts: boolean }) {
   switch (tab) {
     case 'suppliers':
-      return <MainSupplier product={p} />
+      return <MainSupplier product={product} />
     case 'inventory':
-      if (!p.trackInventory) return <p>{t('notTracked')}</p>
+      if (!product.trackInventory) return <p>{t('notTracked')}</p>
       return (
         <>
-          <StockAdjustment product={p} />
-          <Field label={t('stock')} value={quantity(p.currentStock)} />
-          {p.inTransit !== null && p.inTransit !== '0' && <Field label={transfers('inTransit')} value={quantity(p.inTransit)} />}
-          <Field label={t('minStock')} value={quantity(p.minStock)} />
-          <Field label={t('maxStock')} value={quantity(p.maxStock)} />
-          <Field label={t('stockStatus')} value={p.stockStatus && STOCK_STATUS_LABELS[p.stockStatus]} />
-          <Field label={t('location')} value={p.location} />
-          {p.tracking !== 'NONE' && <Field label={t('tracking')} value={TRACKING_LABELS[p.tracking]} />}
-          {p.warrantyMonths !== null && <Field label={t('warrantyMonths')} value={t('warrantyLength', { count: p.warrantyMonths })} />}
-          {canSeeCosts && <Field label={t('inventoryValue')} value={p.stockValue && formatMoney(p.stockValue)} />}
-          <div className={record.wide}><StockByWarehouse companyId={p.companyId} productId={p.id} /></div>
-          {p.tracking === 'LOT' && <div className={record.wide}><ProductLots companyId={p.companyId} productId={p.id} /></div>}
-          {p.tracking === 'SERIAL' && <div className={record.wide}><ProductSerials companyId={p.companyId} productId={p.id} sku={p.sku} /></div>}
+          <StockAdjustment product={product} />
+          <ProductDataField label={t('stock')} value={formatOptionalQuantity(product.currentStock)} />
+          {product.inTransit !== null && product.inTransit !== '0' && <ProductDataField label={transfers('inTransit')} value={formatOptionalQuantity(product.inTransit)} />}
+          <ProductDataField label={t('minStock')} value={formatOptionalQuantity(product.minStock)} />
+          <ProductDataField label={t('maxStock')} value={formatOptionalQuantity(product.maxStock)} />
+          <ProductDataField label={t('stockStatus')} value={product.stockStatus && STOCK_STATUS_LABELS[product.stockStatus]} />
+          <ProductDataField label={t('location')} value={product.location} />
+          {product.tracking !== 'NONE' && <ProductDataField label={t('tracking')} value={TRACKING_LABELS[product.tracking]} />}
+          {product.warrantyMonths !== null && <ProductDataField label={t('warrantyMonths')} value={t('warrantyLength', { count: product.warrantyMonths })} />}
+          {canSeeCosts && <ProductDataField label={t('inventoryValue')} value={product.stockValue && formatMoney(product.stockValue)} />}
+          <div className={record.wide}><StockByWarehouse companyId={product.companyId} productId={product.id} /></div>
+          {product.tracking === 'LOT' && <div className={record.wide}><ProductLots companyId={product.companyId} productId={product.id} /></div>}
+          {product.tracking === 'SERIAL' && <div className={record.wide}><ProductSerials companyId={product.companyId} productId={product.id} sku={product.sku} /></div>}
         </>
       )
     case 'history':
-      return <div className={record.wide}><StockHistory companyId={p.companyId} id={p.id} serialized={p.tracking === 'SERIAL'} /></div>
+      return <div className={record.wide}><StockHistory companyId={product.companyId} id={product.id} serialized={product.tracking === 'SERIAL'} /></div>
     case 'kardex':
-      return <div className={record.wide}><StockKardex product={p} /></div>
+      return <div className={record.wide}><StockKardex product={product} /></div>
     case 'info':
       return (
         <>
-          <Field label={common('type')} value={PRODUCT_TYPE_LABELS[p.type]} />
-          {canSeeCosts && <Field label={t('cost')} value={p.cost && formatMoney(p.cost)} />}
-          <Field label={t('priceBeforeTax')} value={formatMoney(p.price)} />
-          <Field label="ITBIS" value={TAX_OPTION_LABELS[taxOptionOf(p)]} />
-          <Field label={t('finalPrice')} value={formatMoney(p.finalPrice)} />
-          {canSeeCosts && <Field label={t('grossProfit')} value={p.grossProfit && formatMoney(p.grossProfit)} />}
-          {canSeeCosts && <Field label={t('grossMargin')} value={formatMargin(p.grossMargin)} />}
-          <Field label={doc('unit')} value={PRODUCT_UNIT_LABELS[p.unit]} />
-          <Field label={t('barcode')} value={p.barcode} />
-          <Field label={common('description')} value={p.description} />
-          <Field label={t('forSale')} value={yesNo(p.availableForSale)} />
-          <Field label={t('forPurchase')} value={yesNo(p.availableForPurchase)} />
+          <ProductDataField label={common('type')} value={PRODUCT_TYPE_LABELS[product.type]} />
+          {canSeeCosts && <ProductDataField label={t('cost')} value={product.cost && formatMoney(product.cost)} />}
+          <ProductDataField label={t('priceBeforeTax')} value={formatMoney(product.price)} />
+          <ProductDataField label="ITBIS" value={TAX_OPTION_LABELS[taxOptionOf(product)]} />
+          <ProductDataField label={t('finalPrice')} value={formatMoney(product.finalPrice)} />
+          {canSeeCosts && <ProductDataField label={t('grossProfit')} value={product.grossProfit && formatMoney(product.grossProfit)} />}
+          {canSeeCosts && <ProductDataField label={t('grossMargin')} value={formatMargin(product.grossMargin)} />}
+          <ProductDataField label={doc('unit')} value={PRODUCT_UNIT_LABELS[product.unit]} />
+          <ProductDataField label={t('barcode')} value={product.barcode} />
+          <ProductDataField label={common('description')} value={product.description} />
+          <ProductDataField label={t('forSale')} value={yesNo(product.availableForSale)} />
+          <ProductDataField label={t('forPurchase')} value={yesNo(product.availableForPurchase)} />
         </>
       )
   }

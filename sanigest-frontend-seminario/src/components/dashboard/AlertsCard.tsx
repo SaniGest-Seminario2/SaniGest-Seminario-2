@@ -9,7 +9,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { Badge, Button } from '@/components/ui'
 import { useGetAlertsQuery } from '@/apis/dashboard/analyticsApi'
 import { Card } from './Card'
-import { changeOf } from '@/services/dashboard/days'
+import { changeOf } from '@/services/dashboard/salesByPeriod'
 import type { InactiveCustomer, SalesDrop } from '@/types/dashboard'
 import styles from './Dashboard.module.css'
 
@@ -37,20 +37,20 @@ function SalesDropAlert({ drop }: { drop: SalesDrop }) {
 }
 
 /** Analytics only knows the id: the name is requested from customers. If it cannot be read, the alert is shown anyway. */
-function InactiveCustomerAlert({ companyId, customer: c }: { companyId: number; customer: InactiveCustomer }) {
+function InactiveCustomerAlert({ companyId, customer }: { companyId: number; customer: InactiveCustomer }) {
   const canReadName = usePermission('CUSTOMERS_READ')
   const { canRead: canOpen } = useCustomersAccess()
-  const { currentData, isFetching } = useGetCustomerQuery({ companyId, id: c.customerId }, { skip: !canReadName })
+  const { currentData, isFetching } = useGetCustomerQuery({ companyId, id: customer.customerId }, { skip: !canReadName })
   const name = currentData?.fullName ?? (isFetching ? t('loadingCustomer') : t('unnamedCustomer'))
   return (
     <li>
       <div className={styles.alertHead}>
         <Badge tone="warning">{t('stoppedBuying')}</Badge>
-        <strong>{canOpen && currentData ? <Link to={`/customers/${c.customerId}`}>{name}</Link> : name}</strong>
+        <strong>{canOpen && currentData ? <Link to={`/customers/${customer.customerId}`}>{name}</Link> : name}</strong>
       </div>
       <p>
         {t('inactiveText', {
-          count: c.usualIntervalDays, since: common('days', { count: c.daysSince }), date: formatBusinessDate(c.lastPurchase), total: formatMoney(c.total),
+          count: customer.usualIntervalDays, since: common('days', { count: customer.daysSince }), date: formatBusinessDate(customer.lastPurchase), total: formatMoney(customer.total),
         })}
       </p>
     </li>
@@ -68,7 +68,7 @@ export function AlertsCard({ companyId }: { companyId: number }) {
   return (
     <Card title={t('alerts')} subtitle={alerts && t('alertsSubtitle', { date: formatBusinessDate(alerts.asOf) })}
       actions={customers.length > COLLAPSED && (
-        <Button variant="link" onClick={() => setShowAll((v) => !v)}>
+        <Button variant="link" onClick={() => setShowAll((previous) => !previous)}>
           {showAll ? t('showLess') : t('showCustomers', { n: customers.length })}
         </Button>
       )}>
@@ -87,7 +87,7 @@ export function AlertsCard({ companyId }: { companyId: number }) {
       {alerts && !isEmpty && (
         <ul className={styles.alerts} aria-label={t('alerts')}>
           {alerts.salesDrop && <SalesDropAlert drop={alerts.salesDrop} />}
-          {visible.map((c) => <InactiveCustomerAlert key={c.customerId} companyId={companyId} customer={c} />)}
+          {visible.map((customer) => <InactiveCustomerAlert key={customer.customerId} companyId={companyId} customer={customer} />)}
         </ul>
       )}
       {showAll && hidden > 0 && <p className={styles.note}>{t('moreHidden', { n: hidden })}</p>}

@@ -69,7 +69,9 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
+        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class
 })
@@ -267,7 +269,7 @@ class CompanyInvitationServiceIntegrationTest {
         assertEquals(1, invitationCount(company));
         assertEquals(membershipsBefore, jdbc.queryForObject("SELECT count(*) FROM company_memberships", Integer.class));
         // The Company DB has no user tables: profiles live in User Service and identities in Keycloak. audit_events
-        // only stores internal IDs and codes (see AuditTrail), never the invitee's email.
+        // only stores internal IDs and codes (see AuditService), never the invitee's email.
         assertEquals(List.of("assistant_usage", "audit_events", "companies", "company_activity", "company_invitations", "company_memberships", "company_settings", "company_subscriptions", "flyway_schema_history", "month_closings",
             "outbox_events", "platform_accesses",
             "subscription_checkouts", "subscription_payments", "subscription_trials", "tax_filings"),
@@ -315,8 +317,8 @@ class CompanyInvitationServiceIntegrationTest {
                 awaitBlockedTransaction();
                 return second;
             });
-            var e = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
-            return assertInstanceOf(ServiceException.class, e.getCause());
+            var exception = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
+            return assertInstanceOf(ServiceException.class, exception.getCause());
         } finally {
             executor.shutdownNow();
         }
@@ -373,7 +375,7 @@ class CompanyInvitationServiceIntegrationTest {
     }
 
     private static void assertCode(ErrorCode code, org.junit.jupiter.api.function.Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(code, e.getCode());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(code, exception.getCode());
     }
 }

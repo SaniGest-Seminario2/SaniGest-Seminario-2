@@ -6,7 +6,7 @@ import { type CashPaymentInput, type AddedTaxes, METHODS_WITH_REFERENCE, takesRe
 import {
   ADDED_TAXES, addedTaxes, addedTaxesOf, addedTaxesShape, hasAddedTaxes, type AddedTaxesFormValues,
 } from '@/services/shared-ledger/addedTaxes'
-import { refundable } from '@/services/shared-ledger/withholding'
+import { refundableAmount } from '@/services/shared-ledger/withholding'
 import { AMOUNT_POSITIVE, DATE_IN_FUTURE, DATE_MESSAGE, decimalsMessage, moneyField, QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate } from '@/shared/lib/businessDate'
@@ -81,11 +81,11 @@ export const NOTE_ITBIS_LABELS: Readonly<Record<NoteItbisRate, string>> = { 18: 
 export const noteItbis = (goods: string, services: string, rate: Exclude<NoteItbisRate, 'OTHER'>) =>
   fromCents(percentOf(toCents(goods) + toCents(services), rate))
 /** The purchase's rate, except for rounding cents; `OTHER` if it mixes several. */
-export function itbisRateOf(p: Pick<PurchaseDetail, 'goodsAmount' | 'servicesAmount' | 'itbis'>): NoteItbisRate {
-  const itbis = toCents(p.itbis)
+export function itbisRateOf(part: Pick<PurchaseDetail, 'goodsAmount' | 'servicesAmount' | 'itbis'>): NoteItbisRate {
+  const itbis = toCents(part.itbis)
   if (itbis === 0n) return '0'
   return (['18', '16'] as const).find((rate) => {
-    const gap = toCents(noteItbis(p.goodsAmount, p.servicesAmount, rate)) - itbis
+    const gap = toCents(noteItbis(part.goodsAmount, part.servicesAmount, rate)) - itbis
     return gap <= 5n && gap >= -5n
   }) ?? 'OTHER'
 }
@@ -96,35 +96,35 @@ export const overTax = (left: string) => t('noteOverTax', { amount: formatMoney(
 export const overReceived = (left: string) => t('overReceived', { quantity: formatQuantity(left) })
 
 /** Total of the operation with its notes. */
-export const netTotal = (p: Pick<PurchaseDetail, 'total' | 'credited' | 'debited'>) => subtractMoney(addMoney(p.total, p.debited), p.credited)
+export const netTotal = (part: Pick<PurchaseDetail, 'total' | 'credited' | 'debited'>) => subtractMoney(addMoney(part.total, part.debited), part.credited)
 
 /** What its notes add up to, for the purchase's record and the payable's. Without notes, nothing. */
-export const noteIndicators = (p: Pick<PurchaseDetail, 'credited' | 'debited'>, d: DocumentTranslator = doc) => [
-  { label: d('creditNotes'), amount: p.credited, sign: '−' }, { label: d('debitNotes'), amount: p.debited, sign: '+' },
-].filter((n) => toCents(n.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
+export const noteIndicators = (part: Pick<PurchaseDetail, 'credited' | 'debited'>, d: DocumentTranslator = doc) => [
+  { label: d('creditNotes'), amount: part.credited, sign: '−' }, { label: d('debitNotes'), amount: part.debited, sign: '+' },
+].filter((count) => toCents(count.amount) > 0n).map(({ label, amount, sign }) => ({ label, value: `${sign}${formatMoney(amount)}` }))
 
-type Balance = Pick<PurchaseDetail, 'balance' | 'paymentCondition' | 'total' | 'credited' | 'debited' | 'isrWithheld' | 'itbisWithheld'>
+type PurchaseBalance = Pick<PurchaseDetail, 'balance' | 'paymentCondition' | 'total' | 'credited' | 'debited' | 'isrWithheld' | 'itbisWithheld'>
 type NoteAmounts = Pick<SupplierNoteFormValues, 'kind' | 'goodsAmount' | 'servicesAmount' | 'itbis'> & { taxes: AddedTaxes }
 
 /** What the note would do, like `Purchase.applyNote`: the server calculates it the same way. */
-export function notePreview(p: Balance, v: NoteAmounts) {
-  const total = addMoney(v.goodsAmount, v.servicesAmount, v.itbis, addedTaxes(v.taxes))
-  const toBalance = v.kind === 'CREDIT' ? (toCents(total) < toCents(p.balance) ? total : p.balance)
-    : p.paymentCondition === 'CREDIT' ? total : '0.00'
-  const balance = v.kind === 'CREDIT' ? subtractMoney(p.balance, toBalance) : addMoney(p.balance, toBalance)
+export function notePreview(part: PurchaseBalance, noteAmounts: NoteAmounts) {
+  const total = addMoney(noteAmounts.goodsAmount, noteAmounts.servicesAmount, noteAmounts.itbis, addedTaxes(noteAmounts.taxes))
+  const toBalance = noteAmounts.kind === 'CREDIT' ? (toCents(total) < toCents(part.balance) ? total : part.balance)
+    : part.paymentCondition === 'CREDIT' ? total : '0.00'
+  const balance = noteAmounts.kind === 'CREDIT' ? subtractMoney(part.balance, toBalance) : addMoney(part.balance, toBalance)
   const over = subtractMoney(total, toBalance)
   // The supplier returns at most what they received: what was withheld did not reach them.
-  return { total, balance, settled: v.kind === 'CREDIT' ? refundable(over, subtractMoney(netTotal(p), p.balance), p) : over }
+  return { total, balance, settled: noteAmounts.kind === 'CREDIT' ? refundableAmount(over, subtractMoney(netTotal(part), part.balance), part) : over }
 }
 
 export type NoteContext = {
-  purchase: Balance & Pick<PurchaseDetail, 'itbis' | 'taxes' | 'documentDate'>
+  purchase: PurchaseBalance & Pick<PurchaseDetail, 'itbis' | 'taxes' | 'documentDate'>
   data: Pick<SupplierNotes, 'notes' | 'returnable'>
   quantityDecimals: number
   today: string
 }
 
-export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today }: NoteContext) => z.object({
+export const supplierNoteSchema = ({ purchase: part, data, quantityDecimals, today }: NoteContext) => z.object({
   kind: z.enum(NOTE_KINDS, { error: REQUIRED }),
   ncf: z.string().trim().toUpperCase(),
   noteDate: z.string(),
@@ -136,37 +136,37 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
   returned: z.record(z.string(), z.string()),
   returnedSerials: z.record(z.string(), z.array(z.string())),
   ...cashPaymentShape,
-}).superRefine((v, ctx) => {
-  const fail = (path: string | string[], message: string) => ctx.addIssue({ code: 'custom', path: [path].flat(), message })
-  if (v.ncf === '') fail('ncf', REQUIRED)
-  else if (!NCF[v.kind].test(v.ncf)) fail('ncf', NCF_MESSAGES[v.kind])
+}).superRefine((values, context) => {
+  const fail = (path: string | string[], message: string) => context.addIssue({ code: 'custom', path: [path].flat(), message })
+  if (values.ncf === '') fail('ncf', REQUIRED)
+  else if (!NCF[values.kind].test(values.ncf)) fail('ncf', NCF_MESSAGES[values.kind])
 
-  if (!isIsoDate(v.noteDate)) fail('noteDate', DATE_MESSAGE)
-  else if (v.noteDate < p.documentDate) fail('noteDate', DUE_BEFORE_DOCUMENT)
-  else if (v.noteDate > today) fail('noteDate', DATE_IN_FUTURE)
+  if (!isIsoDate(values.noteDate)) fail('noteDate', DATE_MESSAGE)
+  else if (values.noteDate < part.documentDate) fail('noteDate', DUE_BEFORE_DOCUMENT)
+  else if (values.noteDate > today) fail('noteDate', DATE_IN_FUTURE)
 
-  const net = toCents(v.goodsAmount) + toCents(v.servicesAmount)
-  const taxes = addedTaxesOf(v.taxes)
-  const { total, settled } = notePreview(p, { ...v, taxes })
+  const net = toCents(values.goodsAmount) + toCents(values.servicesAmount)
+  const taxes = addedTaxesOf(values.taxes)
+  const { total, settled } = notePreview(part, { ...values, taxes })
   /** What the purchase has with its earlier notes. */
-  const left = (of: (from: Pick<PurchaseDetail, 'itbis'> & { taxes: AddedTaxes }) => string) =>
-    data.notes.reduce((sum, n) => sum + (n.kind === 'DEBIT' ? toCents(of(n)) : -toCents(of(n))), toCents(of(p)))
-  const itbisLeft = left((from) => from.itbis)
+  const remainingAmount = (of: (from: Pick<PurchaseDetail, 'itbis'> & { taxes: AddedTaxes }) => string) =>
+    data.notes.reduce((sum, note) => sum + (note.kind === 'DEBIT' ? toCents(of(note)) : -toCents(of(note))), toCents(of(part)))
+  const itbisLeft = remainingAmount((from) => from.itbis)
   if (net === 0n) fail('goodsAmount', AMOUNT_POSITIVE)
-  else if (v.kind === 'CREDIT' && toCents(total) > toCents(netTotal(p))) {
-    fail(toCents(v.goodsAmount) > 0n ? 'goodsAmount' : 'servicesAmount', overTotal(netTotal(p)))
-  } else if (toCents(v.itbis) > percentOf(net, '18') + ITBIS_TOLERANCE) fail('itbis', ITBIS_OVER_RATE)
-  else if (v.kind === 'CREDIT') {
-    if (toCents(v.itbis) > itbisLeft) fail('itbis', overItbis(fromCents(itbisLeft)))
+  else if (values.kind === 'CREDIT' && toCents(total) > toCents(netTotal(part))) {
+    fail(toCents(values.goodsAmount) > 0n ? 'goodsAmount' : 'servicesAmount', overTotal(netTotal(part)))
+  } else if (toCents(values.itbis) > percentOf(net, '18') + ITBIS_TOLERANCE) fail('itbis', ITBIS_OVER_RATE)
+  else if (values.kind === 'CREDIT') {
+    if (toCents(values.itbis) > itbisLeft) fail('itbis', overItbis(fromCents(itbisLeft)))
     for (const { name } of ADDED_TAXES) {
-      const taxLeft = left((from) => from.taxes[name])
+      const taxLeft = remainingAmount((from) => from.taxes[name])
       if (toCents(taxes[name]) > taxLeft) fail(['taxes', name], overTax(fromCents(taxLeft)))
     }
   }
 
-  if (v.kind === 'CREDIT') {
+  if (values.kind === 'CREDIT') {
     for (const { productId, quantity: left } of data.returnable) {
-      const text = v.returned[productId]?.trim() ?? ''
+      const text = values.returned[productId]?.trim() ?? ''
       const value = text === '' ? '0' : normalizeQuantity(text)
       const decimals = Math.max(quantityDecimals, quantityScale(left))
       const problem = value === null ? QUANTITY_MESSAGE
@@ -177,28 +177,28 @@ export const supplierNoteSchema = ({ purchase: p, data, quantityDecimals, today 
   }
 
   if (toCents(settled) > 0n) {
-    if (v.paymentAccount === '') fail('paymentAccount', REQUIRED)
-    if (METHODS_WITH_REFERENCE.includes(v.paymentMethod) && v.paymentReference === '') fail('paymentReference', REFERENCE_REQUIRED)
+    if (values.paymentAccount === '') fail('paymentAccount', REQUIRED)
+    if (METHODS_WITH_REFERENCE.includes(values.paymentMethod) && values.paymentReference === '') fail('paymentReference', REFERENCE_REQUIRED)
   }
 })
 
 /** Validated form → body of the `POST`. What is hidden (return, money) is not sent. */
 export function toSupplierNoteRequest(
-  v: SupplierNoteFormValues, purchase: Balance, returnable: readonly Pick<ReceptionLine, 'productId'>[], purchaseVersion: number,
+  supplierNoteFormValues: SupplierNoteFormValues, purchase: PurchaseBalance, returnable: readonly Pick<ReceptionLine, 'productId'>[], purchaseVersion: number,
 ): CreateSupplierNoteRequest {
-  const returned = v.kind !== 'CREDIT' ? [] : returnable.flatMap(({ productId }) => {
-    const quantity = normalizeQuantity(v.returned[productId] ?? '')
-    return quantity === null || quantity === '0' ? [] : [{ productId, quantity, ...(v.returnedSerials[productId]?.length && { serials: v.returnedSerials[productId] }) }]
+  const returned = supplierNoteFormValues.kind !== 'CREDIT' ? [] : returnable.flatMap(({ productId }) => {
+    const quantity = normalizeQuantity(supplierNoteFormValues.returned[productId] ?? '')
+    return quantity === null || quantity === '0' ? [] : [{ productId, quantity, ...(supplierNoteFormValues.returnedSerials[productId]?.length && { serials: supplierNoteFormValues.returnedSerials[productId] }) }]
   })
-  const { kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis } = v
-  const taxes = addedTaxesOf(v.taxes)
+  const { kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis } = supplierNoteFormValues
+  const taxes = addedTaxesOf(supplierNoteFormValues.taxes)
   return {
     kind, ncf, noteDate, reason, goodsAmount, servicesAmount, itbis, purchaseVersion,
     ...(hasAddedTaxes(taxes) ? { taxes } : {}),
     ...(returned.length > 0 ? { returned } : {}),
-    ...(toCents(notePreview(purchase, { ...v, taxes }).settled) > 0n ? {
-      paymentMethod: v.paymentMethod, paymentAccount: v.paymentAccount,
-      ...(takesReference(v.paymentMethod) && v.paymentReference ? { paymentReference: v.paymentReference } : {}),
+    ...(toCents(notePreview(purchase, { ...supplierNoteFormValues, taxes }).settled) > 0n ? {
+      paymentMethod: supplierNoteFormValues.paymentMethod, paymentAccount: supplierNoteFormValues.paymentAccount,
+      ...(takesReference(supplierNoteFormValues.paymentMethod) && supplierNoteFormValues.paymentReference ? { paymentReference: supplierNoteFormValues.paymentReference } : {}),
     } : {}),
   }
 }

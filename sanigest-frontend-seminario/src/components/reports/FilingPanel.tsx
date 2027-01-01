@@ -19,9 +19,9 @@ const common = translator('common')
 const doc = translator('documents')
 
 const COLUMNS: readonly Column<TaxFilingEvent>[] = [
-  { key: 'date', header: doc('date'), render: (e) => formatDateTime(e.occurredAt) },
-  { key: 'action', header: t('actionHeader'), render: (e) => (e.action === 'FILED' ? t('filedOn', { date: formatBusinessDate(e.filedOn) }) : t('unmarked')) },
-  { key: 'actor', header: t('user'), render: (e) => e.actorName ?? '—' },
+  { key: 'date', header: doc('date'), render: (filingEvent) => formatDateTime(filingEvent.occurredAt) },
+  { key: 'action', header: t('actionHeader'), render: (filingEvent) => (filingEvent.action === 'FILED' ? t('filedOn', { date: formatBusinessDate(filingEvent.filedOn) }) : t('unmarked')) },
+  { key: 'actor', header: t('user'), render: (filingEvent) => filingEvent.actorName ?? '—' },
 ]
 
 /** Whether the month's form was already filed. Whoever sees the reports sees it; marking it requires `REPORTS_EXPORT`. */
@@ -45,11 +45,11 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
       </Alert>
     )
   }
-  const filing = currentData.filings.find((f) => f.form === form)
+  const filing = currentData.filings.find((filing) => filing.form === form)
   const state = filingState(filing, form, month, todayIso())
   // An unfinished month is not filed yet.
   if (state === 'IN_PROGRESS') return null
-  const events = currentData.events.filter((e) => e.form === form)
+  const events = currentData.events.filter((event) => event.form === form)
   const due = formatBusinessDate(formDueDate(form, month))
   return (
     <Panel className={styles.report}>
@@ -66,7 +66,7 @@ export function FilingPanel({ companyId, month, form }: TaxReportParams & { form
       {events.length > 1 && (
         <details>
           <summary>{t('history')}</summary>
-          <DataTable bare caption={t('historyOf', { form: FORM_LABELS[form] })} columns={COLUMNS} rows={events} rowKey={(e) => `${e.occurredAt}${e.action}`} />
+          <DataTable bare caption={t('historyOf', { form: FORM_LABELS[form] })} columns={COLUMNS} rows={events} rowKey={(filingEvent) => `${filingEvent.occurredAt}${filingEvent.action}`} />
         </details>
       )}
       {dialog === 'mark' && <MarkFiledDialog companyId={companyId} month={month} form={form} onClose={() => setDialog(null)} />}

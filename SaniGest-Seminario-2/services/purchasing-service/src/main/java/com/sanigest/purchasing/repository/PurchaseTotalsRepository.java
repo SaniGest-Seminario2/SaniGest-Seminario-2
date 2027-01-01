@@ -7,5 +7,5 @@ import com.sanigest.purchasing.dtos.PurchaseTotals;
 public interface PurchaseTotalsRepository {
 
     /** Totals of the <b>registered documents</b> that match {@code query}; drafts never count. */
-    PurchaseTotals totals(PurchaseQuery query);
+    PurchaseTotals calculateTotals(PurchaseQuery query);
 }

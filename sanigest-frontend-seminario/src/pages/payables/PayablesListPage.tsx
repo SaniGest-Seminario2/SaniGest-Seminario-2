@@ -43,7 +43,7 @@ const doc = translator('documents')
 const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
-type Filters = { status: LedgerStatusFilter; aging: AgingBucket; type: PurchaseType; includePaid: 'true' }
+type PayableFilters = { status: LedgerStatusFilter; aging: AgingBucket; type: PurchaseType; includePaid: 'true' }
 const FILTERS = { status: STATUS_FILTERS, aging: AGING_BUCKETS, type: PURCHASE_TYPES, includePaid: ['true'] } as const
 const DATES = ['from', 'to'] as const
 const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
@@ -59,7 +59,7 @@ function PayablesListPage() {
   const { canPay, readableTypes } = usePayablesAccess()
   const { canRead: canPickSupplier } = useSuppliersAccess()
   const location = useLocation()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, PayableFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [supplierId, setSupplierId] = useUuidParam('supplierId')
   const { from, to } = list.dates
   const { status, aging, includePaid } = list.filters
@@ -76,27 +76,27 @@ function PayablesListPage() {
   const typeOptions = [{ value: '', label: t('allTypes') }, ...readableTypes.map((value) => ({ value, label: PURCHASE_TYPE_LABELS[value] }))]
 
   const columns: readonly Column<PayableSummary>[] = [
-    { key: 'supplier', header: doc('supplier'), render: (p) => <RecordLink to={`/payables/${p.purchaseId}`}>{p.supplierName}</RecordLink> },
+    { key: 'supplier', header: doc('supplier'), render: (payable) => <RecordLink to={`/payables/${payable.purchaseId}`}>{payable.supplierName}</RecordLink> },
     {
-      key: 'concept', header: doc('concept'), render: (p) => (
+      key: 'concept', header: doc('concept'), render: (payable) => (
         <>
-          {p.openingBalance ? OPENING_BALANCE : conceptText(p.concept, p.lineCount)}
+          {payable.openingBalance ? OPENING_BALANCE : conceptText(payable.concept, payable.lineCount)}
           <span className={styles.sub}>
-            {p.openingBalance ? p.purchaseNumber
-              : <PurchaseLink purchaseId={p.purchaseId} type={p.type} state={fromList}>{p.purchaseNumber}</PurchaseLink>}
-            {p.supplierInvoiceNumber && <> · {p.supplierInvoiceNumber}</>}
+            {payable.openingBalance ? payable.purchaseNumber
+              : <PurchaseLink purchaseId={payable.purchaseId} type={payable.type} state={fromList}>{payable.purchaseNumber}</PurchaseLink>}
+            {payable.supplierInvoiceNumber && <> · {payable.supplierInvoiceNumber}</>}
           </span>
         </>
       ),
     },
     {
-      key: 'dueDate', header: doc('due'), render: (p) => (
-        <>{formatBusinessDate(p.dueDate)}{p.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(p.daysOverdue)}</span>}</>
+      key: 'dueDate', header: doc('due'), render: (payable) => (
+        <>{formatBusinessDate(payable.dueDate)}{payable.daysOverdue > 0 && <span className={styles.overdue}>{overdueText(payable.daysOverdue)}</span>}</>
       ),
     },
-    { key: 'total', header: doc('originalAmount'), align: 'end', render: (p) => formatMoney(p.total) },
-    { key: 'balance', header: doc('balance'), align: 'end', render: (p) => formatMoney(p.balance) },
-    { key: 'status', header: doc('status'), render: (p) => <LedgerStatusBadge paymentStatus={p.paymentStatus} daysOverdue={p.daysOverdue} /> },
+    { key: 'total', header: doc('originalAmount'), align: 'end', render: (payable) => formatMoney(payable.total) },
+    { key: 'balance', header: doc('balance'), align: 'end', render: (payable) => formatMoney(payable.balance) },
+    { key: 'status', header: doc('status'), render: (payable) => <LedgerStatusBadge paymentStatus={payable.paymentStatus} daysOverdue={payable.daysOverdue} /> },
   ]
 
   return (
@@ -139,7 +139,7 @@ function PayablesListPage() {
             {canPickSupplier && (
               <div className={styles.customerFilter}>
                 <SupplierPicker companyId={companyId} value={supplierId ?? ''} label={doc('supplier')} emptyLabel={t('allSuppliers')}
-                  currentName={data?.items.find((p) => p.supplierId === supplierId)?.supplierName ?? null}
+                  currentName={data?.items.find((payable) => payable.supplierId === supplierId)?.supplierName ?? null}
                   onChange={(id) => setSupplierId(id || undefined)} />
               </div>
             )}
@@ -153,12 +153,12 @@ function PayablesListPage() {
         // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockPayables && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={columns}
-        rowKey={(p) => p.purchaseId}
-        actions={(p) => (
+        rowKey={(payable) => payable.purchaseId}
+        actions={(payable) => (
           <ListRowActions>
-            <LinkButton to={`/payables/${p.purchaseId}`} state={fromList}>{common('viewDetail')}</LinkButton>
-            {canPay && hasBalance(p.balance) && (
-              <Button variant="primary" onClick={() => setPaying(p.purchaseId)}>{PAY_TITLE}</Button>
+            <LinkButton to={`/payables/${payable.purchaseId}`} state={fromList}>{common('viewDetail')}</LinkButton>
+            {canPay && hasBalance(payable.balance) && (
+              <Button variant="primary" onClick={() => setPaying(payable.purchaseId)}>{PAY_TITLE}</Button>
             )}
           </ListRowActions>
         )}
@@ -172,7 +172,7 @@ function PayablesListPage() {
         filtered={list.hasFilters || supplierId !== undefined}
         showTotal
       />
-      <RegisterSupplierPaymentModal purchaseId={paying} onClose={() => setPaying(null)} onRegistered={(n) => showToast(registeredToast(n))}
+      <RegisterSupplierPaymentModal purchaseId={paying} onClose={() => setPaying(null)} onRegistered={(count) => showToast(registeredToast(count))}
         onAlreadyPaid={() => showToast(ALREADY_PAID)} />
       <Toast {...toast} />
     </>

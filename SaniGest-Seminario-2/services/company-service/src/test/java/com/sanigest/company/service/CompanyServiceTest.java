@@ -5,7 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CreateCompanyCommand;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.CompanyRole;
 import com.sanigest.company.enums.CompanyType;
@@ -26,7 +26,7 @@ class CompanyServiceTest {
 
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
-    private final AuditTrail audit = mock(AuditTrail.class);
+    private final AuditService audit = mock(AuditService.class);
     private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class));
 
     @org.junit.jupiter.api.BeforeEach
@@ -91,8 +91,8 @@ class CompanyServiceTest {
         assertThrows(IllegalStateException.class, () -> service.create(request(), OWNER));
     }
 
-    static CompanyRequest request() {
-        return new CompanyRequest("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
+    static CreateCompanyCommand request() {
+        return new CreateCompanyCommand("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1");
     }

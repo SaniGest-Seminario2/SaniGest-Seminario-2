@@ -66,7 +66,7 @@ def credit(sale_id: str, quantity: str = "1", *, number: str = "NC-000001") -> d
         "aggregateType": "SALES_INVOICE",
         "aggregateId": sale_id,
         "data": {"creditNoteId": note_id, "saleId": sale_id, "companyId": COMPANY, "number": number,
-                 "creditDate": "2026-12-22", **{k: totals[k] for k in keys}, "lines": lines},
+                 "creditDate": "2026-12-22", **{key: totals[key] for key in keys}, "lines": lines},
     }
 
 

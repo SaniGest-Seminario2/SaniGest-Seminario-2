@@ -36,13 +36,13 @@ class RecurringInvoiceGatewayControllerTest {
     private final List<Object> received = Collections.synchronizedList(new ArrayList<>());
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(new Backend())).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new RecurringInvoiceGatewayController(
+        webClient = WebTestClient.bindToController(new RecurringInvoiceGatewayController(
             new RecurringInvoiceServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -65,13 +65,14 @@ class RecurringInvoiceGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec send(HttpMethod method, String path, Map<String, Object> body) {
-        return web.method(method).uri("/companies/10/recurring-invoices" + path).header("Authorization", "Bearer t")
+        return webClient.method(method).uri("/companies/10/recurring-invoices" + path)
+            .header("Authorization", "Bearer t")
             .header("Idempotency-Key", KEY).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/recurring-invoices").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/recurring-invoices").exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
@@ -112,7 +113,8 @@ class RecurringInvoiceGatewayControllerTest {
         assertEquals(RecurringInvoiceStatus.RECURRING_INVOICE_STATUS_PAUSED,
             ((ChangeRecurringInvoiceStatusRequest) received.getFirst()).getStatus());
 
-        web.get().uri("/companies/10/recurring-invoices?status=FINISHED&search=duarte").header("Authorization", "Bearer t")
+        webClient.get().uri("/companies/10/recurring-invoices?status=FINISHED&search=duarte")
+            .header("Authorization", "Bearer t")
             .exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.items[0].status").isEqualTo("FINISHED")
             .jsonPath("$.data.items[0].nextDate").isEmpty()

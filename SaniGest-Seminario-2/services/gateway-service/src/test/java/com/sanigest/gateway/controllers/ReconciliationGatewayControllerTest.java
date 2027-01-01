@@ -41,13 +41,13 @@ class ReconciliationGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new ReconciliationGatewayController(
+        webClient = WebTestClient.bindToController(new ReconciliationGatewayController(
             new ReconciliationServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -58,20 +58,22 @@ class ReconciliationGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec send(HttpMethod method, String path, Object body) {
-        var spec = web.method(method).uri(BASE + path).header("Authorization", "Bearer t");
+        var spec = webClient.method(method).uri(BASE + path).header("Authorization", "Bearer t");
         return body == null ? spec.exchange() : spec.contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void requiresAuthorization() {
-        for (String path : List.of("", "/movements")) web.get().uri(BASE + path).exchange().expectStatus().isUnauthorized();
+        for (String path : List.of("", "/movements")) webClient.get().uri(BASE + path).exchange().expectStatus()
+            .isUnauthorized();
         for (String path : List.of("/statement-lines", "/statement-lines/" + LINE + "/movements")) {
-            web.delete().uri(BASE + path).exchange().expectStatus().isUnauthorized();
+            webClient.delete().uri(BASE + path).exchange().expectStatus().isUnauthorized();
         }
         for (String path : List.of("/statement-lines/import", "/suggestions")) {
-            web.post().uri(BASE + path).bodyValue(Map.of()).exchange().expectStatus().isUnauthorized();
+            webClient.post().uri(BASE + path).bodyValue(Map.of()).exchange().expectStatus().isUnauthorized();
         }
-        web.put().uri(BASE + "/statement-lines/" + LINE + "/movements").bodyValue(Map.of()).exchange().expectStatus().isUnauthorized();
+        webClient.put().uri(BASE + "/statement-lines/" + LINE + "/movements").bodyValue(Map.of()).exchange()
+            .expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 

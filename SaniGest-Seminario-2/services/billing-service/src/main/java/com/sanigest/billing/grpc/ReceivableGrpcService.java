@@ -79,15 +79,17 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     public void listReceivables(ListReceivablesRequest request, StreamObserver<ListReceivablesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
             var query = mapper.toQuery(request);
-            return mapper.toListResponse(receivables.list(query, bearer(), i -> mapper.toSummary(i, query.today())));
-        }, listener(LIST));
+            return mapper.toListResponse(receivables.list(query, currentAuthorization(),
+                invoice -> mapper.toSummary(invoice, query.today())));
+        }, metricsListener(LIST));
     }
 
     @Override
     public void listReceivablesByCustomer(ListReceivablesByCustomerRequest request,
             StreamObserver<ListReceivablesByCustomerResponse> observer) {
         GrpcUnaryHandler.unary(log, BY_CUSTOMER, observer,
-            () -> mapper.toResponse(receivables.byCustomer(mapper.toQuery(request), bearer())), listener(BY_CUSTOMER));
+            () -> mapper.toResponse(receivables.byCustomer(mapper.toQuery(request), currentAuthorization())),
+            metricsListener(BY_CUSTOMER));
     }
 
     @Override
@@ -95,8 +97,9 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             StreamObserver<CustomerBalancesResponse> observer) {
         GrpcUnaryHandler.unary(log, BALANCES, observer, () -> {
             var ids = mapper.toCustomerIds(request);
-            return mapper.toBalancesResponse(receivables.balances(request.getCompanyId(), ids, bearer()));
-        }, listener(BALANCES));
+            return mapper.toBalancesResponse(receivables.listCustomerBalances(request.getCompanyId(), ids,
+                currentAuthorization()));
+        }, metricsListener(BALANCES));
     }
 
     @Override
@@ -105,9 +108,10 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             if (request.getCompanyId() <= 0) {
                 throw CommonErrors.invalidCompanyId();
             }
-            var detail = receivables.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer());
+            var detail = receivables.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
+                currentAuthorization());
             return mapper.toResponse(detail);
-        }, listener(GET));
+        }, metricsListener(GET));
     }
 
     /** The response is emitted after the commit (or it is the collection already recorded with the same key). */
@@ -115,11 +119,11 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
     public void registerPayment(RegisterPaymentRequest request, StreamObserver<RegisterPaymentResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER, observer, () -> {
             var command = mapper.toCommand(request);
-            var result = receivables.register(command, bearer());
+            var result = receivables.register(command, currentAuthorization());
             log.info("{}: companyId={}, invoiceId={}, paymentId={}", REGISTER, command.companyId(),
                 command.invoiceId(), result.payment().getId());
             return mapper.toResponse(result);
-        }, listener(REGISTER));
+        }, metricsListener(REGISTER));
     }
 
     /** The response is emitted after the commit. */
@@ -128,13 +132,13 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             StreamObserver<ImportOpeningReceivablesResponse> observer) {
         GrpcUnaryHandler.unary(log, IMPORT_OPENING, observer, () -> {
             var result = openings.importAll(request.getCompanyId(), mapper.toOpeningReceivables(request),
-                request.getValidateOnly(), bearer());
+                request.getValidateOnly(), currentAuthorization());
             if (!request.getValidateOnly()) {
                 log.info("{}: companyId={}, new={}, existing={}", IMPORT_OPENING, request.getCompanyId(), result.newCount(),
                     result.existing().size());
             }
             return mapper.toResponse(result);
-        }, listener(IMPORT_OPENING));
+        }, metricsListener(IMPORT_OPENING));
     }
 
     @Override
@@ -143,10 +147,10 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         GrpcUnaryHandler.unary(log, DELETE_OPENING, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
             var invoiceId = mapper.toInvoiceId(request.getInvoiceId());
-            openings.delete(request.getCompanyId(), invoiceId, bearer());
+            openings.delete(request.getCompanyId(), invoiceId, currentAuthorization());
             log.info("{}: companyId={}, invoiceId={}", DELETE_OPENING, request.getCompanyId(), invoiceId);
             return DeleteOpeningReceivableResponse.getDefaultInstance();
-        }, listener(DELETE_OPENING));
+        }, metricsListener(DELETE_OPENING));
     }
 
     /** The response is emitted after the commit; the email goes out later. */
@@ -156,19 +160,20 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
         GrpcUnaryHandler.unary(log, REMIND, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
             var invoiceId = mapper.toInvoiceId(request.getInvoiceId());
-            var sent = reminders.send(request.getCompanyId(), invoiceId, request.getIncludeOverdue(), bearer());
+            var sent = reminders.send(request.getCompanyId(), invoiceId, request.getIncludeOverdue(),
+                currentAuthorization());
             log.info("{}: companyId={}, invoiceId={}, documents={}", REMIND, request.getCompanyId(), invoiceId,
                 sent.documents());
             return mapper.toResponse(sent);
-        }, listener(REMIND));
+        }, metricsListener(REMIND));
     }
 
     @Override
     public void getReminderSchedule(GetReminderScheduleRequest request, StreamObserver<ReminderScheduleResponse> observer) {
         GrpcUnaryHandler.unary(log, GET_SCHEDULE, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return mapper.toResponse(reminders.schedule(request.getCompanyId(), bearer()));
-        }, listener(GET_SCHEDULE));
+            return mapper.toResponse(reminders.schedule(request.getCompanyId(), currentAuthorization()));
+        }, metricsListener(GET_SCHEDULE));
     }
 
     @Override
@@ -176,26 +181,26 @@ public class ReceivableGrpcService extends ReceivableServiceGrpc.ReceivableServi
             StreamObserver<ReminderScheduleResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE_SCHEDULE, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            var saved = reminders.updateSchedule(request.getCompanyId(), request.getDaysList(), bearer());
+            var saved = reminders.updateSchedule(request.getCompanyId(), request.getDaysList(), currentAuthorization());
             log.info("{}: companyId={}, days={}", UPDATE_SCHEDULE, request.getCompanyId(), saved.days());
             return mapper.toResponse(saved);
-        }, listener(UPDATE_SCHEDULE));
+        }, metricsListener(UPDATE_SCHEDULE));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

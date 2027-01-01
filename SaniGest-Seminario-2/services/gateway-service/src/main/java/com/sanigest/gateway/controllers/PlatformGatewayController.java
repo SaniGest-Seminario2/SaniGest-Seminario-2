@@ -19,8 +19,8 @@ import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.PlatformBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.PlatformRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
 import com.sanigest.grpc.company.PlatformServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -69,80 +69,82 @@ public class PlatformGatewayController {
     }
 
     @GetMapping("/summary")
-    @Returns(PlatformBodies.Summary.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> summary(
+    @ResponseBodyType(PlatformBodies.Summary.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getSummary(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
         return unary("GetPlatformSummary",
             observer -> client.getPlatformSummary(GetPlatformSummaryRequest.getDefaultInstance(), authorization, observer),
-            HttpStatus.OK, "Summary retrieved", PlatformRestMapper::summary);
+            HttpStatus.OK, "Summary retrieved", PlatformRestMapper::toSummary);
     }
 
     /** Filters: {@code q}, {@code status}, {@code plan} and {@code situation}; the service validates their values. */
     @GetMapping("/companies")
-    @Returns(value = PlatformBodies.Company.class, in = PageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> companies(
+    @ResponseBodyType(value = PlatformBodies.Company.class, in = PageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listCompanies(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
-            @RequestParam(value = "q", defaultValue = "") String q,
+            @RequestParam(value = "q", defaultValue = "") String searchText,
             @RequestParam(value = "status", defaultValue = "") String status,
             @RequestParam(value = "plan", defaultValue = "") String plan,
             @RequestParam(value = "situation", defaultValue = "") String situation) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        if (q.strip().length() > MAX_QUERY_LENGTH) {
-            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+        var validator = new RequestValidator();
+        if (searchText.strip().length() > MAX_QUERY_LENGTH) {
+            validator.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
-        var request = ListPlatformCompaniesRequest.newBuilder().setPage(page(shape, page)).setSize(size(shape, size))
-            .setQuery(q.strip()).setStatus(status).setPlan(plan).setSituation(situation).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var request = ListPlatformCompaniesRequest.newBuilder().setPage(parsePage(validator, page))
+            .setSize(parseSize(validator, size))
+            .setQuery(searchText.strip()).setStatus(status).setPlan(plan).setSituation(situation).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return withInvoices(GatewayGrpcCalls.<ListPlatformCompaniesResponse>unary("ListPlatformCompanies",
                 observer -> client.listPlatformCompanies(request, authorization, observer), HttpStatus.OK,
-                "Companies retrieved", r -> r),
+                "Companies retrieved", response -> response),
             ListPlatformCompaniesResponse.class,
-            r -> r.getCompaniesList().stream().map(PlatformCompany::getCompanyId).toList(), authorization,
-            PlatformRestMapper::companies);
+            response -> response.getCompaniesList().stream().map(PlatformCompany::getCompanyId).toList(), authorization,
+            PlatformRestMapper::toCompanies);
     }
 
     /** POST because it leaves a trace: the reason goes in the body, never in the URL. Body: {@code {reason}}. */
     @PostMapping("/companies/{companyId}/open")
-    @Returns(PlatformBodies.CompanyDetail.class)
+    @ResponseBodyType(PlatformBodies.CompanyDetail.class)
     public Mono<ResponseEntity<ApiResponse<?>>> open(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("reason"));
-            long id = shape.companyId(companyId);
-            String reason = shape.requiredText(json, "reason");
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("reason"));
+            long id = validator.companyId(companyId);
+            String reason = validator.requiredText(json, "reason");
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = OpenPlatformCompanyRequest.newBuilder().setCompanyId(id).setReason(reason).build();
             return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary("OpenPlatformCompany",
                     observer -> client.openPlatformCompany(request, authorization, observer), HttpStatus.OK,
-                    "Company retrieved", r -> r),
-                PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
+                    "Company retrieved", response -> response),
+                PlatformCompanyDetailResponse.class, response -> List.of(id), authorization,
+                PlatformRestMapper::toDetail);
         });
     }
 
     /** Grants or removes the Pro plan at no cost. Body: {@code {complimentary, reason}}. */
     @PutMapping("/companies/{companyId}/complimentary")
-    @Returns(PlatformBodies.CompanyDetail.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> complimentary(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(PlatformBodies.CompanyDetail.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> setComplimentary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return change(companyId, authorization, body, "complimentary", RequestShape::requiredBoolean,
+        return change(companyId, authorization, body, "complimentary", RequestValidator::requiredBoolean,
             "SetComplimentaryPlan", "Plan updated", (id, complimentary, reason, observer) -> client.setComplimentaryPlan(
                 SetComplimentaryPlanRequest.newBuilder().setCompanyId(id).setComplimentary(complimentary).setReason(reason)
                     .build(), authorization, observer));
@@ -150,11 +152,11 @@ public class PlatformGatewayController {
 
     /** Extends the trial to the end of that day. Body: {@code {endsOn, reason}}, with the date YYYY-MM-DD. */
     @PutMapping("/companies/{companyId}/trial")
-    @Returns(PlatformBodies.CompanyDetail.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> trial(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(PlatformBodies.CompanyDetail.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> extendTrial(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return change(companyId, authorization, body, "endsOn", RequestShape::requiredText,
+        return change(companyId, authorization, body, "endsOn", RequestValidator::requiredText,
             "ExtendTrial", "Trial extended", (id, endsOn, reason, observer) -> client.extendTrial(
                 ExtendTrialRequest.newBuilder().setCompanyId(id).setEndsOn(endsOn).setReason(reason).build(),
                 authorization, observer));
@@ -162,18 +164,18 @@ public class PlatformGatewayController {
 
     /** Suspends or reactivates. Body: {@code {suspended, reason}}. */
     @PutMapping("/companies/{companyId}/suspension")
-    @Returns(PlatformBodies.CompanyDetail.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> suspension(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(PlatformBodies.CompanyDetail.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> setSuspended(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        return change(companyId, authorization, body, "suspended", RequestShape::requiredBoolean,
+        return change(companyId, authorization, body, "suspended", RequestValidator::requiredBoolean,
             "SetCompanySuspension", "Company updated", (id, suspended, reason, observer) -> client.setCompanySuspension(
                 SetCompanySuspensionRequest.newBuilder().setCompanyId(id).setSuspended(suspended).setReason(reason).build(),
                 authorization, observer));
     }
 
     private interface FieldReader<V> {
-        V read(RequestShape shape, Map<String, Object> json, String field);
+        V read(RequestValidator validator, Map<String, Object> json, String field);
     }
 
     private interface Change<V> {
@@ -184,61 +186,64 @@ public class PlatformGatewayController {
     private <V> Mono<ResponseEntity<ApiResponse<?>>> change(String companyId, String authorization,
             Mono<Map<String, Object>> body, String field, FieldReader<V> reader, String operation, String message,
             Change<V> change) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of(field, "reason"));
-            long id = shape.companyId(companyId);
-            V value = reader.read(shape, json, field);
-            String reason = shape.requiredText(json, "reason");
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of(field, "reason"));
+            long id = validator.companyId(companyId);
+            V value = reader.read(validator, json, field);
+            String reason = validator.requiredText(json, "reason");
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return withInvoices(GatewayGrpcCalls.<PlatformCompanyDetailResponse>unary(operation,
-                    observer -> change.send(id, value, reason, observer), HttpStatus.OK, message, r -> r),
-                PlatformCompanyDetailResponse.class, r -> List.of(id), authorization, PlatformRestMapper::detail);
+                    observer -> change.send(id, value, reason, observer), HttpStatus.OK, message, response -> response),
+                PlatformCompanyDetailResponse.class, response -> List.of(id), authorization,
+                PlatformRestMapper::toDetail);
         });
     }
 
     /** Filter: {@code result} (APPROVED, DECLINED). */
     @GetMapping("/payments")
-    @Returns(value = PlatformBodies.CompanyPayment.class, in = PageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> payments(
+    @ResponseBodyType(value = PlatformBodies.CompanyPayment.class, in = PageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listPayments(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "result", defaultValue = "") String result) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ListPlatformPaymentsRequest.newBuilder().setPage(page(shape, page)).setSize(size(shape, size))
+        var validator = new RequestValidator();
+        var request = ListPlatformPaymentsRequest.newBuilder().setPage(parsePage(validator, page))
+            .setSize(parseSize(validator, size))
             .setResult(result).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListPlatformPayments", observer -> client.listPlatformPayments(request, authorization, observer),
-            HttpStatus.OK, "Charges retrieved", PlatformRestMapper::payments);
+            HttpStatus.OK, "Charges retrieved", PlatformRestMapper::toPayments);
     }
 
     @GetMapping("/accesses")
-    @Returns(value = PlatformBodies.Access.class, in = PageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> accesses(
+    @ResponseBodyType(value = PlatformBodies.Access.class, in = PageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listAccesses(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ListPlatformAccessesRequest.newBuilder().setPage(page(shape, page)).setSize(size(shape, size)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = ListPlatformAccessesRequest.newBuilder().setPage(parsePage(validator, page))
+            .setSize(parseSize(validator, size)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListPlatformAccesses", observer -> client.listPlatformAccesses(request, authorization, observer),
-            HttpStatus.OK, "Log retrieved", PlatformRestMapper::accesses);
+            HttpStatus.OK, "Log retrieved", PlatformRestMapper::toAccesses);
     }
 
     /** Completes a successful Company Service response with the month's invoices; an error passes through as is. */
@@ -261,17 +266,18 @@ public class PlatformGatewayController {
         }
         var request = CountIssuedInvoicesRequest.newBuilder().addAllCompanyIds(companyIds).build();
         return GatewayGrpcCalls.<CountIssuedInvoicesResponse>unary("CountIssuedInvoices",
-                observer -> usage.countIssuedInvoices(request, authorization, observer), HttpStatus.OK, "", r -> r)
+                observer -> usage.countIssuedInvoices(request, authorization, observer), HttpStatus.OK, "",
+                response -> response)
             .map(response -> response.getBody() != null
                     && response.getBody().data() instanceof CountIssuedInvoicesResponse counted
                 ? Optional.of(counted.getIssuedMap()) : Optional.empty());
     }
 
-    private static int page(RequestShape shape, String value) {
-        return shape.intParam("page", value, 0, RequestShape.MAX_PAGE, 0);
+    private static int parsePage(RequestValidator validator, String value) {
+        return validator.intParam("page", value, 0, RequestValidator.MAX_PAGE, 0);
     }
 
-    private static int size(RequestShape shape, String value) {
-        return shape.intParam("size", value, 1, RequestShape.MAX_SIZE, 0);
+    private static int parseSize(RequestValidator validator, String value) {
+        return validator.intParam("size", value, 1, RequestValidator.MAX_SIZE, 0);
     }
 }

@@ -26,9 +26,9 @@ export function DurationField({ label, value, max, from, now, error, onChange }:
       {(control) => (
         <div className={styles.duration}>
           <input type="range" min={1} max={max} step={1} value={hours ?? 1} aria-label={t('slider', { label })}
-            aria-valuetext={t('hours', { count: hours ?? 1 })} onChange={(e) => onChange(e.target.value)} />
+            aria-valuetext={t('hours', { count: hours ?? 1 })} onChange={(event) => onChange(event.target.value)} />
           <input {...control} type="number" inputMode="numeric" min={1} max={max} step={1} value={value}
-            onChange={(e) => onChange(e.target.value)} />
+            onChange={(event) => onChange(event.target.value)} />
         </div>
       )}
     </FormField>

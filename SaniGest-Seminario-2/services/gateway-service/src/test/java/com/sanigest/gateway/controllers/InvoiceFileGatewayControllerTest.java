@@ -51,7 +51,7 @@ class InvoiceFileGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -79,7 +79,8 @@ class InvoiceFileGatewayControllerTest {
             new Companies().bindService(), new Documents().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var timeout = Duration.ofSeconds(5);
-        web = WebTestClient.bindToController(new InvoiceFileGatewayController(new InvoiceServiceClient(channel, timeout),
+        webClient = WebTestClient.bindToController(new InvoiceFileGatewayController(new InvoiceServiceClient(channel,
+            timeout),
                 new CompanyServiceClient(channel, timeout), new DocumentServiceClient(channel, timeout), JSON))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -99,14 +100,16 @@ class InvoiceFileGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec get(String query) {
-        return web.get().uri("/companies/10/invoices/1/file" + query).header("Authorization", "Bearer token").exchange();
+        return webClient.get().uri("/companies/10/invoices/1/file" + query).header("Authorization", "Bearer token")
+            .exchange();
     }
 
     @Test
     void downloadsTheInvoiceAsPdf() throws Exception {
         get("").expectStatus().isOk()
             .expectHeader().contentType("application/pdf")
-            .expectHeader().value("Content-Disposition", v -> assertTrue(v.startsWith("attachment;"), v))
+            .expectHeader().value("Content-Disposition",
+                candidate -> assertTrue(candidate.startsWith("attachment;"), candidate))
             .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
             .expectBody(byte[].class).isEqualTo(CONTENT);
 
@@ -143,7 +146,7 @@ class InvoiceFileGatewayControllerTest {
 
     @Test
     void withoutPermissionNothingIsRendered() {
-        web.get().uri("/companies/10/invoices/1/file").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/invoices/1/file").exchange().expectStatus().isUnauthorized();
         invoiceFailure = Status.PERMISSION_DENIED;
         get("").expectStatus().isForbidden();
         invoiceFailure = Status.NOT_FOUND;

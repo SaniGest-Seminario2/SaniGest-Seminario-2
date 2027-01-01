@@ -43,10 +43,10 @@ class AcceptInvitationServiceTest {
     private final CompanyInvitationRepository invitations = mock(CompanyInvitationRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
     private final InvitationTokenGenerator tokens = new InvitationTokenGenerator();
-    private final AuditTrail audit = mock(AuditTrail.class);
+    private final AuditService audit = mock(AuditService.class);
     private final InvitationDeliveryOutbox deliveryOutbox = mock(InvitationDeliveryOutbox.class);
     private final AcceptInvitationService service = new AcceptInvitationService(invitations, memberships,
-        mock(SubscriptionAccess.class), tokens, audit,
+        mock(SubscriptionAccessService.class), tokens, audit,
         deliveryOutbox, Clock.fixed(NOW, ZoneOffset.UTC));
 
     @Test
@@ -68,10 +68,10 @@ class AcceptInvitationServiceTest {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
-        when(memberships.saveAndFlush(any())).thenAnswer(i -> {
-            CompanyMembership membership = i.getArgument(0);
+        when(memberships.saveAndFlush(any())).thenAnswer(invocation -> {
+            CompanyMembership membership = invocation.getArgument(0);
             ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // JPA would assign it
-            return i.getArgument(0);
+            return invocation.getArgument(0);
         });
 
         var result = service.acceptInvitation(command(TOKEN), IDENTITY);
@@ -92,8 +92,8 @@ class AcceptInvitationServiceTest {
         var invitation = pending("accountant@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
-        when(memberships.saveAndFlush(any())).thenAnswer(i -> {
-            CompanyMembership membership = i.getArgument(0);
+        when(memberships.saveAndFlush(any())).thenAnswer(invocation -> {
+            CompanyMembership membership = invocation.getArgument(0);
             ReflectionTestUtils.setField(membership, "id", UUID.randomUUID()); // JPA would assign it
             return membership;
         });
@@ -109,9 +109,10 @@ class AcceptInvitationServiceTest {
         var invitation = pending("otra@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
 
-        var e = assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(null), IDENTITY));
+        var exception = assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> service.acceptInvitation(command(null), IDENTITY));
 
-        assertEquals(InvitationErrors.INVALID_INVITATION, e.getMessage());
+        assertEquals(InvitationErrors.INVALID_INVITATION, exception.getMessage());
         assertEquals(InvitationStatus.PENDING, invitation.getStatus());
         verify(memberships, never()).saveAndFlush(any());
     }
@@ -124,7 +125,7 @@ class AcceptInvitationServiceTest {
         removed.remove();
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(removed));
-        when(memberships.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
+        when(memberships.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
 
         var result = service.acceptInvitation(command(TOKEN), IDENTITY);
 
@@ -159,8 +160,8 @@ class AcceptInvitationServiceTest {
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.of(active));
 
-        var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(InvitationErrors.ALREADY_MEMBER, e.getMessage());
+        var exception = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertEquals(InvitationErrors.ALREADY_MEMBER, exception.getMessage());
         assertEquals(CompanyRole.VIEWER, active.getRole());
     }
 
@@ -170,8 +171,8 @@ class AcceptInvitationServiceTest {
         invitation.markAccepted(UUID.randomUUID(), NOW.minusSeconds(60));
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
 
-        var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(InvitationErrors.ALREADY_ACCEPTED, e.getMessage());
+        var exception = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertEquals(InvitationErrors.ALREADY_ACCEPTED, exception.getMessage());
         verify(memberships, never()).saveAndFlush(any());
     }
 
@@ -183,8 +184,8 @@ class AcceptInvitationServiceTest {
         when(memberships.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("dup",
             new ConstraintViolationException("dup", null, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)));
 
-        var e = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertEquals(InvitationErrors.ALREADY_MEMBER, e.getMessage());
+        var exception = assertCode(ErrorCode.ALREADY_EXISTS, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertEquals(InvitationErrors.ALREADY_MEMBER, exception.getMessage());
     }
 
     @Test
@@ -227,10 +228,10 @@ class AcceptInvitationServiceTest {
         var invitation = pending("contadora.nueva@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
         when(memberships.findByCompanyIdAndUserIdForUpdate(10L, USER)).thenReturn(Optional.empty());
-        when(memberships.saveAndFlush(any())).thenAnswer(i -> {
-            CompanyMembership membership = i.getArgument(0);
+        when(memberships.saveAndFlush(any())).thenAnswer(invocation -> {
+            CompanyMembership membership = invocation.getArgument(0);
             ReflectionTestUtils.setField(membership, "id", UUID.randomUUID());
-            return i.getArgument(0);
+            return invocation.getArgument(0);
         });
 
         service.acceptInvitation(command(TOKEN), AFTER_EMAIL_CHANGE);
@@ -243,9 +244,10 @@ class AcceptInvitationServiceTest {
         var invitation = pending("otra@example.com");
         when(invitations.findByIdForUpdate(INVITATION)).thenReturn(Optional.of(invitation));
 
-        var e = assertCode(ErrorCode.PERMISSION_DENIED, () -> service.acceptInvitation(command(TOKEN), IDENTITY));
-        assertFalse(e.getMessage().contains(TOKEN));
-        assertFalse(e.getMessage().contains("@"));
+        var exception = assertCode(ErrorCode.PERMISSION_DENIED,
+            () -> service.acceptInvitation(command(TOKEN), IDENTITY));
+        assertFalse(exception.getMessage().contains(TOKEN));
+        assertFalse(exception.getMessage().contains("@"));
         assertFalse(command(TOKEN).toString().contains(TOKEN));
     }
 
@@ -263,8 +265,8 @@ class AcceptInvitationServiceTest {
     }
 
     private static ServiceException assertCode(ErrorCode code, org.junit.jupiter.api.function.Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(code, e.getCode());
-        return e;
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(code, exception.getCode());
+        return exception;
     }
 }

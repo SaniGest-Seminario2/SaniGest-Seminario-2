@@ -24,10 +24,10 @@ class InventoryValueTest {
     /** Golden case "Moving average". */
     @Test
     void theAverageMovesWithEachPurchaseAndTheSaleGoesOutAtIt() {
-        var bought = EMPTY.in(dec("30"), dec("1050000.00")).after().in(dec("20"), dec("720000.00")).after();
+        var bought = EMPTY.receive(dec("30"), dec("1050000.00")).after().receive(dec("20"), dec("720000.00")).after();
         assertEquals("35400.000000", bought.average().toString());
 
-        var sale = bought.out(dec("3"));
+        var sale = bought.issue(dec("3"));
         assertEquals("-106200.00", sale.value().toString());
         assertEquals("35400.000000", sale.unitCost().toString());
         assertStock("47 1663800.00 35400.000000", sale.after());
@@ -36,9 +36,9 @@ class InventoryValueTest {
     /** Golden case of rounding: 3 units for 100.00, sold one by one. */
     @Test
     void theLastUnitTakesWhatIsLeft() {
-        var first = EMPTY.in(dec("3"), dec("100.00")).after().out(dec("1"));
-        var second = first.after().out(dec("1"));
-        var third = second.after().out(dec("1"));
+        var first = EMPTY.receive(dec("3"), dec("100.00")).after().issue(dec("1"));
+        var second = first.after().issue(dec("1"));
+        var third = second.after().issue(dec("1"));
         assertEquals(List.of("-33.33", "-33.34", "-33.33"),
             List.of(first.value().toString(), second.value().toString(), third.value().toString()));
         assertStock("0 0.00 33.330000", third.after());
@@ -47,35 +47,36 @@ class InventoryValueTest {
     /** 2 at 10 go out without being there; 5 come in at 12: the 2 owed cost 4 more than what was charged. */
     @Test
     void whatComesInFirstCoversWhatIsOwedAndTheDifferenceIsNotStock() {
-        var sold = stock("1", "10.00", "10").out(dec("3"));
+        var sold = stock("1", "10.00", "10").issue(dec("3"));
         assertEquals("-30.00", sold.value().toString());
         assertStock("-2 -20.00 10", sold.after());
 
-        var part = sold.after().in(dec("1"), dec("12.00"));
+        var part = sold.after().receive(dec("1"), dec("12.00"));
         assertEquals("2.00 10.00", part.difference() + " " + part.value());
         assertStock("-1 -10.00 10", part.after());
 
-        var all = sold.after().in(dec("5"), dec("60.00"));
+        var all = sold.after().receive(dec("5"), dec("60.00"));
         assertEquals("4.00 56.00 12.000000", all.difference() + " " + all.value() + " " + all.unitCost());
         assertStock("3 36.00 12.000000", all.after());
         // Cheaper than expected: the sales get the difference back.
-        assertEquals("-10.00", sold.after().in(dec("2"), dec("10.00")).difference().toString());
+        assertEquals("-10.00", sold.after().receive(dec("2"), dec("10.00")).difference().toString());
     }
 
     /** The cents are not lost when several warehouses share the change. */
     @Test
     void aRevaluationIsSplitAmongTheWarehouses() {
         var changes = stock("3", "30.00", "10").revalued(dec("43.33"), List.of(dec("1"), dec("1"), dec("1")));
-        assertEquals(List.of("33.33", "33.33", "33.33"), changes.stream().map(c -> c.value().toString()).toList());
+        assertEquals(List.of("33.33", "33.33", "33.33"),
+            changes.stream().map(change -> change.value().toString()).toList());
         assertStock("3 129.99 43.33", changes.getLast().after());
 
         var down = stock("3", "100.00", "33.333333").revalued(dec("0.00"), List.of(dec("5"), dec("-2")));
-        assertEquals(List.of("-166.67", "66.67"), down.stream().map(c -> c.value().toString()).toList());
+        assertEquals(List.of("-166.67", "66.67"), down.stream().map(change -> change.value().toString()).toList());
         assertStock("3 0.00 0.00", down.getLast().after());
 
         // One in transit: its share goes with the warehouses', or with the only one if none has units.
         var transit = stock("3", "30.00", "10").revalued(dec("20.00"), List.of(dec("1"), dec("1")));
-        assertEquals(List.of("15.00", "15.00"), transit.stream().map(c -> c.value().toString()).toList());
+        assertEquals(List.of("15.00", "15.00"), transit.stream().map(change -> change.value().toString()).toList());
         assertStock("3 60.00 20.00", stock("3", "30.00", "10").revalued(dec("20.00"), List.of(dec("0"))).getLast().after());
     }
 
@@ -83,8 +84,8 @@ class InventoryValueTest {
     void withoutUnitsTheLastAverageIsKept() {
         var empty = stock("0", "0.00", "7.5");
         assertEquals("15.00", empty.costOf(dec("2")).toString());
-        assertEquals("-15.00", empty.out(dec("2")).value().toString());
-        var nothing = empty.out(dec("0"));
+        assertEquals("-15.00", empty.issue(dec("2")).value().toString());
+        var nothing = empty.issue(dec("0"));
         assertStock("0 0.00 7.5", nothing.after());
         assertEquals("0.00 7.5", nothing.value() + " " + nothing.unitCost());
     }
@@ -103,7 +104,7 @@ class InventoryValueTest {
         assertEquals("50.00", now.costOfReturn(dec("1"), sold("0", "0.00", "0")).toString());
     }
 
-    record Step(boolean in, BigDecimal units, BigDecimal cost) {}
+    record Step(boolean incoming, BigDecimal units, BigDecimal cost) {}
 
     @Property
     void unitsAndValueAlwaysAgree(@ForAll("steps") List<Step> steps) {
@@ -113,12 +114,12 @@ class InventoryValueTest {
         BigDecimal bought = BigDecimal.ZERO;
         BigDecimal charged = BigDecimal.ZERO;
         for (Step step : steps) {
-            Change change = step.in() ? stock.in(step.units(), step.cost()) : stock.out(step.units());
+            Change change = step.incoming() ? stock.receive(step.units(), step.cost()) : stock.issue(step.units());
             stock = change.after();
-            units = step.in() ? units.add(step.units()) : units.subtract(step.units());
+            units = step.incoming() ? units.add(step.units()) : units.subtract(step.units());
             value = value.add(change.value());
-            if (step.in()) bought = bought.add(step.cost());
-            charged = charged.add(change.difference()).subtract(step.in() ? BigDecimal.ZERO : change.value());
+            if (step.incoming()) bought = bought.add(step.cost());
+            charged = charged.add(change.difference()).subtract(step.incoming() ? BigDecimal.ZERO : change.value());
 
             assertEquals(0, units.compareTo(stock.quantity()));
             assertEquals(0, value.compareTo(stock.value()));

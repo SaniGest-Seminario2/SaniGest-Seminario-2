@@ -33,32 +33,34 @@ def _scale(word: str) -> int:
     return 1 if not word else 1000 if word in ("mil", "thousand", "k") else 1_000_000
 
 
-def amounts(text: str) -> set[Decimal]:
+def extract_amounts(text: str) -> set[Decimal]:
     """Amounts written in a text, unsigned."""
     found = set()
-    for m in _AMOUNT.finditer(text):
-        scale = (m["sa"] or m["sb"] or "").lower()
-        found.add(_parse(m["a"] or m["b"] or m["c"]) * _scale(scale))
+    for match in _AMOUNT.finditer(text):
+        scale = (match["sa"] or match["sb"] or "").lower()
+        found.add(_parse(match["a"] or match["b"] or match["c"]) * _scale(scale))
     return found
 
 
-def known(data: Any) -> Iterable[Decimal]:
+def known_amounts(data: Any) -> Iterable[Decimal]:
     """Numbers contained in a tool's result, unsigned."""
     if isinstance(data, dict):
         data = list(data.values())
     if isinstance(data, list | tuple):
         for value in data:
-            yield from known(value)
+            yield from known_amounts(value)
     elif isinstance(data, str) and not _PLAIN.fullmatch(data):
-        yield from amounts(data)
+        yield from extract_amounts(data)
     elif data is not None and not isinstance(data, bool) and _PLAIN.fullmatch(str(data)):
         yield abs(Decimal(str(data)))
 
 
-def unsupported(text: str, valid: Collection[Decimal]) -> list[str]:
+def unsupported_amounts(text: str, valid: Collection[Decimal]) -> list[str]:
     """Amounts in the text that are not in ``valid``. Written without cents, rounding is accepted."""
-    def backed(value: Decimal) -> bool:
+    def is_supported(value: Decimal) -> bool:
         whole = value == value.to_integral_value()
-        return value in valid or (whole and value >= 100 and any(abs(value - v) < 1 for v in valid))
+        return value in valid or (whole and value >= 100 and any(abs(value - valid_value) < 1 for valid_value in valid))
 
-    return [f"{v:,.2f}" for v in sorted(amounts(text)) if not backed(v)] + _IN_WORDS.findall(text)
+    return [
+        f"{amount:,.2f}" for amount in sorted(extract_amounts(text)) if not is_supported(amount)
+    ] + _IN_WORDS.findall(text)

@@ -72,7 +72,7 @@ public class MoneyAccountService {
 
     @Transactional
     public AccountBalance startWith(StartingBalanceCommand command, LocalDate today) {
-        if (command.date().isAfter(today)) throw invalid("date", PaymentPolicy.DATE_IN_FUTURE);
+        if (command.date().isAfter(today)) throw invalidArgument("date", PaymentPolicy.DATE_IN_FUTURE);
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
             .orElseThrow(MoneyAccountErrors::notFound);
         account.startWith(command.amount(), command.date());
@@ -82,7 +82,7 @@ public class MoneyAccountService {
 
     /** All the accounts, by name, with their balances in the period. {@code null} = no limit. */
     @Transactional
-    public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to) {
+    public List<AccountBalance> calculateBalances(long companyId, LocalDate from, LocalDate to) {
         return compute(list(companyId), companyId, from, to);
     }
 
@@ -94,7 +94,7 @@ public class MoneyAccountService {
 
     private List<AccountBalance> compute(List<MoneyAccount> all, long companyId, LocalDate from, LocalDate to) {
         LocalDate until = to == null ? LAST_DAY : to;
-        Map<UUID, AccountFlow> flows = accounts.flows(companyId, from == null ? FIRST_DAY : from, until).stream()
+        Map<UUID, AccountFlow> flows = accounts.findFlows(companyId, from == null ? FIRST_DAY : from, until).stream()
             .collect(Collectors.toMap(AccountFlow::getAccountId, Function.identity()));
         return all.stream().map(account -> {
             if (account.getStartingDate() == null || account.getStartingDate().isAfter(until)) {
@@ -111,8 +111,9 @@ public class MoneyAccountService {
     /** Checks that a new movement's account belongs to the company and is active. */
     @Transactional(readOnly = true)
     public void requireActive(long companyId, UUID accountId, String field) {
-        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(() -> invalid(field, MoneyAccountErrors.UNKNOWN));
-        if (!account.isActive()) throw invalid(field, MoneyAccountErrors.INACTIVE);
+        var account = accounts.findByCompanyIdAndId(companyId, accountId)
+            .orElseThrow(() -> invalidArgument(field, MoneyAccountErrors.UNKNOWN));
+        if (!account.isActive()) throw invalidArgument(field, MoneyAccountErrors.INACTIVE);
     }
 
     private void ensureDefaults(long companyId) {
@@ -122,12 +123,12 @@ public class MoneyAccountService {
     private MoneyAccount save(MoneyAccount account) {
         try {
             return accounts.saveAndFlush(account);
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, MoneyAccountErrors.DUPLICATE_NAME);
         }
     }
 
-    private static ServiceException invalid(String field, String message) {
+    private static ServiceException invalidArgument(String field, String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
     }
 }

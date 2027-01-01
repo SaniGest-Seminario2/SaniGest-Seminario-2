@@ -1,10 +1,10 @@
 import { quantityWith, serialsProblem } from '@/services/inventory/serials'
 import { rateOf, saleLinesField } from '@/schemas/invoices'
-import { itbisOfProduct, toLineInput } from '@/services/invoices/mappers'
-import { insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stock'
+import { itbisOfProduct, toLineInput } from '@/services/invoices/invoiceMappers'
+import { insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stockAvailability'
 import type { InvoiceLineInput } from '@/types/invoices'
 import type { ProductDetail } from '@/types/products'
-import { calculateLineAmounts, fromCents, sumAmounts, toCents, type Amounts } from '@/shared/lib/decimal'
+import { calculateLineAmounts, fromCents, sumAmounts, toCents, type LineAmounts } from '@/shared/lib/decimal'
 import { addQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 
 export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock' | 'tracking'>
@@ -16,11 +16,11 @@ export type CartLine = { product: SaleProduct; quantity: string; serials?: reado
  * unit: it is not added twice.
  */
 export function addToCart(cart: readonly CartLine[], product: SaleProduct, serial?: string): CartLine[] {
-  if (!cart.some((l) => l.product.id === product.id)) return [...cart, { product, quantity: '1', ...(serial && { serials: [serial] }) }]
-  return cart.map((l) => {
-    if (l.product.id !== product.id) return l
-    if (serial) return l.serials?.includes(serial) ? l : withSerials({ ...l, product }, [...(l.serials ?? []), serial])
-    return { product, quantity: addQuantities(normalizeQuantity(l.quantity) ?? '0', '1'), ...(l.serials && { serials: l.serials }) }
+  if (!cart.some((cartLine) => cartLine.product.id === product.id)) return [...cart, { product, quantity: '1', ...(serial && { serials: [serial] }) }]
+  return cart.map((cartLine) => {
+    if (cartLine.product.id !== product.id) return cartLine
+    if (serial) return cartLine.serials?.includes(serial) ? cartLine : withSerials({ ...cartLine, product }, [...(cartLine.serials ?? []), serial])
+    return { product, quantity: addQuantities(normalizeQuantity(cartLine.quantity) ?? '0', '1'), ...(cartLine.serials && { serials: cartLine.serials }) }
   })
 }
 
@@ -33,12 +33,12 @@ const toFormLine = ({ product, quantity, serials }: CartLine) => ({
   ...(serials?.length && { serials: [...serials] }),
 })
 
-export const lineAmounts = (line: CartLine): Amounts => {
+export const lineAmounts = (line: CartLine): LineAmounts => {
   const form = toFormLine(line)
   return calculateLineAmounts({ quantity: normalizeQuantity(line.quantity) ?? '0', unitPrice: form.unitPrice, discountPercent: '0', itbisRate: rateOf(form.itbis) })
 }
 export const cartTotals = (cart: readonly CartLine[]) => sumAmounts(cart.map(lineAmounts))
-export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.map((l) => toLineInput(toFormLine(l)))
+export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.map((cartLine) => toLineInput(toFormLine(cartLine)))
 
 /**
  * Problem of each line, in order; `null` if it can be sold. The same rules as the invoice.
@@ -48,7 +48,7 @@ export const toLines = (cart: readonly CartLine[]): InvoiceLineInput[] => cart.m
 export function lineProblems(cart: readonly CartLine[], quantityDecimals: number, allowNegativeStock = false, inWarehouse: StockByProduct = {}): (string | null)[] {
   const schema = saleLinesField(quantityDecimals)
   const stocks = Object.fromEntries(cart.map(({ product }) => [product.id, product.type === 'PRODUCT' ? inWarehouse[product.id] ?? product.currentStock : null]))
-  const over = new Map(linesOverStock(cart.map(toFormLine), stocks, allowNegativeStock).map((o) => [o.index, o.available]))
+  const over = new Map(linesOverStock(cart.map(toFormLine), stocks, allowNegativeStock).map((option) => [option.index, option.available]))
   return cart.map((line, index) => {
     const invalid = schema.safeParse([toFormLine(line)]).error?.issues[0]?.message
     const available = over.get(index)

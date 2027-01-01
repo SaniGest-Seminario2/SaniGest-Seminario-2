@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.MovementCategory;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -17,7 +17,7 @@ public final class ReportBodies {
     /** {@code category}: the purchase category code. */
     public record CategoryTotal(String category, String total) {}
 
-    public record MovementTotal(@Values(of = MovementCategory.class) String category, String total) {}
+    public record MovementTotal(@AllowedValues(of = MovementCategory.class) String category, String total) {}
 
     public record IncomeStatement(Range range, String sales, String discounts, String netSales, String costOfSales,
             String grossProfit, List<CategoryTotal> expenses, String totalExpenses, String operatingProfit,

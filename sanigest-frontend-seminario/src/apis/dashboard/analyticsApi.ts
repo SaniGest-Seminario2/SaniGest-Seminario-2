@@ -1,8 +1,8 @@
 import { baseApi, companyPath } from '@/apis/client'
-import type { Alerts, AnalyticsRangeParams, AnalyticsSummary, DailyPurchases, DailySales, SalesProjection, TopProducts, TopProductsParams } from '@/types/dashboard'
+import type { DashboardAlerts, AnalyticsRangeParams, AnalyticsSummary, DailyPurchases, DailySales, SalesProjection, TopProducts, TopProductsParams } from '@/types/dashboard'
 
 const paramsOf = (params: Record<string, unknown>) =>
-  Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== ''))
+  Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''))
 
 /**
  * Analytics (analytics-service through the gateway, the backend's docs/analytics-api.md). Without `from`/`to` the server
@@ -23,7 +23,7 @@ export const analyticsApi = baseApi.injectEndpoints({
       query: ({ companyId }) => ({ url: companyPath(companyId, '/analytics/sales/projection') }),
       providesTags: ['Invoice'],
     }),
-    getAlerts: build.query<Alerts, { companyId: number }>({
+    getAlerts: build.query<DashboardAlerts, { companyId: number }>({
       query: ({ companyId }) => ({ url: companyPath(companyId, '/analytics/alerts') }),
       providesTags: ['Invoice'],
     }),

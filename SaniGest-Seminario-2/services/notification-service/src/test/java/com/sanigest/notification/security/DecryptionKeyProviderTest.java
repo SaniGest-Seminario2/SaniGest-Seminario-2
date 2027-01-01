@@ -29,46 +29,49 @@ class DecryptionKeyProviderTest {
 
     @Test
     void tc01Tc02Tc12ResolvesTheConfiguredKeyByKeyId() {
-        var p = provider("invitation-key-v1", base64(V1), "");
-        assertEquals(State.AVAILABLE, p.state());
-        assertNull(p.configurationError());
-        assertEquals("invitation-key-v1", p.currentKeyId());
-        assertArrayEquals(V1.getEncoded(), p.resolveDecryptionKey("invitation-key-v1").getEncoded());
-        assertEquals("AES", p.resolveDecryptionKey("invitation-key-v1").getAlgorithm());
+        var keyProvider = provider("invitation-key-v1", base64(V1), "");
+        assertEquals(State.AVAILABLE, keyProvider.state());
+        assertNull(keyProvider.configurationError());
+        assertEquals("invitation-key-v1", keyProvider.currentKeyId());
+        assertArrayEquals(V1.getEncoded(), keyProvider.resolveDecryptionKey("invitation-key-v1").getEncoded());
+        assertEquals("AES", keyProvider.resolveDecryptionKey("invitation-key-v1").getAlgorithm());
     }
 
     @Test
     void tc09ResolvesAuthorizedPreviousKeysEachByItsOwnId() {
-        var p = provider("invitation-key-v3", base64(V3),
+        var keyProvider = provider("invitation-key-v3", base64(V3),
             " invitation-key-v2:" + base64(V2) + " , invitation-key-v1:" + base64(V1));
-        assertEquals(State.AVAILABLE, p.state());
-        assertEquals(List.of("invitation-key-v3", "invitation-key-v2", "invitation-key-v1"), List.copyOf(p.authorizedKeyIds()));
-        assertArrayEquals(V1.getEncoded(), p.resolveDecryptionKey("invitation-key-v1").getEncoded());
-        assertArrayEquals(V2.getEncoded(), p.resolveDecryptionKey("invitation-key-v2").getEncoded());
-        assertArrayEquals(V3.getEncoded(), p.resolveDecryptionKey("invitation-key-v3").getEncoded());
+        assertEquals(State.AVAILABLE, keyProvider.state());
+        assertEquals(List.of("invitation-key-v3", "invitation-key-v2", "invitation-key-v1"),
+            List.copyOf(keyProvider.authorizedKeyIds()));
+        assertArrayEquals(V1.getEncoded(), keyProvider.resolveDecryptionKey("invitation-key-v1").getEncoded());
+        assertArrayEquals(V2.getEncoded(), keyProvider.resolveDecryptionKey("invitation-key-v2").getEncoded());
+        assertArrayEquals(V3.getEncoded(), keyProvider.resolveDecryptionKey("invitation-key-v3").getEncoded());
     }
 
     @Test
     void tc03Tc04RejectsNullBlankAndMalformedKeyIds() {
-        var p = provider("invitation-key-v1", base64(V1), null);
+        var keyProvider = provider("invitation-key-v1", base64(V1), null);
         for (String keyId : new String[] {null, "", " ", "../etc/passwd", "file:/run/secrets/x", "http://kms/x",
             "a".repeat(65), "key id", "clave-ñ"}) {
-            var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey(keyId));
-            assertEquals(DecryptionFailure.INVALID_KEY_ID, e.failure(), String.valueOf(keyId));
-            assertFalse(e.retryable());
+            var exception = assertThrows(InvitationDecryptionException.class,
+                () -> keyProvider.resolveDecryptionKey(keyId));
+            assertEquals(DecryptionFailure.INVALID_KEY_ID, exception.failure(), String.valueOf(keyId));
+            assertFalse(exception.retryable());
         }
     }
 
     @Test
     void tc05Tc10Tc11UnknownKeyIdFailsWithoutFallbackOrGeneration() {
-        var p = provider("invitation-key-v2", base64(V2), "");
-        var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v1"));
-        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, e.failure());
-        assertTrue(e.retryable(), "a key not provisioned yet can be fixed operationally");
+        var keyProvider = provider("invitation-key-v2", base64(V2), "");
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> keyProvider.resolveDecryptionKey("invitation-key-v1"));
+        assertEquals(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, exception.failure());
+        assertTrue(exception.retryable(), "a key not provisioned yet can be fixed operationally");
         // Without effects: no new key was added nor was the existing one changed.
-        assertEquals(List.of("invitation-key-v2"), List.copyOf(p.authorizedKeyIds()));
-        assertArrayEquals(V2.getEncoded(), p.resolveDecryptionKey("invitation-key-v2").getEncoded());
-        assertThrows(UnsupportedOperationException.class, () -> p.authorizedKeyIds().add("x"));
+        assertEquals(List.of("invitation-key-v2"), List.copyOf(keyProvider.authorizedKeyIds()));
+        assertArrayEquals(V2.getEncoded(), keyProvider.resolveDecryptionKey("invitation-key-v2").getEncoded());
+        assertThrows(UnsupportedOperationException.class, () -> keyProvider.authorizedKeyIds().add("x"));
     }
 
     @Test
@@ -94,16 +97,18 @@ class DecryptionKeyProviderTest {
             {"invitation-key-v2", base64(V2), "invitation-key-v2:" + base64(V1)},
             {"invitation-key-v2", base64(V2), "invitation-key-v1:" + base64(V1) + ",invitation-key-v1:" + base64(V3)},
         };
-        for (String[] c : invalid) {
-            var p = provider(c[0], c[1], c[2]);
-            assertEquals(State.MISCONFIGURED, p.state(), String.join(" | ", String.valueOf(c[0]), String.valueOf(c[2])));
-            assertNotNull(p.configurationError());
-            assertTrue(p.authorizedKeyIds().isEmpty());
-            var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v2"));
-            assertEquals(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, e.failure());
-            assertTrue(e.retryable());
-            assertNoKeyMaterial(p.configurationError());
-            assertNoKeyMaterial(p.toString());
+        for (String[] invalidCase : invalid) {
+            var keyProvider = provider(invalidCase[0], invalidCase[1], invalidCase[2]);
+            assertEquals(State.MISCONFIGURED, keyProvider.state(),
+                String.join(" | ", String.valueOf(invalidCase[0]), String.valueOf(invalidCase[2])));
+            assertNotNull(keyProvider.configurationError());
+            assertTrue(keyProvider.authorizedKeyIds().isEmpty());
+            var exception = assertThrows(InvitationDecryptionException.class,
+                () -> keyProvider.resolveDecryptionKey("invitation-key-v2"));
+            assertEquals(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, exception.failure());
+            assertTrue(exception.retryable());
+            assertNoKeyMaterial(keyProvider.configurationError());
+            assertNoKeyMaterial(keyProvider.toString());
         }
     }
 
@@ -128,12 +133,13 @@ class DecryptionKeyProviderTest {
 
     @Test
     void tc14DisabledProviderLoadsNothingAndRefusesEveryKey() {
-        var p = ConfiguredDecryptionKeyProvider.from(
+        var keyProvider = ConfiguredDecryptionKeyProvider.from(
             new InvitationDecryptionProperties(false, "invitation-key-v1", base64(V1), ""));
-        assertEquals(State.DISABLED, p.state());
-        assertTrue(p.authorizedKeyIds().isEmpty());
-        var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("invitation-key-v1"));
-        assertEquals(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, e.failure());
+        assertEquals(State.DISABLED, keyProvider.state());
+        assertTrue(keyProvider.authorizedKeyIds().isEmpty());
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> keyProvider.resolveDecryptionKey("invitation-key-v1"));
+        assertEquals(DecryptionFailure.KEY_PROVIDER_UNAVAILABLE, exception.failure());
         // Disabled, it does not require keys either.
         assertEquals(State.DISABLED, ConfiguredDecryptionKeyProvider.from(
             new InvitationDecryptionProperties(false, null, null, null)).state());
@@ -145,20 +151,21 @@ class DecryptionKeyProviderTest {
         var props = new InvitationDecryptionProperties(true, "invitation-key-v1", secret, "invitation-key-v0:" + base64(V2));
         assertFalse(props.toString().contains(secret));
         assertFalse(props.toString().contains(base64(V2)));
-        var p = ConfiguredDecryptionKeyProvider.from(props);
-        assertFalse(p.toString().contains(secret));
-        var e = assertThrows(InvitationDecryptionException.class, () -> p.resolveDecryptionKey("otra"));
-        assertFalse(e.getMessage().contains(secret));
-        assertEquals(0, e.getStackTrace().length, "no stack trace: material is neither logged nor chained");
+        var keyProvider = ConfiguredDecryptionKeyProvider.from(props);
+        assertFalse(keyProvider.toString().contains(secret));
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> keyProvider.resolveDecryptionKey("otra"));
+        assertFalse(exception.getMessage().contains(secret));
+        assertEquals(0, exception.getStackTrace().length, "no stack trace: material is neither logged nor chained");
 
         var bad = provider("invitation-key-v1", secret.substring(0, 20) + "!!", "");
         assertFalse(bad.configurationError().contains(secret.substring(0, 20)));
     }
 
     private static void assertNoKeyMaterial(String text) {
-        for (SecretKey k : new SecretKey[] {V1, V2, V3}) {
-            assertFalse(text.contains(base64(k)), text);
-            assertFalse(text.contains(base64(k).substring(0, 16)), text);
+        for (SecretKey secretKey : new SecretKey[] {V1, V2, V3}) {
+            assertFalse(text.contains(base64(secretKey)), text);
+            assertFalse(text.contains(base64(secretKey).substring(0, 16)), text);
         }
     }
 }

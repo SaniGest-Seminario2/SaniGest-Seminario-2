@@ -53,7 +53,7 @@ public class CompanyPermissionClient {
     /** Like {@link #requirePermission}, plus the settings of the company. */
     public Grant requireGrant(long companyId, String permission, String authorization) {
         var response = check(companyId, Set.of(permission), authorization);
-        var grant = grant(response, Set.of(permission));
+        var grant = requestGrant(response, Set.of(permission));
         // The summary and the decision must agree.
         if (!response.getAllowed()) throw denied();
         require(grant.permissions(), permission);
@@ -75,27 +75,28 @@ public class CompanyPermissionClient {
      * {@code allowed} decision counts.
      */
     public Set<String> grantedPermissions(long companyId, Collection<String> permissions, String authorization) {
-        return grant(companyId, permissions, authorization).permissions();
+        return requestGrant(companyId, permissions, authorization).permissions();
     }
 
     /** Like {@link #grantedPermissions}, plus the settings of the company. */
-    public Grant grant(long companyId, Collection<String> permissions, String authorization) {
-        return grant(check(companyId, permissions, authorization), permissions);
+    public Grant requestGrant(long companyId, Collection<String> permissions, String authorization) {
+        return requestGrant(check(companyId, permissions, authorization), permissions);
     }
 
     private CheckPermissionsResponse check(long companyId, Collection<String> permissions, String authorization) {
         try {
             return client.checkPermissions(CheckPermissionsRequest.newBuilder()
                 .setCompanyId(companyId).addAllPermissions(Set.copyOf(permissions)).build(), authorization);
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "companies");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "companies");
         }
     }
 
-    private static Grant grant(CheckPermissionsResponse response, Collection<String> permissions) {
+    private static Grant requestGrant(CheckPermissionsResponse response, Collection<String> permissions) {
         var granted = response.getDecisionsList().stream()
-            .filter(d -> d.getAllowed() && permissions.contains(d.getPermission()))
-            .map(d -> d.getPermission())
+            .filter(permissionDecision -> permissionDecision.getAllowed()
+                && permissions.contains(permissionDecision.getPermission()))
+            .map(permissionDecision -> permissionDecision.getPermission())
             .collect(Collectors.toUnmodifiableSet());
         return new Grant(granted, ClosedMonths.of(response), response.getMaxInvoicesPerMonth(), response.getAllowNegativeStock());
     }

@@ -41,7 +41,7 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
   const [touched, setTouched] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
   const { data: balances } = useGetCustomerBalancesQuery(canReadDebt && debtor && !isNew ? { companyId, customerIds: [debtor.id] } : skipToken)
-  const owed = isNew ? '0.00' : debtor ? balances?.find((b) => b.customerId === debtor.id)?.outstandingBalance : undefined
+  const owed = isNew ? '0.00' : debtor ? balances?.find((balance) => balance.customerId === debtor.id)?.outstandingBalance : undefined
 
   const nameError = name.trim() === '' ? REQUIRED : isWalkIn(name) ? NEEDS_NAME : undefined
   const phoneError = optionalPhone.safeParse(phone).error?.issues[0]?.message
@@ -73,9 +73,9 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
       <form noValidate className={styles.fields} onSubmit={(event: FormEvent) => { event.preventDefault(); void submit(isNew) }}>
         {isNew ? (
           <>
-            <TextField label={t('name')} required maxLength={200} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)}
+            <TextField label={t('name')} required maxLength={200} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)}
               error={touched ? nameError : undefined} />
-            <TextField label={t('phone')} type="tel" maxLength={20} autoComplete="off" value={phone} onChange={(e) => setPhone(e.target.value)}
+            <TextField label={t('phone')} type="tel" maxLength={20} autoComplete="off" value={phone} onChange={(event) => setPhone(event.target.value)}
               hint={t('phoneHint')} error={touched ? phoneError : undefined} />
           </>
         ) : (
@@ -88,7 +88,7 @@ export function CreditSaleDialog({ companyId, total, creditTermDays, customer, o
             }} />
         )}
         {canCreate && <div><Button variant="link" disabled={saving} onClick={toggle}>{isNew ? t('chooseCustomer') : t('newCustomer')}</Button></div>}
-        <TextField label={t('payBy')} type="date" required min={todayIso()} value={dueDate} onChange={(e) => setDueDate(e.target.value)}
+        <TextField label={t('payBy')} type="date" required min={todayIso()} value={dueDate} onChange={(event) => setDueDate(event.target.value)}
           error={dueError} />
         <dl className={styles.totals} aria-label={t('debt')}>
           {owed !== undefined && <div><dt>{t('owesNow')}</dt><dd>{formatMoney(owed)}</dd></div>}

@@ -75,10 +75,12 @@ class RecurringInvoiceFacadeTest {
     @Test
     void reportsEveryProblemTogether() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
-        var e = assertThrows(ServiceException.class, () -> facade.update(KEY, 0, values(ISSUE_DATE.minusDays(1)), TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND), e.getMessage());
-        assertTrue(e.getMessage().contains("nextDate: " + QuoteErrors.PAST_DATE), e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.update(KEY, 0, values(ISSUE_DATE.minusDays(1)), TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains("customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND),
+            exception.getMessage());
+        assertTrue(exception.getMessage().contains("nextDate: " + QuoteErrors.PAST_DATE), exception.getMessage());
         verifyNoInteractions(service);
     }
 

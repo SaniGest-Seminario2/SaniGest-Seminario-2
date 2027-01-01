@@ -76,8 +76,8 @@ class InboxEventServiceTest {
     void setUp() {
         fixture = InvitationEventFixtures.valid(OCCURRED);
         event = validator.validate(fixture.json(), null);
-        when(notifications.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(payloads.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(notifications.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        when(payloads.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(inbox.markProcessed(any(), any())).thenReturn(true);
     }
 
@@ -89,11 +89,11 @@ class InboxEventServiceTest {
                 event.aggregateType(), event.aggregateId(), fingerprint, event.payload()), metadata, NOW);
         if (status == InboxStatus.PROCESSED) {
             try {
-                var f = InboxEvent.class.getDeclaredField("status");
-                f.setAccessible(true);
-                f.set(row, InboxStatus.PROCESSED);
-            } catch (ReflectiveOperationException e) {
-                throw new AssertionError(e);
+                var field = InboxEvent.class.getDeclaredField("status");
+                field.setAccessible(true);
+                field.set(row, InboxStatus.PROCESSED);
+            } catch (ReflectiveOperationException exception) {
+                throw new AssertionError(exception);
             }
         }
         return row;
@@ -126,25 +126,25 @@ class InboxEventServiceTest {
 
         var notification = ArgumentCaptor.forClass(Notification.class);
         verify(notifications).saveAndFlush(notification.capture());
-        var n = notification.getValue();
-        assertEquals(fixture.eventId(), n.getSourceEventId());
-        assertNotEquals(fixture.eventId(), n.getId(), "notificationId is not the eventId");
-        assertNotEquals(fixture.invitationId(), n.getId(), "nor the invitationId");
-        assertEquals("company-service", n.getSourceService());
-        assertEquals(42L, n.getCompanyId());
-        assertEquals(fixture.invitationId().toString(), n.getReferenceId());
-        assertEquals(NotificationType.COMPANY_INVITATION, n.getType());
-        assertEquals(NotificationChannel.EMAIL, n.getChannel());
-        assertEquals("ana@example.com", n.getRecipient());
-        assertEquals("company-invitation", n.getTemplateKey());
-        assertEquals(1, n.getTemplateVersion());
-        assertEquals(NotificationStatus.PENDING, n.getStatus());
-        assertEquals(0, n.getAttempts());
-        assertEquals(fixture.event().data().expiresAt(), n.getExpiresAt());
+        var savedNotification = notification.getValue();
+        assertEquals(fixture.eventId(), savedNotification.getSourceEventId());
+        assertNotEquals(fixture.eventId(), savedNotification.getId(), "notificationId is not the eventId");
+        assertNotEquals(fixture.invitationId(), savedNotification.getId(), "nor the invitationId");
+        assertEquals("company-service", savedNotification.getSourceService());
+        assertEquals(42L, savedNotification.getCompanyId());
+        assertEquals(fixture.invitationId().toString(), savedNotification.getReferenceId());
+        assertEquals(NotificationType.COMPANY_INVITATION, savedNotification.getType());
+        assertEquals(NotificationChannel.EMAIL, savedNotification.getChannel());
+        assertEquals("ana@example.com", savedNotification.getRecipient());
+        assertEquals("company-invitation", savedNotification.getTemplateKey());
+        assertEquals(1, savedNotification.getTemplateVersion());
+        assertEquals(NotificationStatus.PENDING, savedNotification.getStatus());
+        assertEquals(0, savedNotification.getAttempts());
+        assertEquals(fixture.event().data().expiresAt(), savedNotification.getExpiresAt());
 
         var payload = ArgumentCaptor.forClass(NotificationPayload.class);
         verify(payloads).saveAndFlush(payload.capture());
-        assertEquals(n.getId(), payload.getValue().getNotificationId());
+        assertEquals(savedNotification.getId(), payload.getValue().getNotificationId());
         assertTrue(payload.getValue().hasProtectedData());
         verifyNoInteractions(rejected);
     }
@@ -329,6 +329,7 @@ class InboxEventServiceTest {
             }
         }
         // The handler touches no encryption API: verified in protectedDataKeepsEncryptedTokenExactlyAndNoPlainToken.
-        assertTrue(Arrays.stream(IncomingEventHandler.class.getMethods()).noneMatch(m -> m.getName().contains("send")));
+        assertTrue(Arrays.stream(IncomingEventHandler.class.getMethods())
+            .noneMatch(method -> method.getName().contains("send")));
     }
 }

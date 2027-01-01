@@ -4,7 +4,7 @@ import java.util.List;
 
 import com.sanigest.contract.billing.v1.InvoiceProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,7 +16,7 @@ import org.jspecify.annotations.Nullable;
 public record InvoiceLineBody(
     String productId,
     String productName,
-    @Values(of = InvoiceProductType.class) String productType,
+    @AllowedValues(of = InvoiceProductType.class) String productType,
     String quantity,
     String unitPrice,
     String discountPercent,
@@ -26,7 +26,7 @@ public record InvoiceLineBody(
     String discount,
     String itbis,
     String total,
-    @Values(of = ProductUnit.class) @Nullable String unit,
+    @AllowedValues(of = ProductUnit.class) @Nullable String unit,
     @Nullable String lot,
     List<String> serials
 ) {}

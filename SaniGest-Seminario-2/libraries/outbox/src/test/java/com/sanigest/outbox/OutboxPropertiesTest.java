@@ -33,8 +33,8 @@ class OutboxPropertiesTest {
     @Test
     void protectedProducerKeysCannotBeOverridden() {
         assertThrows(IllegalArgumentException.class, () -> kafka(Map.of("acks", "1")));
-        var ok = kafka(Map.of("security.protocol", "SSL"));
-        var client = ok.clientProperties("billing-service-outbox");
+        var kafka = kafka(Map.of("security.protocol", "SSL"));
+        var client = kafka.clientProperties("billing-service-outbox");
         assertEquals("all", client.get("acks"));
         assertEquals("true", client.get("enable.idempotence"));
         assertEquals("SSL", client.get("security.protocol"));

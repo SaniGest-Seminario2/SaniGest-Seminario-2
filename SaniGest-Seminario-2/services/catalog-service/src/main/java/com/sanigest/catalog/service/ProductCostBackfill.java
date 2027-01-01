@@ -39,9 +39,9 @@ public class ProductCostBackfill {
         try {
             int total = run();
             if (total > 0) log.info("Earlier product costs recorded in the outbox: {}", total);
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             log.warn("The initial load of product costs was not completed ({}); it will be retried on startup",
-                e.getClass().getSimpleName());
+                exception.getClass().getSimpleName());
         }
     }
 
@@ -52,7 +52,7 @@ public class ProductCostBackfill {
         do {
             done = transaction.execute(status -> {
                 var pending = products.findWithoutCostEvent(ProductCostEvent.AGGREGATE_TYPE, BATCH);
-                pending.forEach(outbox::recorded);
+                pending.forEach(outbox::appendCost);
                 return pending.size();
             });
             total += done;

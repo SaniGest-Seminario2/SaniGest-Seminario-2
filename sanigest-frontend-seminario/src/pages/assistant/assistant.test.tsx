@@ -36,7 +36,7 @@ async function openPanel(user: ReturnType<typeof userEvent.setup>) {
   await within(panel).findByRole('button', { name: 'Buscar una factura' })
   return panel
 }
-const input = () => screen.getByLabelText('Tu pregunta') as HTMLTextAreaElement
+const getInput = () => screen.getByLabelText('Tu pregunta') as HTMLTextAreaElement
 
 describe('Assistant', () => {
   it('does not appear with the flag off', async () => {
@@ -49,7 +49,7 @@ describe('Assistant', () => {
   it('suggests questions on opening and answers with the link to the screen', async () => {
     const { user, router } = setup()
     const panel = await openPanel(user)
-    expect(document.activeElement).toBe(input())
+    expect(document.activeElement).toBe(getInput())
     await user.click(within(panel).getByRole('button', { name: '¿Qué facturas están vencidas?' }))
     expect(await within(panel).findByText('Hay 2 facturas vencidas por RD$ 3,540.00.')).toBeTruthy()
     await user.click(within(panel).getByRole('link', { name: 'Ver cuentas vencidas' }))
@@ -60,20 +60,20 @@ describe('Assistant', () => {
   it('a refusal always brings alternatives, and the incomplete one is left typed in to be completed', async () => {
     const { user } = setup()
     const panel = await openPanel(user)
-    await user.type(input(), '¿Cuánto vendimos hoy?{Enter}')
+    await user.type(getInput(), '¿Cuánto vendimos hoy?{Enter}')
     expect(await within(panel).findByText('Tu rol no incluye las ventas de la empresa.')).toBeTruthy()
     await user.click(within(panel).getByRole('button', { name: 'Buscar una factura' }))
-    expect(input().value).toBe('Busca la factura FAC-')
-    expect(document.activeElement).toBe(input())
-    expect(input().selectionStart).toBe('Busca la factura FAC-'.length)
-    await user.type(input(), '000012')
-    expect(input().value).toBe('Busca la factura FAC-000012')
+    expect(getInput().value).toBe('Busca la factura FAC-')
+    expect(document.activeElement).toBe(getInput())
+    expect(getInput().selectionStart).toBe('Busca la factura FAC-'.length)
+    await user.type(getInput(), '000012')
+    expect(getInput().value).toBe('Busca la factura FAC-000012')
   })
 
   it('"¿Qué puedo preguntar?" shows every topic of the role at any time', async () => {
     const { user } = setup()
     const panel = await openPanel(user)
-    await user.type(input(), 'hola{Enter}')
+    await user.type(getInput(), 'hola{Enter}')
     await within(panel).findByText(/2 facturas vencidas/)
     await user.click(within(panel).getByRole('button', { name: '¿Qué puedo preguntar?' }))
     for (const topic of CAPABILITIES.topics) expect(within(panel).getByRole('heading', { name: topic.name })).toBeTruthy()
@@ -84,8 +84,8 @@ describe('Assistant', () => {
   it('sends the previous context, blocks while answering and does not send empty text', async () => {
     const { user } = setup()
     const bodies: unknown[] = []
-    let release = () => {}
-    const gate = new Promise<void>((resolve) => { release = resolve })
+    let releaseResponse = () => {}
+    const gate = new Promise<void>((resolve) => { releaseResponse = resolve })
     server.use(http.post(ASK, async ({ request }) => {
       bodies.push(await request.json())
       await gate
@@ -94,14 +94,14 @@ describe('Assistant', () => {
     const panel = await openPanel(user)
     const send = within(panel).getByRole('button', { name: 'Enviar pregunta' }) as HTMLButtonElement
     expect(send.disabled).toBe(true)
-    await user.type(input(), 'uno{Shift>}{Enter}{/Shift}dos')
+    await user.type(getInput(), 'uno{Shift>}{Enter}{/Shift}dos')
     await user.click(send)
-    await user.type(input(), 'tres{Enter}')
+    await user.type(getInput(), 'tres{Enter}')
     expect(within(panel).getByText('Consultando…')).toBeTruthy()
-    expect(input().value).toBe('tres')
-    release()
+    expect(getInput().value).toBe('tres')
+    releaseResponse()
     await within(panel).findByText('R1')
-    await user.type(input(), '{Enter}')
+    await user.type(getInput(), '{Enter}')
     await within(panel).findByText('R2')
     expect(bodies).toEqual([
       { question: 'uno\ndos', history: [] },
@@ -113,7 +113,7 @@ describe('Assistant', () => {
     const { user } = setup()
     server.use(http.post(ASK, () => fail(429, 'Demasiadas solicitudes', 'Espera un minuto'), { once: true }))
     const panel = await openPanel(user)
-    await user.type(input(), 'hola{Enter}')
+    await user.type(getInput(), 'hola{Enter}')
     expect(await within(panel).findByText(/Espera un minuto/)).toBeTruthy()
     await user.click(within(panel).getByRole('button', { name: 'Reintentar' }))
     await within(panel).findByText(/2 facturas vencidas/)
@@ -126,7 +126,7 @@ describe('Assistant', () => {
     server.use(http.get(apiUrl('/companies/:id/assistant/capabilities'), () => ok({ ...CAPABILITIES, available: false })))
     const panel = await openPanel(user)
     expect(within(panel).getByText(/no está disponible en este momento/)).toBeTruthy()
-    await user.type(input(), 'hola')
+    await user.type(getInput(), 'hola')
     expect((within(panel).getByRole('button', { name: 'Enviar pregunta' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
@@ -134,7 +134,7 @@ describe('Assistant', () => {
     const { user } = setup()
     server.use(http.post(ASK, () => ok({ answer: '<img src=x alt="mal">', outcome: 'ANSWERED', links: [], suggestions: [] })))
     const panel = await openPanel(user)
-    await user.type(input(), 'hola{Enter}')
+    await user.type(getInput(), 'hola{Enter}')
     expect(await within(panel).findByText('<img src=x alt="mal">')).toBeTruthy()
     expect(within(panel).queryByRole('img')).toBeNull()
   })
@@ -145,7 +145,7 @@ describe('Assistant', () => {
     try {
       const { user } = setup()
       const panel = await openPanel(user)
-      await user.type(input(), 'hola{Enter}')
+      await user.type(getInput(), 'hola{Enter}')
       await within(panel).findByText(/2 facturas vencidas/)
       expect(scroll).toHaveBeenCalled()
       await user.keyboard('{Escape}')
@@ -158,7 +158,7 @@ describe('Assistant', () => {
   it('Escape closes and returns the focus without losing the conversation; switching company clears it', async () => {
     const { user, store } = setup()
     await openPanel(user)
-    await user.type(input(), 'hola{Enter}')
+    await user.type(getInput(), 'hola{Enter}')
     await screen.findByText(/2 facturas vencidas/)
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -174,11 +174,11 @@ describe('Assistant', () => {
 
 describe('historyOf', () => {
   it('omits what was not answered and respects the server limits', () => {
-    const answered = (id: number): Exchange =>
+    const createAnsweredExchange = (id: number): Exchange =>
       ({ id, question: `p${id}`, answer: { answer: 'x'.repeat(5000), outcome: 'ANSWERED', links: [], suggestions: [] } })
-    const history = historyOf([...Array.from({ length: 8 }, (_, i) => answered(i)), { id: 9, question: 'falló', error: 'e' }])
+    const history = historyOf([...Array.from({ length: 8 }, (_, index) => createAnsweredExchange(index)), { id: 9, question: 'falló', error: 'e' }])
     expect(history).toHaveLength(10)
     expect(history[0]).toEqual({ author: 'USER', text: 'p3' })
-    expect(history.every((m) => m.text.length <= 4000)).toBe(true)
+    expect(history.every((historyMessage) => historyMessage.text.length <= 4000)).toBe(true)
   })
 })

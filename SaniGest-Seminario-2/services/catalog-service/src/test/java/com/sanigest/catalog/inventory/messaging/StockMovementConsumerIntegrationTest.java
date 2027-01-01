@@ -95,7 +95,7 @@ class StockMovementConsumerIntegrationTest {
         consumer.onRecord(record(purchase));
         consumer.onRecord(record(movement(10, SourceType.SALES_INVOICE, Direction.OUT, new Line(ink, BigDecimal.TEN))));
 
-        var page = service.history(new StockMovementQuery(10, ink, 0, 2));
+        var page = service.listHistory(new StockMovementQuery(10, ink, 0, 2));
         assertEquals(3, page.totalElements());
         assertEquals(2, page.totalPages());
         var sale = page.items().getFirst();
@@ -110,11 +110,11 @@ class StockMovementConsumerIntegrationTest {
         assertEquals("DOC-1", received.documentNumber());
         assertEquals(0, received.stockAfter().compareTo(new BigDecimal("8")));
 
-        var initial = service.history(new StockMovementQuery(10, ink, 1, 2)).items().getFirst();
+        var initial = service.listHistory(new StockMovementQuery(10, ink, 1, 2)).items().getFirst();
         assertEquals(StockMovementKind.INITIAL, initial.kind());
         assertNull(initial.documentId());
 
-        assertThrows(ServiceException.class, () -> service.history(new StockMovementQuery(20, ink, 0, 20)));
+        assertThrows(ServiceException.class, () -> service.listHistory(new StockMovementQuery(20, ink, 0, 20)));
     }
 
     @Test

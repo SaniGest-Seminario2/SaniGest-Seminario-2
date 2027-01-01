@@ -6,13 +6,13 @@ import type { AgingBucket, AgingTotals } from '@/types/sharedLedger'
  */
 
 const DAY_MS = 86_400_000
-const utc = (isoDate: string) => {
-  const [y, m, d] = isoDate.split('-').map(Number)
-  return Date.UTC(y, m - 1, d)
+const toUtcTime = (isoDate: string) => {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  return Date.UTC(year, month - 1, day)
 }
 
 /** Days between two business dates (`to` − `from`). */
-export const daysBetween = (from: string, to: string) => Math.round((utc(to) - utc(from)) / DAY_MS)
+export const daysBetween = (from: string, to: string) => Math.round((toUtcTime(to) - toUtcTime(from)) / DAY_MS)
 
 /** Days overdue: 0 if it has no balance or if it is due today or later. */
 export function daysOverdue(dueDate: string, balance: string, today: string): number {

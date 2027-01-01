@@ -27,9 +27,11 @@ import org.springframework.stereotype.Component;
 @Component
 public class SalesTaxReportFacade {
 
-    private static final Set<String> READ = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
+    private static final Set<String> READ =
+        permissionNames(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
         BillingPermission.INVOICES_READ, BillingPermission.PAYMENTS_READ);
-    private static final Set<String> EXPORT = names(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
+    private static final Set<String> EXPORT =
+        permissionNames(BillingPermission.DGII_MODULES, BillingPermission.REPORTS_READ,
         BillingPermission.INVOICES_READ, BillingPermission.PAYMENTS_READ, BillingPermission.REPORTS_EXPORT);
 
     private final CompanyPermissionClient permissions;
@@ -49,30 +51,30 @@ public class SalesTaxReportFacade {
         this.calendar = calendar;
     }
 
-    public Report607 sales(long companyId, YearMonth month, String authorization) {
-        return service.sales(companyId, month, authorize(companyId, month, READ, authorization));
+    public Report607 getSalesReport(long companyId, YearMonth month, String authorization) {
+        return service.buildSalesReport(companyId, month, authorize(companyId, month, READ, authorization));
     }
 
     public TaxReportFile exportSales(long companyId, YearMonth month, String authorization) {
-        var report = service.sales(companyId, month, authorize(companyId, month, EXPORT, authorization));
+        var report = service.buildSalesReport(companyId, month, authorize(companyId, month, EXPORT, authorization));
         requireRecords(report.taxId(), report.valid().size(), TaxReportFile.MAX_607);
         return TaxReportFile.of(report);
     }
 
-    public Report608 voided(long companyId, YearMonth month, String authorization) {
-        return service.voided(companyId, month, authorize(companyId, month, READ, authorization));
+    public Report608 getVoidedReport(long companyId, YearMonth month, String authorization) {
+        return service.buildVoidedReport(companyId, month, authorize(companyId, month, READ, authorization));
     }
 
     public TaxReportFile exportVoided(long companyId, YearMonth month, String authorization) {
-        var report = service.voided(companyId, month, authorize(companyId, month, EXPORT, authorization));
+        var report = service.buildVoidedReport(companyId, month, authorize(companyId, month, EXPORT, authorization));
         // Before writing it: a voided range may have millions of numbers.
         requireRecords(report.taxId(), report.records(), TaxReportFile.MAX_608);
         return TaxReportFile.of(report);
     }
 
-    public SalesIt1 it1(long companyId, YearMonth month, String authorization) {
+    public SalesIt1 getSalesIt1(long companyId, YearMonth month, String authorization) {
         require(companyId, month, READ, authorization);
-        return it1.sales(companyId, month);
+        return it1.getSales(companyId, month);
     }
 
     public It1Draft saveIt1(long companyId, YearMonth month, It1Entries entries, String authorization) {
@@ -89,20 +91,20 @@ public class SalesTaxReportFacade {
     private void require(long companyId, YearMonth month, Set<String> required, String authorization) {
         var granted = permissions.grantedPermissions(companyId, required, authorization);
         required.forEach(permission -> CompanyPermissionClient.require(granted, permission));
-        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalid(SalesTaxReportErrors.FUTURE_MONTH);
+        if (month.isAfter(YearMonth.from(calendar.today()))) throw invalidArgument(SalesTaxReportErrors.FUTURE_MONTH);
     }
 
     private static void requireRecords(String taxId, long records, int max) {
-        if (taxId == null) throw invalid(SalesTaxReportErrors.WITHOUT_TAX_ID);
-        if (records == 0) throw invalid(SalesTaxReportErrors.WITHOUT_ROWS);
-        if (records > max) throw invalid(SalesTaxReportErrors.TOO_MANY_ROWS.formatted(max));
+        if (taxId == null) throw invalidArgument(SalesTaxReportErrors.WITHOUT_TAX_ID);
+        if (records == 0) throw invalidArgument(SalesTaxReportErrors.WITHOUT_ROWS);
+        if (records > max) throw invalidArgument(SalesTaxReportErrors.TOO_MANY_ROWS.formatted(max));
     }
 
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidArgument(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 
-    private static Set<String> names(BillingPermission... permissions) {
+    private static Set<String> permissionNames(BillingPermission... permissions) {
         return Stream.of(permissions).map(Enum::name).collect(Collectors.toUnmodifiableSet());
     }
 }

@@ -45,11 +45,11 @@ class GatewayRateLimitTest {
     }
 
     @LocalServerPort int port;
-    WebTestClient web;
+    WebTestClient webClient;
 
     @BeforeEach
     void client() {
-        web = WebTestClient.bindToServer().baseUrl("http://localhost:" + port)
+        webClient = WebTestClient.bindToServer().baseUrl("http://localhost:" + port)
             .responseTimeout(Duration.ofSeconds(15)).build();
     }
 
@@ -65,20 +65,23 @@ class GatewayRateLimitTest {
 
     @Test
     void aboveTheUserQuotaAnswers429AndAnonymousRequestsDoNotCount() {
-        String bearer = "Bearer " + token(KEYS, b -> b.subject("rate-limit-user"));
+        String bearer = "Bearer " + token(KEYS, builder -> builder.subject("rate-limit-user"));
         for (int i = 0; i < 3; i++) {
-            web.get().uri("/users/me").exchange().expectStatus().isUnauthorized();
-            web.get().uri("/actuator/health").exchange().expectStatus().isOk();
+            webClient.get().uri("/users/me").exchange().expectStatus().isUnauthorized();
+            webClient.get().uri("/actuator/health").exchange().expectStatus().isOk();
         }
         // 503: the token passed and the gateway called the service (unreachable in this test).
-        web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus().isEqualTo(503);
-        web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus().isEqualTo(503);
-        web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange()
+        webClient.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus()
+            .isEqualTo(503);
+        webClient.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange().expectStatus()
+            .isEqualTo(503);
+        webClient.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, bearer).exchange()
             .expectStatus().isEqualTo(429)
             .expectHeader().exists(HttpHeaders.RETRY_AFTER)
             .expectBody().jsonPath("$.success").isEqualTo(false);
 
-        String other = "Bearer " + token(KEYS, b -> b.subject("otro-usuario"));
-        web.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, other).exchange().expectStatus().isEqualTo(503);
+        String other = "Bearer " + token(KEYS, builder -> builder.subject("otro-usuario"));
+        webClient.get().uri("/users/me").header(HttpHeaders.AUTHORIZATION, other).exchange().expectStatus()
+            .isEqualTo(503);
     }
 }

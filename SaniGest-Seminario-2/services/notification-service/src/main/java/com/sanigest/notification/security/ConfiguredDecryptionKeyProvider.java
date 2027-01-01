@@ -67,8 +67,8 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
             keys.put(current, parseKey(properties.key(), "INVITATION_ENCRYPTION_KEY"));
             parsePrevious(properties.previousKeys(), keys);
             return new ConfiguredDecryptionKeyProvider(State.AVAILABLE, null, current, keys);
-        } catch (KeyConfigurationException e) {
-            return new ConfiguredDecryptionKeyProvider(State.MISCONFIGURED, e.getMessage(), null, Map.of());
+        } catch (KeyConfigurationException exception) {
+            return new ConfiguredDecryptionKeyProvider(State.MISCONFIGURED, exception.getMessage(), null, Map.of());
         }
     }
 
@@ -149,7 +149,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // Without the value or the cause: they could contain part of the key.
             throw new KeyConfigurationException(variable + " is not valid Base64");
         }

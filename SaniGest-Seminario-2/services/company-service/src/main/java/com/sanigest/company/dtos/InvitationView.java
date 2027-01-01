@@ -16,11 +16,14 @@ public record InvitationView(UUID invitationId, Long companyId, String email, Co
                              Instant lastSentAt, Instant acceptedAt, UUID acceptedBy, Instant revokedAt,
                              UUID revokedBy, Instant declinedAt, UUID declinedBy) {
 
-    public static InvitationView of(CompanyInvitation i, Long companyId, Instant now) {
-        return new InvitationView(i.getId(), companyId, i.getEmail(), i.getRole(), i.effectiveStatus(now),
-            i.getInvitedBy(), i.getCreatedAt(), i.getExpiresAt(), i.getUpdatedAt(), i.getResendCount(),
-            i.getLastSentAt(), i.getAcceptedAt(), i.getAcceptedBy(), i.getRevokedAt(), i.getRevokedBy(),
-            i.getDeclinedAt(), i.getDeclinedBy());
+    public static InvitationView of(CompanyInvitation companyInvitation, Long companyId, Instant now) {
+        return new InvitationView(companyInvitation.getId(), companyId, companyInvitation.getEmail(),
+            companyInvitation.getRole(), companyInvitation.effectiveStatus(now),
+            companyInvitation.getInvitedBy(), companyInvitation.getCreatedAt(), companyInvitation.getExpiresAt(),
+            companyInvitation.getUpdatedAt(), companyInvitation.getResendCount(),
+            companyInvitation.getLastSentAt(), companyInvitation.getAcceptedAt(), companyInvitation.getAcceptedBy(),
+            companyInvitation.getRevokedAt(), companyInvitation.getRevokedBy(),
+            companyInvitation.getDeclinedAt(), companyInvitation.getDeclinedBy());
     }
 
     /** Without the recipient's email. */

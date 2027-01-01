@@ -22,10 +22,10 @@ function fromCents(cents: bigint): string {
   return `${cents < 0n ? '-' : ''}${digits.slice(0, -2)}.${digits.slice(-2)}`
 }
 
-export type Pricing = { finalPrice: string; grossProfit: string; grossMargin: string | null }
+export type ProductPricing = { finalPrice: string; grossProfit: string; grossMargin: string | null }
 
 /** `taxRate` in %, with 2 decimals (`"18.00"`). The margin is `null` if the price is 0. */
-export function calculatePricing({ cost, price, taxRate }: { cost: string; price: string; taxRate: string }): Pricing {
+export function calculatePricing({ cost, price, taxRate }: { cost: string; price: string; taxRate: string }): ProductPricing {
   const priceCents = toCents(price)
   const profit = priceCents - toCents(cost)
   return {

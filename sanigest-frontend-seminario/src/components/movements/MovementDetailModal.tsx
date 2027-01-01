@@ -70,9 +70,9 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
             <p>{[data.voidedBy, data.voidedAt && formatDateTime(data.voidedAt)].filter(Boolean).join(' · ')}</p>
           </Alert>
         )}
-        <Summary movement={data} texts={texts} />
+        <MovementSummary movement={data} texts={texts} />
         <DetailList items={detailItems(data, texts)} />
-        {manual && <Support movement={data} companyId={companyId} canAttach={canManage && !data.voided} onBusy={onBusy} />}
+        {manual && <MovementSupport movement={data} companyId={companyId} canAttach={canManage && !data.voided} onBusy={onBusy} />}
         <div className={`${styles.detailActions} ${styles.printHidden}`}>
           <Actions>
             <OriginLink movement={data} />
@@ -100,7 +100,7 @@ function DetailBody({ id, onBusy }: { id: string; onBusy: OnBusy }) {
 type ActionProps = { movement: MovementDetail; companyId: number; onBusy: OnBusy }
 
 /** Attached document: download it and, if allowed, upload or replace it. */
-function Support({ movement: { id, support }, companyId, canAttach, onBusy }: ActionProps & { canAttach: boolean }) {
+function MovementSupport({ movement: { id, support }, companyId, canAttach, onBusy }: ActionProps & { canAttach: boolean }) {
   const [attach, { isLoading: attaching }] = useAttachSupportMutation()
   const [download, { isLoading: downloading }] = useDownloadSupportMutation()
   const [problem, setProblem] = useState<string | null>(null)
@@ -204,38 +204,38 @@ const TYPE_LOOK = {
 } as const satisfies Record<MovementType, unknown>
 
 /** The main data of the movement: how much, what it was, when and its number. */
-function Summary({ movement: m, texts: { t } }: { movement: MovementDetail; texts: PrintedTexts }) {
-  const look = TYPE_LOOK[m.type]
+function MovementSummary({ movement, texts: { t } }: { movement: MovementDetail; texts: PrintedTexts }) {
+  const look = TYPE_LOOK[movement.type]
   return (
     <div className={`${styles.hero} ${look.className}`}>
       <span className={styles.heroIcon}><Icon icon={look.icon} /></span>
       <div className={styles.heroText}>
-        <p className={m.voided ? `${styles.heroAmount} ${styles.voided}` : styles.heroAmount}>{signedAmount(m)}</p>
-        <p className={styles.heroConcept}>{conceptLabel(m, t)}</p>
-        <p className={styles.heroMeta}>{m.number} · {formatBusinessDate(m.date)}</p>
+        <p className={movement.voided ? `${styles.heroAmount} ${styles.voided}` : styles.heroAmount}>{signedAmount(movement)}</p>
+        <p className={styles.heroConcept}>{conceptLabel(movement, t)}</p>
+        <p className={styles.heroMeta}>{movement.number} · {formatBusinessDate(movement.date)}</p>
       </div>
       <div className={styles.heroBadges}>
-        <Badge tone={look.tone}>{t(`type_${m.type}`)}</Badge>
-        {m.voided && <Badge tone="neutral">{t('voided')}</Badge>}
+        <Badge tone={look.tone}>{t(`type_${movement.type}`)}</Badge>
+        {movement.voided && <Badge tone="neutral">{t('voided')}</Badge>}
       </div>
     </div>
   )
 }
 
 /** The rest of the data. An internal transfer has a destination account and no category; the others, the opposite. */
-function detailItems(m: MovementDetail, { t, doc }: PrintedTexts) {
-  const transfer = m.type === 'INTERNAL_TRANSFER'
+function detailItems(movementDetail: MovementDetail, { t, doc }: PrintedTexts) {
+  const transfer = movementDetail.type === 'INTERNAL_TRANSFER'
   return [
-    ...(transfer ? [] : [{ label: t('category'), value: m.category && categoryLabel(m.category, t) }]),
-    { label: doc('origin'), value: t(`origin_${m.origin}`) },
-    { label: t('method'), value: methodLabel(m, t) },
+    ...(transfer ? [] : [{ label: t('category'), value: movementDetail.category && categoryLabel(movementDetail.category, t) }]),
+    { label: doc('origin'), value: t(`origin_${movementDetail.origin}`) },
+    { label: t('method'), value: methodLabel(movementDetail, t) },
     // What was recorded before the account was requested does not have it (the backend's docs/movement-api.md).
-    { label: t('account'), value: m.account?.name ?? t('noAccount') },
-    ...(transfer ? [{ label: t('target'), value: m.destinationAccount?.name }] : []),
-    { label: t('entity'), value: m.party },
-    { label: t('voucher'), value: m.reference },
-    { label: doc('remarks'), value: m.notes },
-    { label: doc('recordedBy'), value: [m.createdBy, formatDateTime(m.createdAt)].filter(Boolean).join(' · ') },
+    { label: t('account'), value: movementDetail.account?.name ?? t('noAccount') },
+    ...(transfer ? [{ label: t('target'), value: movementDetail.destinationAccount?.name }] : []),
+    { label: t('entity'), value: movementDetail.party },
+    { label: t('voucher'), value: movementDetail.reference },
+    { label: doc('remarks'), value: movementDetail.notes },
+    { label: doc('recordedBy'), value: [movementDetail.createdBy, formatDateTime(movementDetail.createdAt)].filter(Boolean).join(' · ') },
   ].map(({ label, value }) => ({ label, value: value || '—' }))
 }
 

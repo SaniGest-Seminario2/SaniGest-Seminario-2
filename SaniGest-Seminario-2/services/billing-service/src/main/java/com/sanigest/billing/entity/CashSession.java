@@ -121,7 +121,7 @@ public class CashSession {
         session.number = Objects.requireNonNull(number, "number");
         session.cashierId = Objects.requireNonNull(cashierId, "cashierId");
         session.cashierName = Objects.requireNonNull(cashierName, "cashierName");
-        session.openingFloat = InvoiceCalculator.round2(Objects.requireNonNull(openingFloat, "openingFloat"));
+        session.openingFloat = InvoiceCalculator.roundToCents(Objects.requireNonNull(openingFloat, "openingFloat"));
         session.openIdempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         session.status = CashSessionStatus.OPEN;
         // PostgreSQL stores microseconds: that way the creation's response matches that of a later read.
@@ -183,7 +183,7 @@ public class CashSession {
     /** Count: sets counted, difference and the author of the closing. */
     public void close(BigDecimal counted, String closingNotes, UUID actorId, String actorName, UUID idempotencyKey) {
         if (!isOpen()) throw new IllegalStateException("The shift is already closed");
-        countedCash = InvoiceCalculator.round2(counted);
+        countedCash = InvoiceCalculator.roundToCents(counted);
         difference = countedCash.subtract(expectedCash());
         notes = closingNotes;
         closedBy = Objects.requireNonNull(actorId, "actorId");

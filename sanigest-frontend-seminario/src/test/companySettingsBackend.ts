@@ -71,7 +71,7 @@ const fetchCompanyName: CompanyNameResolver = async (companyId, request) => {
   }
 }
 
-function current(companyId: number): CompanySettingsBody {
+function currentSettings(companyId: number): CompanySettingsBody {
   let settings = store.get(companyId)
   if (!settings) {
     settings = initialCompanySettings(companyId)
@@ -86,7 +86,7 @@ async function currentOrCreate(companyId: number, request: Request, resolveName:
     const name = (await resolveName(companyId, request)) ?? ''
     if (!store.has(companyId)) store.set(companyId, initialCompanySettings(companyId, name))
   }
-  return current(companyId)
+  return currentSettings(companyId)
 }
 
 /** Empties the memory (between tests). */
@@ -96,12 +96,12 @@ export function resetCompanySettingsMock(): void {
 
 /** Simulates that another user saved: it raises the version so that the next PUT gets a 409. */
 export function simulateConcurrentSave(companyId: number): CompanySettingsBody {
-  const next = { ...current(companyId), version: current(companyId).version + 1, updatedAt: new Date().toISOString() }
+  const next = { ...currentSettings(companyId), version: currentSettings(companyId).version + 1, updatedAt: new Date().toISOString() }
   store.set(companyId, next)
   return next
 }
 
-const respond = (status: number, success: boolean, message: string, data: unknown) =>
+const buildResponse = (status: number, success: boolean, message: string, data: unknown) =>
   HttpResponse.json({ success, message, data }, { status })
 
 const settingsUrl = `${apiBaseUrl}/companies/:companyId/settings`
@@ -119,36 +119,36 @@ export function createCompanySettingsHandlers({ latencyMs = MOCK_LATENCY_MS, res
   return [
     http.get(settingsUrl, async ({ params, request }) => {
       await delay(latencyMs)
-      if (!request.headers.get('Authorization')) return respond(401, false, 'No autenticado', null)
+      if (!request.headers.get('Authorization')) return buildResponse(401, false, 'No autenticado', null)
       const companyId = parseCompanyId(params.companyId)
-      if (companyId === null) return respond(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
-      return respond(200, true, 'Configuración obtenida', await currentOrCreate(companyId, request, resolveCompanyName))
+      if (companyId === null) return buildResponse(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
+      return buildResponse(200, true, 'Configuración obtenida', await currentOrCreate(companyId, request, resolveCompanyName))
     }),
 
     http.put(settingsUrl, async ({ params, request }) => {
       await delay(latencyMs)
-      if (!request.headers.get('Authorization')) return respond(401, false, 'No autenticado', null)
+      if (!request.headers.get('Authorization')) return buildResponse(401, false, 'No autenticado', null)
       const companyId = parseCompanyId(params.companyId)
-      if (companyId === null) return respond(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
+      if (companyId === null) return buildResponse(400, false, 'Error de validación', 'companyId: Debe ser un entero positivo')
 
       let body: unknown
       try {
         body = await request.json()
       } catch {
-        return respond(400, false, 'Error de validación', 'body: El cuerpo no es JSON válido')
+        return buildResponse(400, false, 'Error de validación', 'body: El cuerpo no es JSON válido')
       }
       const version = (body as { version?: unknown } | null)?.version
       if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) {
-        return respond(400, false, 'Error de validación', 'version: Es obligatorio')
+        return buildResponse(400, false, 'Error de validación', 'version: Es obligatorio')
       }
       const parsed = companySettingsSchema.safeParse(body)
       if (!parsed.success) {
-        return respond(400, false, 'Error de validación', toValidationDetail(parsed.error))
+        return buildResponse(400, false, 'Error de validación', toValidationDetail(parsed.error))
       }
 
       const stored = await currentOrCreate(companyId, request, resolveCompanyName)
       if (version !== stored.version) {
-        return respond(409, false, 'La configuración fue modificada por otro usuario', null)
+        return buildResponse(409, false, 'La configuración fue modificada por otro usuario', null)
       }
       const next: CompanySettingsBody = {
         ...parsed.data,
@@ -158,7 +158,7 @@ export function createCompanySettingsHandlers({ latencyMs = MOCK_LATENCY_MS, res
         updatedBy: MOCK_UPDATED_BY,
       }
       store.set(companyId, next)
-      return respond(200, true, 'Configuración actualizada', next)
+      return buildResponse(200, true, 'Configuración actualizada', next)
     }),
   ]
 }

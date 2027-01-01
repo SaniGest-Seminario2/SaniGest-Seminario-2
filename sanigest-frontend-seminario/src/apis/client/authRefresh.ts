@@ -6,8 +6,8 @@ export type RefreshHandler = () => Promise<string | null>
 
 let handler: RefreshHandler | null = null
 
-export function setRefreshHandler(fn: RefreshHandler | null): void {
-  handler = fn
+export function setRefreshHandler(refreshHandler: RefreshHandler | null): void {
+  handler = refreshHandler
 }
 
 /** Without a configured handler a 401 is the same as an ended session. If the handler throws, too. */

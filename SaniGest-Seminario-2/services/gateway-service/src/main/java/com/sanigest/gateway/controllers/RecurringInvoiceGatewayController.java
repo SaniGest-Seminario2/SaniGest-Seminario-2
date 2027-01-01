@@ -15,8 +15,8 @@ import com.sanigest.gateway.dtos.RecurringInvoicePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.RecurringInvoiceRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.RecurringInvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -61,163 +61,165 @@ public class RecurringInvoiceGatewayController {
 
     /** Paginated list. Filters: {@code search} (customer) and {@code status} (ACTIVE, PAUSED, FINISHED). */
     @GetMapping
-    @Returns(RecurringInvoicePageBody.class)
+    @ResponseBodyType(RecurringInvoicePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "status", required = false) String status) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("search: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListRecurringInvoicesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, RecurringInvoiceRestMapper::parseListStatus,
+            .setStatus(validator.enumParam("status", status, RecurringInvoiceRestMapper::parseListStatus,
                 RecurringInvoiceStatus.RECURRING_INVOICE_STATUS_UNSPECIFIED, RecurringInvoiceRestMapper.LIST_STATUSES))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListRecurringInvoices", observer -> client.listRecurringInvoices(request, authorization, observer),
-            HttpStatus.OK, "Recurring invoices retrieved", RecurringInvoiceRestMapper::page);
+            HttpStatus.OK, "Recurring invoices retrieved", RecurringInvoiceRestMapper::toPage);
     }
 
     @GetMapping("/{recurringInvoiceId}")
-    @Returns(RecurringInvoiceBody.class)
+    @ResponseBodyType(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetRecurringInvoiceRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        var validator = new RequestValidator();
+        var request = GetRecurringInvoiceRequest.newBuilder().setCompanyId(validator.companyId(companyId))
             .setRecurringInvoiceId(recurringInvoiceId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetRecurringInvoice", observer -> client.getRecurringInvoice(request, authorization, observer),
-            HttpStatus.OK, "Recurring invoice retrieved", RecurringInvoiceRestMapper::detail);
+            HttpStatus.OK, "Recurring invoice retrieved", RecurringInvoiceRestMapper::toDetail);
     }
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created one. */
     @PostMapping
-    @Returns(RecurringInvoiceBody.class)
+    @ResponseBodyType(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestValidator.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = CreateRecurringInvoiceRequest.newBuilder()
-                .setRecurringInvoice(input(shape.companyId(companyId), json, shape, Set.of()));
+                .setRecurringInvoice(parseInput(validator.companyId(companyId), json, validator, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
+                validator.add(RequestValidator.IDEMPOTENCY_KEY + ": required");
             } else {
-                request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                request.setIdempotencyKey(validator.requireUuid(RequestValidator.IDEMPOTENCY_KEY,
+                    idempotencyKey.strip()));
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateRecurringInvoice",
                 observer -> client.createRecurringInvoice(request.build(), authorization, observer),
-                HttpStatus.CREATED, "Recurring invoice saved", RecurringInvoiceRestMapper::detail);
+                HttpStatus.CREATED, "Recurring invoice saved", RecurringInvoiceRestMapper::toDetail);
         });
     }
 
     /** The creation body plus {@code version}. 409 if it is not the current one. */
     @PutMapping("/{recurringInvoiceId}")
-    @Returns(RecurringInvoiceBody.class)
+    @ResponseBodyType(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdateRecurringInvoiceRequest.newBuilder()
                 .setRecurringInvoiceId(recurringInvoiceId)
-                .setRecurringInvoice(input(shape.companyId(companyId), json, shape, Set.of("version")))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setRecurringInvoice(parseInput(validator.companyId(companyId), json, validator, Set.of("version")))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateRecurringInvoice",
                 observer -> client.updateRecurringInvoice(request, authorization, observer),
-                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::detail);
+                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::toDetail);
         });
     }
 
     /** {@code status: PAUSED} to stop invoicing, {@code ACTIVE} to resume; plus {@code version}. */
     @PutMapping("/{recurringInvoiceId}/status")
-    @Returns(RecurringInvoiceBody.class)
+    @ResponseBodyType(RecurringInvoiceBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("recurringInvoiceId") String recurringInvoiceId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("status", "version"));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("status", "version"));
             var request = ChangeRecurringInvoiceStatusRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setRecurringInvoiceId(recurringInvoiceId)
-                .setVersion(shape.requiredLong(json, "version"))
-                .setStatus(shape.requiredEnum(json, "status",
+                .setVersion(validator.requiredLong(json, "version"))
+                .setStatus(validator.requiredEnum(json, "status",
                     RecurringInvoiceRestMapper::parseStatus,
                     RecurringInvoiceStatus.RECURRING_INVOICE_STATUS_UNSPECIFIED, RecurringInvoiceRestMapper.STATUSES))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ChangeRecurringInvoiceStatus",
                 observer -> client.changeRecurringInvoiceStatus(request, authorization, observer),
-                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::detail);
+                HttpStatus.OK, "Recurring invoice updated", RecurringInvoiceRestMapper::toDetail);
         });
     }
 
-    private static RecurringInvoiceInput input(long companyId, Map<String, Object> json, RequestShape shape,
+    private static RecurringInvoiceInput parseInput(long companyId, Map<String, Object> json,
+        RequestValidator validator,
             Set<String> extra) {
         var allowed = new HashSet<>(PROPERTIES);
         allowed.addAll(extra);
-        shape.onlyAllowed(json, allowed);
-        String customerId = shape.requiredText(json, "customerId");
-        String nextDate = shape.requiredText(json, "nextDate");
+        validator.onlyAllowed(json, allowed);
+        String customerId = validator.requiredText(json, "customerId");
+        String nextDate = validator.requiredText(json, "nextDate");
         return RecurringInvoiceInput.newBuilder()
             .setCompanyId(companyId)
             .setCustomerId(customerId == null ? "" : customerId)
-            .setFrequency(shape.requiredEnum(json, "frequency",
+            .setFrequency(validator.requiredEnum(json, "frequency",
                 RecurringInvoiceRestMapper::parseFrequency, RecurrenceFrequency.RECURRENCE_FREQUENCY_UNSPECIFIED,
                 RecurringInvoiceRestMapper.FREQUENCIES))
             .setNextDate(nextDate == null ? "" : nextDate)
-            .setEndDate(shape.optionalText(json, "endDate"))
-            .setCreditDays(shape.optionalInt(json, "creditDays"))
-            .setNotes(shape.optionalText(json, "notes"))
-            .setIncomeType(InvoiceRequestMapper.incomeType(shape, json))
-            .addAllLines(InvoiceRequestMapper.lineInputs(json, shape))
+            .setEndDate(validator.optionalText(json, "endDate"))
+            .setCreditDays(validator.optionalInt(json, "creditDays"))
+            .setNotes(validator.optionalText(json, "notes"))
+            .setIncomeType(InvoiceRequestMapper.incomeType(validator, json))
+            .addAllLines(InvoiceRequestMapper.lineInputs(json, validator))
             .build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

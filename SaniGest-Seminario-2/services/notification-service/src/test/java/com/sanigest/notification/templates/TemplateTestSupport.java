@@ -29,11 +29,11 @@ final class TemplateTestSupport {
     }
 
     static NotificationTemplateEngine engine(NotificationTemplateCatalog catalog, MeterRegistry registry) {
-        ClassLoader cl = TemplateTestSupport.class.getClassLoader();
+        ClassLoader classLoader = TemplateTestSupport.class.getClassLoader();
         return new NotificationTemplateEngine(catalog,
-            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, cl),
-            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, cl),
-            cl, new RenderingMetrics(registry));
+            NotificationTemplateConfiguration.engine(TemplateMode.HTML, "*.html", false, classLoader),
+            NotificationTemplateConfiguration.engine(TemplateMode.TEXT, "*.txt", false, classLoader),
+            classLoader, new RenderingMetrics(registry));
     }
 
     /** Catalog with an alternative definition for company-invitation (versions or languages without resources). */
@@ -44,13 +44,13 @@ final class TemplateTestSupport {
     }
 
     static Map<String, Object> variables(String companyName) {
-        var v = new HashMap<String, Object>();
-        v.put("applicationName", "SaniGest");
-        v.put("companyName", companyName);
-        v.put("recipientEmail", "demo@example.com");
-        v.put("roleDisplayName", "Contador");
-        v.put("invitationLink", DEMO_LINK);
-        v.put("formattedExpiration", "16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4)");
-        return v;
+        var values = new HashMap<String, Object>();
+        values.put("applicationName", "SaniGest");
+        values.put("companyName", companyName);
+        values.put("recipientEmail", "demo@example.com");
+        values.put("roleDisplayName", "Contador");
+        values.put("invitationLink", DEMO_LINK);
+        values.put("formattedExpiration", "16 de diciembre de 2026 a las 10:30 a. m. (hora del Atlántico, GMT-4)");
+        return values;
     }
 }

@@ -17,7 +17,7 @@ import com.sanigest.billing.enums.InvoiceReceiptType;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.enums.SimulatedResult;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
@@ -56,7 +56,7 @@ class ElectronicInvoiceIntegrationTest {
     @Autowired private InvoiceService service;
     @Autowired private ElectronicInvoiceService electronic;
     @Autowired private ElectronicInvoiceSender sender;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private NcfSequence sequences;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -125,9 +125,9 @@ class ElectronicInvoiceIntegrationTest {
 
     @Test
     void anElectronicInvoiceNeedsAnAuthorizedRangeAndATraditionalOneDoesNot() {
-        var e = assertThrows(ServiceException.class, this::issue);
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: rangeRequired("), e.getMessage());
+        var exception = assertThrows(ServiceException.class, this::issue);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().startsWith("receiptType: rangeRequired("), exception.getMessage());
         assertEquals(0, repository.count());
 
         var traditional = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID()),
@@ -203,10 +203,10 @@ class ElectronicInvoiceIntegrationTest {
         sequences.setRange(10, "E31", 7, 100, null);
         assertEquals("E310000000007", issue().getNcf());
 
-        var e31 = sequences.list(10).get(5);
-        assertEquals("E31", e31.series());
-        assertEquals(8, e31.next());
-        assertEquals(100, e31.rangeEnd());
+        var fiscalSequence = sequences.list(10).get(5);
+        assertEquals("E31", fiscalSequence.series());
+        assertEquals(8, fiscalSequence.next());
+        assertEquals(100, fiscalSequence.rangeEnd());
         assertEquals(1, sequences.list(11).get(5).next());
     }
 
@@ -215,8 +215,8 @@ class ElectronicInvoiceIntegrationTest {
         sequences.setRange(10, "E32", 1, 50, null);
         var large = cash(10, InvoiceStatus.ISSUED).withUnitPrices(
             Map.of(PRODUCT, new BigDecimal("150000"), SERVICE, new BigDecimal("500")));
-        var e = assertThrows(ServiceException.class, () -> issue(large, WITHOUT_TAX_ID));
-        assertTrue(e.getMessage().startsWith("customerId: "), e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> issue(large, WITHOUT_TAX_ID));
+        assertTrue(exception.getMessage().startsWith("customerId: "), exception.getMessage());
         assertEquals("E320000000001", issue(large, WITH_TAX_ID).getNcf());
         assertEquals("E320000000002", issue(cash(10, InvoiceStatus.ISSUED), WITHOUT_TAX_ID).getNcf());
     }

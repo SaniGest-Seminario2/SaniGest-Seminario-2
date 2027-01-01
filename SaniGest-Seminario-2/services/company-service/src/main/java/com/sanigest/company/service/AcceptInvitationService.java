@@ -64,18 +64,18 @@ public class AcceptInvitationService {
 
     private final CompanyInvitationRepository invitations;
     private final CompanyMembershipRepository memberships;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
     private final InvitationTokenGenerator tokenGenerator;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final InvitationDeliveryOutbox deliveryOutbox;
     private final Clock clock;
 
     public AcceptInvitationService(
         CompanyInvitationRepository invitations,
         CompanyMembershipRepository memberships,
-        SubscriptionAccess subscriptions,
+        SubscriptionAccessService subscriptions,
         InvitationTokenGenerator tokenGenerator,
-        AuditTrail audit,
+        AuditService audit,
         InvitationDeliveryOutbox deliveryOutbox,
         Clock clock
     ) {
@@ -96,14 +96,14 @@ public class AcceptInvitationService {
             CurrentUserIdentity currentUser) {
         requireVerifiedActor(currentUser);
         if (command == null) {
-            throw invalid("acceptRequestRequired");
+            throw invalidArgument("acceptRequestRequired");
         }
         // Format before touching the database. The received token is never transformed.
         if (command.token() != null && !InvitationTokenGenerator.isWellFormedToken(command.token())) {
-            throw invalid("invalidInvitationToken");
+            throw invalidArgument("invalidInvitationToken");
         }
         UUID userId = currentUser.userId();
-        String recipient = EmailNormalizer.canonical(currentUser.email());
+        String recipient = EmailNormalizer.toCanonical(currentUser.email());
 
         CompanyInvitation invitation = invitations.findByIdForUpdate(command.invitationId())
             .orElseThrow(InvitationErrors::invalidInvitation);
@@ -116,7 +116,7 @@ public class AcceptInvitationService {
 
         Long companyId = invitation.getCompany().getId();
         if (invitation.getStatus() == InvitationStatus.ACCEPTED) {
-            return replay(invitation, companyId, userId);
+            return replayAcceptance(invitation, companyId, userId);
         }
         Instant now = clock.instant();
         requireAcceptable(invitation, now);
@@ -143,7 +143,7 @@ public class AcceptInvitationService {
         }
         try {
             invitations.saveAndFlush(invitation);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (OptimisticLockingFailureException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.ACCEPTED, now);
@@ -165,7 +165,7 @@ public class AcceptInvitationService {
      * <b>current</b> status is returned without writing anything (the original response may have been lost).
      * Otherwise, conflict.
      */
-    private AcceptedCompanyInvitation replay(CompanyInvitation invitation, Long companyId, UUID userId) {
+    private AcceptedCompanyInvitation replayAcceptance(CompanyInvitation invitation, Long companyId, UUID userId) {
         if (!userId.equals(invitation.getAcceptedBy())) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_ACCEPTED);
         }
@@ -180,7 +180,7 @@ public class AcceptInvitationService {
     private CompanyMembership saveMembership(CompanyMembership membership) {
         try {
             return memberships.saveAndFlush(membership);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (OptimisticLockingFailureException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }
@@ -207,14 +207,15 @@ public class AcceptInvitationService {
     private CompanyMembership insertMembership(CompanyMembership membership) {
         try {
             return memberships.saveAndFlush(membership);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (OptimisticLockingFailureException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
-        } catch (DataIntegrityViolationException e) {
-            if (CompanyInvitationService.violates(e, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)) {
+        } catch (DataIntegrityViolationException exception) {
+            if (CompanyInvitationService.violatesConstraint(exception,
+                CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)) {
                 // Another transaction created this user's membership in the company between the read and the INSERT.
                 throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_MEMBER);
             }
-            throw e;
+            throw exception;
         }
     }
 
@@ -228,7 +229,7 @@ public class AcceptInvitationService {
         }
     }
 
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidArgument(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 }

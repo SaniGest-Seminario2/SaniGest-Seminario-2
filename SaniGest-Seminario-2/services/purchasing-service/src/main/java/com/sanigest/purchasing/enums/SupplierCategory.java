@@ -21,6 +21,6 @@ public enum SupplierCategory {
 
     /** Categories whose name in any language contains the text ("mantenimiento" and "maintenance" find the same one). */
     public static Set<SupplierCategory> matching(String text) {
-        return TEXTS.matching(SupplierCategory.class, "category_", text);
+        return TEXTS.findMatching(SupplierCategory.class, "category_", text);
     }
 }

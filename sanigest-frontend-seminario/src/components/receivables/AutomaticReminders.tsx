@@ -23,7 +23,7 @@ export function AutomaticReminders({ companyId, onSaved }: { companyId: number; 
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>{AUTOMATIC_REMINDERS}</Button>
       <Modal open={open} title={AUTOMATIC_REMINDERS} onClose={() => setOpen(false)} busy={busy}>
-        <Schedule companyId={companyId} onBusy={setBusy} onClose={() => setOpen(false)}
+        <ReminderScheduleForm companyId={companyId} onBusy={setBusy} onClose={() => setOpen(false)}
           onSaved={(message) => { setOpen(false); onSaved(message) }} />
       </Modal>
     </>
@@ -32,7 +32,7 @@ export function AutomaticReminders({ companyId, onSaved }: { companyId: number; 
 
 type ScheduleProps = { companyId: number; onBusy: (busy: boolean) => void; onClose: () => void; onSaved: (message: string) => void }
 
-function Schedule(props: ScheduleProps) {
+function ReminderScheduleForm(props: ScheduleProps) {
   const { data, error, isFetching, refetch } = useGetReminderScheduleQuery({ companyId: props.companyId }, { refetchOnMountOrArgChange: true })
   if (isFetching) return <p role="status">{common('loading')}</p>
   if (error || !data) {
@@ -50,19 +50,19 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
   const [days, setDays] = useState<readonly ReminderDay[]>(schedule.days)
   const [error, setError] = useState<string | null>(null)
   const [update, { isLoading }] = useUpdateReminderScheduleMutation()
-  const unchanged = days.length === schedule.days.length && days.every((d) => schedule.days.includes(d))
+  const unchanged = days.length === schedule.days.length && days.every((day) => schedule.days.includes(day))
 
   async function save() {
     setError(null)
     onBusy(true)
     try {
-      const saved = await update({ companyId, days: REMINDER_DAYS.filter((d) => days.includes(d)) }).unwrap()
+      const saved = await update({ companyId, days: REMINDER_DAYS.filter((day) => days.includes(day)) }).unwrap()
       onBusy(false)
       onSaved(saved.days.length > 0 ? t('remindersSaved') : t('remindersOff'))
-    } catch (e) {
+    } catch (error) {
       onBusy(false)
-      const [reason] = isApiError(e) ? Object.values(e.fieldErrors) : []
-      setError(reason ?? getErrorMessage(e))
+      const [reason] = isApiError(error) ? Object.values(error.fieldErrors) : []
+      setError(reason ?? getErrorMessage(error))
     }
   }
 
@@ -76,7 +76,7 @@ function ScheduleForm({ companyId, schedule, onBusy, onClose, onSaved }: Schedul
           // Without the plan they can only be removed.
           <CheckboxField key={day} label={LABELS[day]} checked={days.includes(day)}
             disabled={isLoading || (!schedule.included && !days.includes(day))}
-            onChange={(e) => setDays(e.target.checked ? [...days, day] : days.filter((d) => d !== day))} />
+            onChange={(event) => setDays(event.target.checked ? [...days, day] : days.filter((selectedDay) => selectedDay !== day))} />
         ))}
       </fieldset>
       {schedule.days.length === 0 && schedule.included && <p>{t('remindersStart')}</p>}

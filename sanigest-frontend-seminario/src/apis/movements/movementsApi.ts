@@ -1,13 +1,13 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isApiError, isUncertainWrite } from '@/errors/apiError'
-import { FILE_TIMEOUT_MS, fileRequest, saved, withValue } from '@/apis/client/files'
+import { FILE_TIMEOUT_MS, fileRequest, toSaveResult, withValue } from '@/apis/client/fileRequest'
 import { locale, translator } from '@/shared/i18n'
 import type { CreateMovementRequest, MovementDetail, MovementListParams, MovementsPageData } from '@/types/movements'
 
 export const CSV_FILE = `${translator('movements')('csvFile')}.csv`
 
 const isConflict = (error: unknown) => isApiError(error) && error.status === 409
-const changed = (error: unknown) => !error || isUncertainWrite(error) || isConflict(error)
+const mayHaveChanged = (error: unknown) => !error || isUncertainWrite(error) || isConflict(error)
 
 /**
  * billing-service's income and expenses (the backend's docs/movement-api.md; notes in ./contract.md). The
@@ -31,7 +31,7 @@ export const movementsApi = baseApi.injectEndpoints({
     exportMovements: build.mutation<null, Omit<MovementListParams, 'page' | 'size'>>({
       queryFn: async ({ companyId, ...params }, _api, _extra, baseQuery) => {
         const query = { ...withValue(params), language: locale }
-        return saved(await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), query)), CSV_FILE)
+        return toSaveResult(await baseQuery(fileRequest(companyPath(companyId, '/movements/export'), query)), CSV_FILE)
       },
     }),
     /** A 409 (already voided by someone else) or a 504 force reading again. */
@@ -39,7 +39,7 @@ export const movementsApi = baseApi.injectEndpoints({
       query: ({ companyId, id, reason }) => ({
         url: companyPath(companyId, `/movements/${encodeURIComponent(id)}/void`), method: 'POST', body: { reason },
       }),
-      invalidatesTags: (_result, error) => (changed(error) ? ['Movement'] : []),
+      invalidatesTags: (_result, error) => (mayHaveChanged(error) ? ['Movement'] : []),
     }),
     /** The body is the file as is. Repeating it gives the same result. */
     attachSupport: build.mutation<MovementDetail, { companyId: number; id: string; file: File }>({
@@ -47,11 +47,11 @@ export const movementsApi = baseApi.injectEndpoints({
         url: companyPath(companyId, `/movements/${encodeURIComponent(id)}/support`), method: 'PUT', body: file,
         headers: { 'Content-Type': file.type }, params: { fileName: file.name }, timeout: FILE_TIMEOUT_MS,
       }),
-      invalidatesTags: (_result, error, { id }) => (changed(error) ? [{ type: 'Movement', id }] : []),
+      invalidatesTags: (_result, error, { id }) => (mayHaveChanged(error) ? [{ type: 'Movement', id }] : []),
     }),
     downloadSupport: build.mutation<null, { companyId: number; id: string; fileName: string }>({
       queryFn: async ({ companyId, id, fileName }, _api, _extra, baseQuery) =>
-        saved(await baseQuery(fileRequest(companyPath(companyId, `/movements/${encodeURIComponent(id)}/support`))), fileName),
+        toSaveResult(await baseQuery(fileRequest(companyPath(companyId, `/movements/${encodeURIComponent(id)}/support`))), fileName),
     }),
     /** Refreshes the list and its `summary`. A rejection changed nothing; after a 504 it may have been recorded. */
     createMovement: build.mutation<MovementDetail, { companyId: number; body: CreateMovementRequest; idempotencyKey: string }>({

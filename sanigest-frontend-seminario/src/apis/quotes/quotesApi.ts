@@ -14,7 +14,7 @@ export const quotesApi = baseApi.injectEndpoints({
     getQuotes: build.query<QuotesPage, QuoteListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/quotes'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Quote'],
     }),

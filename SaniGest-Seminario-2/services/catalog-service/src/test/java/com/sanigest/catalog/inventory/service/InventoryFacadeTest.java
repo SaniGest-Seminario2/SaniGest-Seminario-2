@@ -54,13 +54,13 @@ class InventoryFacadeTest {
     @Test
     void movementsRequireInventoryRead() {
         var query = new StockMovementQuery(10, ID, 0, 20);
-        facade.movements(query, TOKEN);
+        facade.listMovements(query, TOKEN);
         verify(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
-        verify(movements).history(query);
+        verify(movements).listHistory(query);
 
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "INVENTORY_READ", TOKEN);
-        assertThrows(ServiceException.class, () -> facade.movements(query, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.listMovements(query, TOKEN));
         verifyNoMoreInteractions(movements);
     }
 
@@ -92,15 +92,15 @@ class InventoryFacadeTest {
         var full = new Kardex(new PageResult<>(List.of(new Kardex.Entry(1, LocalDate.of(2026, 3, 1), StockMovementKind.SALE,
             StockEntry.Document.NONE, ID, "ALM-01", dec("-1"), null, dec("10"), dec("-10.00"), dec("1.00"), balance, null)),
             0, 20, 1, 1), balance, balance, true);
-        when(kardex.page(query)).thenReturn(full);
-        when(kardex.all(query)).thenReturn(full);
+        when(kardex.getPage(query)).thenReturn(full);
+        when(kardex.getAllEntries(query)).thenReturn(full);
 
         grant("INVENTORY_READ", "PRODUCTS_COST_READ");
-        assertSame(full, facade.kardex(query, TOKEN));
+        assertSame(full, facade.getKardex(query, TOKEN));
         assertThrows(ServiceException.class, () -> facade.exportKardex(query, TOKEN));
 
         grant("INVENTORY_READ", "REPORTS_EXPORT");
-        for (var hidden : List.of(facade.kardex(query, TOKEN), facade.exportKardex(query, TOKEN))) {
+        for (var hidden : List.of(facade.getKardex(query, TOKEN), facade.exportKardex(query, TOKEN))) {
             var entry = hidden.page().items().getFirst();
             assertFalse(hidden.costs());
             assertEquals(dec("-1"), entry.quantity());
@@ -112,7 +112,7 @@ class InventoryFacadeTest {
         }
 
         grant("PRODUCTS_COST_READ", "REPORTS_EXPORT");
-        assertThrows(ServiceException.class, () -> facade.kardex(query, TOKEN));
+        assertThrows(ServiceException.class, () -> facade.getKardex(query, TOKEN));
         assertThrows(ServiceException.class, () -> facade.exportKardex(query, TOKEN));
     }
 

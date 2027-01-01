@@ -5,7 +5,7 @@ import { translator } from '@/shared/i18n'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Alert, Button, DataTable, Spinner, type Column } from '@/components/ui'
 import { useGetReceptionsQuery } from '@/apis/purchases/purchasesApi'
-import { formatBusinessDate } from '@/services/purchases/mappers'
+import { formatBusinessDate } from '@/services/purchases/purchaseMappers'
 import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
 import { RECEPTION_STATUS_LABELS, type PurchaseDetail, type Reception, type ReceptionProduct } from '@/types/purchases'
 import { DRAFT_RECEPTION, COMPLETE_RECEPTION, NO_RECEPTIONS, RECEPTION_TITLE } from '@/constants/purchases'
@@ -17,30 +17,30 @@ const common = translator('common')
 const doc = translator('documents')
 
 const PRODUCT_COLUMNS: readonly Column<ReceptionProduct>[] = [
-  { key: 'product', header: t('product'), render: (p) => p.productName },
-  { key: 'ordered', header: t('ordered'), align: 'end', render: (p) => formatQuantity(p.ordered) },
-  { key: 'received', header: t('receivedQuantity'), align: 'end', render: (p) => formatQuantity(p.received) },
-  { key: 'pending', header: t('pendingQuantity'), align: 'end', render: (p) => formatQuantity(p.pending) },
+  { key: 'product', header: t('product'), render: (product) => product.productName },
+  { key: 'ordered', header: t('ordered'), align: 'end', render: (product) => formatQuantity(product.ordered) },
+  { key: 'received', header: t('receivedQuantity'), align: 'end', render: (product) => formatQuantity(product.received) },
+  { key: 'pending', header: t('pendingQuantity'), align: 'end', render: (product) => formatQuantity(product.pending) },
 ]
 
 const RECEPTION_COLUMNS: readonly Column<Reception>[] = [
-  { key: 'number', header: t('reception'), render: (r) => r.number },
-  { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.receptionDate) },
-  { key: 'lines', header: t('receivedQuantity'), render: (r) => r.lines.map((l) => `${formatQuantity(l.quantity)} × ${l.productName}${l.lot ? ` · ${lotWithDate(l)}` : ''}${l.serials.length > 0 ? ` (${l.serials.join(', ')})` : ''}`).join(', ') },
-  { key: 'notes', header: doc('remarks'), render: (r) => r.notes ?? '—' },
-  { key: 'createdBy', header: doc('recordedBy'), render: (r) => r.createdBy },
+  { key: 'number', header: t('reception'), render: (reception) => reception.number },
+  { key: 'date', header: doc('date'), render: (reception) => formatBusinessDate(reception.receptionDate) },
+  { key: 'lines', header: t('receivedQuantity'), render: (reception) => reception.lines.map((line) => `${formatQuantity(line.quantity)} × ${line.productName}${line.lot ? ` · ${lotWithDate(line)}` : ''}${line.serials.length > 0 ? ` (${line.serials.join(', ')})` : ''}`).join(', ') },
+  { key: 'notes', header: doc('remarks'), render: (reception) => reception.notes ?? '—' },
+  { key: 'createdBy', header: doc('recordedBy'), render: (reception) => reception.createdBy },
 ]
 
 /** What was received and what is pending of a purchase. Each receipt of goods adds stock (the backend's docs/stock-movements.md). */
-export function Receptions({ purchase }: { purchase: PurchaseDetail }) {
+export function ReceptionList({ purchase }: { purchase: PurchaseDetail }) {
   if (purchase.status === 'DRAFT') return <p>{DRAFT_RECEPTION}</p>
   return <RegisteredReceptions purchase={purchase} />
 }
 
-function RegisteredReceptions({ purchase: p }: { purchase: PurchaseDetail }) {
+function RegisteredReceptions({ purchase }: { purchase: PurchaseDetail }) {
   const { updatableTypes } = usePurchasesAccess()
   const { data, error, isFetching, refetch } = useGetReceptionsQuery(
-    { companyId: p.companyId, purchaseId: p.id }, { refetchOnMountOrArgChange: true })
+    { companyId: purchase.companyId, purchaseId: purchase.id }, { refetchOnMountOrArgChange: true })
   const [open, setOpen] = useState(false)
   const [registered, setRegistered] = useState<string | null>(null)
   if (!data) {
@@ -57,18 +57,18 @@ function RegisteredReceptions({ purchase: p }: { purchase: PurchaseDetail }) {
     <div className={styles.section}>
       {registered && <Alert variant="success">{t('receptionRecorded', { number: registered })}</Alert>}
       <p>{complete && data.receptions.length === 0 ? COMPLETE_RECEPTION : t('receptionState', { status: RECEPTION_STATUS_LABELS[data.receptionStatus] })}</p>
-      <DataTable caption={t('purchaseProducts')} columns={PRODUCT_COLUMNS} rows={data.products} rowKey={(r) => r.productId} />
+      <DataTable caption={t('purchaseProducts')} columns={PRODUCT_COLUMNS} rows={data.products} rowKey={(product) => product.productId} />
       {!(complete && data.receptions.length === 0) && (
         <>
           <h3>{t('deliveries')}</h3>
-          <DataTable caption={t('deliveries')} columns={RECEPTION_COLUMNS} rows={data.receptions} rowKey={(r) => r.id}
+          <DataTable caption={t('deliveries')} columns={RECEPTION_COLUMNS} rows={data.receptions} rowKey={(reception) => reception.id}
             emptyState={<p>{NO_RECEPTIONS}</p>} />
         </>
       )}
       {!complete && updatableTypes.includes('PURCHASE') && (
         <div><Button onClick={() => { setRegistered(null); setOpen(true) }}>{RECEPTION_TITLE}</Button></div>
       )}
-      <ReceptionModal open={open} companyId={p.companyId} warehouseId={p.warehouseId} data={data} refetch={refetch} onClose={() => setOpen(false)} onRegistered={setRegistered} />
+      <ReceptionModal open={open} companyId={purchase.companyId} warehouseId={purchase.warehouseId} data={data} refetch={refetch} onClose={() => setOpen(false)} onRegistered={setRegistered} />
     </div>
   )
 }

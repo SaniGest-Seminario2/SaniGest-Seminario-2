@@ -57,10 +57,10 @@ public final class ServiceAuthenticationInterceptor implements ServerInterceptor
         Jwt jwt;
         try {
             jwt = decoder.decode(header.substring(7));
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException exception) {
             return reject(call, Status.UNAUTHENTICATED, "invalid", method);
         }
-        Set<String> scopes = scopes(jwt);
+        Set<String> scopes = readScopes(jwt);
         if (!scopes.contains(properties.requiredScope())) {
             return reject(call, Status.PERMISSION_DENIED, "scope", method);
         }
@@ -72,10 +72,10 @@ public final class ServiceAuthenticationInterceptor implements ServerInterceptor
         return Contexts.interceptCall(context, call, headers, next);
     }
 
-    private static Set<String> scopes(Jwt jwt) {
+    private static Set<String> readScopes(Jwt jwt) {
         String scope = jwt.getClaimAsString("scope");
         return scope == null ? Set.of()
-            : Arrays.stream(scope.split(" ")).filter(s -> !s.isBlank()).collect(Collectors.toUnmodifiableSet());
+            : Arrays.stream(scope.split(" ")).filter(text -> !text.isBlank()).collect(Collectors.toUnmodifiableSet());
     }
 
     private static <Q, R> ServerCall.Listener<Q> reject(ServerCall<Q, R> call, Status status, String reason,

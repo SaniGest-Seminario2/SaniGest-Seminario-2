@@ -69,21 +69,22 @@ public class RejectedKafkaMessage {
         if (errorCode == null || errorCode.isBlank()) {
             throw new IllegalArgumentException("errorCode is required");
         }
-        var m = new RejectedKafkaMessage();
-        m.id = UUID.randomUUID();
-        m.consumerName = metadata.consumerName();
-        m.topic = metadata.topic();
-        m.partitionNumber = metadata.partition();
-        m.kafkaOffset = metadata.offset();
-        m.eventId = eventId;
-        m.errorCode = errorCode.length() <= ERROR_CODE_MAX ? errorCode : errorCode.substring(0, ERROR_CODE_MAX);
-        m.payloadFingerprint = payloadFingerprint;
-        m.rawPayloadSha256 = metadata.payloadSha256();
-        m.payloadBytes = metadata.payloadBytes();
-        m.recordTimestamp = metadata.recordTimestamp().truncatedTo(ChronoUnit.MICROS);
-        m.receivedAt = metadata.receivedAt().truncatedTo(ChronoUnit.MICROS);
-        m.rejectedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
-        return m;
+        var rejectedKafkaMessage = new RejectedKafkaMessage();
+        rejectedKafkaMessage.id = UUID.randomUUID();
+        rejectedKafkaMessage.consumerName = metadata.consumerName();
+        rejectedKafkaMessage.topic = metadata.topic();
+        rejectedKafkaMessage.partitionNumber = metadata.partition();
+        rejectedKafkaMessage.kafkaOffset = metadata.offset();
+        rejectedKafkaMessage.eventId = eventId;
+        rejectedKafkaMessage.errorCode = errorCode.length() <= ERROR_CODE_MAX ? errorCode
+            : errorCode.substring(0, ERROR_CODE_MAX);
+        rejectedKafkaMessage.payloadFingerprint = payloadFingerprint;
+        rejectedKafkaMessage.rawPayloadSha256 = metadata.payloadSha256();
+        rejectedKafkaMessage.payloadBytes = metadata.payloadBytes();
+        rejectedKafkaMessage.recordTimestamp = metadata.recordTimestamp().truncatedTo(ChronoUnit.MICROS);
+        rejectedKafkaMessage.receivedAt = metadata.receivedAt().truncatedTo(ChronoUnit.MICROS);
+        rejectedKafkaMessage.rejectedAt = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
+        return rejectedKafkaMessage;
     }
 
     public UUID getId() { return id; }

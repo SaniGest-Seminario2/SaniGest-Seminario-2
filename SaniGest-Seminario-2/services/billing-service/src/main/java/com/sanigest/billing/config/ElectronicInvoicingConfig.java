@@ -1,7 +1,7 @@
 package com.sanigest.billing.config;
 
 import com.sanigest.billing.client.SimulatedElectronicInvoiceProvider;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 
 import java.time.Clock;
 
@@ -18,7 +18,7 @@ public class ElectronicInvoicingConfig {
 
     @Bean
     ElectronicInvoicing electronicInvoicing(@Value("${billing.electronic.provider:none}") String provider,
-            ElectronicSimulation simulation, Clock clock) {
+            ElectronicSimulationRepository simulation, Clock clock) {
         return switch (provider) {
             case "none" -> new ElectronicInvoicing(null);
             case "simulated" -> new ElectronicInvoicing(new SimulatedElectronicInvoiceProvider(simulation::get, clock));

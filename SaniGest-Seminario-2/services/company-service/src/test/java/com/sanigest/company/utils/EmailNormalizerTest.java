@@ -44,7 +44,7 @@ class EmailNormalizerTest {
     void rejectsMoreThan254Characters() {
         String email = "a".repeat(64) + "@" + "b".repeat(63) + "." + "c".repeat(63) + "." + "d".repeat(58) + ".com";
         assertEquals(255, email.length());
-        var e = assertThrows(ServiceException.class, () -> EmailNormalizer.normalize(email));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> EmailNormalizer.normalize(email));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 }

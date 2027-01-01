@@ -52,7 +52,7 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
         unary("ImportStatement", observer, () -> {
             var accountId = mapper.toAccountId(request.getCompanyId(), request.getAccountId());
             var result = reconciliations.importAll(request.getCompanyId(), accountId, mapper.toRows(request),
-                request.getValidateOnly(), bearer());
+                request.getValidateOnly(), currentAuthorization());
             if (!request.getValidateOnly()) {
                 log.info("ImportStatement: companyId={}, accountId={}, new={}, existing={}", request.getCompanyId(),
                     accountId, result.newCount(), result.existing().size());
@@ -67,7 +67,7 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
             var period = mapper.toPeriod(request);
             var paging = mapper.toPaging(request.getPage(), request.getSize());
             return mapper.toResponse(reconciliations.get(period, mapper.toOnlyReconciled(request.getStatus()),
-                paging.page(), paging.size(), bearer()), period.accountId());
+                paging.page(), paging.size(), currentAuthorization()), period.accountId());
         });
     }
 
@@ -78,7 +78,7 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
             var period = mapper.toPeriod(request);
             var paging = mapper.toPaging(request.getPage(), request.getSize());
             return mapper.toResponse(reconciliations.pendingMovements(period, mapper.toSearch(request), paging.page(),
-                paging.size(), bearer()), period.accountId());
+                paging.size(), currentAuthorization()), period.accountId());
         });
     }
 
@@ -88,7 +88,7 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
             var accountId = mapper.toAccountId(request.getCompanyId(), request.getAccountId());
             var lineId = mapper.toLineId(request.getLineId());
             var line = reconciliations.reconcile(request.getCompanyId(), accountId, lineId,
-                mapper.toMovementIds(request.getMovementIdsList()), bearer());
+                mapper.toMovementIds(request.getMovementIdsList()), currentAuthorization());
             log.info("ReconcileLine: companyId={}, lineId={}, movements={}", request.getCompanyId(), lineId,
                 line.movements().size());
             return mapper.toLine(line, accountId);
@@ -99,7 +99,8 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
     public void reconcileSuggested(ReconciliationPeriodRequest request, StreamObserver<ReconciliationCount> observer) {
         unary("ReconcileSuggested", observer, () -> {
             var period = mapper.toPeriod(request);
-            return count("ReconcileSuggested", request, reconciliations.reconcileSuggested(period, bearer()));
+            return count("ReconcileSuggested", request,
+                reconciliations.reconcileSuggested(period, currentAuthorization()));
         });
     }
 
@@ -107,7 +108,8 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
     public void undoReconciliation(UndoReconciliationRequest request, StreamObserver<StatementLine> observer) {
         unary("UndoReconciliation", observer, () -> {
             var accountId = mapper.toAccountId(request.getCompanyId(), request.getAccountId());
-            var line = reconciliations.undo(request.getCompanyId(), accountId, mapper.toLineId(request.getLineId()), bearer());
+            var line = reconciliations.undo(request.getCompanyId(), accountId, mapper.toLineId(request.getLineId()),
+                currentAuthorization());
             log.info("UndoReconciliation: companyId={}, lineId={}", request.getCompanyId(), line.getId());
             return mapper.toLine(new Reconciliation.Line(line, List.of(), null), accountId);
         });
@@ -117,7 +119,8 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
     public void deleteStatementLines(ReconciliationPeriodRequest request, StreamObserver<ReconciliationCount> observer) {
         unary("DeleteStatementLines", observer, () -> {
             var period = mapper.toPeriod(request);
-            return count("DeleteStatementLines", request, reconciliations.deletePending(period, bearer()));
+            return count("DeleteStatementLines", request,
+                reconciliations.deletePending(period, currentAuthorization()));
         });
     }
 
@@ -126,20 +129,20 @@ public class ReconciliationGrpcService extends ReconciliationServiceGrpc.Reconci
         return ReconciliationCount.newBuilder().setCount(count).build();
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
     private <T> void unary(String operation, StreamObserver<T> observer, Supplier<T> action) {
         GrpcUnaryHandler.unary(log, operation, observer, action, new GrpcUnaryHandler.Listener<T>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         });
     }

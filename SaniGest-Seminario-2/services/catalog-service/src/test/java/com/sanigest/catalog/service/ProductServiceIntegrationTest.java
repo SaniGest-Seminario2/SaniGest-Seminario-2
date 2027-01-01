@@ -125,7 +125,7 @@ class ProductServiceIntegrationTest {
                 inWarehouse(tracked(10, "Cable", "CAB-1", "3", "5"), expected.getKey()), ACTOR));
             assertEquals("warehouseId: " + expected.getValue(), rejected.getMessage());
         }
-        assertEquals(2, service.summary(10).total(), "a rejected one is not recorded");
+        assertEquals(2, service.getSummary(10).total(), "a rejected one is not recorded");
     }
 
     @Test
@@ -137,11 +137,11 @@ class ProductServiceIntegrationTest {
 
         var check = service.importAll(10, rows, ACTOR, true);
         assertEquals(new ImportResult(2, List.of(1, 2)), check);
-        assertEquals(1, service.summary(10).total());
+        assertEquals(1, service.getSummary(10).total());
 
         assertEquals(check, service.importAll(10, rows, ACTOR, false));
         assertEquals(new ImportResult(0, List.of(0, 1, 2, 3)), service.importAll(10, rows, ACTOR, false));
-        assertEquals(3, service.summary(10).total());
+        assertEquals(3, service.getSummary(10).total());
         assertEquals(1, jdbc.queryForObject("SELECT count(*) FROM stock_movements m JOIN products p ON p.id = m.product_id "
             + "WHERE p.company_id = 10 AND m.kind = 'INITIAL' AND m.quantity = 3", Integer.class));
     }
@@ -168,9 +168,9 @@ class ProductServiceIntegrationTest {
         var start = new CyclicBarrier(count);
         var skus = new HashSet<String>();
         try (var pool = Executors.newFixedThreadPool(count)) {
-            List<Future<String>> results = IntStream.range(0, count).mapToObj(i -> pool.submit(() -> {
+            List<Future<String>> results = IntStream.range(0, count).mapToObj(index -> pool.submit(() -> {
                 start.await();
-                return service.create(untracked(10, "P" + i, null), ACTOR).getSku();
+                return service.create(untracked(10, "P" + index, null), ACTOR).getSku();
             })).toList();
             for (var result : results) skus.add(result.get());
         }
@@ -193,8 +193,8 @@ class ProductServiceIntegrationTest {
             try {
                 service.create(untracked(10, "A", "ABC-1"), ACTOR);
                 return true;
-            } catch (ServiceException e) {
-                assertEquals(ProductErrors.DUPLICATE_SKU, e.getMessage());
+            } catch (ServiceException exception) {
+                assertEquals(ProductErrors.DUPLICATE_SKU, exception.getMessage());
                 return false;
             }
         };
@@ -322,25 +322,28 @@ class ProductServiceIntegrationTest {
         assertNull(service.update(update(plain, 1, untracked(10, "A", "A"))).getCurrentStock());
 
         var stocked = service.create(tracked(10, "B", "B", "1", null), ACTOR);
-        var e = assertThrows(ServiceException.class, () -> service.update(update(stocked, 0, untracked(10, "B", "B"))));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        e = assertThrows(ServiceException.class, () -> service.update(update(plain, 2, service(10, "A", "A"))));
-        assertEquals("type: itemTypeLocked", e.getMessage());
+        var exception = assertThrows(ServiceException.class,
+            () -> service.update(update(stocked, 0, untracked(10, "B", "B"))));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        exception = assertThrows(ServiceException.class, () -> service.update(update(plain, 2, service(10, "A", "A"))));
+        assertEquals("type: itemTypeLocked", exception.getMessage());
     }
 
     @Test
     void staleVersionDuplicateSkuAndOtherCompanyAreRejected() {
         service.create(untracked(10, "A", "A"), ACTOR);
-        var b = service.create(untracked(10, "B", "B"), ACTOR);
-        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.update(update(b, 0, untracked(10, "B", "a"))));
-        service.update(update(b, 0, untracked(10, "B2", "B")));
-        assertConflict(ProductErrors.VERSION_CONFLICT, () -> service.update(update(b, 0, untracked(10, "B3", "B"))));
+        var product = service.create(untracked(10, "B", "B"), ACTOR);
+        assertConflict(ProductErrors.DUPLICATE_SKU, () -> service.update(update(product, 0, untracked(10, "B", "a"))));
+        service.update(update(product, 0, untracked(10, "B2", "B")));
+        assertConflict(ProductErrors.VERSION_CONFLICT,
+            () -> service.update(update(product, 0, untracked(10, "B3", "B"))));
 
-        for (Executable action : List.<Executable>of(() -> service.get(20, b.getId()),
-                () -> service.update(update(b, 1, untracked(20, "B", "B"))), () -> service.get(10, UUID.randomUUID()))) {
+        for (Executable action : List.<Executable>of(() -> service.get(20, product.getId()),
+                () -> service.update(update(product, 1, untracked(20, "B", "B"))),
+                () -> service.get(10, UUID.randomUUID()))) {
             assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, action).getCode());
         }
-        assertEquals("B2", service.get(10, b.getId()).getName());
+        assertEquals("B2", service.get(10, product.getId()).getName());
     }
 
     @Test
@@ -388,9 +391,10 @@ class ProductServiceIntegrationTest {
     @Test
     void stockFilterMatchesTheDomainRule() {
         seed();
-        var all = service.list(query("", null, null, null), p -> p).items();
+        var all = service.list(query("", null, null, null), product -> product).items();
         for (StockStatus status : StockStatus.values()) {
-            var expected = all.stream().filter(p -> p.getStockStatus() == status).map(Product::getName).toList();
+            var expected = all.stream().filter(product -> product.getStockStatus() == status).map(Product::getName)
+                .toList();
             assertEquals(1, expected.size(), status.name());
             assertEquals(expected, names(query("", null, status, null)), status.name());
         }
@@ -398,10 +402,10 @@ class ProductServiceIntegrationTest {
 
     @Test
     void summaryCountsTheWholeCompany() {
-        assertEquals(new ProductSummary(0, 0, 0, 0), service.summary(10));
+        assertEquals(new ProductSummary(0, 0, 0, 0), service.getSummary(10));
         seed();
-        assertEquals(new ProductSummary(6, 5, 1, 3), service.summary(10));
-        assertEquals(new ProductSummary(1, 1, 0, 1), service.summary(20));
+        assertEquals(new ProductSummary(6, 5, 1, 3), service.getSummary(10));
+        assertEquals(new ProductSummary(1, 1, 0, 1), service.getSummary(20));
     }
 
     /** Only with units: without them, the cost of the record is enough. */
@@ -458,8 +462,8 @@ class ProductServiceIntegrationTest {
     }
 
     private static void assertConflict(String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 }

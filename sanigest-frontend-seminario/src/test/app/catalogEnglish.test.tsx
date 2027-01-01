@@ -10,11 +10,11 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { initialCompanySettings } from '@/test/companySettingsBackend'
-import { CUSTOMER_COLUMNS, customerImport } from '@/services/customers/importSpec'
-import { fold, readContent, templateSheets, type ImportColumn } from '@/services/data-import/columns'
+import { CUSTOMER_COLUMNS, customerImport } from '@/services/customers/customerImport'
+import { normalizeForMatching, readContent, templateSheets, type ImportColumn } from '@/services/data-import/importColumns'
 import { FILE_LABEL } from '@/constants/dataImport'
-import { PRODUCT_COLUMNS, productImport } from '@/services/products/importSpec'
-import { SUPPLIER_COLUMNS, supplierImport } from '@/services/suppliers/importSpec'
+import { PRODUCT_COLUMNS, productImport } from '@/services/products/productImport'
+import { SUPPLIER_COLUMNS, supplierImport } from '@/services/suppliers/supplierImport'
 import { createCustomersHandlers, mockCustomers } from '@/mocks/customers'
 import { createProductsHandlers } from '@/mocks/products'
 import { createReceivablesHandlers } from '@/mocks/receivables'
@@ -36,7 +36,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => { cleanup(); server.resetHandlers() })
 afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
-function open(path: string) {
+function openScreen(path: string) {
   server.use(
     permissionsHandler({ 1: [
       'CUSTOMERS_READ', 'CUSTOMERS_CREATE', 'CUSTOMERS_UPDATE', 'SUPPLIERS_READ', 'SUPPLIERS_CREATE', 'SUPPLIERS_UPDATE',
@@ -58,7 +58,7 @@ function open(path: string) {
   store.dispatch(companySelected(1))
   render(<Provider store={store}><RouterProvider router={createMemoryRouter(routes[0].children ?? [], { initialEntries: [path] })} /></Provider>)
 }
-const main = () => within(screen.getByRole('main'))
+const mainRegion = () => within(screen.getByRole('main'))
 
 const customer = `/customers/${mockCustomers(1)[0].id}`
 const supplier = `/suppliers/${mockSuppliers(1)[0].id}`
@@ -86,46 +86,46 @@ it.each([
   ['/inventory/warehouses', 'Warehouses', 'Main warehouse'],
   ['/products/import', 'Import products and services', 'Prepare your file'],
 ])('%s is in English', async (path, title, text) => {
-  open(path)
+  openScreen(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
-  await main().findAllByText(text)
+  await mainRegion().findAllByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
 it("a product's detail page, adjustment and edit form are in English", async () => {
-  open('/products/00000000-0000-4000-a000-000100000003')
-  await main().findByText('Gross margin')
+  openScreen('/products/00000000-0000-4000-a000-000100000003')
+  await mainRegion().findByText('Gross margin')
   expect(leftInSpanish()).toEqual([])
-  await userEvent.click(main().getByRole('button', { name: 'Inventory' }))
-  await userEvent.click(await main().findByRole('button', { name: 'Adjust stock' }))
+  await userEvent.click(mainRegion().getByRole('button', { name: 'Inventory' }))
+  await userEvent.click(await mainRegion().findByRole('button', { name: 'Adjust stock' }))
   const dialog = within(screen.getByRole('dialog', { name: 'Adjust stock' }))
   expect(dialog.getByText(/^SaniGest shows/).textContent).toMatch(/^SaniGest shows [\d.,]+ of Papel bond A4\. Enter/)
   expect(dialog.getByRole('option', { name: 'Damaged' })).toBeTruthy()
   await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-  await userEvent.click(main().getByRole('button', { name: 'History' }))
-  await main().findByText(/^Stock goes up/)
+  await userEvent.click(mainRegion().getByRole('button', { name: 'History' }))
+  await mainRegion().findByText(/^Stock goes up/)
   expect(leftInSpanish()).toEqual([])
-  await userEvent.click(main().getByRole('button', { name: 'Kardex' }))
-  await main().findByRole('cell', { name: 'Opening stock' })
-  await userEvent.click(main().getByRole('button', { name: 'Correct value' }))
+  await userEvent.click(mainRegion().getByRole('button', { name: 'Kardex' }))
+  await mainRegion().findByRole('cell', { name: 'Opening stock' })
+  await userEvent.click(mainRegion().getByRole('button', { name: 'Correct value' }))
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Correct value' })).getByRole('button', { name: 'Save correction' }))
   await screen.findByText('Enter the cost of each unit')
   expect(leftInSpanish()).toEqual([])
-  await userEvent.click(main().getByRole('link', { name: 'Edit' }))
-  await main().findByRole('heading', { name: 'Edit item' })
+  await userEvent.click(mainRegion().getByRole('link', { name: 'Edit' }))
+  await mainRegion().findByRole('heading', { name: 'Edit item' })
   expect(leftInSpanish()).toEqual([])
 })
 
 it('the country is shown in English and saved in Spanish', async () => {
-  open('/customers/new')
-  const country = await main().findByLabelText(/^Country/) as HTMLSelectElement
+  openScreen('/customers/new')
+  const country = await mainRegion().findByLabelText(/^Country/) as HTMLSelectElement
   expect(country.selectedOptions[0].text).toBe('Dominican Republic')
   expect(country.value).toBe('DO')
-  expect(main().getByLabelText(/^Province/).tagName).toBe('SELECT')
+  expect(mainRegion().getByLabelText(/^Province/).tagName).toBe('SELECT')
 })
 
-const read = <F extends string>(columns: readonly ImportColumn<F>[], cells: Record<string, string>) => {
-  const { rows: [row], ignored } = readContent([Object.keys(cells), Object.values(cells)].map((c, i) => ({ number: i + 1, cells: c })), columns)
+const readImportRow = <F extends string>(columns: readonly ImportColumn<F>[], cells: Record<string, string>) => {
+  const { rows: [row], ignored } = readContent([Object.keys(cells), Object.values(cells)].map((current, index) => ({ number: index + 1, cells: current })), columns)
   expect({ ignored, errors: row.errors }).toEqual({ ignored: [], errors: {} })
   return row.values
 }
@@ -134,21 +134,21 @@ it('a file in Spanish or in English yields the same data', () => {
   const customers = ([
     { 'Nombre o razón social': 'Ana SRL', 'Tipo de cliente': 'Persona jurídica', RNC: '401-00755-1', Teléfono: '809-555-1234', País: 'República Dominicana', 'Comprobante habitual': 'Crédito fiscal', 'Condición de pago': 'Ambas', Categoría: 'Mayorista', Estado: 'Inactivo' },
     { 'Name or company name': 'Ana SRL', 'Customer type': 'Company', 'Tax ID': '401-00755-1', Phone: '809-555-1234', Country: 'Dominican Republic', 'Usual tax receipt': 'Tax credit', 'Payment terms': 'Both', Category: 'Wholesale', Status: 'Inactive' },
-  ] as Record<string, string>[]).map((cells) => customerImport.parse(read(CUSTOMER_COLUMNS, cells)))
+  ] as Record<string, string>[]).map((cells) => customerImport.parse(readImportRow(CUSTOMER_COLUMNS, cells)))
   expect(customers[0]).toMatchObject({ request: { customerType: 'LEGAL_ENTITY', fiscalReceiptType: 'TAX_CREDIT', paymentTerm: 'BOTH', category: 'WHOLESALE', status: 'INACTIVE', country: 'DO' } })
   expect(customers[1]).toEqual(customers[0])
 
   const suppliers = ([
     { Suplidor: 'Cibao SRL', 'RNC o cédula': '401-00755-1', Teléfono: '809-555-1234', 'Tipo de suministro': 'Bienes', Categoría: 'Mantenimiento', Condición: 'A crédito', 'Plazo de crédito': '30 días' },
     { Vendor: 'Cibao SRL', 'RNC or cédula': '401-00755-1', Phone: '809-555-1234', 'Supply type': 'Goods', Category: 'Maintenance', Terms: 'On credit', 'Credit term': '30 days' },
-  ] as Record<string, string>[]).map((cells) => supplierImport.parse(read(SUPPLIER_COLUMNS, cells)))
+  ] as Record<string, string>[]).map((cells) => supplierImport.parse(readImportRow(SUPPLIER_COLUMNS, cells)))
   expect(suppliers[0]).toMatchObject({ request: { supplyType: 'PRODUCTS', category: 'MAINTENANCE', paymentTerm: 'CREDIT', creditTermDays: 30 } })
   expect(suppliers[1]).toEqual(suppliers[0])
 
   const products = ([
     { Artículo: 'Tinta', 'Código (SKU)': 'T-1', Tipo: 'Producto', Categoría: 'Tecnología', 'Precio sin ITBIS': '10', ITBIS: 'Exento', Unidad: 'Cajas', Existencias: '4', 'Stock mínimo': '1' },
     { Item: 'Tinta', 'Code (SKU)': 'T-1', Type: 'Product', Category: 'Technology', 'Price without ITBIS': '10', Tax: 'Exempt', Unit: 'Boxes', 'Opening stock': '4', 'Minimum stock': '1' },
-  ] as Record<string, string>[]).map((cells) => productImport(2).parse(read(PRODUCT_COLUMNS, cells)))
+  ] as Record<string, string>[]).map((cells) => productImport(2).parse(readImportRow(PRODUCT_COLUMNS, cells)))
   expect(products[0]).toMatchObject({ request: { type: 'PRODUCT', category: 'TECHNOLOGY', taxExempt: true, unit: 'BOX', initialStock: '4', minStock: '1' } })
   expect(products[1]).toEqual(products[0])
 })
@@ -158,22 +158,22 @@ it.each([
 ] as const)('the %s template is in English, can be read back, and no name stands for two things', (_name, columns) => {
   const all = columns as readonly ImportColumn[]
   const [sheet, help] = templateSheets('Sheet', all)
-  expect([help.name, ...help.columns.map((c) => c.header)]).toEqual(['Instructions', 'Column', 'Required', 'What to enter', 'Example'])
-  read(all, Object.fromEntries(sheet.columns.map((c, i) => [c.header, help.rows?.[i][3] ?? ''])))
+  expect([help.name, ...help.columns.map((column) => column.header)]).toEqual(['Instructions', 'Column', 'Required', 'What to enter', 'Example'])
+  readImportRow(all, Object.fromEntries(sheet.columns.map((column, index) => [column.header, help.rows?.[index][3] ?? ''])))
   for (const { options } of sheet.columns) {
     expect(options?.join(',').length ?? 0).toBeLessThanOrEqual(255)
-    expect(options?.some((o) => o.includes(',')) ?? false).toBe(false)
+    expect(options?.some((option) => option.includes(',')) ?? false).toBe(false)
   }
-  const repeated = (groups: string[][]) => {
-    const names = groups.flatMap((group) => [...new Set(group.map(fold))])
-    return names.filter((name, i) => names.indexOf(name) !== i)
+  const findRepeated = (groups: string[][]) => {
+    const names = groups.flatMap((group) => [...new Set(group.map(normalizeForMatching))])
+    return names.filter((name, index) => names.indexOf(name) !== index)
   }
-  expect(repeated(all.map((c) => [c.header, ...c.aliases ?? []]))).toEqual([])
-  for (const { options = [] } of all) expect(repeated(options.map((o) => [o.value, o.label, ...o.aliases ?? []]))).toEqual([])
+  expect(findRepeated(all.map((importColumn) => [importColumn.header, ...importColumn.aliases ?? []]))).toEqual([])
+  for (const { options = [] } of all) expect(findRepeated(options.map((option) => [option.value, option.label, ...option.aliases ?? []]))).toEqual([])
 })
 
 it('imports a Spanish file with the screen in English', async () => {
-  open('/customers/import')
+  openScreen('/customers/import')
   server.use(http.post(apiUrl('/companies/1/customers/import'), () => ok({ newCount: 1, existingRows: [] })))
   const file = new File([writeXlsx([{
     name: 'Datos', columns: ['Nombre', 'Condición de pago', 'Zona'].map((header) => ({ header, width: 10 })), rows: [['Ana Gómez', 'Contado', 'N'], ['Luis Díaz', 'Fiado', 'N']],
@@ -181,7 +181,7 @@ it('imports a Spanish file with the screen in English', async () => {
   await screen.findByRole('heading', { name: 'Import customers' })
   await userEvent.upload(screen.getByLabelText(FILE_LABEL), file)
   await screen.findByRole('table', { name: 'File contents' })
-  expect(main().getByText(/is not valid/).textContent).toBe('Payment terms: “Fiado” is not valid. Use: Cash, Credit, Both')
+  expect(mainRegion().getByText(/is not valid/).textContent).toBe('Payment terms: “Fiado” is not valid. Use: Cash, Credit, Both')
   expect(leftInSpanish()).toEqual([])
   await userEvent.click(screen.getByRole('button', { name: 'Import 1 customer' }))
   expect(await screen.findByText('1 customer added.')).toBeTruthy()

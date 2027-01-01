@@ -43,13 +43,15 @@ public record NotificationDeliveryData(
     }
 
     /** Copies the values; the entity does not leave the caller's transaction. */
-    public static NotificationDeliveryData of(Notification n, NotificationPayload payload) {
-        Objects.requireNonNull(n, "notification");
-        String templateData = payload != null && n.getId().equals(payload.getNotificationId())
+    public static NotificationDeliveryData of(Notification notification, NotificationPayload payload) {
+        Objects.requireNonNull(notification, "notification");
+        String templateData = payload != null && notification.getId().equals(payload.getNotificationId())
             ? payload.getTemplateData() : null;
-        return new NotificationDeliveryData(n.getId(), n.getSourceEventId(), n.getSourceService(), n.getCompanyId(),
-            n.getReferenceId(), n.getType(), n.getChannel(), n.getRecipient(), n.getTemplateKey(), n.getTemplateVersion(),
-            n.getStatus(), n.getClaimId(), n.getExpiresAt(), templateData);
+        return new NotificationDeliveryData(notification.getId(), notification.getSourceEventId(),
+            notification.getSourceService(), notification.getCompanyId(),
+            notification.getReferenceId(), notification.getType(), notification.getChannel(),
+            notification.getRecipient(), notification.getTemplateKey(), notification.getTemplateVersion(),
+            notification.getStatus(), notification.getClaimId(), notification.getExpiresAt(), templateData);
     }
 
     @Override

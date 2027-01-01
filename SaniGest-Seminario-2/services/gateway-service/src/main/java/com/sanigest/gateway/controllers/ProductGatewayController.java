@@ -31,8 +31,8 @@ import com.sanigest.gateway.dtos.StockMovementBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.ProductRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.http.response.ApiResponse;
@@ -113,69 +113,70 @@ public class ProductGatewayController {
      * (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
-    @Returns(value = ProductListItemBody.class, in = PageBody.class)
+    @ResponseBodyType(value = ProductListItemBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
-            @RequestParam(value = "q", required = false) String q,
+            @RequestParam(value = "q", required = false) String searchText,
             @RequestParam(value = "code", required = false) String code,
             @RequestParam(value = "type", required = false) String type,
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "withoutCost", required = false) String withoutCost,
             @RequestParam(value = "sort", required = false) String sort) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        String text = q == null ? "" : q.strip();
+        var validator = new RequestValidator();
+        String text = searchText == null ? "" : searchText.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         String exact = code == null ? "" : code.strip();
         if (exact.length() > MAX_CODE_LENGTH) {
-            shape.add("code: maxCharactersExceeded(max=" + MAX_CODE_LENGTH + ")");
+            validator.add("code: maxCharactersExceeded(max=" + MAX_CODE_LENGTH + ")");
         }
         var request = ListProductsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
             .setCode(exact)
-            .setType(shape.enumParam("type", type, ProductRestMapper::parseType,
+            .setType(validator.enumParam("type", type, ProductRestMapper::parseType,
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
-            .setStockStatus(shape.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
+            .setStockStatus(validator.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
                 StockStatus.STOCK_STATUS_UNSPECIFIED, ProductRestMapper.STOCK_STATUSES))
-            .setStatus(shape.enumParam("status", status, ProductRestMapper::parseStatus,
+            .setStatus(validator.enumParam("status", status, ProductRestMapper::parseStatus,
                 ProductStatus.PRODUCT_STATUS_UNSPECIFIED, ProductRestMapper.STATUSES))
-            .setSort(shape.enumParam("sort", sort, ProductRestMapper::parseSort,
+            .setSort(validator.enumParam("sort", sort, ProductRestMapper::parseSort,
                 ProductSort.PRODUCT_SORT_UNSPECIFIED, ProductRestMapper.SORTS))
-            .setWithoutCost(shape.enumParam("withoutCost", withoutCost, ReceivableRestMapper::parseBoolean, Boolean.FALSE,
+            .setWithoutCost(validator.enumParam("withoutCost", withoutCost, ReceivableRestMapper::parseBoolean,
+                Boolean.FALSE,
                 ReceivableRestMapper.BOOLEANS))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListProducts", observer -> client.listProducts(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, ProductRestMapper::products);
+            HttpStatus.OK, LISTED_MESSAGE, ProductRestMapper::toProducts);
     }
 
     /** Indicators for the whole company, without filters; it requires {@code PRODUCTS_READ}. Safe to retry. */
     @GetMapping("/summary")
-    @Returns(ProductSummaryBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> summary(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(ProductSummaryBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getSummary(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetProductSummaryRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetProductSummaryRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetProductSummary", observer -> client.getProductSummary(request, authorization, observer),
-            HttpStatus.OK, SUMMARY_MESSAGE, ProductRestMapper::summary);
+            HttpStatus.OK, SUMMARY_MESSAGE, ProductRestMapper::toSummary);
     }
 
     /**
@@ -184,22 +185,22 @@ public class ProductGatewayController {
      * The booleans and {@code status} are required: there are no surprising default values.
      */
     @PostMapping
-    @Returns(ProductDetailBody.class)
+    @ResponseBodyType(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            var request = createRequest(shape.companyId(companyId), json, shape);
-            shape.onlyAllowed(json, CREATE_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            var request = createRequest(validator.companyId(companyId), json, validator);
+            validator.onlyAllowed(json, CREATE_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateProduct", observer -> client.createProduct(request, authorization, observer),
-                HttpStatus.CREATED, CREATED_MESSAGE, ProductRestMapper::detail);
+                HttpStatus.CREATED, CREATED_MESSAGE, ProductRestMapper::toDetail);
         });
     }
 
@@ -209,28 +210,29 @@ public class ProductGatewayController {
      * requires {@code PRODUCTS_CREATE}.
      */
     @PostMapping("/import")
-    @Returns(ImportResultBody.class)
+    @ResponseBodyType(ImportResultBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> importRows(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
             var request = ImportProductsRequest.newBuilder()
                 .setCompanyId(id)
-                .setValidateOnly(shape.optionalBoolean(json, "validateOnly"))
-                .addAllRows(shape.importRows(json, ImportRows.MAX, IMPORT_PROPERTIES,
-                    (row, rowShape) -> createRequest(id, row, rowShape)))
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, IMPORT_PROPERTIES,
+                    (row, rowValidator) -> createRequest(id, row, rowValidator)))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ImportProducts", observer -> client.importProducts(request, authorization, observer),
                 HttpStatus.OK, request.getValidateOnly() ? CHECKED_MESSAGE : IMPORTED_MESSAGE,
-                (ImportProductsResponse r) -> new ImportResultBody(r.getNewCount(), r.getExistingRowsList()));
+                (ImportProductsResponse response) -> new ImportResultBody(response.getNewCount(),
+                    response.getExistingRowsList()));
         });
     }
 
@@ -239,23 +241,23 @@ public class ProductGatewayController {
      * not exist in the company (the service decides it, after validating the user). Safe to retry.
      */
     @GetMapping("/{productId}")
-    @Returns(ProductDetailBody.class)
+    @ResponseBodyType(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = GetProductRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setProductId(productId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetProduct", observer -> client.getProduct(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, ProductRestMapper::detail);
+            HttpStatus.OK, READ_MESSAGE, ProductRestMapper::toDetail);
     }
 
     /**
@@ -263,27 +265,27 @@ public class ProductGatewayController {
      * retry.
      */
     @GetMapping("/{productId}/stock-movements")
-    @Returns(value = StockMovementBody.class, in = PageBody.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> movements(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(value = StockMovementBody.class, in = PageBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> listMovements(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         var request = ListStockMovementsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
+            .setCompanyId(validator.companyId(companyId))
             .setProductId(productId)
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListStockMovements", observer -> inventory.listStockMovements(request, authorization, observer),
-            HttpStatus.OK, MOVEMENTS_MESSAGE, ProductRestMapper::movements);
+            HttpStatus.OK, MOVEMENTS_MESSAGE, ProductRestMapper::toMovements);
     }
 
     /**
@@ -292,53 +294,53 @@ public class ProductGatewayController {
      * A product controlled by lot is counted lot by lot, with {@code lot}; {@code expiresOn} sets its expiry date.
      */
     @PostMapping("/stock-adjustments")
-    @Returns(StockAdjustmentBody.class)
+    @ResponseBodyType(StockAdjustmentBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> adjustStock(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestHeader(value = IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, ADJUSTMENT_PROPERTIES);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, ADJUSTMENT_PROPERTIES);
             var builder = AdjustStockRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
-                .setReason(shape.enumParam("reason", shape.requiredText(json, "reason"),
+                .setCompanyId(validator.companyId(companyId))
+                .setReason(validator.enumParam("reason", validator.requiredText(json, "reason"),
                     ProductRestMapper::parseAdjustmentReason, StockAdjustmentReason.STOCK_ADJUSTMENT_REASON_UNSPECIFIED,
                     ProductRestMapper.ADJUSTMENT_REASONS))
-                .setNotes(shape.optionalText(json, "notes"))
-                .setWarehouseId(shape.optionalUuid(json, "warehouseId"))
-                .addAllLines(adjustmentLines(json, shape));
+                .setNotes(validator.optionalText(json, "notes"))
+                .setWarehouseId(validator.optionalUuid(json, "warehouseId"))
+                .addAllLines(adjustmentLines(json, validator));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(IDEMPOTENCY_KEY + ": required");
+                validator.add(IDEMPOTENCY_KEY + ": required");
             } else {
-                builder.setIdempotencyKey(shape.uuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                builder.setIdempotencyKey(validator.requireUuid(IDEMPOTENCY_KEY, idempotencyKey.strip()));
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = builder.build();
             return unary("AdjustStock", observer -> inventory.adjustStock(request, authorization, observer),
-                HttpStatus.CREATED, ADJUSTED_MESSAGE, ProductRestMapper::adjustment);
+                HttpStatus.CREATED, ADJUSTED_MESSAGE, ProductRestMapper::toAdjustment);
         });
     }
 
-    private static List<StockAdjustmentLine> adjustmentLines(Map<String, Object> json, RequestShape shape) {
+    private static List<StockAdjustmentLine> adjustmentLines(Map<String, Object> json, RequestValidator validator) {
         var result = new ArrayList<StockAdjustmentLine>();
-        var lines = shape.objectList(json, "lines", MAX_ADJUSTMENT_LINES);
+        var lines = validator.objectList(json, "lines", MAX_ADJUSTMENT_LINES);
         for (int i = 0; i < lines.size(); i++) {
             var line = lines.get(i);
             if (line == null) continue;
-            var lineShape = shape.nested("lines[" + i + "]");
-            lineShape.onlyAllowed(line, ADJUSTMENT_LINE_PROPERTIES);
+            var lineValidator = validator.atPath("lines[" + i + "]");
+            lineValidator.onlyAllowed(line, ADJUSTMENT_LINE_PROPERTIES);
             result.add(StockAdjustmentLine.newBuilder()
-                .setProductId(lineShape.requiredUuid(line, "productId"))
-                .setLot(lineShape.optionalText(line, "lot"))
-                .setExpiresOn(lineShape.optionalText(line, "expiresOn"))
-                .setExpectedStock(orEmpty(lineShape.requiredText(line, "expectedStock")))
-                .setCountedStock(orEmpty(lineShape.requiredText(line, "countedStock")))
+                .setProductId(lineValidator.requiredUuid(line, "productId"))
+                .setLot(lineValidator.optionalText(line, "lot"))
+                .setExpiresOn(lineValidator.optionalText(line, "expiresOn"))
+                .setExpectedStock(orEmpty(lineValidator.requiredText(line, "expectedStock")))
+                .setCountedStock(orEmpty(lineValidator.requiredText(line, "countedStock")))
                 .build());
         }
         return result;
@@ -350,69 +352,73 @@ public class ProductGatewayController {
      * becomes empty, except {@code tracking}, which stays as it is. 409 if the version is not the current one or if the SKU belongs to another item of the company.
      */
     @PutMapping("/{productId}")
-    @Returns(ProductDetailBody.class)
+    @ResponseBodyType(ProductDetailBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdateProductRequest.newBuilder()
                 .setProductId(productId)
-                .setProduct(productRequest(shape.companyId(companyId), json, shape))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setProduct(productRequest(validator.companyId(companyId), json, validator))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            shape.onlyAllowed(json, UPDATE_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            validator.onlyAllowed(json, UPDATE_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateProduct", observer -> client.updateProduct(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, ProductRestMapper::detail);
+                HttpStatus.OK, UPDATED_MESSAGE, ProductRestMapper::toDetail);
         });
     }
 
-    private static CreateProductRequest createRequest(long companyId, Map<String, Object> json, RequestShape shape) {
-        return productRequest(companyId, json, shape)
-            .setInitialStock(shape.optionalText(json, "initialStock"))
-            .setWarehouseId(shape.optionalText(json, "warehouseId"))
+    private static CreateProductRequest createRequest(long companyId, Map<String, Object> json,
+        RequestValidator validator) {
+        return productRequest(companyId, json, validator)
+            .setInitialStock(validator.optionalText(json, "initialStock"))
+            .setWarehouseId(validator.optionalText(json, "warehouseId"))
             .build();
     }
 
-    /** Fields common to creation and editing; the form problems accumulate in {@code shape}. */
+    /** Fields common to creation and editing; the form problems accumulate in {@code validator}. */
     private static CreateProductRequest.Builder productRequest(long companyId, Map<String, Object> json,
-            RequestShape shape) {
+            RequestValidator validator) {
         var request = CreateProductRequest.newBuilder()
             .setCompanyId(companyId)
-            .setType(shape.enumParam("type", shape.requiredText(json, "type"), ProductRestMapper::parseType,
+            .setType(validator.enumParam("type", validator.requiredText(json, "type"), ProductRestMapper::parseType,
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
-            .setName(orEmpty(shape.requiredText(json, "name")))
-            .setSku(shape.optionalText(json, "sku"))
-            .setCategory(shape.enumParam("category", shape.optionalText(json, "category"),
+            .setName(orEmpty(validator.requiredText(json, "name")))
+            .setSku(validator.optionalText(json, "sku"))
+            .setCategory(validator.enumParam("category", validator.optionalText(json, "category"),
                 ProductRestMapper::parseCategory, ProductCategory.PRODUCT_CATEGORY_UNSPECIFIED,
                 ProductRestMapper.CATEGORIES))
-            .setBarcode(shape.optionalText(json, "barcode"))
-            .setUnit(shape.enumParam("unit", shape.requiredText(json, "unit"), ProductRestMapper::parseUnit,
+            .setBarcode(validator.optionalText(json, "barcode"))
+            .setUnit(validator.enumParam("unit", validator.requiredText(json, "unit"), ProductRestMapper::parseUnit,
                 ProductUnit.PRODUCT_UNIT_UNSPECIFIED, ProductRestMapper.UNITS))
-            .setDescription(shape.optionalText(json, "description"))
-            .setCost(orEmpty(shape.requiredText(json, "cost")))
-            .setPrice(orEmpty(shape.requiredText(json, "price")))
-            .setTaxRate(orEmpty(shape.requiredText(json, "taxRate")))
-            .setTaxExempt(shape.optionalBoolean(json, "taxExempt"))
-            .setTrackInventory(shape.requiredBoolean(json, "trackInventory"))
-            .setTracking(shape.enumParam("tracking", shape.optionalText(json, "tracking"), ProductRestMapper::parseTracking,
+            .setDescription(validator.optionalText(json, "description"))
+            .setCost(orEmpty(validator.requiredText(json, "cost")))
+            .setPrice(orEmpty(validator.requiredText(json, "price")))
+            .setTaxRate(orEmpty(validator.requiredText(json, "taxRate")))
+            .setTaxExempt(validator.optionalBoolean(json, "taxExempt"))
+            .setTrackInventory(validator.requiredBoolean(json, "trackInventory"))
+            .setTracking(validator.enumParam("tracking", validator.optionalText(json, "tracking"),
+                ProductRestMapper::parseTracking,
                 ProductTracking.PRODUCT_TRACKING_UNSPECIFIED, ProductRestMapper.TRACKINGS))
-            .setMinStock(shape.optionalText(json, "minStock"))
-            .setMaxStock(shape.optionalText(json, "maxStock"))
-            .setLocation(shape.optionalText(json, "location"))
-            .setMainSupplierId(shape.optionalText(json, "mainSupplierId"))
-            .setStatus(shape.enumParam("status", shape.requiredText(json, "status"), ProductRestMapper::parseStatus,
+            .setMinStock(validator.optionalText(json, "minStock"))
+            .setMaxStock(validator.optionalText(json, "maxStock"))
+            .setLocation(validator.optionalText(json, "location"))
+            .setMainSupplierId(validator.optionalText(json, "mainSupplierId"))
+            .setStatus(validator.enumParam("status", validator.requiredText(json, "status"),
+                ProductRestMapper::parseStatus,
                 ProductStatus.PRODUCT_STATUS_UNSPECIFIED, ProductRestMapper.STATUSES))
-            .setAvailableForSale(shape.requiredBoolean(json, "availableForSale"))
-            .setAvailableForPurchase(shape.requiredBoolean(json, "availableForPurchase"));
-        return json.get("warrantyMonths") == null ? request : request.setWarrantyMonths(shape.optionalInt(json, "warrantyMonths"));
+            .setAvailableForSale(validator.requiredBoolean(json, "availableForSale"))
+            .setAvailableForPurchase(validator.requiredBoolean(json, "availableForPurchase"));
+        return json.get("warrantyMonths") == null ? request
+            : request.setWarrantyMonths(validator.optionalInt(json, "warrantyMonths"));
     }
 
     private static String orEmpty(String value) {
@@ -425,7 +431,7 @@ public class ProductGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

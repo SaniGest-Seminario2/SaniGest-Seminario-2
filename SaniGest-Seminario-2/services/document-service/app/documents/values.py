@@ -53,29 +53,29 @@ def _trimmed(number: Decimal) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
-def text(raw: str | None) -> Value:
+def text_value(raw: str | None) -> Value:
     return Value(Kind.TEXT, raw)
 
 
-def money(raw: Decimal | None) -> Value:
+def money_value(raw: Decimal | None) -> Value:
     return Value(Kind.MONEY, raw)
 
 
-def quantity(raw: Decimal | None) -> Value:
+def quantity_value(raw: Decimal | None) -> Value:
     return Value(Kind.QUANTITY, raw)
 
 
-def percent(raw: Decimal | None) -> Value:
+def percent_value(raw: Decimal | None) -> Value:
     return Value(Kind.PERCENT, raw)
 
 
-def day(raw: date | None) -> Value:
+def day_value(raw: date | None) -> Value:
     return Value(Kind.DATE, raw)
 
 
 def tax_id(raw: str) -> str:
     """RNC (9 digits) as ``131-23456-7`` and national ID (11) as ``223-4455555-3``; any other value stays the same."""
-    digits = "".join(c for c in raw if c.isdigit())
+    digits = "".join(character for character in raw if character.isdigit())
     match len(digits):
         case 9:
             return f"RNC {digits[:3]}-{digits[3:8]}-{digits[8]}"

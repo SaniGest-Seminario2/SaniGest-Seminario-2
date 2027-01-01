@@ -68,23 +68,25 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
     public void listPayables(ListPayablesRequest request, StreamObserver<ListPayablesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
             var query = mapper.toQuery(request);
-            return mapper.toListResponse(payables.list(query, bearer(), p -> mapper.toSummary(p, query.today())));
-        }, listener(LIST));
+            return mapper.toListResponse(payables.list(query, currentAuthorization(),
+                purchase -> mapper.toSummary(purchase, query.today())));
+        }, metricsListener(LIST));
     }
 
     @Override
     public void listPayablesBySupplier(ListPayablesBySupplierRequest request,
             StreamObserver<ListPayablesBySupplierResponse> observer) {
         GrpcUnaryHandler.unary(log, BY_SUPPLIER, observer,
-            () -> mapper.toResponse(payables.bySupplier(mapper.toQuery(request), bearer())), listener(BY_SUPPLIER));
+            () -> mapper.toResponse(payables.bySupplier(mapper.toQuery(request), currentAuthorization())),
+            metricsListener(BY_SUPPLIER));
     }
 
     @Override
     public void getPayable(GetPayableRequest request, StreamObserver<PayableResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
             var purchaseId = mapper.toPurchaseId(request);
-            return mapper.toResponse(payables.get(request.getCompanyId(), purchaseId, bearer()));
-        }, listener(GET));
+            return mapper.toResponse(payables.get(request.getCompanyId(), purchaseId, currentAuthorization()));
+        }, metricsListener(GET));
     }
 
     @Override
@@ -92,8 +94,8 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             StreamObserver<ListWithholdingRatesResponse> observer) {
         GrpcUnaryHandler.unary(log, RATES, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return mapper.toRatesResponse(payables.withholdingRates(request.getCompanyId(), bearer()));
-        }, listener(RATES));
+            return mapper.toRatesResponse(payables.withholdingRates(request.getCompanyId(), currentAuthorization()));
+        }, metricsListener(RATES));
     }
 
     /** The response is emitted after the commit (or it is the payment already recorded with the same key). */
@@ -102,11 +104,11 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             StreamObserver<RegisterSupplierPaymentResponse> observer) {
         GrpcUnaryHandler.unary(log, REGISTER, observer, () -> {
             var command = mapper.toCommand(request);
-            var result = payables.register(command, bearer());
+            var result = payables.register(command, currentAuthorization());
             log.info("{}: companyId={}, purchaseId={}, paymentId={}", REGISTER, command.companyId(),
                 command.purchaseId(), result.payment().getId());
             return mapper.toResponse(result);
-        }, listener(REGISTER));
+        }, metricsListener(REGISTER));
     }
 
     /** The response is emitted after the commit. */
@@ -115,13 +117,13 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             StreamObserver<ImportOpeningPayablesResponse> observer) {
         GrpcUnaryHandler.unary(log, IMPORT_OPENING, observer, () -> {
             var result = openings.importAll(request.getCompanyId(), mapper.toOpeningPayables(request),
-                request.getValidateOnly(), bearer());
+                request.getValidateOnly(), currentAuthorization());
             if (!request.getValidateOnly()) {
                 log.info("{}: companyId={}, new={}, existing={}", IMPORT_OPENING, request.getCompanyId(), result.newCount(),
                     result.existing().size());
             }
             return mapper.toResponse(result);
-        }, listener(IMPORT_OPENING));
+        }, metricsListener(IMPORT_OPENING));
     }
 
     @Override
@@ -129,26 +131,26 @@ public class PayableGrpcService extends PayableServiceGrpc.PayableServiceImplBas
             StreamObserver<DeleteOpeningPayableResponse> observer) {
         GrpcUnaryHandler.unary(log, DELETE_OPENING, observer, () -> {
             var purchaseId = mapper.toPurchaseId(request);
-            openings.delete(request.getCompanyId(), purchaseId, bearer());
+            openings.delete(request.getCompanyId(), purchaseId, currentAuthorization());
             log.info("{}: companyId={}, purchaseId={}", DELETE_OPENING, request.getCompanyId(), purchaseId);
             return DeleteOpeningPayableResponse.getDefaultInstance();
-        }, listener(DELETE_OPENING));
+        }, metricsListener(DELETE_OPENING));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

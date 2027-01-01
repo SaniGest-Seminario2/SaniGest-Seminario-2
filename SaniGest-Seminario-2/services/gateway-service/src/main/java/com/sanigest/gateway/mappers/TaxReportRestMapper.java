@@ -12,30 +12,36 @@ public final class TaxReportRestMapper {
 
     private TaxReportRestMapper() {}
 
-    public static Report606Body report606(Purchases606Response r) {
-        return new Report606Body(r.getMonth(), emptyToNull(r.getTaxId()),
-            r.getRowsList().stream().map(TaxReportRestMapper::row).toList(),
-            new Report606Body.Totals(r.getInvoiced(), r.getItbis(), r.getItbisWithheld(), r.getIsrWithheld(),
-                PurchaseRestMapper.taxes(r.getTaxes())),
-            r.getExcludedList().stream().map(e -> new Report606Body.Excluded(e.getPurchaseId(), e.getNumber(),
-                e.getSupplierName(), e.getDocumentDate(), e.getTotal(), domainName(e.getReason(), "EXCLUDED_606_REASON_")))
+    public static Report606Body toReport606(Purchases606Response response) {
+        return new Report606Body(response.getMonth(), emptyToNull(response.getTaxId()),
+            response.getRowsList().stream().map(TaxReportRestMapper::toRow).toList(),
+            new Report606Body.Totals(response.getInvoiced(), response.getItbis(), response.getItbisWithheld(),
+                response.getIsrWithheld(),
+                PurchaseRestMapper.toTaxes(response.getTaxes())),
+            response.getExcludedList().stream()
+            .map(excluded -> new Report606Body.Excluded(excluded.getPurchaseId(), excluded.getNumber(),
+                excluded.getSupplierName(), excluded.getDocumentDate(), excluded.getTotal(),
+                domainName(excluded.getReason(), "EXCLUDED_606_REASON_")))
                 .toList(),
-            r.getDrafts(),
-            r.getWithheldList().stream().map(w -> new Report606Body.Withheld(
-                domainName(w.getConcept(), "WITHHOLDING_CONCEPT_"), w.getRate(), w.getBase(), w.getAmount())).toList());
+            response.getDrafts(),
+            response.getWithheldList().stream().map(withheldTotal -> new Report606Body.Withheld(
+                domainName(withheldTotal.getConcept(), "WITHHOLDING_CONCEPT_"), withheldTotal.getRate(),
+                withheldTotal.getBase(), withheldTotal.getAmount())).toList());
     }
 
-    public static Report606Body.File file(Purchases606FileResponse r) {
-        return new Report606Body.File(r.getFileName(), r.getContent(), r.getRecords());
+    public static Report606Body.File toFile(Purchases606FileResponse response) {
+        return new Report606Body.File(response.getFileName(), response.getContent(), response.getRecords());
     }
 
-    private static Report606Body.Row row(Row606 r) {
-        return new Report606Body.Row(domainName(r.getKind(), "ROW_606_KIND_"), r.getPurchaseId(), r.getNumber(),
-            r.getSupplierId(), r.getSupplierName(), emptyToNull(r.getTaxId()), r.getCostType(), r.getNcf(),
-            emptyToNull(r.getModifiedNcf()), r.getDocumentDate(), emptyToNull(r.getPaidOn()), r.getServices(), r.getGoods(),
-            r.getItbis(), r.getItbisWithheld(), emptyToNull(r.getIsrType()), r.getIsrWithheld(), r.getPaymentForm(),
-            r.getProblemsList().stream().map(p -> domainName(p, "PROBLEM_606_")).toList(),
-            PurchaseRestMapper.taxes(r.getTaxes()));
+    private static Report606Body.Row toRow(Row606 row) {
+        return new Report606Body.Row(domainName(row.getKind(), "ROW_606_KIND_"), row.getPurchaseId(), row.getNumber(),
+            row.getSupplierId(), row.getSupplierName(), emptyToNull(row.getTaxId()), row.getCostType(), row.getNcf(),
+            emptyToNull(row.getModifiedNcf()), row.getDocumentDate(), emptyToNull(row.getPaidOn()), row.getServices(),
+            row.getGoods(),
+            row.getItbis(), row.getItbisWithheld(), emptyToNull(row.getIsrType()), row.getIsrWithheld(),
+            row.getPaymentForm(),
+            row.getProblemsList().stream().map(problem -> domainName(problem, "PROBLEM_606_")).toList(),
+            PurchaseRestMapper.toTaxes(row.getTaxes()));
     }
 
     private static String domainName(Enum<?> value, String prefix) {

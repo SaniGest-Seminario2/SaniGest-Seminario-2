@@ -1,8 +1,8 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { Page } from '@/types/api'
-import { withValue } from '@/apis/client/files'
-import type { ImportResult } from '@/services/data-import/importer'
+import { withValue } from '@/apis/client/fileRequest'
+import type { ImportResult } from '@/services/data-import/importFile'
 import type {
   CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, UpdateProductRequest,
 } from '@/types/products'

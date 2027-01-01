@@ -38,35 +38,35 @@ public class InboxEventRepositoryCustomImpl implements InboxEventRepositoryCusto
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean insertIfAbsent(InboxEvent e) {
+    public boolean insertIfAbsent(InboxEvent inboxEvent) {
         return jdbc.sql(INSERT)
-            .param("id", e.getId())
-            .param("consumerName", e.getConsumerName())
-            .param("eventId", e.getEventId())
-            .param("eventType", e.getEventType())
-            .param("eventVersion", e.getEventVersion())
-            .param("sourceService", e.getSourceService())
-            .param("aggregateType", e.getAggregateType())
-            .param("aggregateId", e.getAggregateId())
-            .param("topic", e.getTopic())
-            .param("partition", e.getPartitionNumber())
-            .param("offset", e.getKafkaOffset())
-            .param("fingerprint", e.getPayloadFingerprint())
-            .param("status", e.getStatus().name())
-            .param("occurredAt", ts(e.getOccurredAt()))
-            .param("receivedAt", ts(e.getReceivedAt()))
-            .param("errorCode", e.getLastErrorCode())
-            .param("now", ts(e.getCreatedAt()))
+            .param("id", inboxEvent.getId())
+            .param("consumerName", inboxEvent.getConsumerName())
+            .param("eventId", inboxEvent.getEventId())
+            .param("eventType", inboxEvent.getEventType())
+            .param("eventVersion", inboxEvent.getEventVersion())
+            .param("sourceService", inboxEvent.getSourceService())
+            .param("aggregateType", inboxEvent.getAggregateType())
+            .param("aggregateId", inboxEvent.getAggregateId())
+            .param("topic", inboxEvent.getTopic())
+            .param("partition", inboxEvent.getPartitionNumber())
+            .param("offset", inboxEvent.getKafkaOffset())
+            .param("fingerprint", inboxEvent.getPayloadFingerprint())
+            .param("status", inboxEvent.getStatus().name())
+            .param("occurredAt", toUtc(inboxEvent.getOccurredAt()))
+            .param("receivedAt", toUtc(inboxEvent.getReceivedAt()))
+            .param("errorCode", inboxEvent.getLastErrorCode())
+            .param("now", toUtc(inboxEvent.getCreatedAt()))
             .update() == 1;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public boolean markProcessed(UUID id, Instant now) {
-        return jdbc.sql(MARK_PROCESSED).param("id", id).param("now", ts(now)).update() == 1;
+        return jdbc.sql(MARK_PROCESSED).param("id", id).param("now", toUtc(now)).update() == 1;
     }
 
-    static OffsetDateTime ts(Instant instant) {
+    static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

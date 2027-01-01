@@ -32,13 +32,13 @@ class TaxFilingGatewayControllerTest {
     private final List<Message> received = new CopyOnWriteArrayList<>();
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new TaxFilingGatewayController(
+        webClient = WebTestClient.bindToController(new TaxFilingGatewayController(
             new CompanyServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -50,7 +50,8 @@ class TaxFilingGatewayControllerTest {
 
     @Test
     void returnsTheFilingsAndTheHistoryOfTheMonth() {
-        web.get().uri(BASE + "?month=2026-11").header("Authorization", "Bearer t").exchange().expectStatus().isOk().expectBody()
+        webClient.get().uri(BASE + "?month=2026-11").header("Authorization", "Bearer t").exchange().expectStatus()
+            .isOk().expectBody()
             .jsonPath("$.data.month").isEqualTo("2026-11")
             .jsonPath("$.data.filings[0].form").isEqualTo("606")
             .jsonPath("$.data.filings[0].filedOn").isEqualTo("2026-12-10")
@@ -76,14 +77,15 @@ class TaxFilingGatewayControllerTest {
     void rejectsBadShapesAndMissingCredentialsWithoutCallingTheService() {
         post("/mark", Map.of("month", "2026-11", "form", "606")).expectStatus().isBadRequest();
         post("/undo", Map.of("month", "2026-11", "form", "606", "filedOn", "2026-12-10")).expectStatus().isBadRequest();
-        web.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isBadRequest();
-        web.get().uri(BASE + "?month=2026-11").exchange().expectStatus().isUnauthorized();
-        web.post().uri(BASE + "/undo").bodyValue(Map.of("month", "2026-11", "form", "606")).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isBadRequest();
+        webClient.get().uri(BASE + "?month=2026-11").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri(BASE + "/undo").bodyValue(Map.of("month", "2026-11", "form", "606")).exchange()
+            .expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec post(String path, Object body) {
-        return web.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
+        return webClient.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
     }
 
     private final class Backend extends CompanyServiceGrpc.CompanyServiceImplBase {

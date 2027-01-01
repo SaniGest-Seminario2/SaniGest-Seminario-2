@@ -28,9 +28,9 @@ new RuleTester({ languageOptions: { parser: tseslint.parser } }).run('module-bou
   ],
   invalid: [
     // Against the layers, however it is written.
-    invalid('shared/lib/money.ts', "import { x } from '@/services/invoices/stock'"),
+    invalid('shared/lib/money.ts', "import { x } from '@/services/invoices/stockAvailability'"),
     invalid('shared/lib/money.ts', "import { x } from '../../services/invoices/stock'"),
-    invalid('types/invoices.ts', "import type { x } from '@/services/invoices/stock'"),
+    invalid('types/invoices.ts', "import type { x } from '@/services/invoices/stockAvailability'"),
     invalid('services/cash/cashMath.ts', "import { cashApi } from '@/apis/cash/cashApi'"),
     invalid('apis/client/baseQuery.ts', "import { store } from '@/store/store'"),
     invalid('hooks/common/useToast.ts', "import { Alert } from '@/components/ui'"),

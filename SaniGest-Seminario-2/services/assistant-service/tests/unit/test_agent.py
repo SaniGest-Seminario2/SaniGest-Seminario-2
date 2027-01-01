@@ -61,7 +61,7 @@ async def test_denied_topic_returns_allowed_alternatives():
         "CASHIER", reply(use("informar_sin_respuesta", motivo="sin_permiso", tema="sales")),
         reply(text("Tu rol no incluye las ventas de la empresa.")))
     assert answer.outcome == NO_PERMISSION
-    assert [s.label for s in answer.suggestions][0] == "Buscar una factura"
+    assert [suggestion.label for suggestion in answer.suggestions][0] == "Buscar una factura"
     assert "- Ventas (tema: sales)" in model.sent[0]["system"]
 
 
@@ -107,12 +107,12 @@ async def test_expired_session_reaches_the_caller():
 
 
 async def test_tool_calls_and_rounds_are_capped():
-    calls = reply(*(use("resumen_del_dia", id_=f"t{i}") for i in range(4)))
+    calls = reply(*(use("resumen_del_dia", id_=f"t{index}") for index in range(4)))
     with pytest.raises(ModelUnavailable):
         await ask("CASHIER", calls, ASSISTANT_MAX_ROUNDS=3)
     _, model, backends = await ask("PURCHASING_MANAGER", calls, reply(text("ok")), ASSISTANT_MAX_TOOL_CALLS=1)
     assert len(backends.requests) == 2  # a single run: out of stock and low
-    assert sum("Demasiadas consultas" in str(r["error"]) for r in model.results()) == 3
+    assert sum("Demasiadas consultas" in str(result["error"]) for result in model.results()) == 3
 
 
 async def test_last_round_forces_an_answer():
@@ -124,7 +124,7 @@ async def test_last_round_forces_an_answer():
 async def test_history_is_sent_as_text_and_starts_with_the_user():
     _, model, _ = await ask("OWNER", reply(text("ok")), question="¿y en noviembre?", history=[
         Turn("assistant", "Hola"), Turn("user", "¿Cuánto vendimos?"), Turn("assistant", "RD$ 1")])
-    assert [(m["role"], m["content"]) for m in model.sent[0]["messages"]] == [
+    assert [(message["role"], message["content"]) for message in model.sent[0]["messages"]] == [
         ("user", "¿Cuánto vendimos?"), ("assistant", "RD$ 1"), ("user", "¿y en noviembre?")]
 
 
@@ -136,7 +136,7 @@ async def test_refusal_and_fallback():
                      use("resumen_del_dia", id_="n"))
     _, model, backends = await ask("OWNER", switched, reply(text("ok")))
     assert "list_sales" not in backends.names()
-    assert [b.type for b in model.sent[-1]["messages"][1]["content"]] == ["fallback", "tool_use"]
+    assert [block.type for block in model.sent[-1]["messages"][1]["content"]] == ["fallback", "tool_use"]
 
 
 async def test_haiku_does_not_send_fallbacks():

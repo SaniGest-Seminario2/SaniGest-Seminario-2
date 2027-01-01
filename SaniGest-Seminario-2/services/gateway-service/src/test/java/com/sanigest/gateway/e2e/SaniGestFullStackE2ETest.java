@@ -98,9 +98,9 @@ class SaniGestFullStackE2ETest {
     String bootstrapAndGetId(Tokens tokens) throws Exception {
         JsonNode boot = gatewayPost(gw(), "/users/me/bootstrap", tokens.access(), Map.of());
         assertTrue(boot.path("success").asBoolean(), "bootstrap: " + boot);
-        JsonNode me = gatewayGet(gw(), "/users/me", tokens.access());
-        assertTrue(me.path("success").asBoolean(), "getCurrentUser: " + me);
-        return me.path("data").path("id").asText();
+        JsonNode currentUser = gatewayGet(gw(), "/users/me", tokens.access());
+        assertTrue(currentUser.path("success").asBoolean(), "getCurrentUser: " + currentUser);
+        return currentUser.path("data").path("id").asText();
     }
 
     // =========================================================================================
@@ -129,9 +129,9 @@ class SaniGestFullStackE2ETest {
         assertEquals(ownerUserId, secondId, "stable internal UUID (idempotency)");
 
         // Verify that the email was persisted
-        JsonNode me = gatewayGet(gw(), "/users/me", ownerTokens.access());
-        assertEquals(ownerEmail, me.path("data").path("email").asText());
-        assertTrue(me.path("data").path("emailVerified").asBoolean());
+        JsonNode currentUser = gatewayGet(gw(), "/users/me", ownerTokens.access());
+        assertEquals(ownerEmail, currentUser.path("data").path("email").asText());
+        assertTrue(currentUser.path("data").path("emailVerified").asBoolean());
     }
 
     // =========================================================================================
@@ -139,7 +139,7 @@ class SaniGestFullStackE2ETest {
     // =========================================================================================
     @Test @Order(2)
     void e2e02_companyCreation() throws Exception {
-        JsonNode resp = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
+        JsonNode response = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
             "name", "E2E Company",
             "legalName", "E2E Company SRL",
             "taxId", taxId(),
@@ -152,8 +152,8 @@ class SaniGestFullStackE2ETest {
             "currency", "DOP",
             "address", "Calle E2E 1"
         ));
-        assertTrue(resp.path("success").asBoolean(), "createCompany: " + resp);
-        companyId = resp.path("data").path("id").asLong();
+        assertTrue(response.path("success").asBoolean(), "createCompany: " + response);
+        companyId = response.path("data").path("id").asLong();
         assertTrue(companyId > 0, "companyId assigned");
 
         // Verify the OWNER membership
@@ -163,11 +163,11 @@ class SaniGestFullStackE2ETest {
         assertEquals("ACTIVE", membership.path("data").path("status").asText());
 
         // Verify effective permissions
-        JsonNode perms = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", ownerTokens.access());
-        assertTrue(perms.path("success").asBoolean());
+        JsonNode node = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", ownerTokens.access());
+        assertTrue(node.path("success").asBoolean());
         boolean hasOwnerTransfer = false;
-        for (JsonNode p : perms.path("data").path("permissions")) {
-            if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { hasOwnerTransfer = true; break; }
+        for (JsonNode permission : node.path("data").path("permissions")) {
+            if ("COMPANY_OWNERSHIP_TRANSFER".equals(permission.asText())) { hasOwnerTransfer = true; break; }
         }
         assertTrue(hasOwnerTransfer, "OWNER has COMPANY_OWNERSHIP_TRANSFER");
 
@@ -175,8 +175,8 @@ class SaniGestFullStackE2ETest {
         JsonNode companies = gatewayGet(gw(), "/users/me/companies", ownerTokens.access());
         assertTrue(companies.path("success").asBoolean());
         boolean found = false;
-        for (JsonNode c : companies.path("data")) {
-            if (c.path("companyId").asLong() == companyId) { found = true; break; }
+        for (JsonNode company : companies.path("data")) {
+            if (company.path("companyId").asLong() == companyId) { found = true; break; }
         }
         assertTrue(found, "company appears in /users/me/companies");
     }
@@ -190,19 +190,19 @@ class SaniGestFullStackE2ETest {
         memberPassword = password();
 
         // OWNER creates an invitation
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode node = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", memberEmail, "role", "CASHIER"));
-        assertTrue(inv.path("success").asBoolean(), "createInvitation: " + inv);
-        invitationId = inv.path("data").path("id").asText();
+        assertTrue(node.path("success").asBoolean(), "createInvitation: " + node);
+        invitationId = node.path("data").path("id").asText();
         assertFalse(invitationId.isBlank(), "invitationId assigned");
 
         // Verify delivery: Outbox → Kafka → Inbox → Notification → Mailpit
         await("invitation email in Mailpit", () -> !messagesTo(mp(), memberEmail).isEmpty(), 120);
-        var msgs = messagesTo(mp(), memberEmail);
-        assertEquals(1, msgs.size(), "exactly one invitation email");
+        var messages = messagesTo(mp(), memberEmail);
+        assertEquals(1, messages.size(), "exactly one invitation email");
 
         // Extract the token from the link
-        String msgId = msgs.get(0).get("ID").asText();
+        String msgId = messages.get(0).get("ID").asText();
         JsonNode msgDetail = JSON.readTree(
             java.net.http.HttpClient.newHttpClient().send(
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create(mp() + "/api/v1/message/" + msgId))
@@ -248,7 +248,7 @@ class SaniGestFullStackE2ETest {
         existingUserId = bootstrapAndGetId(existingTokens);
 
         // OWNER creates a second company for this scenario
-        JsonNode c2 = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
+        JsonNode secondCompany = gatewayPost(gw(), "/companies", ownerTokens.access(), BusinessFlow.fields(
             "name", "E2E Company 2",
             "legalName", "E2E Company 2 SRL",
             "taxId", taxId(),
@@ -261,25 +261,25 @@ class SaniGestFullStackE2ETest {
             "currency", "DOP",
             "address", "Calle E2E 2"
         ));
-        assertTrue(c2.path("success").asBoolean(), "createCompany2: " + c2);
-        company2Id = c2.path("data").path("id").asLong();
+        assertTrue(secondCompany.path("success").asBoolean(), "createCompany2: " + secondCompany);
+        company2Id = secondCompany.path("data").path("id").asLong();
 
         // Invite the existing user to company2
-        JsonNode inv = gatewayPost(gw(), "/companies/" + company2Id + "/invitations", ownerTokens.access(),
+        JsonNode node = gatewayPost(gw(), "/companies/" + company2Id + "/invitations", ownerTokens.access(),
             Map.of("email", existingEmail, "role", "VIEWER"));
-        assertTrue(inv.path("success").asBoolean(), "createInvitation existing: " + inv);
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(node.path("success").asBoolean(), "createInvitation existing: " + node);
+        String invId = node.path("data").path("id").asText();
 
         // Wait for the email and extract the token
         await("email for an existing user", () -> !messagesTo(mp(), existingEmail).isEmpty(), 120);
         String link = awaitEmailLink(mp(), existingEmail, "token=");
-        var m = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link);
-        assertTrue(m.find());
-        String tok = java.net.URLDecoder.decode(m.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link);
+        assertTrue(matcher.find());
+        String decodedToken = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         // Accept the invitation
         JsonNode accept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            existingTokens.access(), Map.of("token", tok));
+            existingTokens.access(), Map.of("token", decodedToken));
         assertTrue(accept.path("success").asBoolean(), "accept existing: " + accept);
 
         // Internal UUID kept
@@ -287,8 +287,8 @@ class SaniGestFullStackE2ETest {
         assertEquals(existingUserId, idAfter, "internal UUID kept after accepting an invitation");
 
         // VIEWER membership in company2
-        JsonNode mem = gatewayGet(gw(), "/companies/" + company2Id + "/members/me", existingTokens.access());
-        assertEquals("VIEWER", mem.path("data").path("role").asText());
+        JsonNode membership = gatewayGet(gw(), "/companies/" + company2Id + "/members/me", existingTokens.access());
+        assertEquals("VIEWER", membership.path("data").path("role").asText());
     }
 
     // =========================================================================================
@@ -298,18 +298,18 @@ class SaniGestFullStackE2ETest {
     void e2e05_notificationDelivery() throws Exception {
         // Create a new invitation to verify the full delivery flow
         String recipientEmail = uniqueEmail("notif");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", recipientEmail, "role", "VIEWER"));
-        assertTrue(inv.path("success").asBoolean(), "createInvitation notif: " + inv);
-        String notifInvId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean(), "createInvitation notif: " + invitation);
+        String notifInvId = invitation.path("data").path("id").asText();
 
         // Wait for the email in Mailpit
         await("notification email in Mailpit", () -> !messagesTo(mp(), recipientEmail).isEmpty(), 120);
-        var msgs = messagesTo(mp(), recipientEmail);
-        assertEquals(1, msgs.size(), "exactly one email");
+        var messages = messagesTo(mp(), recipientEmail);
+        assertEquals(1, messages.size(), "exactly one email");
 
         // Verify recipient, subject and link
-        String msgId = msgs.get(0).get("ID").asText();
+        String msgId = messages.get(0).get("ID").asText();
         JsonNode detail = JSON.readTree(
             java.net.http.HttpClient.newHttpClient().send(
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create(mp() + "/api/v1/message/" + msgId))
@@ -335,37 +335,38 @@ class SaniGestFullStackE2ETest {
     @Test @Order(6)
     void e2e06_invitationAcceptance() throws Exception {
         String email6 = uniqueEmail("accept6");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email6, "role", "BILLER"));
-        assertTrue(inv.path("success").asBoolean(), "createInvitation e2e06: " + inv);
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean(), "createInvitation e2e06: " + invitation);
+        String invId = invitation.path("data").path("id").asText();
 
         await("e2e06 email", () -> !messagesTo(mp(), email6).isEmpty(), 120);
         String link6 = awaitEmailLink(mp(), email6, "token=");
-        var m6 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link6);
-        assertTrue(m6.find());
-        String tok6 = java.net.URLDecoder.decode(m6.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link6);
+        assertTrue(matcher.find());
+        String tok6 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         registerAndVerify(email6, password());
-        Tokens t6 = new Browser(issuer()).login(email6, password());
-        bootstrapAndGetId(t6);
+        Tokens tokens = new Browser(issuer()).login(email6, password());
+        bootstrapAndGetId(tokens);
 
         // First acceptance: it must create a membership
-        JsonNode a1 = gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
-        assertTrue(a1.path("success").asBoolean(), "first acceptance: " + a1);
+        JsonNode firstAcceptance = gatewayPost(gw(), "/invitations/" + invId + "/accept", tokens.access(),
+            Map.of("token", tok6));
+        assertTrue(firstAcceptance.path("success").asBoolean(), "first acceptance: " + firstAcceptance);
 
         // Verify the invitation's ACCEPTED status
         JsonNode invDetail = gatewayGet(gw(), "/companies/" + companyId + "/invitations/" + invId, ownerTokens.access());
         assertEquals("ACCEPTED", invDetail.path("data").path("status").asText(), "invitation ACCEPTED");
 
         // BILLER membership created
-        JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
-        assertEquals("BILLER", mem.path("data").path("role").asText());
+        JsonNode membership = gatewayGet(gw(), "/companies/" + companyId + "/members/me", tokens.access());
+        assertEquals("BILLER", membership.path("data").path("role").asText());
 
         // Second acceptance (repetition): idempotent, it creates no duplicate
-        gatewayPost(gw(), "/invitations/" + invId + "/accept", t6.access(), Map.of("token", tok6));
+        gatewayPost(gw(), "/invitations/" + invId + "/accept", tokens.access(), Map.of("token", tok6));
         // It must be an idempotent 200 or 400/409 — in no case does it create a second membership
-        JsonNode mem2 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t6.access());
+        JsonNode mem2 = gatewayGet(gw(), "/companies/" + companyId + "/members/me", tokens.access());
         assertEquals("BILLER", mem2.path("data").path("role").asText(), "membership not duplicated");
     }
 
@@ -375,10 +376,10 @@ class SaniGestFullStackE2ETest {
     @Test @Order(7)
     void e2e07_invitationRevocation() throws Exception {
         String email7 = uniqueEmail("revoke7");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email7, "role", "VIEWER"));
-        assertTrue(inv.path("success").asBoolean());
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean());
+        String invId = invitation.path("data").path("id").asText();
 
         // Revoke before the recipient accepts
         JsonNode revoked = gatewayPost(gw(), "/companies/" + companyId + "/invitations/" + invId + "/revoke",
@@ -389,27 +390,27 @@ class SaniGestFullStackE2ETest {
         // Wait for the email (it may arrive before or after the revocation)
         await("e2e07 email or cancellation", () -> {
             try {
-                var msgs = messagesTo(mp(), email7);
+                var messages = messagesTo(mp(), email7);
                 // If it arrived, verify that the token no longer works
-                if (!msgs.isEmpty()) return true;
+                if (!messages.isEmpty()) return true;
                 // If it has not arrived yet, the outbox cancellation may have prevented it
                 return true; // continue
-            } catch (Exception e) { return false; }
+            } catch (Exception exception) { return false; }
         }, 30);
 
         // Sign up and verify the recipient
         registerAndVerify(email7, password());
-        Tokens t7 = new Browser(issuer()).login(email7, password());
-        bootstrapAndGetId(t7);
+        Tokens tokens = new Browser(issuer()).login(email7, password());
+        bootstrapAndGetId(tokens);
 
         // Try to accept with any token: it must fail
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            t7.access(), Map.of("token", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
+            tokens.access(), Map.of("token", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"));
         assertFalse(badAccept.path("success").asBoolean(), "invalid token rejected");
 
         // No membership was created
-        JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t7.access());
-        assertFalse(mem.path("success").asBoolean(), "no membership after revocation");
+        JsonNode node = gatewayGet(gw(), "/companies/" + companyId + "/members/me", tokens.access());
+        assertFalse(node.path("success").asBoolean(), "no membership after revocation");
     }
 
     // =========================================================================================
@@ -418,17 +419,17 @@ class SaniGestFullStackE2ETest {
     @Test @Order(8)
     void e2e08_invitationResend() throws Exception {
         String email8 = uniqueEmail("resend8");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email8, "role", "ACCOUNTANT"));
-        assertTrue(inv.path("success").asBoolean());
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean());
+        String invId = invitation.path("data").path("id").asText();
 
         // Wait for the first email
         await("first e2e08 email", () -> !messagesTo(mp(), email8).isEmpty(), 120);
         String link1 = awaitEmailLink(mp(), email8, "token=");
-        var m1 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link1);
-        assertTrue(m1.find());
-        String tok1 = java.net.URLDecoder.decode(m1.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link1);
+        assertTrue(matcher.find());
+        String tok1 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         // Cooldown: 1s configured in E2EStack
         Thread.sleep(1500);
@@ -453,24 +454,24 @@ class SaniGestFullStackE2ETest {
                     .GET().build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString()).body());
         String text2 = detail2.path("Text").asText();
-        var m2 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text2);
-        assertTrue(m2.find());
-        String tok2 = java.net.URLDecoder.decode(m2.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var secondMatcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text2);
+        assertTrue(secondMatcher.find());
+        String tok2 = java.net.URLDecoder.decode(secondMatcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
         assertNotEquals(tok1, tok2, "token rotated after resending");
 
         // Register the recipient
         registerAndVerify(email8, password());
-        Tokens t8 = new Browser(issuer()).login(email8, password());
-        bootstrapAndGetId(t8);
+        Tokens tokens = new Browser(issuer()).login(email8, password());
+        bootstrapAndGetId(tokens);
 
         // Previous token rejected
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            t8.access(), Map.of("token", tok1));
+            tokens.access(), Map.of("token", tok1));
         assertFalse(badAccept.path("success").asBoolean(), "previous token rejected");
 
         // Current token accepted
         JsonNode goodAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            t8.access(), Map.of("token", tok2));
+            tokens.access(), Map.of("token", tok2));
         assertTrue(goodAccept.path("success").asBoolean(), "current token accepted: " + goodAccept);
     }
 
@@ -480,34 +481,34 @@ class SaniGestFullStackE2ETest {
     @Test @Order(9)
     void e2e09_invitationDecline() throws Exception {
         String email9 = uniqueEmail("decline9");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email9, "role", "VIEWER"));
-        assertTrue(inv.path("success").asBoolean());
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean());
+        String invId = invitation.path("data").path("id").asText();
 
         await("e2e09 email", () -> !messagesTo(mp(), email9).isEmpty(), 120);
         String link9 = awaitEmailLink(mp(), email9, "token=");
-        var m9 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link9);
-        assertTrue(m9.find());
-        String tok9 = java.net.URLDecoder.decode(m9.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link9);
+        assertTrue(matcher.find());
+        String tok9 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         registerAndVerify(email9, password());
-        Tokens t9 = new Browser(issuer()).login(email9, password());
-        bootstrapAndGetId(t9);
+        Tokens tokens = new Browser(issuer()).login(email9, password());
+        bootstrapAndGetId(tokens);
 
         // Decline the invitation
-        JsonNode declined = gatewayPost(gw(), "/invitations/" + invId + "/decline", t9.access(), Map.of());
+        JsonNode declined = gatewayPost(gw(), "/invitations/" + invId + "/decline", tokens.access(), Map.of());
         assertTrue(declined.path("success").asBoolean(), "decline: " + declined);
         assertEquals("DECLINED", declined.path("data").path("status").asText());
 
         // Try to accept after declining: it must fail
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            t9.access(), Map.of("token", tok9));
+            tokens.access(), Map.of("token", tok9));
         assertFalse(badAccept.path("success").asBoolean(), "acceptance after declining rejected");
 
         // Without a membership
-        JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t9.access());
-        assertFalse(mem.path("success").asBoolean(), "no membership after declining");
+        JsonNode node = gatewayGet(gw(), "/companies/" + companyId + "/members/me", tokens.access());
+        assertFalse(node.path("success").asBoolean(), "no membership after declining");
     }
 
     // =========================================================================================
@@ -519,16 +520,16 @@ class SaniGestFullStackE2ETest {
         // expiry date directly in the DB (there is no per-invitation TTL endpoint).
         // Alternative: create an invitation and manipulate expires_at through JDBC in company-db.
         String email10 = uniqueEmail("expire10");
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode node = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", email10, "role", "VIEWER"));
-        assertTrue(inv.path("success").asBoolean());
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(node.path("success").asBoolean());
+        String invId = node.path("data").path("id").asText();
 
         await("e2e10 email", () -> !messagesTo(mp(), email10).isEmpty(), 120);
         String link10 = awaitEmailLink(mp(), email10, "token=");
-        var m10 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link10);
-        assertTrue(m10.find());
-        String tok10 = java.net.URLDecoder.decode(m10.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(link10);
+        assertTrue(matcher.find());
+        String tok10 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         // Expire the invitation directly in company-db
         try (var conn = java.sql.DriverManager.getConnection(
@@ -538,17 +539,17 @@ class SaniGestFullStackE2ETest {
         }
 
         registerAndVerify(email10, password());
-        Tokens t10 = new Browser(issuer()).login(email10, password());
-        bootstrapAndGetId(t10);
+        Tokens tokens = new Browser(issuer()).login(email10, password());
+        bootstrapAndGetId(tokens);
 
         // Try to accept an expired invitation: it must fail even if the scheduler has not run
         JsonNode badAccept = gatewayPost(gw(), "/invitations/" + invId + "/accept",
-            t10.access(), Map.of("token", tok10));
+            tokens.access(), Map.of("token", tok10));
         assertFalse(badAccept.path("success").asBoolean(), "expired invitation rejected");
 
         // Without a membership
-        JsonNode mem = gatewayGet(gw(), "/companies/" + companyId + "/members/me", t10.access());
-        assertFalse(mem.path("success").asBoolean(), "no membership after expiry");
+        JsonNode jsonNode = gatewayGet(gw(), "/companies/" + companyId + "/members/me", tokens.access());
+        assertFalse(jsonNode.path("success").asBoolean(), "no membership after expiry");
     }
 
     // =========================================================================================
@@ -558,10 +559,10 @@ class SaniGestFullStackE2ETest {
     void e2e11_multipleCompanies() throws Exception {
         // existingUser already belongs to company2 (E2E-04). Invite them to company1 too.
         int before11 = messagesTo(mp(), existingEmail).size();
-        JsonNode inv = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
+        JsonNode invitation = gatewayPost(gw(), "/companies/" + companyId + "/invitations", ownerTokens.access(),
             Map.of("email", existingEmail, "role", "CASHIER"));
-        assertTrue(inv.path("success").asBoolean(), "invite to company1: " + inv);
-        String invId = inv.path("data").path("id").asText();
+        assertTrue(invitation.path("success").asBoolean(), "invite to company1: " + invitation);
+        String invId = invitation.path("data").path("id").asText();
 
         await("e2e11 email", () -> messagesTo(mp(), existingEmail).size() > before11, 120);
         // Get the last email for existingEmail
@@ -573,9 +574,9 @@ class SaniGestFullStackE2ETest {
                     .GET().build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString()).body());
         String text11 = detail11.path("Text").asText();
-        var m11 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text11);
-        assertTrue(m11.find());
-        String tok11 = java.net.URLDecoder.decode(m11.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(text11);
+        assertTrue(matcher.find());
+        String tok11 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         JsonNode accept11 = gatewayPost(gw(), "/invitations/" + invId + "/accept",
             existingTokens.access(), Map.of("token", tok11));
@@ -585,16 +586,17 @@ class SaniGestFullStackE2ETest {
         JsonNode companies11 = gatewayGet(gw(), "/users/me/companies", existingTokens.access());
         assertTrue(companies11.path("success").asBoolean());
         int count = 0;
-        for (JsonNode c : companies11.path("data")) {
-            long cid = c.path("companyId").asLong();
-            if (cid == companyId || cid == company2Id) count++;
+        for (JsonNode company : companies11.path("data")) {
+            long currentCompanyId = company.path("companyId").asLong();
+            if (currentCompanyId == companyId || currentCompanyId == company2Id) count++;
         }
         assertEquals(2, count, "exactly two authorized companies");
 
         // No one else's company appears
-        for (JsonNode c : companies11.path("data")) {
-            long cid = c.path("companyId").asLong();
-            assertTrue(cid == companyId || cid == company2Id, "unauthorized company in the list: " + cid);
+        for (JsonNode node : companies11.path("data")) {
+            long currentCompanyId = node.path("companyId").asLong();
+            assertTrue(currentCompanyId == companyId || currentCompanyId == company2Id,
+                "unauthorized company in the list: " + currentCompanyId);
         }
     }
 
@@ -607,16 +609,16 @@ class SaniGestFullStackE2ETest {
         JsonNode perms1 = gatewayGet(gw(), "/companies/" + companyId + "/permissions/me", existingTokens.access());
         assertTrue(perms1.path("success").asBoolean());
         boolean hasPaymentsCreate = false;
-        for (JsonNode p : perms1.path("data").path("permissions")) {
-            if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate = true; break; }
+        for (JsonNode permission : perms1.path("data").path("permissions")) {
+            if ("PAYMENTS_CREATE".equals(permission.asText())) { hasPaymentsCreate = true; break; }
         }
         assertTrue(hasPaymentsCreate, "CASHIER has PAYMENTS_CREATE in company1");
 
         JsonNode perms2 = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
         assertTrue(perms2.path("success").asBoolean());
         boolean hasPaymentsCreate2 = false;
-        for (JsonNode p : perms2.path("data").path("permissions")) {
-            if ("PAYMENTS_CREATE".equals(p.asText())) { hasPaymentsCreate2 = true; break; }
+        for (JsonNode permission : perms2.path("data").path("permissions")) {
+            if ("PAYMENTS_CREATE".equals(permission.asText())) { hasPaymentsCreate2 = true; break; }
         }
         assertFalse(hasPaymentsCreate2, "VIEWER does not have PAYMENTS_CREATE in company2");
 
@@ -689,9 +691,10 @@ class SaniGestFullStackE2ETest {
                 java.net.http.HttpRequest.newBuilder(java.net.URI.create(mp() + "/api/v1/message/" + lastId14))
                     .GET().build(),
                 java.net.http.HttpResponse.BodyHandlers.ofString()).body());
-        var m14 = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})").matcher(detail14.path("Text").asText());
-        assertTrue(m14.find());
-        String tok14 = java.net.URLDecoder.decode(m14.group(1), java.nio.charset.StandardCharsets.US_ASCII);
+        var matcher = java.util.regex.Pattern.compile("[#&?]token=([A-Za-z0-9_-]{43})")
+            .matcher(detail14.path("Text").asText());
+        assertTrue(matcher.find());
+        String tok14 = java.net.URLDecoder.decode(matcher.group(1), java.nio.charset.StandardCharsets.US_ASCII);
 
         JsonNode accept14 = gatewayPost(gw(), "/invitations/" + invId14 + "/accept",
             memberTokens.access(), Map.of("token", tok14));
@@ -765,24 +768,24 @@ class SaniGestFullStackE2ETest {
         // The former OWNER no longer has COMPANY_OWNERSHIP_TRANSFER
         JsonNode oldPerms = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", ownerTokens.access());
         boolean hasTransfer = false;
-        for (JsonNode p : oldPerms.path("data").path("permissions")) {
-            if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { hasTransfer = true; break; }
+        for (JsonNode permission : oldPerms.path("data").path("permissions")) {
+            if ("COMPANY_OWNERSHIP_TRANSFER".equals(permission.asText())) { hasTransfer = true; break; }
         }
         assertFalse(hasTransfer, "former OWNER does not have COMPANY_OWNERSHIP_TRANSFER");
 
         // The new OWNER has COMPANY_OWNERSHIP_TRANSFER
         JsonNode newPerms = gatewayGet(gw(), "/companies/" + company2Id + "/permissions/me", existingTokens.access());
         boolean newHasTransfer = false;
-        for (JsonNode p : newPerms.path("data").path("permissions")) {
-            if ("COMPANY_OWNERSHIP_TRANSFER".equals(p.asText())) { newHasTransfer = true; break; }
+        for (JsonNode permission : newPerms.path("data").path("permissions")) {
+            if ("COMPANY_OWNERSHIP_TRANSFER".equals(permission.asText())) { newHasTransfer = true; break; }
         }
         assertTrue(newHasTransfer, "new OWNER has COMPANY_OWNERSHIP_TRANSFER");
 
         // A single OWNER: verify that there are not two OWNERs in company2
         JsonNode members = gatewayGet(gw(), "/companies/" + company2Id + "/members", existingTokens.access());
         int ownerCount = 0;
-        for (JsonNode mem : members.path("data").path("items")) {
-            if ("OWNER".equals(mem.path("role").asText())) ownerCount++;
+        for (JsonNode membership : members.path("data").path("items")) {
+            if ("OWNER".equals(membership.path("role").asText())) ownerCount++;
         }
         assertEquals(1, ownerCount, "exactly one OWNER");
     }
@@ -798,8 +801,8 @@ class SaniGestFullStackE2ETest {
         // User/Company Service.
 
         // Additional check: a call that requires a service identity works
-        JsonNode me = gatewayGet(gw(), "/users/me", ownerTokens.access());
-        assertTrue(me.path("success").asBoolean(), "call with a valid service token: " + me);
+        JsonNode currentUser = gatewayGet(gw(), "/users/me", ownerTokens.access());
+        assertTrue(currentUser.path("success").asBoolean(), "call with a valid service token: " + currentUser);
 
         // Verify that the Gateway's service token has the right audience (indirect: if the audience
         // were wrong, User Service would reject with UNAUTHENTICATED)
@@ -893,21 +896,21 @@ class SaniGestFullStackE2ETest {
     void e2e19_refreshTokenRotation() throws Exception {
         String email19 = uniqueEmail("refresh19");
         registerAndVerify(email19, password());
-        Tokens t19 = new Browser(issuer()).login(email19, password());
+        Tokens tokens = new Browser(issuer()).login(email19, password());
 
         // Renew: new access token and new refresh token
-        Tokens t19b = refresh(issuer(), t19.refresh());
+        Tokens t19b = refresh(issuer(), tokens.refresh());
         assertNotNull(t19b, "successful renewal");
-        assertNotEquals(t19.refresh(), t19b.refresh(), "refresh token rotated");
-        assertNotEquals(t19.access(), t19b.access(), "new access token");
+        assertNotEquals(tokens.refresh(), t19b.refresh(), "refresh token rotated");
+        assertNotEquals(tokens.access(), t19b.access(), "new access token");
 
         // Reuse the consumed refresh token: it must be rejected
         // The new refresh token works (it is used before reusing the consumed one: Keycloak revokes the whole
         // session when it detects reuse, which is the expected safe behavior).
         Tokens t19c = refresh(issuer(), t19b.refresh());
         assertNotNull(t19c, "new valid refresh token");
-        String err = refreshError(issuer(), t19.refresh());
-        assertEquals("invalid_grant", err, "consumed refresh token rejected");
+        String errorCode = refreshError(issuer(), tokens.refresh());
+        assertEquals("invalid_grant", errorCode, "consumed refresh token rejected");
 
         // Logout invalidates the refresh token
         logout(issuer(), t19c.refresh());
@@ -922,8 +925,8 @@ class SaniGestFullStackE2ETest {
     void e2e20_identitySynchronization() throws Exception {
         String email20 = uniqueEmail("sync20");
         registerAndVerify(email20, password());
-        Tokens t20 = new Browser(issuer()).login(email20, password());
-        String userId20 = bootstrapAndGetId(t20);
+        Tokens tokens = new Browser(issuer()).login(email20, password());
+        String userId20 = bootstrapAndGetId(tokens);
 
         // Update the name in Keycloak
         String adminToken = adminToken(kcBase(), "e2e-admin", STACK.keycloakAdminPassword);
@@ -951,7 +954,7 @@ class SaniGestFullStackE2ETest {
         assertEquals("NuevoApellido", me20.path("data").path("lastName").asText(), "last name synchronized");
 
         // The old token (t20) does not revert the change: earlier iat ignored
-        bootstrapAndGetId(t20); // throws no exception but does not revert
+        bootstrapAndGetId(tokens); // throws no exception but does not revert
         JsonNode me20old = gatewayGet(gw(), "/users/me", t20b.access());
         assertEquals("NuevoNombre", me20old.path("data").path("firstName").asText(),
             "an old token does not revert the name change");
@@ -1011,8 +1014,8 @@ class SaniGestFullStackE2ETest {
             ownerTokens.access());
         assertTrue(listed21.path("success").asBoolean());
         boolean found21 = false;
-        for (JsonNode i : listed21.path("data").path("items")) {
-            if (invId21.equals(i.path("id").asText())) { found21 = true; break; }
+        for (JsonNode invitation : listed21.path("data").path("items")) {
+            if (invId21.equals(invitation.path("id").asText())) { found21 = true; break; }
         }
         assertTrue(found21, "invitation not silently lost");
     }

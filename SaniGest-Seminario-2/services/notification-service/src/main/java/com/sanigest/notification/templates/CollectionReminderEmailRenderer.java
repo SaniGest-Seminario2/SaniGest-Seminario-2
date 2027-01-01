@@ -68,59 +68,65 @@ public class CollectionReminderEmailRenderer implements NotificationRenderer {
         long start = System.nanoTime();
         try {
             RenderedEmail email = doRender(notification, claimId);
-            metrics.success(supportedType().name(), email.template().key(), email.template().version(),
+            metrics.recordSuccess(supportedType().name(), email.template().key(), email.template().version(),
                 Duration.ofNanos(System.nanoTime() - start));
             return email;
-        } catch (NotificationRenderingException e) {
-            metrics.failure(supportedType().name(), e.failure(), Duration.ofNanos(System.nanoTime() - start));
+        } catch (NotificationRenderingException exception) {
+            metrics.recordFailure(supportedType().name(), exception.failure(),
+                Duration.ofNanos(System.nanoTime() - start));
             log.warn("Collection reminder not prepared: notificationId={}, reason={}", notification.notificationId(),
-                e.failure());
-            throw e;
+                exception.failure());
+            throw exception;
         }
     }
 
-    private RenderedEmail doRender(NotificationDeliveryData n, UUID claimId) {
-        requireEligible(n, claimId);
-        JsonNode t = read(n, CollectionReminderEventValidator.SOURCE_SERVICE);
-        TemplateIdentifier template = catalog.identify(n.type(), n.templateKey(), n.templateVersion(), locale(t, properties));
+    private RenderedEmail doRender(NotificationDeliveryData delivery, UUID claimId) {
+        requireEligible(delivery, claimId);
+        JsonNode recipient = read(delivery, CollectionReminderEventValidator.SOURCE_SERVICE);
+        TemplateIdentifier template = catalog.identify(delivery.type(), delivery.templateKey(),
+            delivery.templateVersion(), resolveLocale(recipient, properties));
         var texts = EmailTexts.of(template);
-        if (!text(t, "invoiceId").equals(n.referenceId()) || !recipientMatches(text(t, "recipientEmail"), n.recipient())) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        if (!requireText(recipient, "invoiceId")
+            .equals(delivery.referenceId())
+            || !recipientMatches(requireText(recipient, "recipientEmail"), delivery.recipient())) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
-        String company = safeName(text(t, "companyName"));
-        String companyEmail = optional(t, "companyEmail");
+        String company = safeName(requireText(recipient, "companyName"));
+        String companyEmail = optionalText(recipient, "companyEmail");
         String replyTo = companyEmail == null ? null : RecipientPolicy.normalize(NotificationChannel.EMAIL, companyEmail);
-        LocalDate sentOn = date(text(t, "sentOn"));
+        LocalDate sentOn = parseDate(requireText(recipient, "sentOn"));
 
         var lines = new ArrayList<String>();
         int overdue = 0;
-        for (JsonNode document : t.path("documents")) {
-            LocalDate due = date(text(document, "dueDate"));
+        for (JsonNode document : recipient.path("documents")) {
+            LocalDate due = parseDate(requireText(document, "dueDate"));
             boolean late = due.isBefore(sentOn);
             if (late) overdue++;
             lines.add(texts.text(late ? "reminder.documentOverdue" : "reminder.documentDue", Map.of(
-                "number", text(document, "number"), "date", DATE.format(due), "balance", money(text(document, "balance")))));
+                "number", requireText(document, "number"), "date", DATE.format(due), "balance",
+                formatMoney(requireText(document, "balance")))));
         }
 
-        Map<String, Object> v = new HashMap<>();
-        v.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
-        v.put("companyName", company);
-        v.put("customerName", safeName(text(t, "customerName")));
-        v.put("message", message(texts, company, lines.size(), overdue));
-        v.put("documents", String.join("\n", lines));
-        v.put("total", money(text(t, "total")));
-        v.put("contact", replyTo == null
+        Map<String, Object> value = new HashMap<>();
+        value.put("applicationName", CompanyInvitationEmailRenderer.APPLICATION_NAME);
+        value.put("companyName", company);
+        value.put("customerName", safeName(requireText(recipient, "customerName")));
+        value.put("message", messageFor(texts, company, lines.size(), overdue));
+        value.put("documents", String.join("\n", lines));
+        value.put("total", formatMoney(requireText(recipient, "total")));
+        value.put("contact", replyTo == null
             ? texts.text("reminder.contact", Map.of("company", company))
             : texts.text("reminder.contactEmail", Map.of("email", replyTo)));
-        String taxId = optional(t, "companyTaxId");
-        if (taxId != null) v.put("issuerTaxId", taxId(taxId));
+        String taxId = optionalText(recipient, "companyTaxId");
+        if (taxId != null) value.put("issuerTaxId", taxId(taxId));
 
-        return new RenderedEmail(n.notificationId(), template, n.recipient(),
-            EmailSubjectPolicy.requireSafe(texts.text("reminder.subject", Map.of("company", company))), templates.renderHtml(template, v),
-            templates.renderText(template, v), null, replyTo);
+        return new RenderedEmail(delivery.notificationId(), template, delivery.recipient(),
+            EmailSubjectPolicy.requireSafe(texts.text("reminder.subject", Map.of("company", company))),
+            templates.renderHtml(template, value),
+            templates.renderText(template, value), null, replyTo);
     }
 
-    private static String message(EmailTexts texts, String company, int documents, int overdue) {
+    private static String messageFor(EmailTexts texts, String company, int documents, int overdue) {
         boolean allOverdue = overdue == documents;
         if (documents == 1) {
             return texts.text(allOverdue ? "reminder.oneOverdue" : "reminder.onePending", Map.of("company", company));
@@ -129,11 +135,11 @@ public class CollectionReminderEmailRenderer implements NotificationRenderer {
             Map.of("company", company, "count", Integer.toString(documents)));
     }
 
-    private static LocalDate date(String text) {
+    private static LocalDate parseDate(String text) {
         try {
             return LocalDate.parse(text);
-        } catch (DateTimeParseException e) {
-            throw failure(RenderingFailure.INVALID_TEMPLATE_DATA);
+        } catch (DateTimeParseException exception) {
+            throw renderingFailure(RenderingFailure.INVALID_TEMPLATE_DATA);
         }
     }
 }

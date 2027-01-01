@@ -43,7 +43,7 @@ class MovementGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -51,7 +51,7 @@ class MovementGatewayControllerTest {
             new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         var client = new MovementServiceClient(channel, Duration.ofSeconds(5));
-        web = WebTestClient.bindToController(new MovementGatewayController(client),
+        webClient = WebTestClient.bindToController(new MovementGatewayController(client),
                 new MoneyAccountGatewayController(client))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -64,11 +64,11 @@ class MovementGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec get(String path) {
-        return web.get().uri("/companies/10/movements" + path).header("Authorization", TOKEN).exchange();
+        return webClient.get().uri("/companies/10/movements" + path).header("Authorization", TOKEN).exchange();
     }
 
     private WebTestClient.ResponseSpec post(Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/movements").header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/movements").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -89,9 +89,9 @@ class MovementGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/movements").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/movements/" + MOVEMENT).exchange().expectStatus().isUnauthorized();
-        web.post().uri("/companies/10/movements").contentType(MediaType.APPLICATION_JSON).bodyValue(transfer())
+        webClient.get().uri("/companies/10/movements").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/movements/" + MOVEMENT).exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/movements").contentType(MediaType.APPLICATION_JSON).bodyValue(transfer())
             .exchange().expectStatus().isUnauthorized();
     }
 
@@ -182,7 +182,7 @@ class MovementGatewayControllerTest {
     @Test
     void voidsWithAReason() {
         String path = "/companies/10/movements/" + MOVEMENT + "/void";
-        web.post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("reason", "x")).exchange()
+        webClient.post().uri(path).contentType(MediaType.APPLICATION_JSON).bodyValue(Map.of("reason", "x")).exchange()
             .expectStatus().isUnauthorized();
         voidIt(path, Map.of()).expectStatus().isBadRequest();
         voidIt(path, Map.of("reason", "x", "otro", "y")).expectStatus().isBadRequest();
@@ -196,12 +196,13 @@ class MovementGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec voidIt(String path, Map<String, Object> body) {
-        return web.post().uri(path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        return webClient.post().uri(path).header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
             .bodyValue(body).exchange();
     }
 
     private WebTestClient.ResponseSpec attach(String query, String type, byte[] content) {
-        return web.put().uri("/companies/10/movements/" + MOVEMENT + "/support" + query).header("Authorization", TOKEN)
+        return webClient.put().uri("/companies/10/movements/" + MOVEMENT + "/support" + query)
+            .header("Authorization", TOKEN)
             .header("Content-Type", type).bodyValue(content).exchange();
     }
 
@@ -221,11 +222,13 @@ class MovementGatewayControllerTest {
 
     @Test
     void downloadsTheSupportWithoutLettingTheBrowserRenderIt() {
-        web.get().uri("/companies/10/movements/" + MOVEMENT + "/support").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/movements/" + MOVEMENT + "/support").exchange().expectStatus()
+            .isUnauthorized();
         get("/" + MOVEMENT + "/support").expectStatus().isOk()
             .expectHeader().contentType("application/pdf")
             .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
-            .expectHeader().value("Content-Disposition", v -> assertTrue(v.startsWith("attachment;"), v))
+            .expectHeader().value("Content-Disposition",
+                candidate -> assertTrue(candidate.startsWith("attachment;"), candidate))
             .expectBody(byte[].class).isEqualTo(new byte[] {1, 2, 3});
         failWith.set(Status.NOT_FOUND.withDescription("The movement has no document"));
         get("/" + MOVEMENT + "/support").expectStatus().isNotFound().expectBody().jsonPath("$.success").isEqualTo(false);
@@ -262,8 +265,8 @@ class MovementGatewayControllerTest {
 
     @Test
     void managesAccounts() {
-        web.get().uri("/companies/10/money-accounts").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/money-accounts").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/money-accounts").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/money-accounts").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].id").isEqualTo(CASH)
             .jsonPath("$.data[0].type").isEqualTo("CASH")
@@ -283,8 +286,8 @@ class MovementGatewayControllerTest {
 
     @Test
     void readsBalancesAndSetsTheStartingOne() {
-        web.get().uri("/companies/10/money-accounts/balances").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/money-accounts/balances?from=2026-12-01&to=2026-12-31")
+        webClient.get().uri("/companies/10/money-accounts/balances").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/money-accounts/balances?from=2026-12-01&to=2026-12-31")
             .header("Authorization", TOKEN).exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data[0].id").isEqualTo(CASH)
             .jsonPath("$.data[0].openingBalance").isEqualTo("2026-12-01")
@@ -305,7 +308,7 @@ class MovementGatewayControllerTest {
 
     /** POST without a path; PUT with it. */
     private WebTestClient.ResponseSpec account(String path, Map<String, Object> body) {
-        return (path.isEmpty() ? web.post() : web.put()).uri("/companies/10/money-accounts" + path)
+        return (path.isEmpty() ? webClient.post() : webClient.put()).uri("/companies/10/money-accounts" + path)
             .header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 

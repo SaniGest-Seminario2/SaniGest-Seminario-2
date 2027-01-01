@@ -21,9 +21,9 @@ export const PENDING_INVITATION_TTL_MS = 10 * 60 * 1000
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const TOKEN = /^[A-Za-z0-9_-]{43}$/
 
-type Stored = Required<PendingInvitation> & { savedAt: number }
+type StoredInvitation = Required<PendingInvitation> & { savedAt: number }
 
-function storage(): Storage | null {
+function getSessionStorage(): Storage | null {
   try {
     return globalThis.sessionStorage ?? null
   } catch {
@@ -87,9 +87,9 @@ export function capturePendingInvitation(now: number = Date.now()): void {
   const invitationId = params.get('invitationId')
   const token = params.get('token')
   if (isValid(invitationId, token)) {
-    const value: Stored = { invitationId: invitationId as string, token: token as string, savedAt: now }
+    const value: StoredInvitation = { invitationId: invitationId as string, token: token as string, savedAt: now }
     try {
-      storage()?.setItem(KEY, JSON.stringify(value))
+      getSessionStorage()?.setItem(KEY, JSON.stringify(value))
     } catch {
       // Without storage the invitation does not survive the login; the page will show the link as not valid.
     }
@@ -97,8 +97,8 @@ export function capturePendingInvitation(now: number = Date.now()): void {
   window.history.replaceState(window.history.state, '', pathname)
 }
 
-function read(now: number): PendingInvitation | null {
-  const raw = storage()?.getItem(KEY)
+function readStored(now: number): PendingInvitation | null {
+  const raw = getSessionStorage()?.getItem(KEY)
   if (!raw) return null
   try {
     const value: unknown = JSON.parse(raw)
@@ -114,14 +114,14 @@ function read(now: number): PendingInvitation | null {
 
 /** For startup: knowing whether to go and accept, without consuming it. */
 export function hasPendingInvitation(now: number = Date.now()): boolean {
-  return read(now) !== null
+  return readStored(now) !== null
 }
 
 /** Reads and **always deletes**: the invitation can only be taken once. Expired or damaged → null. */
 export function takePendingInvitation(now: number = Date.now()): PendingInvitation | null {
-  const value = read(now)
+  const value = readStored(now)
   try {
-    storage()?.removeItem(KEY)
+    getSessionStorage()?.removeItem(KEY)
   } catch {
     // Nothing to clean.
   }

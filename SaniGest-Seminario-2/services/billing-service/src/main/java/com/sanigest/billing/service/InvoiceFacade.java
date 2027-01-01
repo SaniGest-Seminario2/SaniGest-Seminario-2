@@ -71,7 +71,7 @@ public class InvoiceFacade {
     private final CompanyPermissionClient permissions;
     private final CustomerLookupClient customers;
     private final CatalogProductClient products;
-    private final SaleReferences lookups;
+    private final SaleReferenceResolver referenceResolver;
     private final InvoiceSenderClient senders;
     private final InvoiceService service;
     private final QuoteService quotes;
@@ -85,7 +85,7 @@ public class InvoiceFacade {
         this.permissions = permissions;
         this.customers = customers;
         this.products = products;
-        this.lookups = new SaleReferences(customers, products);
+        this.referenceResolver = new SaleReferenceResolver(customers, products);
         this.senders = senders;
         this.service = service;
         this.quotes = quotes;
@@ -107,16 +107,16 @@ public class InvoiceFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = references(values, terms, Map.of(), authorization);
-        var sender = sender(values, authorization);
-        var mailing = mailing(sender, references.customer());
+        var references = resolveReferences(values, terms, Map.of(), authorization);
+        var sender = findSender(values, authorization);
+        var mailing = planMailing(sender, references.customer());
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), terms.invoicesPerMonth(),
-            issuer(sender), terms.allowNegativeStock());
+            toIssuer(sender), terms.allowNegativeStock());
         try {
             return withReservedStock(command.invoiceId(), references, authorization,
                 () -> service.create(priced, references.customer(), references.products(), actor.userId(), mailing),
                 () -> service.findByIdempotencyKey(values.companyId(), command.idempotencyKey()));
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.DUPLICATE_SUBMISSION));
         }
@@ -141,7 +141,7 @@ public class InvoiceFacade {
     }
 
     /** Plan usage. It requires {@code SALES_READ}: how many invoices the company issues is sales data. */
-    public InvoiceUsage usage(long companyId, String authorization) {
+    public InvoiceUsage getUsage(long companyId, String authorization) {
         var terms = permissions.requireGrant(companyId, BillingPermission.SALES_READ.name(), authorization);
         return new InvoiceUsage(service.issuedThisMonth(companyId), terms.invoicesPerMonth());
     }
@@ -159,12 +159,12 @@ public class InvoiceFacade {
         if (current.getStatus() != InvoiceStatus.DRAFT) {
             throw InvoiceErrors.alreadyIssued();
         }
-        var references = references(values, terms, agreedPrices(values.companyId(), current),
+        var references = resolveReferences(values, terms, agreedPrices(values.companyId(), current),
             authorization);
-        var sender = sender(values, authorization);
-        var mailing = mailing(sender, references.customer());
+        var sender = findSender(values, authorization);
+        var mailing = planMailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
-            terms.invoicesPerMonth(), issuer(sender), terms.allowNegativeStock());
+            terms.invoicesPerMonth(), toIssuer(sender), terms.allowNegativeStock());
         return withReservedStock(command.invoiceId(), references, authorization,
             () -> service.update(priced, references.customer(), references.products(), actor.userId(), mailing),
             () -> Optional.of(service.get(values.companyId(), command.invoiceId())));
@@ -191,9 +191,9 @@ public class InvoiceFacade {
                 throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
             }
             return write.get();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             release(values.companyId(), reservationId, authorization, current);
-            throw e;
+            throw exception;
         }
     }
 
@@ -204,11 +204,11 @@ public class InvoiceFacade {
      */
     private void release(long companyId, UUID reservationId, String authorization, Supplier<Optional<Invoice>> current) {
         try {
-            if (current.get().filter(i -> i.getStatus() == InvoiceStatus.ISSUED).isEmpty()) {
+            if (current.get().filter(invoice -> invoice.getStatus() == InvoiceStatus.ISSUED).isEmpty()) {
                 products.release(companyId, reservationId, authorization);
             }
-        } catch (RuntimeException e) {
-            log.warn("Could not release the stock reservation {}: {}", reservationId, e.getMessage());
+        } catch (RuntimeException exception) {
+            log.warn("Could not release the stock reservation {}: {}", reservationId, exception.getMessage());
         }
     }
 
@@ -247,7 +247,7 @@ public class InvoiceFacade {
      *
      * @throws ServiceException INVALID_ARGUMENT if the company does not issue that receipt
      */
-    private InvoiceSender sender(InvoiceCommand values, String authorization) {
+    private InvoiceSender findSender(InvoiceCommand values, String authorization) {
         if (values.status() != InvoiceStatus.ISSUED) return null;
         var sender = senders.get(values.companyId(), authorization);
         if (sender != null && !sender.issues(values.receiptType())) {
@@ -257,12 +257,12 @@ public class InvoiceFacade {
     }
 
     /** The invoice's email: if the customer has an email address and the company turned it on. */
-    private static InvoiceMailing mailing(InvoiceSender sender, InvoiceCustomer customer) {
+    private static InvoiceMailing planMailing(InvoiceSender sender, InvoiceCustomer customer) {
         return sender != null && customer.email() != null && sender.emailOnIssue()
             ? new InvoiceMailing(customer.email(), sender) : null;
     }
 
-    private InvoiceIssuer issuer(InvoiceSender sender) {
+    private InvoiceIssuer toIssuer(InvoiceSender sender) {
         return sender == null ? null : sender.issuer(electronic.available());
     }
 
@@ -271,7 +271,7 @@ public class InvoiceFacade {
      * template may have changed later). The other products use the catalog's.
      */
     private Map<UUID, BigDecimal> agreedPrices(long companyId, Invoice draft) {
-        if (draft.getQuoteId() != null) return quotes.prices(companyId, draft.getQuoteId());
+        if (draft.getQuoteId() != null) return quotes.getQuotedPrices(companyId, draft.getQuoteId());
         return draft.getRecurringInvoiceId() == null ? Map.of() : InvoiceLine.prices(draft.getLines());
     }
 
@@ -282,14 +282,14 @@ public class InvoiceFacade {
      * Customer and products of the invoice, checked in their services. All the errors are reported together: the
      * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
      */
-    private References references(InvoiceCommand values, Grant terms, Map<UUID, BigDecimal> agreed,
+    private References resolveReferences(InvoiceCommand values, Grant terms, Map<UUID, BigDecimal> agreed,
             String authorization) {
         var errors = new ValidationErrors();
-        var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
+        var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
         if (customer.isPresent() && values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
             errors.reject("receiptType", InvoiceErrors.TAX_ID_REQUIRED);
         }
-        var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
+        var items = referenceResolver.findItems(values.companyId(), values.lines(), authorization, errors);
         var serials = new HashSet<String>();
         for (int i = 0; i < values.lines().size(); i++) {
             var line = values.lines().get(i);
@@ -324,8 +324,8 @@ public class InvoiceFacade {
             });
             rejectInsufficientStock(values, shortages, errors);
         }
-        SaleReferences.throwIfInvalid(errors);
-        var prices = SaleReferences.prices(items);
+        SaleReferenceResolver.throwIfInvalid(errors);
+        var prices = SaleReferenceResolver.catalogPrices(items);
         prices.putAll(agreed);
         var priced = withPrices(values, prices);
         return new References(customer.get(), items, withWarehouse(priced, items, authorization));
@@ -337,7 +337,7 @@ public class InvoiceFacade {
      */
     private InvoiceCommand withWarehouse(InvoiceCommand values, Map<UUID, CatalogItem> items, String authorization) {
         if (values.warehouseId() == null && stockDemand(values, items).isEmpty()) return values;
-        return values.withWarehouse(products.warehouse(values.companyId(), values.warehouseId(), authorization));
+        return values.withWarehouse(products.requireWarehouse(values.companyId(), values.warehouseId(), authorization));
     }
 
     /**
@@ -348,7 +348,7 @@ public class InvoiceFacade {
         var priced = values.withUnitPrices(prices);
         var errors = new ValidationErrors();
         InvoicePolicy.validate(priced, errors);
-        SaleReferences.throwIfInvalid(errors);
+        SaleReferenceResolver.throwIfInvalid(errors);
         return priced;
     }
 
@@ -357,7 +357,7 @@ public class InvoiceFacade {
             ValidationErrors errors) {
         for (int i = 0; i < values.lines().size(); i++) {
             var line = values.lines().get(i);
-            var shortage = shortages.stream().filter(s -> s.concerns(line)).findFirst();
+            var shortage = shortages.stream().filter(stockShortage -> stockShortage.concerns(line)).findFirst();
             if (shortage.isEmpty()) continue;
             if (shortage.get().expired()) {
                 errors.reject("lines[" + i + "].lot", InvoiceErrors.LOT_EXPIRED);

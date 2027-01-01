@@ -85,8 +85,8 @@ function CustomerCard({ customer, listPath }: { customer: CustomerDetail; listPa
   )
 }
 
-function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail }) {
-  const account = { companyId: c.companyId, customerId: c.id }
+function TabContent({ tab, customer }: { tab: TabId; customer: CustomerDetail }) {
+  const account = { companyId: customer.companyId, customerId: customer.id }
   switch (tab) {
     case 'invoices':
       return <CustomerInvoices {...account} />
@@ -97,19 +97,19 @@ function TabContent({ tab, customer: c }: { tab: TabId; customer: CustomerDetail
     case 'info':
       return (
         <>
-          <Field label={common('phone')} value={c.primaryPhone} />
-          <Field label={common('emailShort')} value={c.email} />
-          <Field label={doc('paymentCondition')} value={PAYMENT_TERM_LABELS[c.paymentTerm]} />
+          <Field label={common('phone')} value={customer.primaryPhone} />
+          <Field label={common('emailShort')} value={customer.email} />
+          <Field label={doc('paymentCondition')} value={PAYMENT_TERM_LABELS[customer.paymentTerm]} />
           <CustomerBalanceField {...account} />
-          <Field label={t('taxId')} value={formatTaxId(c.taxId)} />
-          <Field label={t('otherPhone')} value={c.secondaryPhone} />
-          <Field label={common('address')} value={c.address} />
-          <Field label={t('province')} value={c.province} />
-          <Field label={t('municipality')} value={c.municipality} />
-          <Field label={t('country')} value={c.country && countryName(c.country)} />
-          <Field label={t('usualReceipt')} value={FISCAL_RECEIPT_LABELS[c.fiscalReceiptType]} />
-          <Field label={common('category')} value={CATEGORY_LABELS[c.category]} />
-          <Field label={doc('remarks')} value={c.notes} />
+          <Field label={t('taxId')} value={formatTaxId(customer.taxId)} />
+          <Field label={t('otherPhone')} value={customer.secondaryPhone} />
+          <Field label={common('address')} value={customer.address} />
+          <Field label={t('province')} value={customer.province} />
+          <Field label={t('municipality')} value={customer.municipality} />
+          <Field label={t('country')} value={customer.country && countryName(customer.country)} />
+          <Field label={t('usualReceipt')} value={FISCAL_RECEIPT_LABELS[customer.fiscalReceiptType]} />
+          <Field label={common('category')} value={CATEGORY_LABELS[customer.category]} />
+          <Field label={doc('remarks')} value={customer.notes} />
         </>
       )
   }

@@ -46,31 +46,31 @@ function SaleDetailPage({ invoiceId }: { invoiceId: string }) {
   )
 }
 
-function SaleCard({ sale: s, listPath }: { sale: Sale; listPath: string }) {
+function SaleCard({ sale, listPath }: { sale: Sale; listPath: string }) {
   const { canRead: canReadInvoices } = useInvoicesAccess()
   return (
-    <Panel as="article" className={ledger.panel} aria-label={t('sale', { number: s.number })}>
+    <Panel as="article" className={ledger.panel} aria-label={t('sale', { number: sale.number })}>
       <BackLink to={listPath}>{BACK_TO_SALES}</BackLink>
       <div className={ledger.header}>
-        <h2>{s.number} · {s.customerName}</h2>
+        <h2>{sale.number} · {sale.customerName}</h2>
       </div>
       <div className={ledger.status}>
-        <LedgerStatusBadge paymentStatus={s.paymentStatus} daysOverdue={0} annulled={isAnnulled(s)} />
+        <LedgerStatusBadge paymentStatus={sale.paymentStatus} daysOverdue={0} annulled={isAnnulled(sale)} />
         {featureFlags.mockSales && <Badge tone="info">{MOCK_BADGE}</Badge>}
       </div>
       <Indicators items={[
-        { label: doc('total'), value: formatMoney(s.total) },
-        ...(toCents(s.credited) > 0n ? [{ label: doc('credited'), value: formatMoney(s.credited) }] : []),
-        { label: doc('collected'), value: formatMoney(s.collected) },
-        { label: t('balance'), value: formatMoney(s.balance) },
+        { label: doc('total'), value: formatMoney(sale.total) },
+        ...(toCents(sale.credited) > 0n ? [{ label: doc('credited'), value: formatMoney(sale.credited) }] : []),
+        { label: doc('collected'), value: formatMoney(sale.collected) },
+        { label: t('balance'), value: formatMoney(sale.balance) },
       ]} />
       <DetailList items={[
-        { label: doc('number'), value: s.number },
-        { label: 'NCF', value: s.ncf },
-        { label: doc('receiptType'), value: RECEIPT_TYPE_LABELS[s.receiptType] },
-        { label: doc('customer'), value: s.customerName },
-        { label: doc('issueDate'), value: formatBusinessDate(s.issueDate) },
-        { label: doc('condition'), value: PAYMENT_CONDITION_LABELS[s.paymentCondition] },
+        { label: doc('number'), value: sale.number },
+        { label: 'NCF', value: sale.ncf },
+        { label: doc('receiptType'), value: RECEIPT_TYPE_LABELS[sale.receiptType] },
+        { label: doc('customer'), value: sale.customerName },
+        { label: doc('issueDate'), value: formatBusinessDate(sale.issueDate) },
+        { label: doc('condition'), value: PAYMENT_CONDITION_LABELS[sale.paymentCondition] },
         // Without INVOICES_READ it is not offered; with the mock, disabled (the invoice does not exist).
         ...(featureFlags.mockSales && canReadInvoices
           ? [{ label: doc('invoice'), value: <Button variant="link" disabled title={MOCK_LINK_HINT}>{t('viewInvoice')}</Button> }]

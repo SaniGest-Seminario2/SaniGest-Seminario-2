@@ -12,7 +12,7 @@ import { formatMoney } from '@/shared/lib/money'
 import type { FromList } from '@/shared/lib/recordNavigation'
 import { LinkButton, PageHeader, type Column } from '@/components/ui'
 import { useGetPurchasesQuery } from '@/apis/purchases/purchasesApi'
-import { formatBusinessDate } from '@/services/purchases/mappers'
+import { formatBusinessDate } from '@/services/purchases/purchaseMappers'
 import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
 import { PURCHASE_TYPE_LABELS, STATUS_FILTER_LABELS, STATUS_FILTERS, type PurchaseStatusFilter, type PurchaseSummary } from '@/types/purchases'
 import { PURCHASE_TYPES, type PurchaseType } from '@/types/documents'
@@ -28,7 +28,7 @@ const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 const EMPTY = t('empty')
 
-type Filters = { type: PurchaseType; status: PurchaseStatusFilter }
+type PurchaseFilters = { type: PurchaseType; status: PurchaseStatusFilter }
 const FILTERS = { type: PURCHASE_TYPES, status: STATUS_FILTERS } as const
 const DATES = ['from', 'to'] as const
 const typeOptions = (types: readonly PurchaseType[]) => [
@@ -39,18 +39,18 @@ const STATUS_OPTIONS = [
 ]
 
 /** First line and "+N" with the others. */
-const conceptOf = (p: Pick<PurchaseSummary, 'concept' | 'lineCount'>) =>
-  (p.lineCount > 1 ? `${p.concept} +${p.lineCount - 1}` : p.concept)
+const conceptOf = (part: Pick<PurchaseSummary, 'concept' | 'lineCount'>) =>
+  (part.lineCount > 1 ? `${part.concept} +${part.lineCount - 1}` : part.concept)
 
 const COLUMNS: readonly Column<PurchaseSummary>[] = [
-  { key: 'number', header: doc('document'), render: (p) => <RecordLink to={`/purchases/${p.id}`}>{p.number}</RecordLink> },
+  { key: 'number', header: doc('document'), render: (purchase) => <RecordLink to={`/purchases/${purchase.id}`}>{purchase.number}</RecordLink> },
   { key: 'concept', header: doc('concept'), render: conceptOf },
-  { key: 'supplier', header: doc('supplier'), render: (p) => p.supplierName },
-  { key: 'date', header: doc('date'), render: (p) => formatBusinessDate(p.documentDate) },
-  { key: 'type', header: common('type'), render: (p) => PURCHASE_TYPE_LABELS[p.type] },
-  { key: 'total', header: doc('total'), align: 'end', render: (p) => formatMoney(p.total) },
-  { key: 'balance', header: doc('balance'), align: 'end', render: (p) => formatMoney(p.balance) },
-  { key: 'status', header: doc('status'), render: (p) => <PurchaseStatusBadge status={p.status} paymentStatus={p.paymentStatus} /> },
+  { key: 'supplier', header: doc('supplier'), render: (purchase) => purchase.supplierName },
+  { key: 'date', header: doc('date'), render: (purchase) => formatBusinessDate(purchase.documentDate) },
+  { key: 'type', header: common('type'), render: (purchase) => PURCHASE_TYPE_LABELS[purchase.type] },
+  { key: 'total', header: doc('total'), align: 'end', render: (purchase) => formatMoney(purchase.total) },
+  { key: 'balance', header: doc('balance'), align: 'end', render: (purchase) => formatMoney(purchase.balance) },
+  { key: 'status', header: doc('status'), render: (purchase) => <PurchaseStatusBadge status={purchase.status} paymentStatus={purchase.paymentStatus} /> },
 ]
 
 export function PurchasesListRoute() {
@@ -62,19 +62,19 @@ function PurchasesListPage() {
   const companyId = useActiveCompanyId() as number
   const { canCreate, canReadReceived, readableTypes } = usePurchasesAccess()
   const location = useLocation()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, PurchaseFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   // A type the user cannot read is discarded: the server would answer 403.
   const type = list.filters.type && readableTypes.includes(list.filters.type) ? list.filters.type : undefined
-  const can = (t: PurchaseType) => readableTypes.includes(t)
+  const canRead = (purchaseType: PurchaseType) => readableTypes.includes(purchaseType)
   const { data, error, isFetching, refetch } = useGetPurchasesQuery(rangeError ? skipToken : {
     companyId, page: list.page, size: PAGE_SIZE, search: list.q || undefined, ...list.filters, type, from, to,
   })
   const shown = rangeError ? undefined : data
   // Creation and record carry it so as to return to the list with the same filters.
   const fromList: FromList = { from: location.pathname + location.search }
-  const money = (value: string | undefined) => value && formatMoney(value)
+  const formatOptionalMoney = (value: string | undefined) => value && formatMoney(value)
 
   return (
     <>
@@ -84,12 +84,12 @@ function PurchasesListPage() {
           {canCreate && <LinkButton variant="primary" to="/purchases/new" state={fromList}>{t('newAction')}</LinkButton>}
         </>} />
       <Indicators items={[
-        ...(can('PURCHASE') ? [{ label: t('purchases'), value: money(shown?.summary.purchases) }] : []),
-        ...(can('EXPENSE') ? [{ label: t('operatingExpenses'), value: money(shown?.summary.expenses) }] : []),
-        ...(can('ASSET') ? [{ label: t('assets'), value: money(shown?.summary.assets) }] : []),
-        { label: doc('balanceDue'), value: money(shown?.summary.outstanding) },
-        { label: t('paidOfThese'), value: money(shown?.summary.paid) },
-        { label: t('operationsTotal'), value: money(shown?.summary.total) },
+        ...(canRead('PURCHASE') ? [{ label: t('purchases'), value: formatOptionalMoney(shown?.summary.purchases) }] : []),
+        ...(canRead('EXPENSE') ? [{ label: t('operatingExpenses'), value: formatOptionalMoney(shown?.summary.expenses) }] : []),
+        ...(canRead('ASSET') ? [{ label: t('assets'), value: formatOptionalMoney(shown?.summary.assets) }] : []),
+        { label: doc('balanceDue'), value: formatOptionalMoney(shown?.summary.outstanding) },
+        { label: t('paidOfThese'), value: formatOptionalMoney(shown?.summary.paid) },
+        { label: t('operationsTotal'), value: formatOptionalMoney(shown?.summary.total) },
       ]} />
       <ListPanel
         caption={t('title')}
@@ -117,8 +117,8 @@ function PurchasesListPage() {
         filterError={rangeError}
         note={featureFlags.mockPurchases && t('demoData')}
         columns={COLUMNS}
-        rowKey={(p) => p.id}
-        actions={(p) => <LinkButton to={`/purchases/${p.id}`} state={fromList}>{common('viewDetail')}</LinkButton>}
+        rowKey={(purchase) => purchase.id}
+        actions={(purchase) => <LinkButton to={`/purchases/${purchase.id}`} state={fromList}>{common('viewDetail')}</LinkButton>}
         data={shown}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}

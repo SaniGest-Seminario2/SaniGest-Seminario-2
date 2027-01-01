@@ -38,12 +38,12 @@ export function ReconcileModal({ line, onClose, ...rest }: Props) {
   const [busy, setBusy] = useState(false)
   return (
     <Modal open={line !== null} title={CHOOSE_TITLE} onClose={onClose} busy={busy} wide>
-      {line && <Choose key={line.id} line={line} onClose={onClose} onBusy={setBusy} {...rest} />}
+      {line && <ChooseMovements key={line.id} line={line} onClose={onClose} onBusy={setBusy} {...rest} />}
     </Modal>
   )
 }
 
-function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister, onBusy }:
+function ChooseMovements({ companyId, accountId, line, onClose, onReconciled, onRegister, onBusy }:
   Omit<Props, 'line'> & { line: StatementLine; onBusy: (busy: boolean) => void }) {
   const [text, setText] = useState('')
   const [search, setSearch] = useState('')
@@ -60,20 +60,20 @@ function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister,
   }, [text])
 
   const target = signedCents(line.amount)
-  const total = chosen.reduce((sum, m) => sum + signedCents(m.amount), 0n)
-  const isChosen = (id: string) => chosen.some((m) => m.id === id)
+  const total = chosen.reduce((sum, movement) => sum + signedCents(movement.amount), 0n)
+  const isChosen = (id: string) => chosen.some((movement) => movement.id === id)
   // What was chosen stays in view even if the search no longer includes it. First, the ones with the same amount.
-  const shown = [...chosen.filter((m) => !data?.items.some((i) => i.id === m.id)), ...data?.items ?? []]
-    .sort((a, b) => Number(signedCents(b.amount) === target) - Number(signedCents(a.amount) === target))
+  const shown = [...chosen.filter((movement) => !data?.items.some((selectedMovement) => selectedMovement.id === movement.id)), ...data?.items ?? []]
+    .sort((left, right) => Number(signedCents(right.amount) === target) - Number(signedCents(left.amount) === target))
 
   async function save() {
     setProblem(null)
     onBusy(true)
     try {
-      await reconcile({ companyId, accountId, lineId: line.id, movementIds: chosen.map((m) => m.id) }).unwrap()
+      await reconcile({ companyId, accountId, lineId: line.id, movementIds: chosen.map((movement) => movement.id) }).unwrap()
       onReconciled()
-    } catch (e) {
-      setProblem(reconciliationError(e))
+    } catch (error) {
+      setProblem(reconciliationError(error))
     } finally {
       onBusy(false)
     }
@@ -99,16 +99,16 @@ function Choose({ companyId, accountId, line, onClose, onReconciled, onRegister,
       {data && shown.length === 0 && <p role="status">{NO_MOVEMENTS}</p>}
       {shown.length > 0 && (
         <ul className={styles.options} aria-label={t('unreconciled')}>
-          {shown.map((m) => (
-            <li key={m.id}>
+          {shown.map((movement) => (
+            <li key={movement.id}>
               <label>
-                <input type="checkbox" checked={isChosen(m.id)} disabled={saving}
-                  onChange={() => setChosen(isChosen(m.id) ? chosen.filter((c) => c.id !== m.id) : [...chosen, m])} />
+                <input type="checkbox" checked={isChosen(movement.id)} disabled={saving}
+                  onChange={() => setChosen(isChosen(movement.id) ? chosen.filter((selectedMovement) => selectedMovement.id !== movement.id) : [...chosen, movement])} />
                 <span>
-                  <strong>{m.number}</strong> · {conceptLabel(m)}
-                  <small>{[formatBusinessDate(m.date), m.party, m.reference].filter(Boolean).join(' · ')}</small>
+                  <strong>{movement.number}</strong> · {conceptLabel(movement)}
+                  <small>{[formatBusinessDate(movement.date), movement.party, movement.reference].filter(Boolean).join(' · ')}</small>
                 </span>
-                <span className={styles.amount}>{signedMoney(m.amount)}</span>
+                <span className={styles.amount}>{signedMoney(movement.amount)}</span>
               </label>
             </li>
           ))}

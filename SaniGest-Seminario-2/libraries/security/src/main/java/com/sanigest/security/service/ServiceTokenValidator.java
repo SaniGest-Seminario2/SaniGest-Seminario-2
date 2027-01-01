@@ -31,20 +31,20 @@ public final class ServiceTokenValidator implements OAuth2TokenValidator<Jwt> {
     @Override
     public OAuth2TokenValidatorResult validate(Jwt jwt) {
         if (!AccessTokenValidator.ACCESS_TOKEN_TYPE.equals(jwt.getClaimAsString("typ"))) {
-            return failure("The service token is not an access token");
+            return rejection("The service token is not an access token");
         }
         List<String> audiences = jwt.getAudience();
         if (audiences == null || !audiences.contains(audience)) {
-            return failure("The service token is not intended for this service");
+            return rejection("The service token is not intended for this service");
         }
-        String azp = jwt.getClaimAsString("azp");
-        if (azp == null || azp.isBlank()) {
-            return failure("The service token does not identify the client (azp)");
+        String authorizedParty = jwt.getClaimAsString("azp");
+        if (authorizedParty == null || authorizedParty.isBlank()) {
+            return rejection("The service token does not identify the client (azp)");
         }
         return OAuth2TokenValidatorResult.success();
     }
 
-    private static OAuth2TokenValidatorResult failure(String description) {
+    private static OAuth2TokenValidatorResult rejection(String description) {
         return OAuth2TokenValidatorResult.failure(new OAuth2Error(OAuth2ErrorCodes.INVALID_TOKEN, description, null));
     }
 }

@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -12,7 +12,7 @@ public final class SubscriptionBodies {
     private SubscriptionBodies() {}
 
     public record Plan(
-        @Values({"BASIC", "PRO"}) String code,
+        @AllowedValues({"BASIC", "PRO"}) String code,
         String price,
         int maxUsers,
         int maxInvoicesPerMonth,
@@ -21,7 +21,7 @@ public final class SubscriptionBodies {
 
     public record Payment(
         String id,
-        @Values({"BASIC", "PRO"}) String plan,
+        @AllowedValues({"BASIC", "PRO"}) String plan,
         String amount,
         String currency,
         boolean approved,
@@ -39,9 +39,9 @@ public final class SubscriptionBodies {
      */
     public record Subscription(
         long companyId,
-        @Values({"BASIC", "PRO"}) String plan,
-        @Values({"BASIC", "PRO"}) String nextPlan,
-        @Values({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
+        @AllowedValues({"BASIC", "PRO"}) String plan,
+        @AllowedValues({"BASIC", "PRO"}) String nextPlan,
+        @AllowedValues({"TRIAL", "ACTIVE", "PAST_DUE", "READ_ONLY", "CANCELED", "SUSPENDED"}) String status,
         String periodEnd,
         String graceUntil,
         boolean autoRenew,
@@ -59,7 +59,7 @@ public final class SubscriptionBodies {
 
     public record Checkout(
         String checkoutId,
-        @Values({"BASIC", "PRO"}) String plan,
+        @AllowedValues({"BASIC", "PRO"}) String plan,
         String amount,
         String currency,
         String provider,

@@ -37,4 +37,4 @@ export const SIMULATED_RESULT_LABELS: Readonly<Record<SimulatedResult, string>> 
 }
 
 /** It has unused numbers left in the loaded range. */
-export const canVoid = (s: FiscalSequence): s is FiscalSequence & { rangeEnd: number } => s.rangeEnd !== null && s.next <= s.rangeEnd
+export const canVoid = (fiscalSequence: FiscalSequence): fiscalSequence is FiscalSequence & { rangeEnd: number } => fiscalSequence.rangeEnd !== null && fiscalSequence.next <= fiscalSequence.rangeEnd

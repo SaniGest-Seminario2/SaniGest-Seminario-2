@@ -80,11 +80,13 @@ class SupplierListIntegrationTest {
 
     @Test
     void paginatesAndSortsByCreationDate() {
-        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Set.of(), (s, owed) -> s.getName());
+        var first = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 0, 3), Set.of(),
+            (supplier, owed) -> supplier.getName());
         assertEquals(4, first.totalElements());
         assertEquals(2, first.totalPages());
         assertEquals(List.of("100% Limpio_SRL", "comercial La Duarte", "Servicios Técnicos del Este"), first.items());
-        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Set.of(), (s, owed) -> s.getName());
+        var second = service.list(query("", null, SupplierSort.CREATED_AT_DESC, 1, 3), Set.of(),
+            (supplier, owed) -> supplier.getName());
         assertEquals(List.of("OfiCentro Dominicana"), second.items());
     }
 
@@ -103,6 +105,6 @@ class SupplierListIntegrationTest {
     }
 
     private List<String> names(SupplierQuery query) {
-        return service.list(query, Set.of(), (s, owed) -> s.getName()).items();
+        return service.list(query, Set.of(), (supplier, owed) -> supplier.getName()).items();
     }
 }

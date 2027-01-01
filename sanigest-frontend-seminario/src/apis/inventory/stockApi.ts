@@ -1,9 +1,9 @@
 import { baseApi, companyPath } from '@/apis/client'
 import type { Page } from '@/types/api'
-import { fileRequest, saved, withValue } from '@/apis/client/files'
+import { fileRequest, toSaveResult, withValue } from '@/apis/client/fileRequest'
 import { toFormFieldErrors } from '@/errors/fieldPaths'
 import { locale } from '@/shared/i18n'
-import type { AdjustStockRequest, StockAdjustment } from '@/services/inventory/adjustments'
+import type { AdjustStockRequest, StockAdjustment } from '@/services/inventory/stockAdjustments'
 import type { KardexPage, KardexParams, RevalueStockRequest, StockMovement, StockRevaluation } from '@/types/inventory'
 
 type ProductKey = { companyId: number; id: string }
@@ -25,7 +25,7 @@ export const stockApi = baseApi.injectEndpoints({
     }),
     /** CSV of the whole filter, built by the server in the screen's language. 400 if it exceeds the maximum rows. */
     exportKardex: build.mutation<null, KardexParams>({
-      queryFn: async ({ companyId, id, ...params }, _api, _extra, baseQuery) => saved(await baseQuery(
+      queryFn: async ({ companyId, id, ...params }, _api, _extra, baseQuery) => toSaveResult(await baseQuery(
         fileRequest(`${productPath({ companyId, id })}/kardex/export`, { ...withValue(params), language: locale })), 'kardex.csv'),
     }),
     /** With the same key it is not recorded twice. */

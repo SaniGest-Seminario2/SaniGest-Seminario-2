@@ -7,7 +7,7 @@ import styles from './subscription.module.css'
 const t = translator('subscription')
 
 /** What choosing a lower plan implies, before paying for it. */
-function caution(plan: PlanBody, subscription: SubscriptionBody) {
+function describeLimitWarning(plan: PlanBody, subscription: SubscriptionBody) {
   if (plan.code !== 'BASIC' || subscription.plan !== 'PRO') return null
   const overUsers = subscription.activeUsers > plan.maxUsers
   if (!overUsers && subscription.status !== 'TRIAL') return null
@@ -35,7 +35,7 @@ export function PlanCards({ subscription, action }: { subscription: Subscription
               <li>{t('upToQuestions', { n: plan.assistantQuestionsPerMonth })}</li>
               {PLAN_EXTRAS[plan.code].map((extra) => <li key={extra}>{extra}</li>)}
             </ul>
-            {caution(plan, subscription)}
+            {describeLimitWarning(plan, subscription)}
             {action(plan)}
           </article>
         ))}

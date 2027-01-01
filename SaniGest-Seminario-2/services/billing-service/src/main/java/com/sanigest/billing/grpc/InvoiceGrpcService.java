@@ -94,9 +94,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void createInvoice(CreateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, CREATE, observer, () -> {
             var command = mapper.toCommand(request);
-            var invoice = invoices.create(command, bearer());
+            var invoice = invoices.create(command, currentAuthorization());
             return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
-        }, listener(CREATE, true));
+        }, metricsListener(CREATE, true));
     }
 
     /** The search text is not logged. */
@@ -104,10 +104,11 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void listInvoices(ListInvoicesRequest request, StreamObserver<ListInvoicesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer, () -> {
             var query = mapper.toQuery(request);
-            var page = invoices.list(query, bearer(), mapper::toSummary);
-            var ids = page.page().items().stream().map(i -> UUID.fromString(i.getId())).toList();
+            var page = invoices.list(query, currentAuthorization(), mapper::toSummary);
+            var ids = page.page().items().stream().map(invoiceSummary -> UUID.fromString(invoiceSummary.getId()))
+                .toList();
             return mapper.withElectronicStatus(mapper.toListResponse(page), electronic.find(ids));
-        }, listener(LIST, false));
+        }, metricsListener(LIST, false));
     }
 
     /** Full record, with the version that editing requires. */
@@ -118,9 +119,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
                 throw CommonErrors.invalidCompanyId();
             }
             var invoice = invoices.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
-                bearer());
+                currentAuthorization());
             return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
-        }, listener(GET, false));
+        }, metricsListener(GET, false));
     }
 
     /** The response is emitted after the commit. */
@@ -128,9 +129,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void updateInvoice(UpdateInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, UPDATE, observer, () -> {
             var command = mapper.toCommand(request);
-            var invoice = invoices.update(command, bearer());
+            var invoice = invoices.update(command, currentAuthorization());
             return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
-        }, listener(UPDATE, true));
+        }, metricsListener(UPDATE, true));
     }
 
     /** Invoices issued this month and those the plan includes. */
@@ -140,9 +141,9 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             if (request.getCompanyId() <= 0) {
                 throw CommonErrors.invalidCompanyId();
             }
-            var usage = invoices.usage(request.getCompanyId(), bearer());
+            var usage = invoices.getUsage(request.getCompanyId(), currentAuthorization());
             return InvoiceUsageResponse.newBuilder().setUsed(usage.used()).setMax(usage.max()).build();
-        }, listener(USAGE, false));
+        }, metricsListener(USAGE, false));
     }
 
     /** It spends another e-NCF: the client does not retry it on its own. The response is emitted after the commit. */
@@ -150,29 +151,32 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     public void resendElectronicInvoice(ResendElectronicInvoiceRequest request, StreamObserver<InvoiceResponse> observer) {
         GrpcUnaryHandler.unary(log, RESEND, observer, () -> {
             requireCompany(request.getCompanyId());
-            var invoice = invoices.resend(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer());
+            var invoice = invoices.resend(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
+                currentAuthorization());
             return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
-        }, listener(RESEND, true));
+        }, metricsListener(RESEND, true));
     }
 
     /** It spends an NCF: the client does not retry it on its own. The response is emitted after the commit. */
     @Override
     public void createCreditNote(CreateCreditNoteRequest request, StreamObserver<CreditNote> observer) {
         GrpcUnaryHandler.unary(log, CREATE_NOTE, observer, () -> {
-            var note = creditNotes.create(creditNoteMapper.toCommand(request), bearer());
+            var note = creditNotes.create(creditNoteMapper.toCommand(request), currentAuthorization());
             return creditNoteMapper.toResponse(note, electronic.findOne(note.getId()));
-        }, listener(CREATE_NOTE, true));
+        }, metricsListener(CREATE_NOTE, true));
     }
 
     @Override
     public void listCreditNotes(ListCreditNotesRequest request, StreamObserver<ListCreditNotesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST_NOTES, observer, () -> {
             requireCompany(request.getCompanyId());
-            var notes = creditNotes.list(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer());
+            var notes = creditNotes.list(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
+                currentAuthorization());
             var sent = electronic.find(notes.stream().map(com.sanigest.billing.entity.CreditNote::getId).toList());
             return ListCreditNotesResponse.newBuilder().addAllCreditNotes(notes.stream()
-                .map(n -> creditNoteMapper.toResponse(n, sent.get(n.getId()))).toList()).build();
-        }, listener(LIST_NOTES, false));
+                .map(creditNote -> creditNoteMapper.toResponse(creditNote, sent.get(creditNote.getId()))).toList())
+                .build();
+        }, metricsListener(LIST_NOTES, false));
     }
 
     @Override
@@ -180,17 +184,17 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         GrpcUnaryHandler.unary(log, RESEND_NOTE, observer, () -> {
             requireCompany(request.getCompanyId());
             var note = creditNotes.resend(request.getCompanyId(),
-                creditNoteMapper.toCreditNoteId(request.getCreditNoteId()), bearer());
+                creditNoteMapper.toCreditNoteId(request.getCreditNoteId()), currentAuthorization());
             return creditNoteMapper.toResponse(note, electronic.findOne(note.getId()));
-        }, listener(RESEND_NOTE, true));
+        }, metricsListener(RESEND_NOTE, true));
     }
 
     @Override
     public void getFiscalSequences(GetFiscalSequencesRequest request, StreamObserver<FiscalSequencesResponse> observer) {
         GrpcUnaryHandler.unary(log, SEQUENCES, observer, () -> {
             requireCompany(request.getCompanyId());
-            return mapper.toResponse(sequences.get(request.getCompanyId(), bearer()));
-        }, listener(SEQUENCES, false));
+            return mapper.toResponse(sequences.get(request.getCompanyId(), currentAuthorization()));
+        }, metricsListener(SEQUENCES, false));
     }
 
     @Override
@@ -198,8 +202,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         GrpcUnaryHandler.unary(log, SET_SEQUENCE, observer, () -> {
             requireCompany(request.getCompanyId());
             return mapper.toResponse(sequences.set(request.getCompanyId(), request.getSeries(), request.getFrom(),
-                request.getTo(), mapper.toExpiresOn(request.getExpiresOn()), bearer()));
-        }, listener(SET_SEQUENCE, false));
+                request.getTo(), mapper.toExpiresOn(request.getExpiresOn()), currentAuthorization()));
+        }, metricsListener(SET_SEQUENCE, false));
     }
 
     @Override
@@ -207,16 +211,17 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         GrpcUnaryHandler.unary(log, VOID_RANGE, observer, () -> {
             requireCompany(request.getCompanyId());
             return mapper.toResponse(sequences.voidRange(request.getCompanyId(), request.getSeries(), request.getFrom(),
-                request.getTo(), request.getReason(), request.getDgiiType(), bearer()));
-        }, listener(VOID_RANGE, false));
+                request.getTo(), request.getReason(), request.getDgiiType(), currentAuthorization()));
+        }, metricsListener(VOID_RANGE, false));
     }
 
     @Override
     public void resendFiscalVoid(ResendFiscalVoidRequest request, StreamObserver<FiscalSequencesResponse> observer) {
         GrpcUnaryHandler.unary(log, RESEND_VOID, observer, () -> {
             requireCompany(request.getCompanyId());
-            return mapper.toResponse(sequences.resendVoid(request.getCompanyId(), mapper.toVoidId(request.getVoidId()), bearer()));
-        }, listener(RESEND_VOID, false));
+            return mapper.toResponse(sequences.resendVoid(request.getCompanyId(), mapper.toVoidId(request.getVoidId()),
+                currentAuthorization()));
+        }, metricsListener(RESEND_VOID, false));
     }
 
     @Override
@@ -225,8 +230,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         GrpcUnaryHandler.unary(log, SIMULATE, observer, () -> {
             requireCompany(request.getCompanyId());
             return mapper.toResponse(sequences.simulate(request.getCompanyId(),
-                mapper.toSimulatedResult(request.getResult()), bearer()));
-        }, listener(SIMULATE, false));
+                mapper.toSimulatedResult(request.getResult()), currentAuthorization()));
+        }, metricsListener(SIMULATE, false));
     }
 
     private static void requireCompany(long companyId) {
@@ -235,15 +240,15 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         }
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation, boolean write) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation, boolean write) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
                 if (write && response instanceof InvoiceResponse invoice) {
                     log.info("{}: companyId={}, invoiceId={}, status={}", operation,
                         invoice.getCompanyId(), invoice.getId(), invoice.getStatus());
@@ -253,8 +258,8 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

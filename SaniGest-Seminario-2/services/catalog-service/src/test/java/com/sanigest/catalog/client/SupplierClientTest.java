@@ -38,9 +38,9 @@ class SupplierClientTest {
     @Test
     void unknownSupplierIsAFieldError() {
         fail(Status.NOT_FOUND);
-        var e = assertThrows(ServiceException.class, () -> client.requireName(10, SUPPLIER, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("mainSupplierId: supplierNotFound", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> client.requireName(10, SUPPLIER, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("mainSupplierId: supplierNotFound", exception.getMessage());
     }
 
     @Test

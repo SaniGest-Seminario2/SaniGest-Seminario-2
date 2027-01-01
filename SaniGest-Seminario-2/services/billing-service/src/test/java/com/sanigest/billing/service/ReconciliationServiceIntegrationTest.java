@@ -113,7 +113,8 @@ class ReconciliationServiceIntegrationTest {
     }
 
     private UUID lineId(String description) {
-        return get(null).lines().items().stream().filter(l -> l.line().getDescription().equals(description)).findFirst()
+        return get(null).lines().items().stream().filter(line -> line.line().getDescription().equals(description))
+            .findFirst()
             .orElseThrow().line().getId();
     }
 
@@ -126,9 +127,9 @@ class ReconciliationServiceIntegrationTest {
     }
 
     private static void fails(ErrorCode code, String message, Executable action) {
-        var e = assertThrows(ServiceException.class, action);
-        assertEquals(code, e.getCode());
-        assertEquals(message, e.getMessage());
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(code, exception.getCode());
+        assertEquals(message, exception.getMessage());
     }
 
     @Test
@@ -151,7 +152,8 @@ class ReconciliationServiceIntegrationTest {
         try (var pool = Executors.newFixedThreadPool(4)) {
             Callable<ImportResult> task = () -> load(row("2027-01-10", "Depósito", "100.00", 1));
             int added = 0;
-            for (var result : pool.invokeAll(IntStream.range(0, 4).mapToObj(i -> task).toList())) added += result.get().newCount();
+            for (var result : pool.invokeAll(IntStream.range(0, 4).mapToObj(index -> task)
+                .toList())) added += result.get().newCount();
             assertEquals(1, added);
         }
     }
@@ -165,7 +167,8 @@ class ReconciliationServiceIntegrationTest {
         var before = get(null);
         assertEquals(new Reconciliation.Summary(2, 2, 1, 2, new BigDecimal("75.00"), new BigDecimal("93.00")), before.summary());
         assertEquals(new BigDecimal("-18.00"), before.summary().difference());
-        assertEquals(List.of("Cargo", "Depósito"), before.lines().items().stream().map(l -> l.line().getDescription()).toList());
+        assertEquals(List.of("Cargo", "Depósito"),
+            before.lines().items().stream().map(statementLine -> statementLine.line().getDescription()).toList());
         assertNull(before.lines().items().getFirst().suggestion());
         assertEquals(income.getId(), before.lines().items().getLast().suggestion().getId());
 
@@ -175,7 +178,8 @@ class ReconciliationServiceIntegrationTest {
         assertEquals("Ana", line.line().getReconciledByName());
         assertEquals(List.of(income.getId()), line.movements().stream().map(Movement::getId).toList());
         assertNull(line.suggestion());
-        assertEquals(List.of("Cargo"), get(false).lines().items().stream().map(l -> l.line().getDescription()).toList());
+        assertEquals(List.of("Cargo"),
+            get(false).lines().items().stream().map(statementLine -> statementLine.line().getDescription()).toList());
         assertEquals(1, get(null).summary().pendingMovements());
 
         assertFalse(service.undo(10, bank, line.line().getId()).isReconciled());
@@ -244,7 +248,8 @@ class ReconciliationServiceIntegrationTest {
 
     @Test
     void rejectsCashAccountsAndWhatBelongsToOthers() {
-        var cash = accounts.list(10).stream().filter(a -> a.getType() == MoneyAccountType.CASH).findFirst()
+        var cash = accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getType() == MoneyAccountType.CASH)
+            .findFirst()
             .orElseGet(() -> accounts.create(new SaveMoneyAccountCommand(10, null, "Caja", MoneyAccountType.CASH, true)));
         fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.CASH_ACCOUNT, () -> service.get(january(cash.getId()), null, 0, 20));
         load(row("2027-01-10", "Depósito", "100.00", 1));

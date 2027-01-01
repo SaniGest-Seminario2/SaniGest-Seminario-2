@@ -54,7 +54,7 @@ export const voidSchema = z.object({
 
 /** What prevents attaching the file, or `null`. The server also checks that the content corresponds to the type. */
 export function supportProblem({ name, type, size }: Pick<File, 'name' | 'type' | 'size'>): string | null {
-  if (!SUPPORT_TYPES.some((t) => t === type)) return t('supportType')
+  if (!SUPPORT_TYPES.some((tender) => tender === type)) return t('supportType')
   if (size === 0) return t('supportEmpty')
   if (size > SUPPORT_MAX_BYTES) return t('supportSize')
   return name.length > FILE_NAME_MAX ? t('supportName', { max: FILE_NAME_MAX }) : null
@@ -62,8 +62,8 @@ export function supportProblem({ name, type, size }: Pick<File, 'name' | 'type' 
 
 /** Opening balance: it can be 0, but not negative or with a future date. */
 export const startingBalanceSchema = ({ today }: { today: string }) => z.object({
-  amount: z.string().min(1, REQUIRED).refine((v) => v === '' || NORMALIZED_MONEY.test(v), t('invalidAmount')),
-  date: z.string().refine(isIsoDate, DATE_MESSAGE).refine((v) => !isIsoDate(v) || v <= today, DATE_IN_FUTURE),
+  amount: z.string().min(1, REQUIRED).refine((value) => value === '' || NORMALIZED_MONEY.test(value), t('invalidAmount')),
+  date: z.string().refine(isIsoDate, DATE_MESSAGE).refine((value) => !isIsoDate(value) || value <= today, DATE_IN_FUTURE),
 })
 
 /** Contract rules, shared by the form and the mock. What the type hides is not validated. */
@@ -79,25 +79,25 @@ export const movementSchema = ({ today }: { today: string }) => z.object({
   reference: optionalText(REFERENCE_MAX),
   amount: z.string(),
   notes: optionalText(NOTES_MAX),
-}).superRefine((v, ctx) => {
-  const fail = (path: keyof MovementFormValues, message: string) => ctx.addIssue({ code: 'custom', path: [path], message })
-  const transfer = v.type === 'INTERNAL_TRANSFER'
+}).superRefine((values, context) => {
+  const addProblem = (path: keyof MovementFormValues, message: string) => context.addIssue({ code: 'custom', path: [path], message })
+  const transfer = values.type === 'INTERNAL_TRANSFER'
 
-  if (!isIsoDate(v.date)) fail('date', DATE_MESSAGE)
-  else if (v.date > today) fail('date', DATE_IN_FUTURE)
+  if (!isIsoDate(values.date)) addProblem('date', DATE_MESSAGE)
+  else if (values.date > today) addProblem('date', DATE_IN_FUTURE)
 
-  if (v.account === '') fail('account', REQUIRED)
+  if (values.account === '') addProblem('account', REQUIRED)
   if (transfer) {
-    if (v.destinationAccount === '') fail('destinationAccount', REQUIRED)
-    else if (v.destinationAccount === v.account) fail('destinationAccount', SAME_ACCOUNT)
+    if (values.destinationAccount === '') addProblem('destinationAccount', REQUIRED)
+    else if (values.destinationAccount === values.account) addProblem('destinationAccount', SAME_ACCOUNT)
   } else {
-    if (!(MANUAL_CATEGORIES[v.type] as readonly string[]).includes(v.category)) fail('category', REQUIRED)
-    if (METHODS_WITH_REFERENCE.includes(v.method) && v.reference === '') fail('reference', REFERENCE_REQUIRED)
+    if (!(MANUAL_CATEGORIES[values.type] as readonly string[]).includes(values.category)) addProblem('category', REQUIRED)
+    if (METHODS_WITH_REFERENCE.includes(values.method) && values.reference === '') addProblem('reference', REFERENCE_REQUIRED)
   }
 
-  if (v.amount === '') fail('amount', REQUIRED)
-  else if (!NORMALIZED_MONEY.test(v.amount)) fail('amount', t('invalidAmount'))
-  else if (toCents(v.amount) <= 0n) fail('amount', AMOUNT_POSITIVE)
+  if (values.amount === '') addProblem('amount', REQUIRED)
+  else if (!NORMALIZED_MONEY.test(values.amount)) addProblem('amount', t('invalidAmount'))
+  else if (toCents(values.amount) <= 0n) addProblem('amount', AMOUNT_POSITIVE)
 })
 
 export type MovementFormOutput = z.output<ReturnType<typeof movementSchema>>
@@ -108,15 +108,15 @@ export const movementFormDefaults = (today: string): MovementFormValues => ({
 })
 
 /** Validated form → body of the `POST`: without the fields the type hides and with `null` in what is optional and empty. */
-export function toMovementRequest(v: MovementFormOutput): CreateMovementRequest {
-  const hasReference = v.type === 'INTERNAL_TRANSFER' || takesReference(v.method)
+export function toMovementRequest(movementFormOutput: MovementFormOutput): CreateMovementRequest {
+  const hasReference = movementFormOutput.type === 'INTERNAL_TRANSFER' || takesReference(movementFormOutput.method)
   const common = {
-    date: v.date, concept: v.concept, account: v.account, reference: (hasReference && v.reference) || null,
-    amount: v.amount, notes: v.notes || null,
+    date: movementFormOutput.date, concept: movementFormOutput.concept, account: movementFormOutput.account, reference: (hasReference && movementFormOutput.reference) || null,
+    amount: movementFormOutput.amount, notes: movementFormOutput.notes || null,
   }
-  return v.type === 'INTERNAL_TRANSFER'
-    ? { ...common, type: v.type, destinationAccount: v.destinationAccount }
-    : { ...common, type: v.type, category: v.category as MovementCategory, method: v.method, party: v.party || null }
+  return movementFormOutput.type === 'INTERNAL_TRANSFER'
+    ? { ...common, type: movementFormOutput.type, destinationAccount: movementFormOutput.destinationAccount }
+    : { ...common, type: movementFormOutput.type, category: movementFormOutput.category as MovementCategory, method: movementFormOutput.method, party: movementFormOutput.party || null }
 }
 
 const COMMON_FIELDS = ['type', 'date', 'concept', 'account', 'reference', 'amount', 'notes'] as const satisfies readonly Path<MovementFormValues>[]

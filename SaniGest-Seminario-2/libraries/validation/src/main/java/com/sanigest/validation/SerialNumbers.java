@@ -29,14 +29,14 @@ public final class SerialNumbers {
         var seen = new HashSet<String>();
         for (String value : values) {
             String serial = value.strip().toUpperCase(Locale.ROOT);
-            if (!valid(serial)) errors.reject(field, "invalidSerial");
+            if (!isValid(serial)) errors.reject(field, "invalidSerial");
             else if (!seen.add(serial)) errors.reject(field, "serialRepeated(serial=" + serial + ")");
             else serials.add(serial);
         }
         return List.copyOf(serials);
     }
 
-    public static boolean valid(String serial) {
+    public static boolean isValid(String serial) {
         return VALID.matcher(serial).matches();
     }
 

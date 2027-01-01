@@ -200,9 +200,9 @@ def test_characters_that_excel_does_not_allow_do_not_break_the_file():
     {"issueDate": "30/12/2026"},
 ])
 def test_unexpected_data_is_rejected_without_repeating_it(change):
-    with pytest.raises(InvalidData) as e:
+    with pytest.raises(InvalidData) as raised:
         file("INVOICE", changed(INVOICE, **change))
-    assert "108324" not in str(e.value) and "809" not in str(e.value)
+    assert "108324" not in str(raised.value) and "809" not in str(raised.value)
 
 
 @pytest.mark.parametrize("change", [

@@ -17,7 +17,7 @@ public final class SearchText {
 
     private SearchText() {}
 
-    public static String key(String value) {
+    public static String toSearchKey(String value) {
         if (value == null) return "";
         return MARKS.matcher(Normalizer.normalize(value, Normalizer.Form.NFD)).replaceAll("")
             .toLowerCase(Locale.ROOT).strip();
@@ -25,7 +25,7 @@ public final class SearchText {
 
     /** Joins the non-empty parts, each one normalized, separated by a line break (it does not appear in searches). */
     public static String join(Stream<String> parts) {
-        return parts.filter(Objects::nonNull).map(SearchText::key).filter(s -> !s.isEmpty())
+        return parts.filter(Objects::nonNull).map(SearchText::toSearchKey).filter(text -> !text.isEmpty())
             .collect(Collectors.joining("\n"));
     }
 }

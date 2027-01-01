@@ -27,7 +27,7 @@ update `types/sales.ts`, the mock and these notes in the same PR.
   this month, last month, this year) sets both. The week runs from Monday to Sunday; the limits are calculated in
   `America/Santo_Domingo` (`services/sales/period.ts`).
 - **Indicators**: always the server's `summary`; the client does not add up rows.
-- **Export CSV** (`services/sales/csv.ts`): goes through the pages with `size=100` up to 5,000 rows; if the filter has more,
+- **Export CSV** (`services/sales/salesCsv.ts`): goes through the pages with `size=100` up to 5,000 rows; if the filter has more,
   it warns and asks to narrow the period. `;`, UTF-8 BOM, doubled quotes and neutralized formulas (`=`, `+`, `-`, `@`
   at the start → `'`). Amounts as unformatted decimals; ISO dates.
 - **Self-contained mock** (tests only or `VITE_MOCK_SALES=true`): 30 sales of its own (`FAC-95xxxx`) in the last 3 months, with repeated customers from the

@@ -11,7 +11,7 @@ import com.sanigest.billing.enums.ElectronicStatus;
 import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.SimulatedResult;
 import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.NcfSequence;
 import com.sanigest.billing.support.Invoices;
@@ -41,7 +41,7 @@ class VoidedRangeIntegrationTest {
     @Autowired private VoidedRangeService service;
     @Autowired private VoidedRangeSender sender;
     @Autowired private NcfSequence sequences;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private InvoiceService invoices;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -64,9 +64,9 @@ class VoidedRangeIntegrationTest {
     }
 
     private String rejected(String series, long from, long to) {
-        var e = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e.getMessage();
+        var exception = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception.getMessage();
     }
 
     private FiscalSequence b02() {

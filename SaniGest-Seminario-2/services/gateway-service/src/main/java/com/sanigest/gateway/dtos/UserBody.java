@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -18,7 +18,7 @@ public record UserBody(
     boolean emailVerified,
     String locale,
     String timezone,
-    @Values(of = UserStatus.class) String status,
+    @AllowedValues(of = UserStatus.class) String status,
     Instant createdAt,
     Instant updatedAt
 ) {}

@@ -25,7 +25,7 @@ public class VoidedRangeSender {
 
     public void sendDue() {
         if (electronic.available()) {
-            service.due(BATCH).forEach(this::send);
+            service.findDue(BATCH).forEach(this::send);
         }
     }
 
@@ -37,18 +37,18 @@ public class VoidedRangeSender {
                 service.record(id, result);
                 log.info("Range voiding {}: {}", id, result.status());
             }
-        } catch (RuntimeException e) {
-            log.warn("Range voiding {} without response: {}", id, e.getClass().getSimpleName());
-            postpone(id);
+        } catch (RuntimeException exception) {
+            log.warn("Range voiding {} without response: {}", id, exception.getClass().getSimpleName());
+            postponeDelivery(id);
         }
     }
 
-    private void postpone(UUID id) {
+    private void postponeDelivery(UUID id) {
         try {
-            service.postpone(id);
-        } catch (RuntimeException e) {
+            service.postponeDelivery(id);
+        } catch (RuntimeException exception) {
             // The attempt's reservation expires on its own and it is retried.
-            log.warn("Could not reschedule the voiding {}: {}", id, e.getClass().getSimpleName());
+            log.warn("Could not reschedule the voiding {}: {}", id, exception.getClass().getSimpleName());
         }
     }
 }

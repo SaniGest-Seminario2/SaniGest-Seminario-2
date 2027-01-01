@@ -60,9 +60,9 @@ class CompanyInvitationResendTest {
     @Test
     void expiredRevokedOrAcceptedInvitationsAreNotRotated() {
         var expired = pending();
-        var e = assertThrows(InvitationStateException.class,
+        var exception = assertThrows(InvitationStateException.class,
             () -> expired.rotateToken(NEW_HASH, EXPIRES.plusSeconds(1), EXPIRES.plus(Duration.ofDays(2))));
-        assertEquals(Reason.EXPIRED, e.getReason());
+        assertEquals(Reason.EXPIRED, exception.getReason());
 
         var revoked = pending();
         revoked.markRevoked(INVITER, CREATED.plusSeconds(10));

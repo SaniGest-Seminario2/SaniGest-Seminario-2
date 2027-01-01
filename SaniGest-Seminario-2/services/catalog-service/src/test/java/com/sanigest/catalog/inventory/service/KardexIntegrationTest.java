@@ -78,13 +78,13 @@ class KardexIntegrationTest {
         buy(ink, "3", "100.00", MARCH);
         for (int day = 1; day <= 3; day++) sell(ink, "1", MARCH.plusDays(day));
 
-        var all = kardex.page(query(null, null, null, null, 0, 20));
+        var all = kardex.getPage(query(null, null, null, null, 0, 20));
         assertEquals(List.of("2026-03-01 PURCHASE 3 100.00 = 3 100.00", "2026-03-02 SALE -1 -33.33 = 2 66.67",
             "2026-03-03 SALE -1 -33.34 = 1 33.33", "2026-03-04 SALE -1 -33.33 = 0 0.00"), rows(all));
         assertEquals("0 0.00", balance(all.opening()));
         assertEquals("0 0.00", balance(all.closing()));
 
-        var range = kardex.page(query(null, MARCH.plusDays(1), MARCH.plusDays(2), null, 1, 1));
+        var range = kardex.getPage(query(null, MARCH.plusDays(1), MARCH.plusDays(2), null, 1, 1));
         assertEquals(List.of("2026-03-03 SALE -1 -33.34 = 1 33.33"), rows(range));
         assertEquals(2, range.page().totalElements());
         assertEquals("3 100.00", balance(range.opening()));
@@ -92,8 +92,9 @@ class KardexIntegrationTest {
 
         // The kind hides rows, not units.
         assertEquals(List.of("2026-03-04 SALE -1 -33.33 = 0 0.00"),
-            rows(kardex.page(query(null, MARCH.plusDays(3), null, StockMovementKind.SALE, 0, 20))));
-        assertEquals(0, kardex.page(query(null, null, null, StockMovementKind.ADJUSTMENT, 0, 20)).page().totalElements());
+            rows(kardex.getPage(query(null, MARCH.plusDays(3), null, StockMovementKind.SALE, 0, 20))));
+        assertEquals(0, kardex.getPage(query(null, null, null, StockMovementKind.ADJUSTMENT, 0, 20)).page()
+            .totalElements());
     }
 
     /** It goes in its date without changing what was already posted. */
@@ -102,7 +103,7 @@ class KardexIntegrationTest {
         buy(ink, "2", "20.00", MARCH.plusDays(9));
         buy(ink, "2", "40.00", MARCH);
         assertEquals(List.of("2026-03-01 PURCHASE 2 40.00 = 2 40.00", "2026-03-10 PURCHASE 2 20.00 = 4 60.00"),
-            rows(kardex.page(query(null, null, null, null, 0, 20))));
+            rows(kardex.getPage(query(null, null, null, null, 0, 20))));
     }
 
     @Test
@@ -111,7 +112,7 @@ class KardexIntegrationTest {
         buy(ink, "2", "20.00", MARCH);
         movements.apply(movement(SourceType.PURCHASE, Direction.IN, MARCH, new Line(ink, dec("5"), other, dec("50.00"))));
 
-        var only = kardex.page(query(other, null, null, null, 0, 20));
+        var only = kardex.getPage(query(other, null, null, null, 0, 20));
         assertEquals(List.of("2026-03-01 PURCHASE 5 50.00 = 5 null"), rows(only));
         assertEquals("ALM-02", only.page().items().getFirst().warehouseCode());
         assertEquals("5 null", balance(only.closing()));
@@ -121,8 +122,8 @@ class KardexIntegrationTest {
     void anotherCompanyCannotReadIt() {
         for (var id : List.of(ink, UUID.randomUUID())) {
             var query = new KardexQuery(20, id, null, null, null, null, 0, 20);
-            assertThrows(ServiceException.class, () -> kardex.page(query));
-            assertThrows(ServiceException.class, () -> kardex.all(query));
+            assertThrows(ServiceException.class, () -> kardex.getPage(query));
+            assertThrows(ServiceException.class, () -> kardex.getAllEntries(query));
         }
     }
 
@@ -130,7 +131,7 @@ class KardexIntegrationTest {
     void theFileHasTheTextsOfTheReaderAndNoCostsForWhoCannotSeeThem() {
         buy(ink, "3", "100.00", MARCH);
         sell(ink, "5", MARCH);
-        var all = kardex.all(query(null, null, null, null, 0, 20));
+        var all = kardex.getAllEntries(query(null, null, null, null, 0, 20));
 
         var spanish = csv(all, "es-DO");
         assertTrue(spanish.getFirst().endsWith("\"Faltó\";\"Notas\";\"Costo unitario\";\"Valor\";\"Diferencia de costo\";\"Valor de las existencias\""));
@@ -198,7 +199,7 @@ class KardexIntegrationTest {
         assertEquals(done.id(), event.data().documentId());
         assertEquals(0, event.data().lines().stream().map(StockValuedEvent.Line::value).reduce(dec("0"), java.math.BigDecimal::add)
             .compareTo(dec("7.50")));
-        var last = kardex.page(query(null, null, null, StockMovementKind.REVALUATION, 0, 20));
+        var last = kardex.getPage(query(null, null, null, StockMovementKind.REVALUATION, 0, 20));
         assertEquals(2, last.page().totalElements());
         assertEquals("Costo mal escrito", last.page().items().getFirst().notes());
         assertEquals("3 37.50", balance(last.closing()));
@@ -238,8 +239,9 @@ class KardexIntegrationTest {
     }
 
     private static List<String> rows(Kardex kardex) {
-        return kardex.page().items().stream().map(e -> String.join(" ", e.date().toString(), e.kind().name(),
-            plain(e.quantity()), e.value().toString(), "=", balance(e.balance()))).toList();
+        return kardex.page().items().stream()
+            .map(entry -> String.join(" ", entry.date().toString(), entry.kind().name(),
+            plain(entry.quantity()), entry.value().toString(), "=", balance(entry.balance()))).toList();
     }
 
     private static String balance(Kardex.Balance balance) {
@@ -260,6 +262,7 @@ class KardexIntegrationTest {
     }
 
     private static String describe(StockValuedEvent event) {
-        return event.data().kind() + " " + event.data().lines().stream().map(l -> plain(l.quantity()) + " " + l.value().setScale(2)).toList();
+        return event.data().kind() + " " + event.data().lines().stream()
+            .map(line -> plain(line.quantity()) + " " + line.value().setScale(2)).toList();
     }
 }

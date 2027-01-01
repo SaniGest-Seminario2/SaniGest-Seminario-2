@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.RecurrenceFrequency;
 import com.sanigest.contract.billing.v1.RecurringInvoiceStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -13,9 +13,9 @@ public record RecurringInvoicePageBody(List<Item> items, int page, int size, lon
 
     public record Item(
         String id,
-        @Values(of = RecurringInvoiceStatus.class) String status,
+        @AllowedValues(of = RecurringInvoiceStatus.class) String status,
         String customerName,
-        @Values(of = RecurrenceFrequency.class) String frequency,
+        @AllowedValues(of = RecurrenceFrequency.class) String frequency,
         @Nullable String nextDate,
         String total
     ) {}

@@ -56,9 +56,9 @@ export function DataTable<T>({ caption, columns, rows, rowKey, loading = false, 
       </div>
     )
   } else if (showSkeleton) {
-    body = Array.from({ length: SKELETON_ROWS }, (_, i) => (
-      <tr key={`skeleton-${i}`} aria-hidden="true">
-        {Array.from({ length: columnCount }, (__, j) => <td key={j}><span className={styles.skeleton} /></td>)}
+    body = Array.from({ length: SKELETON_ROWS }, (_, index) => (
+      <tr key={`skeleton-${index}`} aria-hidden="true">
+        {Array.from({ length: columnCount }, (__, columnIndex) => <td key={columnIndex}><span className={styles.skeleton} /></td>)}
       </tr>
     ))
   } else if (!rows || rows.length === 0) {

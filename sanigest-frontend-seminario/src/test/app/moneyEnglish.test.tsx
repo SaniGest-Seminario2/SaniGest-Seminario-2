@@ -10,7 +10,7 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { initialCompanySettings } from '@/test/companySettingsBackend'
-import { fold, readContent, templateSheets } from '@/services/data-import/columns'
+import { normalizeForMatching, readContent, templateSheets } from '@/services/data-import/importColumns'
 import { categoryLabel, conceptLabel } from '@/services/movements/labels'
 import { MANUAL_CATEGORIES } from '@/types/movements'
 import { STATEMENT_COLUMNS, statementImport } from '@/services/reconciliation/statementImport'
@@ -60,13 +60,13 @@ afterEach(() => {
 })
 afterAll(() => { server.close(); vi.unstubAllEnvs(); localStorage.clear() })
 
-function open(path: string, without: string[] = []) {
+function openScreen(path: string, without: string[] = []) {
   const bodies: unknown[] = []
   server.use(
     permissionsHandler({ 1: [
       'REPORTS_READ', 'DGII_MODULES', 'REPORTS_EXPORT', 'FINANCE_READ', 'FINANCE_MANAGE', 'INSIGHTS_READ', 'CUSTOMERS_READ', 'PRODUCTS_READ', 'INVOICES_READ',
       'PAYMENTS_READ', 'PURCHASES_READ', 'EXPENSES_READ', 'RECEIVABLES_READ', 'PAYABLES_READ', 'MONTHS_CLOSE', 'MONTHS_REOPEN', 'COMPANY_READ',
-    ].filter((p) => !without.includes(p)) }),
+    ].filter((part) => !without.includes(part)) }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Pérez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([])),
     http.get(apiUrl('/companies/1/settings'), () => ok(initialCompanySettings(1))),
@@ -89,11 +89,11 @@ const leftInSpanish = (except: Iterable<string> = DATA) => {
   const allowed = new Set(except)
   return allLeftInSpanish().filter((text) => !allowed.has(text))
 }
-const main = () => within(screen.getByRole('main'))
-const click = async (name: string) => userEvent.click((await main().findAllByRole('button', { name }))[0])
+const mainRegion = () => within(screen.getByRole('main'))
+const clickButton = async (name: string) => userEvent.click((await mainRegion().findAllByRole('button', { name }))[0])
 /** Fees and a charge that is not recorded, as if they had already been imported. */
 async function importLines() {
-  const fee = mockLedger(1).rows.filter((m) => m.account?.id === BANK && m.date >= '2026-12-01').at(-1)!
+  const fee = mockLedger(1).rows.filter((row) => row.account?.id === BANK && row.date >= '2026-12-01').at(-1)!
   await fetch(apiUrl(`/companies/1/money-accounts/${BANK}/reconciliation/statement-lines/import`), {
     method: 'POST', headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' },
     body: JSON.stringify({ rows: [[fee.date, `-${fee.amount}`], ['2026-12-20', '-15.00']]
@@ -104,7 +104,7 @@ async function importLines() {
 function boxNames(): Set<string> {
   const sales = mockSalesIt1('2026-11')
   const it1 = calculateIt1(sales, mockPurchasesIt1('2026-11'), entriesOf(entriesFormValues(sales)))
-  return new Set([...PAID_COLUMNS, ...[...it1.annex, ...it1.form, it1.paid].flatMap((s) => [s.title, ...s.boxes.map((b) => b.label)])])
+  return new Set([...PAID_COLUMNS, ...[...it1.annex, ...it1.form, it1.paid].flatMap((text) => [text.title, ...text.boxes.map((box) => box.label)])])
 }
 
 it.each([
@@ -120,16 +120,16 @@ it.each([
   ['/reports/607', 'Financial reports', '607 for November 2026'],
   ['/reports/it1', 'Financial reports', 'IT-1 for November 2026'],
 ])('%s is in English', async (path, title, text) => {
-  open(path)
+  openScreen(path)
   expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy()
-  await main().findAllByText(text)
+  await mainRegion().findAllByText(text)
   await vi.waitFor(() => expect(screen.getByRole('main').querySelector('[class*=keleton], [class*=spinner]')).toBeNull())
   const allowed = path === '/reports/it1' ? boxNames() : path.startsWith('/movements') ? DATA : []
   expect(leftInSpanish(allowed)).toEqual([])
 })
 
 it('the 608 is in English', async () => {
-  open('/reports/608')
+  openScreen('/reports/608')
   expect(await screen.findByRole('heading', { name: '608 for November 2026' })).toBeTruthy()
   expect(screen.getByText(/numbers? go(es)? in the file, which must be uploaded to the DGII’s Oficina Virtual by 15\/12\/2026\.$/)).toBeTruthy()
   expect(screen.getByRole('link', { name: 'Tax receipts' }).getAttribute('href')).toBe('/team/receipts')
@@ -137,9 +137,9 @@ it('the 608 is in English', async () => {
 })
 
 it('without alerts or projection in the plan, the dashboard says so in English', async () => {
-  open('/dashboard', ['INSIGHTS_READ'])
+  openScreen('/dashboard', ['INSIGHTS_READ'])
   expect(await screen.findByRole('heading', { name: 'Sales forecast and alerts' })).toBeTruthy()
-  await click('View monthly table')
+  await clickButton('View monthly table')
   expect(await screen.findByRole('cell', { name: 'Dec 26' })).toBeTruthy()
   expect(leftInSpanish()).toEqual([])
 })
@@ -151,34 +151,34 @@ it.each([
   ['/reports/606', 'Mark as filed', /^606 for November 2026\. Do this after submitting it/],
   ['/reports/month-closing', 'Close month', /^Nobody will be able to record/],
 ])('in %s, the "%s" dialog is in English', async (path, button, text) => {
-  open(path)
-  await click(button)
+  openScreen(path)
+  await clickButton(button)
   await within(await screen.findByRole('dialog')).findByText(text)
   expect(leftInSpanish()).toEqual([])
 })
 
 it('bank lines are reconciled in English', async () => {
-  open(STATEMENT)
+  openScreen(STATEMENT)
   await importLines()
   cleanup()
-  open(STATEMENT)
-  expect(await main().findByText('Suggested match')).toBeTruthy()
-  expect(main().getByRole('button', { name: 'Reconcile 1 match' })).toBeTruthy()
-  await main().findByText('Recorded transactions not reconciled')
+  openScreen(STATEMENT)
+  expect(await mainRegion().findByText('Suggested match')).toBeTruthy()
+  expect(mainRegion().getByRole('button', { name: 'Reconcile 1 match' })).toBeTruthy()
+  await mainRegion().findByText('Recorded transactions not reconciled')
   expect(leftInSpanish()).toEqual([])
-  await click('Find transaction')
+  await clickButton('Find transaction')
   const dialog = within(await screen.findByRole('dialog'))
   await userEvent.click((await dialog.findAllByRole('checkbox'))[0])
   expect(dialog.getByText(/· Difference:/)).toBeTruthy()
   expect(leftInSpanish()).toEqual([])
   await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
-  await click('Delete unreconciled lines')
+  await clickButton('Delete unreconciled lines')
   expect(await screen.findByText(/^2 unreconciled bank lines between 01\/12\/2026 and 23\/12\/2026 will be deleted\./)).toBeTruthy()
 })
 
 it('the category is shown in English and saved in Spanish', async () => {
-  const bodies = open('/movements')
-  await click('+ New transaction')
+  const bodies = openScreen('/movements')
+  await clickButton('+ New transaction')
   const dialog = within(await screen.findByRole('dialog'))
   await userEvent.selectOptions(dialog.getByLabelText(/^Type/), 'Expense')
   await userEvent.selectOptions(dialog.getByLabelText(/^Category/), 'Bank fees')
@@ -192,42 +192,42 @@ it('the category is shown in English and saved in Spanish', async () => {
 })
 
 it('a movement is shown in English and printed in Spanish', async () => {
-  open('/movements')
-  await userEvent.click(within((await main().findAllByText(/^Payment for FAC-/))[0].closest('tr')!).getByRole('button', { name: 'View details' }))
+  openScreen('/movements')
+  await userEvent.click(within((await mainRegion().findAllByText(/^Payment for FAC-/))[0].closest('tr')!).getByRole('button', { name: 'View details' }))
   const dialog = await screen.findByRole('dialog')
   await within(dialog).findByText('Recorded by')
-  const text = () => dialog.textContent
-  expect(text()).toMatch(/Transaction details.*Payment for FAC-.*Customer payments/)
+  const dialogText = () => dialog.textContent
+  expect(dialogText()).toMatch(/Transaction details.*Payment for FAC-.*Customer payments/)
   window.dispatchEvent(new Event('beforeprint'))
-  expect(text()).toMatch(/Detalle del movimiento.*Cobro de FAC-.*Ingreso.*Categoría.*Cobros de clientes.*Registrado por/)
+  expect(dialogText()).toMatch(/Detalle del movimiento.*Cobro de FAC-.*Ingreso.*Categoría.*Cobros de clientes.*Registrado por/)
   window.dispatchEvent(new Event('afterprint'))
   await within(dialog).findByText('Transaction details')
 })
 
 it('only what the server wrote is translated', () => {
   const manual = Object.values(MANUAL_CATEGORIES).flat()
-  expect(manual.map((c) => categoryLabel(c))).toEqual(['Owner contributions', 'Loan received', 'Bank interest', 'Other income',
+  expect(manual.map((current) => categoryLabel(current))).toEqual(['Owner contributions', 'Loan received', 'Bank interest', 'Other income',
     'Owner withdrawals', 'Loan repayment', 'Bank fees', 'Tax payments', 'Other expenses'])
-  const label = (conceptCode: 'COLLECTION' | 'CASH_SALE' | 'REFUND' | 'DEBIT_NOTE' | 'PAYMENT', sourceNumber: string) =>
+  const describeConcept = (conceptCode: 'COLLECTION' | 'CASH_SALE' | 'REFUND' | 'DEBIT_NOTE' | 'PAYMENT', sourceNumber: string) =>
     conceptLabel({ concept: null, conceptCode, sourceNumber })
-  expect([label('COLLECTION', 'FAC-1'), label('CASH_SALE', 'FAC-1'), label('REFUND', 'FAC-1'), label('DEBIT_NOTE', 'CMP-1'), label('PAYMENT', 'CMP-1')])
+  expect([describeConcept('COLLECTION', 'FAC-1'), describeConcept('CASH_SALE', 'FAC-1'), describeConcept('REFUND', 'FAC-1'), describeConcept('DEBIT_NOTE', 'CMP-1'), describeConcept('PAYMENT', 'CMP-1')])
     .toEqual(['Payment for FAC-1', 'Cash sale', 'Refund for FAC-1', 'Debit note for CMP-1', 'Payment for CMP-1'])
   expect(conceptLabel({ concept: 'Pago de CMP-1', conceptCode: null, sourceNumber: null })).toBe('Pago de CMP-1')
   expect(monthLabel('2026-01')).toBe('January 2026')
 })
 
 it('a bank statement in Spanish or in English yields the same data, and no name stands for two columns', () => {
-  const read = (cells: Record<string, string>) => {
-    const { rows: [row], ignored } = readContent([Object.keys(cells), Object.values(cells)].map((c, i) => ({ number: i + 1, cells: c })), STATEMENT_COLUMNS)
+  const readImportRow = (cells: Record<string, string>) => {
+    const { rows: [row], ignored } = readContent([Object.keys(cells), Object.values(cells)].map((current, index) => ({ number: index + 1, cells: current })), STATEMENT_COLUMNS)
     expect(ignored).toEqual([])
     return statementImport.parse(row.values)
   }
-  const spanish = read({ 'Fecha posteo': '05/12/2026', Concepto: 'LUZ', 'No. cheque': '12', Retiros: '475.25', Depósitos: '' })
+  const spanish = readImportRow({ 'Fecha posteo': '05/12/2026', Concepto: 'LUZ', 'No. cheque': '12', Retiros: '475.25', Depósitos: '' })
   expect(spanish).toMatchObject({ request: { date: '2026-12-05', description: 'LUZ', reference: '12', amount: '-475.25' } })
-  expect(read({ 'Posting date': '05/12/2026', Details: 'LUZ', 'Check number': '12', Withdrawals: '475.25', Deposits: '' })).toEqual(spanish)
+  expect(readImportRow({ 'Posting date': '05/12/2026', Details: 'LUZ', 'Check number': '12', Withdrawals: '475.25', Deposits: '' })).toEqual(spanish)
 
   const [sheet, help] = templateSheets('Sheet', STATEMENT_COLUMNS)
-  expect(read(Object.fromEntries(sheet.columns.map((c, i) => [c.header, help.rows?.[i][3] ?? ''])))).toMatchObject({ request: { description: 'Cash deposit' } })
-  const names = STATEMENT_COLUMNS.flatMap((c) => [...new Set([c.header, ...c.aliases ?? []].map(fold))])
-  expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([])
+  expect(readImportRow(Object.fromEntries(sheet.columns.map((column, index) => [column.header, help.rows?.[index][3] ?? ''])))).toMatchObject({ request: { description: 'Cash deposit' } })
+  const names = STATEMENT_COLUMNS.flatMap((importColumn) => [...new Set([importColumn.header, ...importColumn.aliases ?? []].map(normalizeForMatching))])
+  expect(names.filter((name, index) => names.indexOf(name) !== index)).toEqual([])
 })

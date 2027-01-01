@@ -34,60 +34,68 @@ public final class AnalyticsRestMapper {
         try {
             ItemType parsed = ItemType.valueOf(ITEM_TYPE + value);
             return parsed == ItemType.ITEM_TYPE_UNSPECIFIED ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
 
-    public static AnalyticsBodies.Summary summary(SummaryResponse r) {
-        var s = r.getSales();
-        var p = r.getPurchases();
-        return new AnalyticsBodies.Summary(range(r.getRange()),
-            new AnalyticsBodies.SalesTotals(s.getCount(), s.getSubtotal(), s.getDiscount(), s.getItbis(),
-                s.getTotal(), s.getCash(), s.getCredit(), s.getAverageTicket()),
-            new AnalyticsBodies.PurchaseTotals(p.getCount(), p.getTotal(), p.getPurchases(), p.getExpenses(),
-                p.getAssets()),
-            r.getNet());
+    public static AnalyticsBodies.Summary toSummary(SummaryResponse response) {
+        var salesTotals = response.getSales();
+        var purchaseTotals = response.getPurchases();
+        return new AnalyticsBodies.Summary(toRange(response.getRange()),
+            new AnalyticsBodies.SalesTotals(salesTotals.getCount(), salesTotals.getSubtotal(),
+                salesTotals.getDiscount(), salesTotals.getItbis(),
+                salesTotals.getTotal(), salesTotals.getCash(), salesTotals.getCredit(), salesTotals.getAverageTicket()),
+            new AnalyticsBodies.PurchaseTotals(purchaseTotals.getCount(), purchaseTotals.getTotal(),
+                purchaseTotals.getPurchases(), purchaseTotals.getExpenses(),
+                purchaseTotals.getAssets()),
+            response.getNet());
     }
 
-    public static AnalyticsBodies.DailySales dailySales(DailySalesResponse r) {
-        return new AnalyticsBodies.DailySales(range(r.getRange()), r.getDaysList().stream()
-            .map(d -> new AnalyticsBodies.DailySale(d.getDay(), d.getCount(), d.getTotal(), d.getCash(),
-                d.getCredit()))
+    public static AnalyticsBodies.DailySales dailySales(DailySalesResponse response) {
+        return new AnalyticsBodies.DailySales(toRange(response.getRange()), response.getDaysList().stream()
+            .map(dailySales -> new AnalyticsBodies.DailySale(dailySales.getDay(), dailySales.getCount(),
+                dailySales.getTotal(), dailySales.getCash(),
+                dailySales.getCredit()))
             .toList());
     }
 
-    public static AnalyticsBodies.DailyPurchases dailyPurchases(DailyPurchasesResponse r) {
-        return new AnalyticsBodies.DailyPurchases(range(r.getRange()), r.getDaysList().stream()
-            .map(d -> new AnalyticsBodies.DailyPurchase(d.getDay(), domainName(d.getType(), PURCHASE_TYPE),
-                d.getCount(), d.getTotal()))
+    public static AnalyticsBodies.DailyPurchases dailyPurchases(DailyPurchasesResponse response) {
+        return new AnalyticsBodies.DailyPurchases(toRange(response.getRange()), response.getDaysList().stream()
+            .map(dailyPurchases -> new AnalyticsBodies.DailyPurchase(dailyPurchases.getDay(),
+                domainName(dailyPurchases.getType(), PURCHASE_TYPE),
+                dailyPurchases.getCount(), dailyPurchases.getTotal()))
             .toList());
     }
 
-    public static AnalyticsBodies.TopProducts topProducts(TopProductsResponse r) {
-        return new AnalyticsBodies.TopProducts(range(r.getRange()), r.getProductsList().stream()
-            .map(p -> new AnalyticsBodies.TopProduct(p.getProductId(), p.getProductName(),
-                domainName(p.getItemType(), ITEM_TYPE), p.getQuantity(), p.getTotal()))
+    public static AnalyticsBodies.TopProducts topProducts(TopProductsResponse response) {
+        return new AnalyticsBodies.TopProducts(toRange(response.getRange()), response.getProductsList().stream()
+            .map(topProduct -> new AnalyticsBodies.TopProduct(topProduct.getProductId(), topProduct.getProductName(),
+                domainName(topProduct.getItemType(), ITEM_TYPE), topProduct.getQuantity(), topProduct.getTotal()))
             .toList());
     }
 
-    public static AnalyticsBodies.SalesProjection salesProjection(SalesProjectionResponse r) {
-        return new AnalyticsBodies.SalesProjection(range(r.getMonth()), r.getAsOf(), r.getActual(),
-            r.hasProjected() ? r.getProjected() : null, r.getPreviousMonth(), r.getHistoryDays());
+    public static AnalyticsBodies.SalesProjection salesProjection(SalesProjectionResponse response) {
+        return new AnalyticsBodies.SalesProjection(toRange(response.getMonth()), response.getAsOf(),
+            response.getActual(),
+            response.hasProjected() ? response.getProjected() : null, response.getPreviousMonth(),
+            response.getHistoryDays());
     }
 
-    public static AnalyticsBodies.Alerts alerts(AlertsResponse r) {
-        var drop = r.getSalesDrop();
-        return new AnalyticsBodies.Alerts(r.getAsOf(), r.getSalesEvaluated(),
-            r.hasSalesDrop()
-                ? new AnalyticsBodies.SalesDrop(range(drop.getPeriod()), drop.getTotal(), drop.getExpected()) : null,
-            r.getInactiveCustomerCount(), r.getInactiveCustomersList().stream()
-                .map(c -> new AnalyticsBodies.InactiveCustomer(c.getCustomerId(), c.getLastPurchase(),
-                    c.getDaysSince(), c.getUsualIntervalDays(), c.getTotal()))
+    public static AnalyticsBodies.Alerts toAlerts(AlertsResponse response) {
+        var drop = response.getSalesDrop();
+        return new AnalyticsBodies.Alerts(response.getAsOf(), response.getSalesEvaluated(),
+            response.hasSalesDrop()
+                ? new AnalyticsBodies.SalesDrop(toRange(drop.getPeriod()), drop.getTotal(), drop.getExpected()) : null,
+            response.getInactiveCustomerCount(), response.getInactiveCustomersList().stream()
+                .map(inactiveCustomer -> new AnalyticsBodies.InactiveCustomer(inactiveCustomer.getCustomerId(),
+                    inactiveCustomer.getLastPurchase(),
+                    inactiveCustomer.getDaysSince(), inactiveCustomer.getUsualIntervalDays(),
+                    inactiveCustomer.getTotal()))
                 .toList());
     }
 
-    private static AnalyticsBodies.Range range(DateRange range) {
+    private static AnalyticsBodies.Range toRange(DateRange range) {
         return new AnalyticsBodies.Range(range.getFrom(), range.getTo());
     }
 

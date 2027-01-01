@@ -126,12 +126,12 @@ class CompanyInvitationRenderingIntegrationTest {
     @BeforeAll
     static void clients() {
         admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()));
-        var p = new Properties();
-        p.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-        p.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.ACKS_CONFIG, "all");
-        producer = new KafkaProducer<>(p);
+        var properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producer = new KafkaProducer<>(properties);
     }
 
     @AfterAll
@@ -147,16 +147,18 @@ class CompanyInvitationRenderingIntegrationTest {
         topic = "company.invitation.delivery.v1." + suffix;
         group = "sanigest-notification-rendering-test-" + suffix;
         admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1))).all().get(30, TimeUnit.SECONDS);
-        var m = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group, kafkaProperties.clientProperties());
-        resources.add(m);
-        var c = new CompanyInvitationKafkaConsumer(m, validator, inbox, quarantine, metrics, topic, OPTIONS, clock);
-        resources.add(c::stop);
-        c.start();
+        var messaging = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group,
+            kafkaProperties.clientProperties());
+        resources.add(messaging);
+        var consumer = new CompanyInvitationKafkaConsumer(messaging, validator, inbox, quarantine, metrics, topic,
+            OPTIONS, clock);
+        resources.add(consumer::stop);
+        consumer.start();
     }
 
     @AfterEach
     void tearDown() throws Exception {
-        for (var r : resources.reversed()) r.close();
+        for (var release : resources.reversed()) release.close();
         resources.clear();
     }
 
@@ -164,23 +166,24 @@ class CompanyInvitationRenderingIntegrationTest {
 
     @Test
     void tc01Tc02RendersFromNotificationDbWithTheOriginalTokenAndChangesNothing() throws Exception {
-        Fixture f = fresh("ACCOUNTANT");
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh("ACCOUNTANT");
+        send(fixture.json(), fixture.eventId());
         await("offset committed", () -> committed() == 1);
-        UUID notificationId = notificationId(f.eventId());
+        UUID notificationId = notificationId(fixture.eventId());
         var before = jdbc.queryForMap("SELECT status, attempts, version, updated_at, sent_at FROM notifications WHERE id = ?",
             notificationId);
         var payloadBefore = jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads");
 
         RenderedEmail email = renderers.render(loader.load(notificationId), null);
 
-        String link = "https://app.sanigest.example/invitations/accept#invitationId=" + f.invitationId() + "&token=" + f.rawToken();
+        String link = "https://app.sanigest.example/invitations/accept#invitationId=" + fixture.invitationId()
+            + "&token=" + fixture.rawToken();
         assertEquals("Has sido invitado a Comercial del Caribe en SaniGest", email.subject());
         assertEquals("ana@example.com", email.recipient());
         assertTrue(email.textBody().contains("\n" + link + "\n"), "original token, configured URL");
         assertTrue(email.htmlBody().contains("href=\"" + link.replace("&", "&amp;") + "\""));
         assertTrue(email.htmlBody().contains("Comercial del Caribe") && email.htmlBody().contains(">Contador</span>"));
-        assertEquals(InvitationEventFixtures.sha256Hex(f.rawToken()),
+        assertEquals(InvitationEventFixtures.sha256Hex(fixture.rawToken()),
             InvitationEventFixtures.sha256Hex(link.substring(link.indexOf("&token=") + 7)), "matches the tokenHash");
 
         // Without effects: same status, attempts, version; the encrypted material stays the same; nothing in clear text in the
@@ -188,7 +191,7 @@ class CompanyInvitationRenderingIntegrationTest {
         assertEquals(before, jdbc.queryForMap("SELECT status, attempts, version, updated_at, sent_at FROM notifications WHERE id = ?",
             notificationId));
         assertEquals(payloadBefore, jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads"));
-        assertNeverPersisted(f.rawToken());
+        assertNeverPersisted(fixture.rawToken());
         assertNeverPersisted("invitations/accept");
         assertNeverPersisted("Has sido invitado");
         verifyNoInteractions(mailSender);
@@ -198,18 +201,18 @@ class CompanyInvitationRenderingIntegrationTest {
 
     @Test
     void tc03DuplicateEventKeepsOneNotificationThatStillRenders() throws Exception {
-        Fixture f = fresh("CASHIER");
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh("CASHIER");
+        send(fixture.json(), fixture.eventId());
         await("first offset", () -> committed() == 1);
         var payloadBefore = jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads");
-        send(f.json(), f.eventId());
+        send(fixture.json(), fixture.eventId());
         await("second offset", () -> committed() == 2);
 
         assertEquals(1, count("notifications"));
         assertEquals(1, count("notification_payloads"));
         assertEquals(payloadBefore, jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads"));
-        RenderedEmail email = renderers.render(loader.load(notificationId(f.eventId())), null);
-        assertTrue(email.textBody().contains("&token=" + f.rawToken()));
+        RenderedEmail email = renderers.render(loader.load(notificationId(fixture.eventId())), null);
+        assertTrue(email.textBody().contains("&token=" + fixture.rawToken()));
         assertTrue(email.textBody().contains("Rol asignado: Cajero"));
         verifyNoInteractions(mailSender);
     }
@@ -230,20 +233,21 @@ class CompanyInvitationRenderingIntegrationTest {
         assertEquals(RenderingFailure.NOTIFICATION_NOT_ELIGIBLE, expired.failure());
 
         // b) Valid on arrival, expired when rendering (the renderer's clock at expiresAt).
-        Fixture f = fresh("VIEWER");
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh("VIEWER");
+        send(fixture.json(), fixture.eventId());
         await("second offset", () -> committed() == 2);
         var trackingLinks = org.mockito.Mockito.spy(links);
         var trackingTemplates = org.mockito.Mockito.spy(templates);
         var atExpiry = new CompanyInvitationEmailRenderer(resolver, trackingLinks, trackingTemplates, catalog, templateProperties,
-            new RenderingMetrics(new SimpleMeterRegistry()), Clock.fixed(f.event().data().expiresAt(), ZoneOffset.UTC));
-        var e = assertThrows(NotificationRenderingException.class,
-            () -> atExpiry.render(loader.load(notificationId(f.eventId())), null));
-        assertEquals(RenderingFailure.NOTIFICATION_EXPIRED, e.failure());
+            new RenderingMetrics(new SimpleMeterRegistry()),
+            Clock.fixed(fixture.event().data().expiresAt(), ZoneOffset.UTC));
+        var exception = assertThrows(NotificationRenderingException.class,
+            () -> atExpiry.render(loader.load(notificationId(fixture.eventId())), null));
+        assertEquals(RenderingFailure.NOTIFICATION_EXPIRED, exception.failure());
 
         verifyNoInteractions(resolver, trackingLinks, trackingTemplates, mailSender);
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM notifications WHERE source_event_id = ?",
-            String.class, f.eventId()), "the renderer does not change the status");
+            String.class, fixture.eventId()), "the renderer does not change the status");
     }
 
     // ---------- TC-05 ----------
@@ -251,12 +255,13 @@ class CompanyInvitationRenderingIntegrationTest {
     @Test
     void tc05SpecialCharactersSurviveKafkaPostgresAndRendering() throws Exception {
         String name = "Ñandú & \"Hermanos\" <Distribuciones> 'Caribe' — 東京";
-        Fixture f = fresh("PURCHASING_MANAGER");
-        String json = InvitationEventFixtures.mutate(f.json(), root -> InvitationEventFixtures.data(root).put("companyName", name));
-        send(json, f.eventId());
+        Fixture fixture = fresh("PURCHASING_MANAGER");
+        String json = InvitationEventFixtures.mutate(fixture.json(),
+            root -> InvitationEventFixtures.data(root).put("companyName", name));
+        send(json, fixture.eventId());
         await("offset committed", () -> committed() == 1);
 
-        RenderedEmail email = renderers.render(loader.load(notificationId(f.eventId())), null);
+        RenderedEmail email = renderers.render(loader.load(notificationId(fixture.eventId())), null);
         assertEquals("Has sido invitado a " + name + " en SaniGest", email.subject());
         assertTrue(email.htmlBody().contains("Ñandú &amp; &quot;Hermanos&quot; &lt;Distribuciones&gt; &#39;Caribe&#39; — 東京"));
         assertFalse(email.htmlBody().contains("<Distribuciones>"));
@@ -290,8 +295,8 @@ class CompanyInvitationRenderingIntegrationTest {
     private long committed() throws Exception {
         Map<TopicPartition, OffsetAndMetadata> offsets = admin.listConsumerGroupOffsets(group)
             .partitionsToOffsetAndMetadata().get(10, TimeUnit.SECONDS);
-        var o = offsets.get(new TopicPartition(topic, 0));
-        return o == null ? -1 : o.offset();
+        var offset = offsets.get(new TopicPartition(topic, 0));
+        return offset == null ? -1 : offset.offset();
     }
 
     private UUID notificationId(UUID eventId) {

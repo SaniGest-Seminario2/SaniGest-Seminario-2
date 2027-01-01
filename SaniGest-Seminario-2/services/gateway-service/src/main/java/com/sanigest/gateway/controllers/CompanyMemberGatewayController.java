@@ -12,8 +12,8 @@ import com.sanigest.gateway.dtos.MembershipBody;
 import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -63,114 +63,116 @@ public class CompanyMemberGatewayController {
      * {@code lastName} and {@code email}; they are null if User Service did not respond.
      */
     @GetMapping
-    @Returns(value = MembershipBody.class, in = PageBody.class)
+    @ResponseBodyType(value = MembershipBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "role", required = false) String role,
-            @RequestParam(value = "q", required = false) String q) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+            @RequestParam(value = "q", required = false) String searchText) {
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        String text = q == null ? "" : q.strip();
+        var validator = new RequestValidator();
+        String text = searchText == null ? "" : searchText.strip();
         if (text.length() > MAX_QUERY_LENGTH) {
-            shape.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
+            validator.add("q: maxCharactersExceeded(max=" + MAX_QUERY_LENGTH + ")");
         }
         var request = ListMembersRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
-            .setStatus(shape.enumParam("status", status, CompanyRestMapper::parseMembershipStatus,
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
+            .setStatus(validator.enumParam("status", status, CompanyRestMapper::parseMembershipStatus,
                 MembershipStatus.MEMBERSHIP_STATUS_UNSPECIFIED, STATUSES))
-            .setRole(shape.enumParam("role", role, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES))
+            .setRole(validator.enumParam("role", role, CompanyRestMapper::parseRole,
+                CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES))
             .setQuery(text)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListMembers", observer -> client.listMembers(request, authorization, observer),
-            HttpStatus.OK, "Members retrieved", CompanyRestMapper::members);
+            HttpStatus.OK, "Members retrieved", CompanyRestMapper::toMembers);
     }
 
     @GetMapping("/{userId}")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetMemberRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setUserId(shape.uuid("userId", userId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetMemberRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setUserId(validator.requireUuid("userId", userId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetMember", observer -> client.getMember(request, authorization, observer),
-            HttpStatus.OK, "Member retrieved", CompanyRestMapper::membership);
+            HttpStatus.OK, "Member retrieved", CompanyRestMapper::toMembership);
     }
 
     /** Body: {@code {"role": "CASHIER"}}. OWNER is not assigned here (400 from Company Service). */
     @PatchMapping("/{userId}/role")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> updateRole(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            String target = shape.uuid("userId", userId);
-            String roleName = shape.requiredText(json, "role");
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
+            String target = validator.requireUuid("userId", userId);
+            String roleName = validator.requiredText(json, "role");
             CompanyRole role = roleName == null ? CompanyRole.COMPANY_ROLE_UNSPECIFIED
-                : shape.enumParam("role", roleName, CompanyRestMapper::parseRole, CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES);
-            shape.onlyAllowed(json, ROLE_PROPERTIES);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+                : validator.enumParam("role", roleName, CompanyRestMapper::parseRole,
+                    CompanyRole.COMPANY_ROLE_UNSPECIFIED, CompanyRestMapper.ROLES);
+            validator.onlyAllowed(json, ROLE_PROPERTIES);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             var request = UpdateMemberRoleRequest.newBuilder().setCompanyId(id).setUserId(target).setRole(role).build();
             return unary("UpdateMemberRole", observer -> client.updateMemberRole(request, authorization, observer),
-                HttpStatus.OK, "Role updated", CompanyRestMapper::membership);
+                HttpStatus.OK, "Role updated", CompanyRestMapper::toMembership);
         });
     }
 
     @PostMapping("/{userId}/suspend")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> suspend(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("SuspendMember", "Member suspended", companyId, userId, authorization,
+        return toAction("SuspendMember", "Member suspended", companyId, userId, authorization,
             (request, observer) -> client.suspendMember(request, authorization, observer));
     }
 
     @PostMapping("/{userId}/reactivate")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> reactivate(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("ReactivateMember", "Member reactivated", companyId, userId, authorization,
+        return toAction("ReactivateMember", "Member reactivated", companyId, userId, authorization,
             (request, observer) -> client.reactivateMember(request, authorization, observer));
     }
 
     /** Soft removal (INACTIVE): the history is kept and they can come back through a new invitation. Idempotent. */
     @DeleteMapping("/{userId}")
-    @Returns(MembershipBody.class)
+    @ResponseBodyType(MembershipBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> remove(@PathVariable("companyId") String companyId,
             @PathVariable("userId") String userId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return action("RemoveMember", "Member removed", companyId, userId, authorization,
+        return toAction("RemoveMember", "Member removed", companyId, userId, authorization,
             (request, observer) -> client.removeMember(request, authorization, observer));
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 
@@ -180,18 +182,18 @@ public class CompanyMemberGatewayController {
             io.grpc.stub.StreamObserver<com.sanigest.contract.company.v1.MembershipResponse> observer);
     }
 
-    private Mono<ResponseEntity<ApiResponse<?>>> action(String operation, String message, String companyId,
+    private Mono<ResponseEntity<ApiResponse<?>>> toAction(String operation, String message, String companyId,
             String userId, String authorization, MemberCall call) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = MemberActionRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-            .setUserId(shape.uuid("userId", userId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = MemberActionRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setUserId(validator.requireUuid("userId", userId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary(operation, observer -> call.invoke(request, observer), HttpStatus.OK, message,
-            CompanyRestMapper::membership);
+            CompanyRestMapper::toMembership);
     }
 }

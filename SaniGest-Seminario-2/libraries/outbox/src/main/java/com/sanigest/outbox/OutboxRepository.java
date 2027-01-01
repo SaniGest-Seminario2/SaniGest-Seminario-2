@@ -100,13 +100,13 @@ public class OutboxRepository {
             .param("topic", message.topic())
             .param("partitionKey", message.partitionKey())
             .param("payload", payload)
-            .param("now", ts(now))
+            .param("now", toUtc(now))
             .update();
     }
 
     /** Moves to FAILED up to {@code limit} events that used up their attempts. Returns how many. */
     int failExhausted(Instant now, int maxAttempts, int limit) {
-        return jdbc.sql(FAIL_EXHAUSTED).param("now", ts(now)).param("maxAttempts", maxAttempts).param("limit", limit)
+        return jdbc.sql(FAIL_EXHAUSTED).param("now", toUtc(now)).param("maxAttempts", maxAttempts).param("limit", limit)
             .update();
     }
 
@@ -115,42 +115,45 @@ public class OutboxRepository {
         record Row(ClaimedMessage message, OffsetDateTime nextAttemptAt, OffsetDateTime createdAt) {}
         return jdbc.sql(CLAIM)
             .param("workerId", workerId)
-            .param("now", ts(now))
-            .param("leaseUntil", ts(leaseUntil))
+            .param("now", toUtc(now))
+            .param("leaseUntil", toUtc(leaseUntil))
             .param("maxAttempts", maxAttempts)
             .param("limit", limit)
-            .query((rs, n) -> new Row(new ClaimedMessage(rs.getObject("id", UUID.class),
-                rs.getObject("claim_id", UUID.class), rs.getString("event_type"), rs.getString("topic"),
-                rs.getString("partition_key"), rs.getString("payload"), rs.getInt("attempts")),
-                rs.getObject("next_attempt_at", OffsetDateTime.class), rs.getObject("created_at", OffsetDateTime.class)))
+            .query((resultSet, rowNumber) -> new Row(new ClaimedMessage(resultSet.getObject("id", UUID.class),
+                resultSet.getObject("claim_id", UUID.class), resultSet.getString("event_type"),
+                resultSet.getString("topic"),
+                resultSet.getString("partition_key"), resultSet.getString("payload"), resultSet.getInt("attempts")),
+                resultSet.getObject("next_attempt_at", OffsetDateTime.class),
+                resultSet.getObject("created_at", OffsetDateTime.class)))
             .list()
             .stream()
             // RETURNING does not guarantee order: the selection's order is restored.
-            .sorted((a, b) -> {
-                int c = a.nextAttemptAt().compareTo(b.nextAttemptAt());
-                if (c == 0) c = a.createdAt().compareTo(b.createdAt());
-                return c != 0 ? c : a.message().eventId().compareTo(b.message().eventId());
+            .sorted((left, right) -> {
+                int byAttempt = left.nextAttemptAt().compareTo(right.nextAttemptAt());
+                if (byAttempt == 0) byAttempt = left.createdAt().compareTo(right.createdAt());
+                return byAttempt != 0 ? byAttempt : left.message().eventId().compareTo(right.message().eventId());
             })
             .map(Row::message)
             .toList();
     }
 
     boolean markPublished(UUID eventId, UUID claimId, Instant now) {
-        return jdbc.sql(MARK_PUBLISHED).param("id", eventId).param("claimId", claimId).param("now", ts(now)).update() == 1;
+        return jdbc.sql(MARK_PUBLISHED).param("id", eventId).param("claimId", claimId).param("now", toUtc(now))
+            .update() == 1;
     }
 
     boolean scheduleRetry(UUID eventId, UUID claimId, Instant nextAttemptAt, String error, Instant now) {
         return jdbc.sql(SCHEDULE_RETRY).param("id", eventId).param("claimId", claimId)
-            .param("nextAttemptAt", ts(nextAttemptAt)).param("error", error).param("now", ts(now)).update() == 1;
+            .param("nextAttemptAt", toUtc(nextAttemptAt)).param("error", error).param("now", toUtc(now)).update() == 1;
     }
 
     boolean markFailed(UUID eventId, UUID claimId, String error, Instant now) {
         return jdbc.sql(MARK_FAILED).param("id", eventId).param("claimId", claimId)
-            .param("error", error).param("now", ts(now)).update() == 1;
+            .param("error", error).param("now", toUtc(now)).update() == 1;
     }
 
     /** Same precision as the columns (microseconds), in UTC. */
-    private static OffsetDateTime ts(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

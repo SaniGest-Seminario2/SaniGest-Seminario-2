@@ -20,8 +20,8 @@ function setup(permission: Permission | Permission[], companyId: number | null =
   const store = makeStore()
   store.dispatch(tokenReceived('t'))
   if (companyId !== null) store.dispatch(companySelected(companyId))
-  const wrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
-  const hook = renderHook(() => ({ allowed: usePermission(permission), role: useRole() }), { wrapper })
+  const StoreWrapper = ({ children }: { children: ReactNode }) => <Provider store={store}>{children}</Provider>
+  const hook = renderHook(() => ({ allowed: usePermission(permission), role: useRole() }), { wrapper: StoreWrapper })
   return { store, ...hook }
 }
 

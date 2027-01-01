@@ -38,26 +38,26 @@ const doc = translator('documents')
 const NOT_AVAILABLE = t('unavailable')
 const PAGE_SIZE = 20
 
-type Filters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod; category: MovementCategory }
+type MovementFilters = { type: MovementType; origin: MovementOrigin; method: PaymentMethod; category: MovementCategory }
 /** Payment methods in the order of the mockup's filter. */
 const METHOD_FILTERS = ['CASH', 'CARD', 'TRANSFER', 'CHECK'] as const satisfies readonly PaymentMethod[]
 const FILTERS = { type: MOVEMENT_TYPES, origin: MOVEMENT_ORIGINS, method: METHOD_FILTERS, category: MOVEMENT_CATEGORIES } as const
 const DATES = ['from', 'to'] as const
 
 const COLUMNS: readonly Column<MovementRow>[] = [
-  { key: 'number', header: doc('reference'), render: (m) => (
+  { key: 'number', header: doc('reference'), render: (movement) => (
     <>
-      <span className={styles.nowrap}>{m.number}</span>
-      {m.voided && <div><Badge tone="danger">{VOIDED}</Badge></div>}
+      <span className={styles.nowrap}>{movement.number}</span>
+      {movement.voided && <div><Badge tone="danger">{VOIDED}</Badge></div>}
     </>
   ) },
-  { key: 'date', header: doc('date'), render: (m) => formatBusinessDate(m.date) },
-  { key: 'concept', header: doc('concept'), render: (m) => conceptLabel(m) },
-  { key: 'category', header: t('category'), render: (m) => (m.category === null ? '—' : categoryLabel(m.category)) },
-  { key: 'origin', header: doc('origin'), render: (m) => ORIGIN_LABELS[m.origin] },
-  { key: 'method', header: t('method'), render: (m) => methodLabel(m) ?? '—' },
-  { key: 'amount', header: t('amount'), align: 'end', render: (m) => (
-    <span className={m.voided ? styles.voided : styles.nowrap}>{signedAmount(m)}</span>
+  { key: 'date', header: doc('date'), render: (movement) => formatBusinessDate(movement.date) },
+  { key: 'concept', header: doc('concept'), render: (movement) => conceptLabel(movement) },
+  { key: 'category', header: t('category'), render: (movement) => (movement.category === null ? '—' : categoryLabel(movement.category)) },
+  { key: 'origin', header: doc('origin'), render: (movement) => ORIGIN_LABELS[movement.origin] },
+  { key: 'method', header: t('method'), render: (movement) => methodLabel(movement) ?? '—' },
+  { key: 'amount', header: t('amount'), align: 'end', render: (movement) => (
+    <span className={movement.voided ? styles.voided : styles.nowrap}>{signedAmount(movement)}</span>
   ) },
 ]
 
@@ -84,7 +84,7 @@ const balanceText = (value: string | null) => (value === null ? NO_BALANCE : for
 function MovementsPage() {
   const companyId = useActiveCompanyId() as number
   const { canCreate, canExport } = useMovementsAccess()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, MovementFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const [showFlow, toggleFlow] = useFlowView()
   const [creating, setCreating] = useState(false)
   const [managingAccounts, setManagingAccounts] = useState(false)
@@ -107,7 +107,7 @@ function MovementsPage() {
   const filtered = list.hasFilters
   // The chosen one is always offered, even if the rest of the filter no longer includes it.
   const categories = [...new Set([...(summary?.categories ?? []), ...(category ? [category] : [])])]
-    .sort((a, b) => categoryLabel(a).localeCompare(categoryLabel(b), locale))
+    .sort((left, right) => categoryLabel(left).localeCompare(categoryLabel(right), locale))
 
   async function exportCsv() {
     setExportError(null)
@@ -154,32 +154,32 @@ function MovementsPage() {
               <select aria-label={common('type')} value={type ?? ''}
                 onChange={(event) => list.setFilter('type', (event.target.value || undefined) as MovementType | undefined)}>
                 <option value="">{t('allTypes')}</option>
-                {MOVEMENT_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}
+                {MOVEMENT_TYPES.map((tender) => <option key={tender} value={tender}>{TYPE_LABELS[tender]}</option>)}
               </select>
               <select aria-label={doc('origin')} value={origin ?? ''}
                 onChange={(event) => list.setFilter('origin', (event.target.value || undefined) as MovementOrigin | undefined)}>
                 <option value="">{t('allOrigins')}</option>
-                {MOVEMENT_ORIGINS.map((o) => <option key={o} value={o}>{ORIGIN_LABELS[o]}</option>)}
+                {MOVEMENT_ORIGINS.map((origin) => <option key={origin} value={origin}>{ORIGIN_LABELS[origin]}</option>)}
               </select>
               <select aria-label={t('method')} value={method ?? ''}
                 onChange={(event) => list.setFilter('method', (event.target.value || undefined) as PaymentMethod | undefined)}>
                 <option value="">{t('allMethods')}</option>
-                {METHOD_FILTERS.map((m) => <option key={m} value={m}>{METHOD_LABELS[m]}</option>)}
+                {METHOD_FILTERS.map((month) => <option key={month} value={month}>{METHOD_LABELS[month]}</option>)}
               </select>
               <select aria-label={t('category')} value={category ?? ''}
                 onChange={(event) => list.setFilter('category', (event.target.value || undefined) as MovementCategory | undefined)}>
                 <option value="">{t('allCategories')}</option>
-                {categories.map((c) => <option key={c} value={c}>{categoryLabel(c)}</option>)}
+                {categories.map((category) => <option key={category} value={category}>{categoryLabel(category)}</option>)}
               </select>
             </>
           )}
           filterError={rangeError}
           note={featureFlags.mockMovements && <Badge tone="info">{MOCK_BADGE}</Badge>}
           columns={COLUMNS}
-          rowKey={(m) => m.id}
-          actions={(m) => (
+          rowKey={(movement) => movement.id}
+          actions={(movement) => (
             <ListRowActions>
-              <Button variant="secondary" onClick={() => setDetailId(m.id)}>{common('viewDetail')}</Button>
+              <Button variant="secondary" onClick={() => setDetailId(movement.id)}>{common('viewDetail')}</Button>
             </ListRowActions>
           )}
           data={shown}

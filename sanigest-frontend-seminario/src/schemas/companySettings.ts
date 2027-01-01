@@ -28,7 +28,7 @@ const CREDIT_TERM_MESSAGE = t('termInvalid')
 
 // Empty only reports "Es obligatorio", not the pattern as well.
 const prefix = z.string().min(1, REQUIRED).max(10, max(10))
-  .refine((v) => v === '' || PREFIX_PATTERN.test(v), PREFIX_MESSAGE)
+  .refine((value) => value === '' || PREFIX_PATTERN.test(value), PREFIX_MESSAGE)
 
 const general = z.object({
   language: z.literal(COMPANY_LANGUAGES, { error: OPTION }),
@@ -52,7 +52,7 @@ const inventory = z.object({
   allowNegativeStock: z.boolean(),
   // The list has a single field, so its error is that of the list and not that of an item.
   expiryAlertDays: z.custom<number[]>(
-    (days) => Array.isArray(days) && days.length <= 5 && days.every((n) => Number.isInteger(n) && n >= 1 && n <= 365), t('expiryAlertInvalid')),
+    (days) => Array.isArray(days) && days.length <= 5 && days.every((day) => Number.isInteger(day) && day >= 1 && day <= 365), t('expiryAlertInvalid')),
 })
 
 const documents = z.object({
@@ -83,13 +83,13 @@ export type CompanySettingsFormOutput = z.output<typeof companySettingsSchema>
 
 /** Server data → form values. */
 export function toFormValues(settings: CompanySettingsBody): CompanySettingsForm {
-  const { general: g, fiscal, finance: f, inventory: i, documents: d } = settings
+  const { general: group, fiscal, finance: field, inventory: index, documents: day } = settings
   return {
-    general: g,
+    general: group,
     fiscal,
-    finance: f,
-    inventory: i,
-    documents: d,
+    finance: field,
+    inventory: index,
+    documents: day,
   }
 }
 
@@ -121,7 +121,7 @@ export function toValidationDetail(error: z.ZodError): string {
   const seen = new Set<string>()
   const parts: string[] = []
   for (const issue of error.issues) {
-    const path = issue.path.filter((p) => typeof p === 'string').join('.') || 'body'
+    const path = issue.path.filter((propertyKey) => typeof propertyKey === 'string').join('.') || 'body'
     if (seen.has(path)) continue
     seen.add(path)
     parts.push(`${path}: ${issue.message}`)

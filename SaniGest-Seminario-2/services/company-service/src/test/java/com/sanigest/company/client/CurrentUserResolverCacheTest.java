@@ -57,9 +57,9 @@ class CurrentUserResolverCacheTest {
 
         var resolver = resolver("t1", SUBJECT);
         assertThrows(ServiceException.class, resolver::resolve);
-        var e = assertThrows(ServiceException.class, resolver::resolve);
+        var exception = assertThrows(ServiceException.class, resolver::resolve);
 
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         assertTrue(cache.values.isEmpty());
         verify(client, times(2)).getCurrentUser(anyString());
     }

@@ -11,11 +11,13 @@ public final class ErrorMapper {
     public record HttpError(int status, String message, Object details) {}
 
     public static StatusRuntimeException toGrpc(Throwable error) {
-        if (error instanceof StatusRuntimeException e) return e;
-        if (error instanceof StatusException e) return e.getStatus().asRuntimeException(e.getTrailers());
-        if (error instanceof ServiceException e) {
-            Status status = Status.fromCode(Status.Code.valueOf(e.getCode().name()));
-            return status.withDescription(e.getCode() == ErrorCode.INTERNAL ? "Internal server error" : e.getMessage()).asRuntimeException();
+        if (error instanceof StatusRuntimeException exception) return exception;
+        if (error instanceof StatusException exception) return exception.getStatus()
+            .asRuntimeException(exception.getTrailers());
+        if (error instanceof ServiceException exception) {
+            Status status = Status.fromCode(Status.Code.valueOf(exception.getCode().name()));
+            return status.withDescription(exception.getCode() == ErrorCode.INTERNAL ? "Internal server error"
+                : exception.getMessage()).asRuntimeException();
         }
         if (error instanceof IllegalArgumentException) return Status.INVALID_ARGUMENT.withDescription(error.getMessage()).asRuntimeException();
         return Status.INTERNAL.withDescription("Internal server error").withCause(error).asRuntimeException();

@@ -32,11 +32,11 @@ public record PurchaseTaxes(
     public static final PurchaseTaxes NONE = new PurchaseTaxes(null, null, null, null, null);
 
     public PurchaseTaxes {
-        selectiveTax = money(selectiveTax);
-        otherTaxes = money(otherTaxes);
-        legalTip = money(legalTip);
-        itbisToCost = money(itbisToCost);
-        itbisProportional = money(itbisProportional);
+        selectiveTax = roundToCents(selectiveTax);
+        otherTaxes = roundToCents(otherTaxes);
+        legalTip = roundToCents(legalTip);
+        itbisToCost = roundToCents(itbisToCost);
+        itbisProportional = roundToCents(itbisProportional);
     }
 
     /** What is added to the invoice's total. */
@@ -95,7 +95,7 @@ public record PurchaseTaxes(
         return part.multiply(amount).divide(whole, 2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal money(BigDecimal value) {
+    private static BigDecimal roundToCents(BigDecimal value) {
         return value == null ? PurchaseCalculator.ZERO : value;
     }
 

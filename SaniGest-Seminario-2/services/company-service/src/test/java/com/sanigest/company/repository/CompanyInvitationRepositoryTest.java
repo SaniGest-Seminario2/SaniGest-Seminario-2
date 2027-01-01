@@ -146,8 +146,8 @@ class CompanyInvitationRepositoryTest {
 
         var duplicated = new CompanyInvitation(company("TC03-B"), "b@example.com", CompanyRole.VIEWER,
             hash, INVITER, now, now.plus(Duration.ofHours(48)));
-        var e = assertThrows(DataIntegrityViolationException.class, () -> invitations.saveAndFlush(duplicated));
-        assertViolates(e, "uk_company_invitations_token_hash");
+        var exception = assertThrows(DataIntegrityViolationException.class, () -> invitations.saveAndFlush(duplicated));
+        assertViolates(exception, "uk_company_invitations_token_hash");
     }
 
     // --- TC-04 ---
@@ -157,9 +157,9 @@ class CompanyInvitationRepositoryTest {
         var company = company("TC04");
         invitations.saveAndFlush(invitation(company, "duplicado@example.com"));
 
-        var e = assertThrows(DataIntegrityViolationException.class,
+        var exception = assertThrows(DataIntegrityViolationException.class,
             () -> invitations.saveAndFlush(invitation(company, " DUPLICADO@Example.com")));
-        assertViolates(e, "uk_company_invitations_pending_email");
+        assertViolates(exception, "uk_company_invitations_pending_email");
         assertEquals(1, countInvitations(company, "duplicado@example.com"));
     }
 
@@ -251,9 +251,9 @@ class CompanyInvitationRepositoryTest {
 
     @Test
     void tc09_foreignKeyRejectsUnknownCompany() {
-        var e = assertThrows(DataIntegrityViolationException.class,
+        var exception = assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(999_999L, "PENDING", "VIEWER", now.plus(Duration.ofHours(1)), null, null));
-        assertViolates(e, "fk_company_invitations_company");
+        assertViolates(exception, "fk_company_invitations_company");
     }
 
     // --- TC-10 ---
@@ -300,7 +300,8 @@ class CompanyInvitationRepositoryTest {
 
         // Expired pending ones, in bounded batches.
         var overdueIds = invitations.findByStatusAndExpiresAtLessThanEqual(InvitationStatus.PENDING, now, PageRequest.of(0, 100))
-            .stream().filter(i -> i.getCompany().getId().equals(company.getId())).map(CompanyInvitation::getId).toList();
+            .stream().filter(companyInvitation -> companyInvitation.getCompany().getId().equals(company.getId()))
+            .map(CompanyInvitation::getId).toList();
         assertEquals(List.of(overdue.getId()), overdueIds);
         assertTrue(invitations.findByStatusAndExpiresAtLessThanEqual(InvitationStatus.PENDING, now, PageRequest.of(0, 1)).size() <= 1);
     }
@@ -311,23 +312,23 @@ class CompanyInvitationRepositoryTest {
     void tc11_concurrentPendingInvitationsAllowAtMostOne() throws Exception {
         var company = company("TC11");
         var email = "carrera@example.com";
-        var tx = new TransactionTemplate(transactionManager);
+        var transactions = new TransactionTemplate(transactionManager);
         var executor = Executors.newSingleThreadExecutor();
         try {
-            Future<?> competitor = tx.execute(status -> {
+            Future<?> competitor = transactions.execute(status -> {
                 // Transaction 1: inserts and keeps the transaction open.
                 invitations.saveAndFlush(invitation(company, email));
                 // Transaction 2, on another thread and another connection: blocked by the unique index.
                 Future<?> future = executor.submit(() -> new TransactionTemplate(transactionManager)
-                    .executeWithoutResult(s -> invitations.saveAndFlush(invitation(company, email))));
+                    .executeWithoutResult(transaction -> invitations.saveAndFlush(invitation(company, email))));
                 awaitBlockedTransaction();
                 return future;
             });
 
             // When transaction 1 commits, 2 fails because of the constraint.
-            var e = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
-            assertInstanceOf(DataIntegrityViolationException.class, e.getCause());
-            assertViolates(e.getCause(), "uk_company_invitations_pending_email");
+            var exception = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
+            assertInstanceOf(DataIntegrityViolationException.class, exception.getCause());
+            assertViolates(exception.getCause(), "uk_company_invitations_pending_email");
             assertEquals(1, countInvitations(company, email));
         } finally {
             executor.shutdownNow();
@@ -438,12 +439,12 @@ class CompanyInvitationRepositoryTest {
         return Timestamp.from(instant);
     }
 
-    private static void assertViolates(Throwable e, String constraint) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(constraint)) {
+    private static void assertViolates(Throwable throwable, String constraint) {
+        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null && cause.getMessage().contains(constraint)) {
                 return;
             }
         }
-        fail("Expected a violation of " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + throwable);
     }
 }

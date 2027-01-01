@@ -12,53 +12,66 @@ public final class It1RestMapper {
 
     private It1RestMapper() {}
 
-    public static It1Body.Sales sales(SalesIt1Response r) {
-        return new It1Body.Sales(r.getMonth(), counted(r.getFiscalCredit()), counted(r.getConsumer()),
-            counted(r.getSpecialRegime()), counted(r.getGovernment()),
-            counted(r.getCreditNotes()), counted(r.getLateCreditNotes()),
-            SalesTaxReportRestMapper.paymentForms(r.getPaymentForms()),
-            r.getIncomeList().stream()
-                .map(i -> new It1Body.Income(InvoiceRestMapper.incomeType(i.getIncomeType()), i.getAmount())).toList(),
-            r.getTaxed18(), r.getTaxed16(), r.getAssetSales(), r.getExempt(), r.getExemptByDestination(),
-            r.getMostlyServices(), r.getItbis(),
-            r.getItbisWithheld(), r.getDrafts(), r.hasDraft() ? draft(r.getDraft()) : null,
-            r.getCarriedCredit().isEmpty() ? null : r.getCarriedCredit());
+    public static It1Body.Sales toSales(SalesIt1Response response) {
+        return new It1Body.Sales(response.getMonth(), toCounted(response.getFiscalCredit()),
+            toCounted(response.getConsumer()),
+            toCounted(response.getSpecialRegime()), toCounted(response.getGovernment()),
+            toCounted(response.getCreditNotes()), toCounted(response.getLateCreditNotes()),
+            SalesTaxReportRestMapper.paymentForms(response.getPaymentForms()),
+            response.getIncomeList().stream()
+                .map(incomeTotal -> new It1Body.Income(InvoiceRestMapper.incomeType(incomeTotal.getIncomeType()),
+                    incomeTotal.getAmount())).toList(),
+            response.getTaxed18(), response.getTaxed16(), response.getAssetSales(), response.getExempt(),
+            response.getExemptByDestination(),
+            response.getMostlyServices(), response.getItbis(),
+            response.getItbisWithheld(), response.getDrafts(),
+            response.hasDraft() ? toDraft(response.getDraft()) : null,
+            response.getCarriedCredit().isEmpty() ? null : response.getCarriedCredit());
     }
 
-    public static It1Body.Purchases purchases(PurchasesIt1Response r) {
-        var w = r.getWithheld();
-        return new It1Body.Purchases(r.getMonth(), split(r.getToCost()), split(r.getDeductible()), split(r.getProportional()),
-            r.getLeftOut(), r.getDrafts(), new It1Body.Withheld(w.getIndividuals(), w.getCompaniesFull(),
-                w.getCompaniesPartial(), w.getSimplified18(), w.getSimplified16(), w.getInformal18(), w.getInformal16()));
+    public static It1Body.Purchases toPurchases(PurchasesIt1Response response) {
+        var withheldIt = response.getWithheld();
+        return new It1Body.Purchases(response.getMonth(), split(response.getToCost()), split(response.getDeductible()),
+            split(response.getProportional()),
+            response.getLeftOut(), response.getDrafts(),
+            new It1Body.Withheld(withheldIt.getIndividuals(), withheldIt.getCompaniesFull(),
+                withheldIt.getCompaniesPartial(), withheldIt.getSimplified18(), withheldIt.getSimplified16(),
+                withheldIt.getInformal18(), withheldIt.getInformal16()));
     }
 
-    public static It1Body.Draft draft(It1Draft d) {
-        return new It1Body.Draft(d.getImportItbis(), d.getImportItbisProportional(), d.getAdjustmentCount(),
-            d.getAdjustmentAmount(), d.getCardWithheld(), d.getStateWithheld(), d.getCompensable(), d.getPreviousCredit(),
-            d.getPaymentsOnAccount(), d.getCompensations(), d.getWithholdingPaymentsOnAccount(), d.getNewCredit(),
-            d.getSavedAt());
+    public static It1Body.Draft toDraft(It1Draft it1Draft) {
+        return new It1Body.Draft(it1Draft.getImportItbis(), it1Draft.getImportItbisProportional(),
+            it1Draft.getAdjustmentCount(),
+            it1Draft.getAdjustmentAmount(), it1Draft.getCardWithheld(), it1Draft.getStateWithheld(),
+            it1Draft.getCompensable(), it1Draft.getPreviousCredit(),
+            it1Draft.getPaymentsOnAccount(), it1Draft.getCompensations(), it1Draft.getWithholdingPaymentsOnAccount(),
+            it1Draft.getNewCredit(),
+            it1Draft.getSavedAt());
     }
 
-    public static It1Draft toProto(It1Body.Draft d) {
-        return It1Draft.newBuilder().setImportItbis(text(d.importItbis()))
-            .setImportItbisProportional(text(d.importItbisProportional()))
-            .setAdjustmentCount(d.adjustmentCount() == null ? 0 : d.adjustmentCount())
-            .setAdjustmentAmount(text(d.adjustmentAmount())).setCardWithheld(text(d.cardWithheld()))
-            .setStateWithheld(text(d.stateWithheld())).setCompensable(text(d.compensable()))
-            .setPreviousCredit(text(d.previousCredit())).setPaymentsOnAccount(text(d.paymentsOnAccount()))
-            .setCompensations(text(d.compensations()))
-            .setWithholdingPaymentsOnAccount(text(d.withholdingPaymentsOnAccount())).setNewCredit(text(d.newCredit())).build();
+    public static It1Draft toProto(It1Body.Draft draft) {
+        return It1Draft.newBuilder().setImportItbis(nullToEmpty(draft.importItbis()))
+            .setImportItbisProportional(nullToEmpty(draft.importItbisProportional()))
+            .setAdjustmentCount(draft.adjustmentCount() == null ? 0 : draft.adjustmentCount())
+            .setAdjustmentAmount(nullToEmpty(draft.adjustmentAmount()))
+            .setCardWithheld(nullToEmpty(draft.cardWithheld()))
+            .setStateWithheld(nullToEmpty(draft.stateWithheld())).setCompensable(nullToEmpty(draft.compensable()))
+            .setPreviousCredit(nullToEmpty(draft.previousCredit()))
+            .setPaymentsOnAccount(nullToEmpty(draft.paymentsOnAccount()))
+            .setCompensations(nullToEmpty(draft.compensations()))
+            .setWithholdingPaymentsOnAccount(nullToEmpty(draft.withholdingPaymentsOnAccount()))
+            .setNewCredit(nullToEmpty(draft.newCredit())).build();
     }
 
-    private static It1Body.Counted counted(CountedAmount c) {
-        return new It1Body.Counted(c.getCount(), c.getAmount());
+    private static It1Body.Counted toCounted(CountedAmount countedAmount) {
+        return new It1Body.Counted(countedAmount.getCount(), countedAmount.getAmount());
     }
 
-    private static It1Body.Split split(ItbisSplit s) {
-        return new It1Body.Split(s.getGoods(), s.getServices());
+    private static It1Body.Split split(ItbisSplit itbisSplit) {
+        return new It1Body.Split(itbisSplit.getGoods(), itbisSplit.getServices());
     }
 
-    private static String text(String value) {
+    private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
 }

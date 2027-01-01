@@ -19,7 +19,7 @@ import { useLazyGetProductQuery } from '@/apis/products/productsApi'
 import {
   ADJUSTMENT_NOTES_MAX, ADJUSTMENT_REASON_LABELS, ADJUSTMENT_REASONS, countedProblem, needsDifference, NOTES_REQUIRED,
   type AdjustmentReason, type AdjustStockRequest,
-} from '@/services/inventory/adjustments'
+} from '@/services/inventory/stockAdjustments'
 import type { ProductDetail } from '@/types/products'
 import { useQuantityDecimals } from '@/hooks/company-settings/useQuantityDecimals'
 import styles from './StockAdjustments.module.css'
@@ -81,7 +81,7 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
     defaultValues: { reason: '', counted: '', notes: '', choice: '', lot: '', expiresOn: '' },
   })
   const [reason, choice] = useWatch({ control, name: ['reason', 'choice'] })
-  const chosenLot = lots?.find((l) => keyOf(l) === choice)
+  const chosenLot = lots?.find((lot) => keyOf(lot) === choice)
   // The one to compare with: of the lot, of the warehouse or of the company.
   const expected = byLot ? (choice === OTHER_LOT ? '0' : chosenLot?.onHand) : warehouseId ? inWarehouse : total
   const query = byLot ? lotsQuery : level
@@ -90,7 +90,7 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
   const idempotency = useIdempotencyKey()
   const [notice, setNotice] = useState<string | null>(null)
 
-  async function send(body: AdjustStockRequest) {
+  async function sendAdjustment(body: AdjustStockRequest) {
     onBusy(true)
     setNotice(null)
     try {
@@ -120,11 +120,11 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
       onBusy(false)
     }
   }
-  const [submit, saving] = useSingleSubmit(send)
+  const [submit, saving] = useSingleSubmit(sendAdjustment)
 
   function chooseLot(value: string) {
     setValue('choice', value)
-    setValue('expiresOn', lots?.find((l) => keyOf(l) === value)?.expiresOn ?? '')
+    setValue('expiresOn', lots?.find((lot) => keyOf(lot) === value)?.expiresOn ?? '')
   }
   /** The lot of the line, with its date only if it changes. */
   function lotOf({ lot, expiresOn }: FormValues) {
@@ -146,14 +146,14 @@ function AdjustStockForm({ product, onClose, onAdjusted, onBusy }: Omit<Props, '
         : <p role="status">{inventory('loadingStock')}</p>)}
       {byLot && lots && (
         <SelectField label={doc('lot')} required disabled={saving} error={errors.choice?.message}
-          options={[{ value: '', label: t('chooseLot') }, ...lots.map((l) => ({ value: keyOf(l), label: lotWithDate(l) })), { value: OTHER_LOT, label: t('otherLot') }]}
-          {...register('choice', { validate: (value) => value === OTHER_LOT || lots.some((l) => keyOf(l) === value) || t('chooseLot'), onChange: (event: { target: { value: string } }) => chooseLot(event.target.value) })} />
+          options={[{ value: '', label: t('chooseLot') }, ...lots.map((lot) => ({ value: keyOf(lot), label: lotWithDate(lot) })), { value: OTHER_LOT, label: t('otherLot') }]}
+          {...register('choice', { validate: (value) => value === OTHER_LOT || lots.some((lot) => keyOf(lot) === value) || t('chooseLot'), onChange: (event: { target: { value: string } }) => chooseLot(event.target.value) })} />
       )}
       {byLot && choice === OTHER_LOT && (
         <TextField label={t('newLot')} required maxLength={LOT_MAX} autoComplete="off" placeholder={inventory('lotExample')} error={errors.lot?.message}
           {...register('lot', {
             shouldUnregister: true,
-            validate: (text) => (text.trim() === '' ? t('lotRequired') : lots?.some((l) => l.lot === text.trim()) ? t('lotRepeated') : true),
+            validate: (text) => (text.trim() === '' ? t('lotRequired') : lots?.some((lot) => lot.lot === text.trim()) ? t('lotRepeated') : true),
           })} />
       )}
       {byLot && (choice === OTHER_LOT || chosenLot?.lot) && (

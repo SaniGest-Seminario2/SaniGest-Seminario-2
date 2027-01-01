@@ -27,13 +27,13 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const field = (name: RegExp) => screen.findByLabelText<HTMLInputElement>(name)
+const findField = (name: RegExp) => screen.findByLabelText<HTMLInputElement>(name)
 
 async function fillAndSave(current: string, next: string, confirmation: string) {
   renderPage('/profile', <ChangePasswordDialog email="ana@example.com" onClose={onClose} onChanged={onChanged} />)
-  if (current) await userEvent.type(await field(/Contraseña actual/), current)
-  if (next) await userEvent.type(await field(/Nueva contraseña/), next)
-  if (confirmation) await userEvent.type(await field(/Confirmar contraseña/), confirmation)
+  if (current) await userEvent.type(await findField(/Contraseña actual/), current)
+  if (next) await userEvent.type(await findField(/Nueva contraseña/), next)
+  if (confirmation) await userEvent.type(await findField(/Confirmar contraseña/), confirmation)
   await userEvent.click(await screen.findByRole('button', { name: 'Guardar' }))
 }
 
@@ -60,7 +60,7 @@ describe('ChangePasswordDialog', () => {
       () => fail(400, 'Error de validación', 'currentPassword: La contraseña actual no es correcta')))
     await fillAndSave(CURRENT, NEXT, NEXT)
     expect(await screen.findByText('La contraseña actual no es correcta')).toBeTruthy()
-    expect((await field(/Contraseña actual/)).getAttribute('aria-invalid')).toBe('true')
+    expect((await findField(/Contraseña actual/)).getAttribute('aria-invalid')).toBe('true')
     expect(onChanged).not.toHaveBeenCalled()
   })
 

@@ -48,17 +48,17 @@ function ReceivedInvoicesListPage() {
 
   const columns: readonly Column<ReceivedInvoice>[] = [
     {
-      key: 'issuer', header: doc('supplier'), render: (r) => (
-        <>{r.issuerName}<span className={styles.sub}>{formatTaxId(r.issuerTaxId)}</span></>
+      key: 'issuer', header: doc('supplier'), render: (receivedInvoice) => (
+        <>{receivedInvoice.issuerName}<span className={styles.sub}>{formatTaxId(receivedInvoice.issuerTaxId)}</span></>
       ),
     },
-    { key: 'ncf', header: 'e-NCF', render: (r) => r.ncf },
-    { key: 'date', header: doc('date'), render: (r) => formatBusinessDate(r.issueDate) },
-    { key: 'total', header: doc('total'), align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'status', header: t('response'), render: (r) => <ReceivedStatusBadge status={r.status} /> },
+    { key: 'ncf', header: 'e-NCF', render: (receivedInvoice) => receivedInvoice.ncf },
+    { key: 'date', header: doc('date'), render: (receivedInvoice) => formatBusinessDate(receivedInvoice.issueDate) },
+    { key: 'total', header: doc('total'), align: 'end', render: (receivedInvoice) => formatMoney(receivedInvoice.total) },
+    { key: 'status', header: t('response'), render: (receivedInvoice) => <ReceivedStatusBadge status={receivedInvoice.status} /> },
     {
-      key: 'purchase', header: t('purchase'), render: (r) => (r.purchase
-        ? <Link to={`/purchases/${r.purchase.id}`} state={from}>{r.purchase.number}</Link> : t('notRecorded')),
+      key: 'purchase', header: t('purchase'), render: (receivedInvoice) => (receivedInvoice.purchase
+        ? <Link to={`/purchases/${receivedInvoice.purchase.id}`} state={from}>{receivedInvoice.purchase.number}</Link> : t('notRecorded')),
     },
   ]
 
@@ -79,8 +79,8 @@ function ReceivedInvoicesListPage() {
           onChange: (value) => list.setStatus(value === '' ? undefined : (value as ReceivedStatus)),
         }}
         columns={columns}
-        rowKey={(r) => r.id}
-        actions={(r) => <LinkButton to={receivedPath(r.id)} state={from}>{common('viewDetail')}</LinkButton>}
+        rowKey={(receivedInvoice) => receivedInvoice.id}
+        actions={(receivedInvoice) => <LinkButton to={receivedPath(receivedInvoice.id)} state={from}>{common('viewDetail')}</LinkButton>}
         data={data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error) : null}

@@ -9,8 +9,8 @@ import { XLSX_TYPE, writeXlsx } from '@/shared/lib/xlsx/writeXlsx'
 import { XlsxError } from '@/shared/lib/xlsx/zip'
 import { Actions, Alert, Button, DataTable, LinkButton, PageHeader, Panel, type Column } from '@/components/ui'
 import styles from './ImportPage.module.css'
-import { MAX_ROWS, quoted, templateSheets } from '@/services/data-import/columns'
-import { checkFile, importRows, type CheckedFile, type CheckedRow, type ImportSpec, type SendRows } from '@/services/data-import/importer'
+import { MAX_ROWS, quoteText, templateSheets } from '@/services/data-import/importColumns'
+import { checkFile, importRows, type CheckedFile, type CheckedRow, type ImportSpec, type SendRows } from '@/services/data-import/importFile'
 import { FILE_LABEL, CHOOSE, CHOOSE_ANOTHER, INTERRUPTED } from '@/constants/dataImport'
 
 const t = translator('imports')
@@ -20,12 +20,12 @@ const UNREADABLE = t('unreadable')
 const SHOWN_ROWS = 100
 const number = new Intl.NumberFormat(locale)
 
-type Noun = { singular: string; plural: string }
-const count = (n: number, { singular, plural }: Noun) => `${number.format(n)} ${n === 1 ? singular : plural}`
+type ImportNoun = { singular: string; plural: string }
+const formatNounCount = (count: number, { singular, plural }: ImportNoun) => `${number.format(count)} ${count === 1 ? singular : plural}`
 
 type ImportPageProps<F extends string, T> = {
   title: string
-  noun: Noun
+  noun: ImportNoun
   /** List to return to; absent if the person cannot see it. */
   listPath?: string
   spec: ImportSpec<F, T>
@@ -36,7 +36,7 @@ type ImportPageProps<F extends string, T> = {
   send: SendRows<T>
 }
 
-type State<F extends string, T> =
+type ImportState<F extends string, T> =
   | { step: 'choose' }
   | { step: 'checking'; fileName: string }
   | { step: 'review' | 'importing' | 'done'; fileName: string; file: CheckedFile<F, T> }
@@ -44,7 +44,7 @@ type State<F extends string, T> =
 /** Import from Excel: choose the file, review what will be recorded and confirm. Nothing is saved before confirming. */
 export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, note, send }: ImportPageProps<F, T>) {
   const leave = useLeaveForm(listPath ?? '/')
-  const [state, setState] = useState<State<F, T>>({ step: 'choose' })
+  const [state, setState] = useState<ImportState<F, T>>({ step: 'choose' })
   const [problem, setProblem] = useState<string | null>(null)
   const [sent, setSent] = useState(0)
   const input = useRef<HTMLInputElement>(null)
@@ -78,7 +78,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
     }
   }
 
-  const template = () => downloadFile(t('templateFile', { what: noun.plural.replaceAll(' ', '-') }),
+  const downloadTemplate = () => downloadFile(t('templateFile', { what: noun.plural.replaceAll(' ', '-') }),
     new Blob([writeXlsx(templateSheets(capitalize(noun.plural), spec.columns))], { type: XLSX_TYPE }))
   const chooseButton = (variant: 'primary' | 'secondary', text: string) => (
     <Button variant={variant} disabled={state.step === 'importing'} loading={state.step === 'checking'} loadingText={t('checking')}
@@ -102,11 +102,11 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
             </ol>
           </>
         )}
-        {'file' in state && state.step !== 'done' && <Review {...state} columns={spec.columns} preview={preview} noun={noun} />}
-        {'file' in state && state.step === 'done' && <Done rows={state.file.rows} noun={noun} />}
+        {'file' in state && state.step !== 'done' && <ImportReview {...state} columns={spec.columns} preview={preview} noun={noun} />}
+        {'file' in state && state.step === 'done' && <ImportDone rows={state.file.rows} noun={noun} />}
         <FormNotice>{problem && <Alert variant="error">{problem}</Alert>}</FormNotice>
         {state.step === 'importing' && (
-          <p role="status">{t('progress', { sent: number.format(sent), total: count(news(state.file), noun) })}</p>
+          <p role="status">{t('progress', { sent: number.format(sent), total: formatNounCount(countNewRows(state.file), noun) })}</p>
         )}
         <Actions>
           {state.step === 'done' ? (
@@ -120,14 +120,14 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
               {'file' in state ? (
                 <>
                   {chooseButton('secondary', CHOOSE_ANOTHER)}
-                  {news(state.file) > 0 && (
+                  {countNewRows(state.file) > 0 && (
                     <Button loading={state.step === 'importing'} loadingText={t('importing')}
-                      onClick={() => void confirm(state.fileName, state.file)}>{t('importWhat', { what: count(news(state.file), noun) })}</Button>
+                      onClick={() => void confirm(state.fileName, state.file)}>{t('importWhat', { what: formatNounCount(countNewRows(state.file), noun) })}</Button>
                   )}
                 </>
               ) : (
                 <>
-                  <Button variant="secondary" disabled={busy} onClick={template}>{t('downloadTemplate')}</Button>
+                  <Button variant="secondary" disabled={busy} onClick={downloadTemplate}>{t('downloadTemplate')}</Button>
                   {chooseButton('primary', CHOOSE)}
                 </>
               )}
@@ -140,12 +140,12 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-const total = <F extends string, T>(rows: readonly CheckedRow<F, T>[], status: CheckedRow<F, T>['status']) =>
+const countRowsWithStatus = <F extends string, T>(rows: readonly CheckedRow<F, T>[], status: CheckedRow<F, T>['status']) =>
   rows.filter((row) => row.status === status).length
-const news = <F extends string, T>(file: CheckedFile<F, T>) => total(file.rows, 'new')
+const countNewRows = <F extends string, T>(file: CheckedFile<F, T>) => countRowsWithStatus(file.rows, 'new')
 
 function templateStep<F extends string, T>({ columns }: ImportSpec<F, T>): string {
-  const names = columns.filter((c) => c.required).map((c) => quoted(c.header))
+  const names = columns.filter((column) => column.required).map((column) => quoteText(column.header))
   return t('stepTemplate', { count: names.length, columns: new Intl.ListFormat(language).format(names) })
 }
 
@@ -160,29 +160,29 @@ type ReviewProps<F extends string, T> = {
   file: CheckedFile<F, T>
   columns: ImportSpec<F, T>['columns']
   preview: readonly F[]
-  noun: Noun
+  noun: ImportNoun
 }
 const ORDER = { error: 0, new: 1, existing: 2 } as const
 
 /** The errors first: it is what must be corrected. */
-function Review<F extends string, T>({ fileName, file: { rows, ignored }, columns, preview, noun }: ReviewProps<F, T>) {
-  const errors = total(rows, 'error')
-  const existing = total(rows, 'existing')
-  const sorted = [...rows].sort((a, b) => ORDER[a.status] - ORDER[b.status]).slice(0, SHOWN_ROWS)
+function ImportReview<F extends string, T>({ fileName, file: { rows, ignored }, columns, preview, noun }: ReviewProps<F, T>) {
+  const errors = countRowsWithStatus(rows, 'error')
+  const existing = countRowsWithStatus(rows, 'existing')
+  const sorted = [...rows].sort((left, right) => ORDER[left.status] - ORDER[right.status]).slice(0, SHOWN_ROWS)
   const table: Column<CheckedRow<F, T>>[] = [
     { key: 'number', header: t('row'), render: (row) => row.number },
-    ...columns.filter((c) => preview.includes(c.field)).map(({ field, header, options, show }) => ({
+    ...columns.filter((column) => preview.includes(column.field)).map(({ field, header, options, show }) => ({
       key: field, header,
-      render: ({ values }: CheckedRow<F, T>) => options?.find((o) => o.value === values[field])?.label ?? ((show ? show(values[field]) : values[field]) || '—'),
+      render: ({ values }: CheckedRow<F, T>) => options?.find((option) => option.value === values[field])?.label ?? ((show ? show(values[field]) : values[field]) || '—'),
     })),
-    { key: 'result', header: t('result'), render: (row) => <Result row={row} /> },
+    { key: 'result', header: t('result'), render: (row) => <RowResult row={row} /> },
   ]
   return (
     <>
       <h2>{t('reviewTitle')}</h2>
       <p className={styles.file}>{fileName}</p>
       <ul className={styles.summary}>
-        <li><StrongText>{t('toAdd', { what: count(total(rows, 'new'), noun) })}</StrongText></li>
+        <li><StrongText>{t('toAdd', { what: formatNounCount(countRowsWithStatus(rows, 'new'), noun) })}</StrongText></li>
         {existing > 0 && <li><StrongText>{t('existing', { count: existing, number: number.format(existing) })}</StrongText></li>}
         {errors > 0 && <li><StrongText>{t('withErrors', { count: errors, number: number.format(errors) })}</StrongText></li>}
       </ul>
@@ -193,7 +193,7 @@ function Review<F extends string, T>({ fileName, file: { rows, ignored }, column
   )
 }
 
-function Result<F extends string, T>({ row }: { row: CheckedRow<F, T> }) {
+function RowResult<F extends string, T>({ row }: { row: CheckedRow<F, T> }) {
   if (row.status !== 'error') return row.status === 'new' ? t('willAdd') : <span className={styles.muted}>{t('alreadyExists')}</span>
   return (
     <ul className={styles.errors}>
@@ -203,12 +203,12 @@ function Result<F extends string, T>({ row }: { row: CheckedRow<F, T> }) {
 }
 
 /** After completing, all the new ones are recorded, even if some batch had to be repeated. */
-function Done<F extends string, T>({ rows, noun }: { rows: readonly CheckedRow<F, T>[]; noun: Noun }) {
-  const errors = total(rows, 'error')
-  const done = total(rows, 'new')
+function ImportDone<F extends string, T>({ rows, noun }: { rows: readonly CheckedRow<F, T>[]; noun: ImportNoun }) {
+  const errors = countRowsWithStatus(rows, 'error')
+  const done = countRowsWithStatus(rows, 'new')
   return (
     <>
-      <Alert variant="success">{t('added', { count: done, what: count(done, noun) })}</Alert>
+      <Alert variant="success">{t('added', { count: done, what: formatNounCount(done, noun) })}</Alert>
       {errors > 0 && (
         <p className={styles.pending}>
           {t('pending', { count: errors, number: number.format(errors) })}

@@ -63,7 +63,7 @@ class SupplierNoteFacadeTest {
     }
 
     private void granted(LocalDate closedThrough, String... names) {
-        when(permissions.grant(anyLong(), any(), any())).thenReturn(
+        when(permissions.requestGrant(anyLong(), any(), any())).thenReturn(
             new CompanyPermissionClient.Grant(Set.of(names), new ClosedMonths(closedThrough), 0, false));
     }
 
@@ -104,13 +104,13 @@ class SupplierNoteFacadeTest {
     @Test
     void theSerialsReturnedAreInTheWarehouseTheyLeaveFrom() {
         granted(null, "EXPENSES_UPDATE");
-        when(products.warehouse(10, ID, TOKEN)).thenReturn(ID);
+        when(products.requireWarehouse(10, ID, TOKEN)).thenReturn(ID);
         when(products.stockedSerials(anyLong(), any(), any(), any())).thenReturn(Map.of("S1", Optional.of(ID),
             "S2", Optional.of(UUID.randomUUID()), "S3", Optional.empty()));
 
         for (String gone : List.of("S2", "S3", "S4")) {
-            var e = assertThrows(ServiceException.class, () -> facade.register(returning("S1", gone), TOKEN));
-            assertEquals("returned[0].serials: serialNotAvailable(serial=" + gone + ")", e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> facade.register(returning("S1", gone), TOKEN));
+            assertEquals("returned[0].serials: serialNotAvailable(serial=" + gone + ")", exception.getMessage());
         }
         verify(service, never()).register(any(), any(), any(), any());
 

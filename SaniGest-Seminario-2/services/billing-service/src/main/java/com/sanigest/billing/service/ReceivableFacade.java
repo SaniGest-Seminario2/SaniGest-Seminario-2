@@ -68,9 +68,9 @@ public class ReceivableFacade {
     }
 
     /** Outstanding balance of several customers (column of the customer list). */
-    public List<CustomerBalance> balances(long companyId, List<UUID> customerIds, String authorization) {
+    public List<CustomerBalance> listCustomerBalances(long companyId, List<UUID> customerIds, String authorization) {
         permissions.requirePermission(companyId, READ, authorization);
-        return service.balances(companyId, customerIds);
+        return service.listCustomerBalances(companyId, customerIds);
     }
 
     /** A single call to Company Service decides the record and the history. */
@@ -96,7 +96,7 @@ public class ReceivableFacade {
         try {
             return service.register(command, actor.userId(), author, calendar.today(),
                 companies.receiptPrefix(command.companyId(), authorization));
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.DUPLICATE_SUBMISSION));
         }

@@ -36,7 +36,7 @@ class CustomerFacadeTest {
         InOrder order = inOrder(users, permissions, service);
         order.verify(users).resolve(TOKEN);
         order.verify(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
-        order.verify(service).create(argThat(c -> CEDULA.equals(c.taxId())), eq(ACTOR));
+        order.verify(service).create(argThat(command -> CEDULA.equals(command.taxId())), eq(ACTOR));
     }
 
     @Test
@@ -45,8 +45,8 @@ class CustomerFacadeTest {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
             .when(permissions).requirePermission(10, "CUSTOMERS_CREATE", TOKEN);
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(individual(10, null), TOKEN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.create(individual(10, null), TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         verifyNoInteractions(service);
     }
 
@@ -68,9 +68,9 @@ class CustomerFacadeTest {
 
     @Test
     void importWithAnInvalidRowOrWithoutPermissionNeverPersists() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> facade.importAll(10, List.of(individual(10, null), individual(10, "123")), false, TOKEN));
-        assertTrue(e.getMessage().startsWith("rows[1].taxId: "), e.getMessage());
+        assertTrue(exception.getMessage().startsWith("rows[1].taxId: "), exception.getMessage());
 
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ACTOR, "Ana"));
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No"))
@@ -120,7 +120,7 @@ class CustomerFacadeTest {
             .when(permissions).requirePermission(10, "CUSTOMERS_READ", TOKEN);
 
         assertThrows(ServiceException.class, () -> facade.list(new com.sanigest.customer.dtos.CustomerQuery(10, 0, 20,
-            "", null, null), TOKEN, c -> c));
+            "", null, null), TOKEN, customer -> customer));
         verifyNoInteractions(service);
     }
 }

@@ -48,7 +48,7 @@ export function ProfilePage() {
     <>
       <PageHeader title={t('title')} />
       <ActionNotice />
-      {me ? <Profile me={me} /> : isLoading ? <Spinner label={t('loading')} /> : (
+      {me ? <ProfileContent me={me} /> : isLoading ? <Spinner label={t('loading')} /> : (
         <Alert variant="error">
           <p>{getErrorMessage(error)}</p>
           <Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button>
@@ -68,13 +68,13 @@ function ActionNotice() {
     : <Alert variant="error">{t('actionFailed')}</Alert>
 }
 
-function Profile({ me }: { me: UserBody }) {
+function ProfileContent({ me }: { me: UserBody }) {
   const companyId = useActiveCompanyId()
   const { data: companies } = useGetMyCompaniesQuery()
   const role = useRole()
   const [leaving, setLeaving] = useState(false)
   const [leaveFailed, setLeaveFailed] = useState(false)
-  const company = companies?.find((c) => c.companyId === companyId)
+  const company = companies?.find((company) => company.companyId === companyId)
   const fullName = `${me.firstName} ${me.lastName}`.trim()
 
   function openKeycloak(action: AccountAction) {

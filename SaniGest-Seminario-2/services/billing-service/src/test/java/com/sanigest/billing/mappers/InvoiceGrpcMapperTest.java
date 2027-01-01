@@ -57,9 +57,9 @@ class InvoiceGrpcMapperTest {
     }
 
     private ServiceException invalid(CreateInvoiceRequest request) {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e;
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(request));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception;
     }
 
     @Test
@@ -74,10 +74,10 @@ class InvoiceGrpcMapperTest {
 
     @Test
     void reportsEveryMissingFieldAndTheIdempotencyKey() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateInvoiceRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateInvoiceRequest.newBuilder()
             .setInvoice(InvoiceInput.newBuilder().setCompanyId(10)).build()));
 
-        String details = e.getMessage();
+        String details = exception.getMessage();
         for (String field : new String[] {"customerId", "receiptType", "paymentCondition", "issueDate", "status",
                 "lines", "idempotencyKey"}) {
             assertTrue(details.contains(field + ": "), field + " on " + details);
@@ -86,8 +86,8 @@ class InvoiceGrpcMapperTest {
 
     @Test
     void dueDateOnlyAppliesToCredit() {
-        var e = invalid(create(input().setDueDate("2027-01-19")));
-        assertTrue(e.getMessage().contains("dueDate: onlyWithCredit"), e.getMessage());
+        var exception = invalid(create(input().setDueDate("2027-01-19")));
+        assertTrue(exception.getMessage().contains("dueDate: onlyWithCredit"), exception.getMessage());
 
         var credit = input().setPaymentCondition(InvoicePaymentCondition.INVOICE_PAYMENT_CONDITION_CREDIT);
         assertTrue(invalid(create(credit)).getMessage().contains("dueDate: required"));
@@ -150,14 +150,14 @@ class InvoiceGrpcMapperTest {
         var lines = mapper.toCommand(create(input().clearLines().addLines(line().setLot(" may-1 ")).addLines(line()))).values().lines();
         assertEquals("MAY-1", lines.getFirst().lot());
         assertNull(lines.getLast().lot());
-        var e = invalid(create(input().clearLines().addLines(line().setLot("L".repeat(61)))));
-        assertTrue(e.getMessage().contains("lines[0].lot: maxCharacters(max=60)"), e.getMessage());
+        var exception = invalid(create(input().clearLines().addLines(line().setLot("L".repeat(61)))));
+        assertTrue(exception.getMessage().contains("lines[0].lot: maxCharacters(max=60)"), exception.getMessage());
     }
 
     @Test
     void anExemptLineMustHaveRateZero() {
-        var e = invalid(create(input().clearLines().addLines(line().setItbisExempt(true))));
-        assertTrue(e.getMessage().contains("lines[0].itbisRate: exemptLineRate"), e.getMessage());
+        var exception = invalid(create(input().clearLines().addLines(line().setItbisExempt(true))));
+        assertTrue(exception.getMessage().contains("lines[0].itbisRate: exemptLineRate"), exception.getMessage());
 
         var exempt = mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate("0.00")
             .setItbisExempt(true))));
@@ -170,19 +170,19 @@ class InvoiceGrpcMapperTest {
             mapper.toCommand(create(input().clearLines().addLines(line().setItbisRate(rate))));
         }
         for (String rate : new String[] {"17", "18.5", "100"}) {
-            var e = invalid(create(input().clearLines().addLines(line().setItbisRate(rate))));
-            assertTrue(e.getMessage().contains("lines[0].itbisRate: itbisRate"), e.getMessage());
+            var exception = invalid(create(input().clearLines().addLines(line().setItbisRate(rate))));
+            assertTrue(exception.getMessage().contains("lines[0].itbisRate: itbisRate"), exception.getMessage());
         }
     }
 
     @Test
     void validatesLineNumbersWithTheirPath() {
-        var e = invalid(create(input().clearLines()
+        var exception = invalid(create(input().clearLines()
             .addLines(line().setQuantity("0"))
             .addLines(line().setUnitPrice("1.001").setDiscountPercent("101"))
             .addLines(line().setProductId("no-uuid").setItbisRate("-1"))));
 
-        String details = e.getMessage();
+        String details = exception.getMessage();
         assertTrue(details.contains("lines[0].quantity: greaterThan(min=0)"), details);
         assertTrue(details.contains("lines[1].unitPrice: maxDecimals(max=2)"), details);
         assertTrue(details.contains("lines[1].discountPercent: between(min=0|max=100)"), details);
@@ -192,15 +192,15 @@ class InvoiceGrpcMapperTest {
 
     @Test
     void anInvoiceIdThatIsNotAUuidIsNotFound() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateInvoiceRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateInvoiceRequest.newBuilder()
             .setInvoiceId("FAC-000001").setInvoice(input()).build()));
-        assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+        assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
     }
 
     @Test
     void listRejectsAnInvertedDateRange() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toQuery(ListInvoicesRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toQuery(ListInvoicesRequest.newBuilder()
             .setCompanyId(10).setFrom("2026-12-31").setTo("2026-12-01").build()));
-        assertTrue(e.getMessage().contains("from: fromAfterTo"), e.getMessage());
+        assertTrue(exception.getMessage().contains("from: fromAfterTo"), exception.getMessage());
     }
 }

@@ -19,17 +19,17 @@ const CREDIT_TERM_VALUES = CREDIT_TERM_DAYS.map(String) as ['15', '30', '60', '9
  */
 export const supplierFieldsSchema = z.object({
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
-  taxId: optionalText(20).refine((v) => v !== '', { error: REQUIRED, abort: true }).refine((v) => isValidTaxId(normalizeTaxId(v)), TAX_ID_MESSAGE),
+  taxId: optionalText(20).refine((value) => value !== '', { error: REQUIRED, abort: true }).refine((value) => isValidTaxId(normalizeTaxId(value)), TAX_ID_MESSAGE),
   contactName: optionalText(150),
   phone: optionalPhone,
   email: optionalEmail,
   address: optionalText(300),
   supplyType: z.enum(SUPPLY_TYPES, { error: REQUIRED }),
-  category: z.union([z.literal(''), z.enum(SUPPLIER_CATEGORIES)], { error: common('invalidCategory') }).refine((v) => v !== '', REQUIRED),
+  category: z.union([z.literal(''), z.enum(SUPPLIER_CATEGORIES)], { error: common('invalidCategory') }).refine((values) => values !== '', REQUIRED),
   paymentTerm: z.enum(SUPPLIER_PAYMENT_TERMS, { error: REQUIRED }),
   // A disabled select may arrive as undefined: it is the same as "No aplica".
   creditTermDays: z.union([z.literal(''), z.enum(CREDIT_TERM_VALUES)], { error: t('invalidCreditTerm') }).optional()
-    .transform((v) => v ?? ''),
+    .transform((values) => values ?? ''),
   status: z.enum(SUPPLIER_STATUSES, { error: REQUIRED }),
   notes: optionalText(NOTES_MAX),
 })
@@ -38,12 +38,12 @@ export const supplierFieldsSchema = z.object({
  * With Crédito or Ambas the term (`proveedores.js`; with Contado it does not apply) and a phone number or email
  * (`SupplierPolicy`) are required.
  */
-export const supplierSchema = supplierFieldsSchema.superRefine((values, ctx) => {
+export const supplierSchema = supplierFieldsSchema.superRefine((values, context) => {
   if (values.paymentTerm !== 'CASH' && values.creditTermDays === '') {
-    ctx.addIssue({ code: 'custom', path: ['creditTermDays'], message: CREDIT_TERM_REQUIRED })
+    context.addIssue({ code: 'custom', path: ['creditTermDays'], message: CREDIT_TERM_REQUIRED })
   }
   if (values.paymentTerm !== 'CASH' && values.phone === '' && values.email === '') {
-    ctx.addIssue({ code: 'custom', path: ['phone'], message: CREDIT_CONTACT_REQUIRED })
+    context.addIssue({ code: 'custom', path: ['phone'], message: CREDIT_CONTACT_REQUIRED })
   }
 })
 

@@ -69,7 +69,10 @@ class OutboxIntegrationTest {
         }
         @Override public CompletionStage<Void> publish(String topic, DomainEvent event) { throw new UnsupportedOperationException(); }
         @Override public CompletionStage<Void> publish(String topic, String key, DomainEvent event) { throw new UnsupportedOperationException(); }
-        @Override public <T extends DomainEvent> Subscription subscribe(String t, Class<T> c, EventHandler<T> h) { throw new UnsupportedOperationException(); }
+        @Override public <T extends DomainEvent> Subscription subscribe(String topic, Class<T> eventType,
+            EventHandler<T> eventHandler) {
+            throw new UnsupportedOperationException();
+        }
         @Override public void close() {}
     }
 
@@ -81,14 +84,15 @@ class OutboxIntegrationTest {
 
     private FakeMessaging messaging;
     private OutboxRelay relay;
-    private TransactionTemplate tx;
+    private TransactionTemplate transactions;
 
     @BeforeEach
     void setUp() {
         jdbc.update("TRUNCATE outbox_events");
         messaging = new FakeMessaging();
-        tx = new TransactionTemplate(transactionManager);
-        relay = new OutboxRelay(() -> messaging, repository, tx, new OutboxRetryPolicy(properties), properties,
+        transactions = new TransactionTemplate(transactionManager);
+        relay = new OutboxRelay(() -> messaging, repository, transactions, new OutboxRetryPolicy(properties),
+            properties,
             Clock.systemUTC());
     }
 
@@ -100,7 +104,7 @@ class OutboxIntegrationTest {
 
     @Test
     void rolledBackTransactionLeavesNoEvent() {
-        assertThrows(IllegalStateException.class, () -> tx.executeWithoutResult(s -> {
+        assertThrows(IllegalStateException.class, () -> transactions.executeWithoutResult(transaction -> {
             writer.append(message(UUID.randomUUID()));
             throw new IllegalStateException("business failure");
         }));
@@ -110,7 +114,7 @@ class OutboxIntegrationTest {
     @Test
     void publishesStoredJsonWithKeyAndEventIdThenMarksPublished() {
         UUID id = UUID.randomUUID();
-        tx.executeWithoutResult(s -> writer.append(message(id)));
+        transactions.executeWithoutResult(transaction -> writer.append(message(id)));
 
         assertEquals(1, relay.publishAvailableEvents());
 
@@ -128,7 +132,7 @@ class OutboxIntegrationTest {
     @Test
     void transientFailureIsRetriedAndExhaustionEndsInFailed() throws Exception {
         UUID id = UUID.randomUUID();
-        tx.executeWithoutResult(s -> writer.append(message(id)));
+        transactions.executeWithoutResult(transaction -> writer.append(message(id)));
         messaging.failure = new NetworkException("broker caído");
 
         for (int attempt = 1; attempt <= 3; attempt++) {
@@ -144,7 +148,7 @@ class OutboxIntegrationTest {
     @Test
     void permanentFailureGoesStraightToFailed() {
         UUID id = UUID.randomUUID();
-        tx.executeWithoutResult(s -> writer.append(message(id)));
+        transactions.executeWithoutResult(transaction -> writer.append(message(id)));
         messaging.failure = new RecordTooLargeException("demasiado grande");
 
         relay.publishAvailableEvents();
@@ -155,16 +159,20 @@ class OutboxIntegrationTest {
     @Test
     void staleClaimCannotOverwriteTheCurrentOne() {
         UUID id = UUID.randomUUID();
-        tx.executeWithoutResult(s -> writer.append(message(id)));
+        transactions.executeWithoutResult(transaction -> writer.append(message(id)));
         Instant now = Instant.now();
-        var first = tx.execute(s -> repository.claim("a", now, now.plusSeconds(1), 10, 10)).getFirst();
+        var first = transactions.execute(transaction -> repository.claim("a", now, now.plusSeconds(1), 10, 10))
+            .getFirst();
         // The lease of "a" expires and "b" recovers the event with another claim_id.
-        var second = tx.execute(s -> repository.claim("b", now.plusSeconds(2), now.plusSeconds(60), 10, 10)).getFirst();
+        var second = transactions.execute(transaction -> repository.claim("b", now.plusSeconds(2), now.plusSeconds(60),
+            10, 10)).getFirst();
         assertNotEquals(first.claimId(), second.claimId());
 
-        assertEquals(Boolean.FALSE, tx.execute(s -> repository.markPublished(id, first.claimId(), Instant.now())));
+        assertEquals(Boolean.FALSE, transactions.execute(transaction -> repository.markPublished(id, first.claimId(),
+            Instant.now())));
         assertEquals("PROCESSING", row(id).get("status"));
-        assertEquals(Boolean.TRUE, tx.execute(s -> repository.markPublished(id, second.claimId(), Instant.now())));
+        assertEquals(Boolean.TRUE, transactions.execute(transaction -> repository.markPublished(id, second.claimId(),
+            Instant.now())));
     }
 
     private static OutboxMessage message(UUID id) {

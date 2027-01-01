@@ -80,32 +80,34 @@ public class PurchaseService {
     public Purchase create(CreatePurchaseCommand command, Map<UUID, String> productNames, UUID actorId) {
         var existing = repository.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return loaded(existing.get());
+            return withLinesLoaded(existing.get());
         }
         var values = command.values();
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
         requireNewNcf(values, command.idempotencyKey());
         var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
             command.idempotencyKey(), actorId);
-        withhold(values, purchase);
+        applyWithholding(values, purchase);
         Purchase saved;
         try {
             saved = repository.saveAndFlush(purchase);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        registered(saved);
-        return loaded(saved);
+        publishRegistered(saved);
+        return withLinesLoaded(saved);
     }
 
     @Transactional(readOnly = true)
     public Optional<Purchase> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(PurchaseService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(PurchaseService::withLinesLoaded);
     }
 
     @Transactional(readOnly = true)
     public Purchase get(long companyId, UUID purchaseId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
+        return withLinesLoaded(repository.findByCompanyIdAndId(companyId, purchaseId)
+            .filter(purchase -> !purchase.isOpeningBalance())
             .orElseThrow(PurchaseErrors::notFound));
     }
 
@@ -126,10 +128,10 @@ public class PurchaseService {
         var values = command.values();
         requireNewNcf(values, null);
         purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
-        withhold(values, purchase);
+        applyWithholding(values, purchase);
         var saved = repository.saveAndFlush(purchase);
-        registered(saved);
-        return loaded(saved);
+        publishRegistered(saved);
+        return withLinesLoaded(saved);
     }
 
     /**
@@ -143,7 +145,7 @@ public class PurchaseService {
             : Sort.by(Sort.Order.desc("documentDate"), Sort.Order.desc("number"), Sort.Order.asc("id"));
         var page = repository.findAll(PurchaseSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new PurchasePage<>(PageResult.of(page, mapper), repository.totals(query));
+        return new PurchasePage<>(PageResult.of(page, mapper), repository.calculateTotals(query));
     }
 
     /**
@@ -157,24 +159,26 @@ public class PurchaseService {
         repository.lock("purchase-ncf:" + values.companyId() + ":" + values.supplierId() + ":" + values.ncf());
         repository.findFirstByCompanyIdAndSupplierIdAndNcfAndStatus(values.companyId(), values.supplierId(), values.ncf(),
                 PurchaseStatus.REGISTERED)
-            .filter(p -> idempotencyKey == null || !idempotencyKey.equals(p.getIdempotencyKey()))
-            .ifPresent(p -> {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.NCF_REPEATED.formatted(p.getNumber()));
+            .filter(purchase -> idempotencyKey == null || !idempotencyKey.equals(purchase.getIdempotencyKey()))
+            .ifPresent(purchase -> {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                    PurchaseErrors.NCF_REPEATED.formatted(purchase.getNumber()));
             });
     }
 
-    private void registered(Purchase saved) {
+    private void publishRegistered(Purchase saved) {
         if (saved.getStatus() != PurchaseStatus.REGISTERED) return;
-        stockOutbox.registered(saved);
-        recordedOutbox.registered(saved);
+        stockOutbox.appendRegistered(saved);
+        recordedOutbox.appendRegistered(saved);
         if (saved.isPaidInCash()) paymentOutbox.paidInCash(saved);
     }
 
     /** When registering in cash, the payment's date is the document's. */
-    private void withhold(PurchaseCommand values, Purchase purchase) {
+    private void applyWithholding(PurchaseCommand values, Purchase purchase) {
         if (values.withholding().isEmpty()) return;
         var errors = new ValidationErrors();
-        var withholding = withholdings.withhold(values.withholding(), purchase, purchase.getDocumentDate(), errors);
+        var withholding = withholdings.createWithholding(values.withholding(), purchase, purchase.getDocumentDate(),
+            errors);
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         purchase.withholdInCash(withholding);
     }
@@ -190,7 +194,7 @@ public class PurchaseService {
     }
 
     /** The lines are lazy: they are loaded before leaving the transaction ({@code open-in-view} is off). */
-    private static Purchase loaded(Purchase purchase) {
+    private static Purchase withLinesLoaded(Purchase purchase) {
         purchase.getLines().size();
         return purchase;
     }

@@ -6,8 +6,8 @@ import com.sanigest.contract.company.v1.GetCompanySettingsRequest;
 import com.sanigest.gateway.dtos.CompanySettingsBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.CompanySettingsRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -51,20 +51,20 @@ public class CompanySettingsGatewayController {
     }
 
     @GetMapping
-    @Returns(CompanySettingsBody.class)
+    @ResponseBodyType(CompanySettingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetCompanySettingsRequest.newBuilder().setCompanyId(id).build();
         return unary("GetCompanySettings", observer -> client.getCompanySettings(request, authorization, observer),
-            HttpStatus.OK, READ_MESSAGE, CompanySettingsRestMapper::settings);
+            HttpStatus.OK, READ_MESSAGE, CompanySettingsRestMapper::toSettings);
     }
 
     /**
@@ -72,28 +72,28 @@ public class CompanySettingsGatewayController {
      * settings). {@code version} is the one that was read: 0 if they were never saved. 409 if another user saved first.
      */
     @PutMapping
-    @Returns(CompanySettingsBody.class)
+    @ResponseBodyType(CompanySettingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            long id = shape.companyId(companyId);
-            var request = CompanySettingsRestMapper.toRequest(id, json, shape);
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            long id = validator.companyId(companyId);
+            var request = CompanySettingsRestMapper.toRequest(id, json, validator);
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateCompanySettings", observer -> client.updateCompanySettings(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, CompanySettingsRestMapper::settings);
+                HttpStatus.OK, UPDATED_MESSAGE, CompanySettingsRestMapper::toSettings);
         });
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

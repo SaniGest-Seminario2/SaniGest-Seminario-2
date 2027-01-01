@@ -46,7 +46,7 @@ class CompanySettingsGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -60,7 +60,7 @@ class CompanySettingsGatewayControllerTest {
         };
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(new Backend(), capture)).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new CompanySettingsGatewayController(
+        webClient = WebTestClient.bindToController(new CompanySettingsGatewayController(
                 new CompanyServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -87,13 +87,13 @@ class CompanySettingsGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec put(Object body) {
-        return web.put().uri("/companies/10/settings").header("Authorization", TOKEN)
+        return webClient.put().uri("/companies/10/settings").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void getReturnsTheSettings() {
-        web.get().uri("/companies/10/settings").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/settings").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Settings retrieved")
             .jsonPath("$.data.companyId").isEqualTo(10)
@@ -128,8 +128,8 @@ class CompanySettingsGatewayControllerTest {
 
     @Test
     void withoutAuthorizationIs401BeforeReadingTheBody() {
-        web.get().uri("/companies/10/settings").exchange().expectStatus().isUnauthorized();
-        web.put().uri("/companies/10/settings").contentType(MediaType.APPLICATION_JSON).bodyValue("{")
+        webClient.get().uri("/companies/10/settings").exchange().expectStatus().isUnauthorized();
+        webClient.put().uri("/companies/10/settings").contentType(MediaType.APPLICATION_JSON).bodyValue("{")
             .exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
@@ -155,8 +155,10 @@ class CompanySettingsGatewayControllerTest {
                     assertTrue(text.contains(expected), () -> "Missing «" + expected + "» in: " + text);
                 }
             });
-        web.get().uri("/companies/0/settings").header("Authorization", TOKEN).exchange().expectStatus().isBadRequest();
-        web.put().uri("/companies/10/settings").header("Authorization", TOKEN).contentType(MediaType.APPLICATION_JSON)
+        webClient.get().uri("/companies/0/settings").header("Authorization", TOKEN).exchange().expectStatus()
+            .isBadRequest();
+        webClient.put().uri("/companies/10/settings").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON)
             .bodyValue("[]").exchange().expectStatus().isBadRequest();
         assertTrue(received.isEmpty());
     }
@@ -204,13 +206,15 @@ class CompanySettingsGatewayControllerTest {
         }
 
         @Override
-        public void getCompanySettings(GetCompanySettingsRequest r, StreamObserver<CompanySettingsResponse> o) {
-            reply(r, o, r.getCompanyId());
+        public void getCompanySettings(GetCompanySettingsRequest request,
+            StreamObserver<CompanySettingsResponse> other) {
+            reply(request, other, request.getCompanyId());
         }
 
         @Override
-        public void updateCompanySettings(UpdateCompanySettingsRequest r, StreamObserver<CompanySettingsResponse> o) {
-            reply(r, o, r.getCompanyId());
+        public void updateCompanySettings(UpdateCompanySettingsRequest request,
+            StreamObserver<CompanySettingsResponse> other) {
+            reply(request, other, request.getCompanyId());
         }
     }
 }

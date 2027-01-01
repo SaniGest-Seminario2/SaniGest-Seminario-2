@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.purchasing.v1.PaymentCondition;
 import com.sanigest.contract.purchasing.v1.ReceivedInvoiceStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -16,7 +16,7 @@ public record ReceivedInvoiceBody(
     String issuerName,
     String ncf,
     String issueDate,
-    @Values(of = PaymentCondition.class) String paymentCondition,
+    @AllowedValues(of = PaymentCondition.class) String paymentCondition,
     @Nullable String dueDate,
     String subtotal,
     String discount,
@@ -24,7 +24,7 @@ public record ReceivedInvoiceBody(
     AddedTaxesBody taxes,
     String total,
     Instant receivedAt,
-    @Values(of = ReceivedInvoiceStatus.class) String status,
+    @AllowedValues(of = ReceivedInvoiceStatus.class) String status,
     @Nullable String reason,
     @Nullable String respondedBy,
     @Nullable Instant respondedAt,

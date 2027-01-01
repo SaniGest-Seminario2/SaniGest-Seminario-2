@@ -18,7 +18,7 @@ import { useGetTransferQuery } from '@/apis/inventory/transfersApi'
 import type { StockTransfer, StockTransferLine, TransferAction } from '@/types/inventory'
 import { pendingOf, TRANSFER_STATUS_LABELS, TRANSFER_STATUS_TONES } from '@/services/inventory/transfers'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
-import { TransferDialog, type Rejection } from '@/components/inventory/TransferDialog'
+import { TransferDialog, type TransferRejection } from '@/components/inventory/TransferDialog'
 
 const t = translator('transfers')
 const common = translator('common')
@@ -49,77 +49,77 @@ function TransferDetailPage({ id }: { id: string }) {
 }
 
 const quantityColumn: Column<StockTransferLine> =
-  { key: 'quantity', header: t('sentQuantity'), align: 'end', render: (l) => formatQuantity(l.quantity) }
+  { key: 'quantity', header: t('sentQuantity'), align: 'end', render: (line) => formatQuantity(line.quantity) }
 const ARRIVED: readonly Column<StockTransferLine>[] = [
   quantityColumn,
-  { key: 'received', header: t('received'), align: 'end', render: (l) => formatQuantity(l.received) },
-  { key: 'pending', header: t('pending'), align: 'end', render: (l) => formatQuantity(pendingOf(l)) },
+  { key: 'received', header: t('received'), align: 'end', render: (line) => formatQuantity(line.received) },
+  { key: 'pending', header: t('pending'), align: 'end', render: (line) => formatQuantity(pendingOf(line)) },
 ]
 
 type CardProps = { companyId: number; transfer: StockTransfer; listPath: string; saved: boolean }
 
-function TransferCard({ companyId, transfer: r, listPath, saved }: CardProps) {
+function TransferCard({ companyId, transfer, listPath, saved }: CardProps) {
   const { canAdjustStock } = useProductsAccess()
   const { nameOf } = useWarehouses(companyId)
   /** As it was on opening the dialog: if someone else changes it, the server gives notice. */
   const [dialog, setDialog] = useState<{ action: TransferAction['action']; transfer: StockTransfer } | null>(null)
   const [done, setDone] = useState<TransferAction['action'] | null>(null)
-  const [rejection, setRejection] = useState<Rejection | null>(null)
-  const open = (action: TransferAction['action']) => { setDone(null); setRejection(null); setDialog({ action, transfer: r }) }
+  const [rejection, setRejection] = useState<TransferRejection | null>(null)
+  const openAction = (action: TransferAction['action']) => { setDone(null); setRejection(null); setDialog({ action, transfer }) }
 
-  const notes = (l: StockTransferLine) => rejection?.lines[l.productId]
+  const rejectionNotes = (stockTransferLine: StockTransferLine) => rejection?.lines[stockTransferLine.productId]
   const columns: readonly Column<StockTransferLine>[] = [
-    { key: 'sku', header: 'SKU', render: (l) => l.sku },
+    { key: 'sku', header: 'SKU', render: (line) => line.sku },
     {
       key: 'name', header: products('product'),
-      render: (l) => <><RecordLink to={`/products/${l.productId}`}>{l.productName}</RecordLink>{l.lot && <p className={counting.lots}>{doc('lotNumber', { lot: l.lot })}</p>}{l.serials.length > 0 && <p className={counting.lots}>{doc('serialNumbers', { serials: l.serials.join(', ') })}</p>}{notes(l) && <p className={counting.error}>{notes(l)}</p>}</>,
+      render: (line) => <><RecordLink to={`/products/${line.productId}`}>{line.productName}</RecordLink>{line.lot && <p className={counting.lots}>{doc('lotNumber', { lot: line.lot })}</p>}{line.serials.length > 0 && <p className={counting.lots}>{doc('serialNumbers', { serials: line.serials.join(', ') })}</p>}{rejectionNotes(line) && <p className={counting.error}>{rejectionNotes(line)}</p>}</>,
     },
-    ...(r.sentAt ? ARRIVED : [{ ...quantityColumn, header: doc('quantity') }]),
+    ...(transfer.sentAt ? ARRIVED : [{ ...quantityColumn, header: doc('quantity') }]),
   ]
   return (
     <Panel as="article" className={`${record.panel} ${styles.record}`}>
       <BackLink to={listPath} />
       <div className={record.header}>
         <div>
-          <h2>{r.number}</h2>
-          <Badge tone={TRANSFER_STATUS_TONES[r.status]}>{TRANSFER_STATUS_LABELS[r.status]}</Badge>
+          <h2>{transfer.number}</h2>
+          <Badge tone={TRANSFER_STATUS_TONES[transfer.status]}>{TRANSFER_STATUS_LABELS[transfer.status]}</Badge>
         </div>
         {canAdjustStock && (
           <div className={record.actions}>
-            {r.status === 'DRAFT' && (
+            {transfer.status === 'DRAFT' && (
               <>
-                <Button variant="secondary" onClick={() => open('cancel')}>{t('cancelTransfer')}</Button>
-                <LinkButton to={`${LIST}/${r.id}/edit`}>{common('edit')}</LinkButton>
-                <Button onClick={() => open('send')}>{t('send')}</Button>
+                <Button variant="secondary" onClick={() => openAction('cancel')}>{t('cancelTransfer')}</Button>
+                <LinkButton to={`${LIST}/${transfer.id}/edit`}>{common('edit')}</LinkButton>
+                <Button onClick={() => openAction('send')}>{t('send')}</Button>
               </>
             )}
-            {r.status === 'IN_TRANSIT' && (
+            {transfer.status === 'IN_TRANSIT' && (
               <>
-                <Button variant="secondary" onClick={() => open('close')}>{t('close')}</Button>
-                <Button onClick={() => open('receive')}>{t('receive')}</Button>
+                <Button variant="secondary" onClick={() => openAction('close')}>{t('close')}</Button>
+                <Button onClick={() => openAction('receive')}>{t('receive')}</Button>
               </>
             )}
           </div>
         )}
       </div>
       {done
-        ? <Alert variant="success">{t(done === 'receive' && r.status === 'IN_TRANSIT' ? 'done_partial' : `done_${done}`)}</Alert>
+        ? <Alert variant="success">{t(done === 'receive' && transfer.status === 'IN_TRANSIT' ? 'done_partial' : `done_${done}`)}</Alert>
         : saved && <Alert variant="success">{t('draftSaved')}</Alert>}
       {rejection && <Alert variant="error">{rejection.message}</Alert>}
       <DetailList empty="—" items={[
-        { label: t('from'), value: nameOf(r.fromWarehouseId) },
-        { label: t('to'), value: nameOf(r.toWarehouseId) },
-        { label: t('createdAt'), value: formatDateTime(r.createdAt) },
-        ...(r.sentAt ? [{ label: t('sentAt'), value: formatDateTime(r.sentAt) }] : []),
-        ...(r.receivedAt ? [{ label: t('receivedAt'), value: formatDateTime(r.receivedAt) }] : []),
-        ...(r.closeReason ? [{ label: t('closeReason'), value: r.closeReason }] : []),
-        ...(r.adjustmentNumber ? [{ label: t('adjustment'), value: r.adjustmentNumber }] : []),
-        { label: doc('remarks'), value: r.notes },
+        { label: t('from'), value: nameOf(transfer.fromWarehouseId) },
+        { label: t('to'), value: nameOf(transfer.toWarehouseId) },
+        { label: t('createdAt'), value: formatDateTime(transfer.createdAt) },
+        ...(transfer.sentAt ? [{ label: t('sentAt'), value: formatDateTime(transfer.sentAt) }] : []),
+        ...(transfer.receivedAt ? [{ label: t('receivedAt'), value: formatDateTime(transfer.receivedAt) }] : []),
+        ...(transfer.closeReason ? [{ label: t('closeReason'), value: transfer.closeReason }] : []),
+        ...(transfer.adjustmentNumber ? [{ label: t('adjustment'), value: transfer.adjustmentNumber }] : []),
+        { label: doc('remarks'), value: transfer.notes },
       ]} />
-      <DataTable caption={t('products')} columns={columns} rows={r.lines} rowKey={(l) => l.productId} />
+      <DataTable caption={t('products')} columns={columns} rows={transfer.lines} rowKey={(line) => line.productId} />
       {dialog && (
         <TransferDialog companyId={companyId} transfer={dialog.transfer} action={dialog.action}
-          fromName={nameOf(r.fromWarehouseId) ?? '—'} toName={nameOf(r.toWarehouseId) ?? '—'}
+          fromName={nameOf(transfer.fromWarehouseId) ?? '—'} toName={nameOf(transfer.toWarehouseId) ?? '—'}
           onClose={() => setDialog(null)} onDone={() => { setDialog(null); setDone(dialog.action) }}
           onRejected={(value) => { setDialog(null); setRejection(value) }} />
       )}

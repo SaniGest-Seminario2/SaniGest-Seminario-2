@@ -10,8 +10,8 @@ import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.gateway.dtos.FiscalSequencesBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.InvoiceServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -47,66 +47,67 @@ public class FiscalSequenceGatewayController {
     }
 
     @GetMapping
-    @Returns(FiscalSequencesBody.class)
+    @ResponseBodyType(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetFiscalSequencesRequest.newBuilder().setCompanyId(shape.companyId(companyId)).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetFiscalSequencesRequest.newBuilder().setCompanyId(validator.companyId(companyId)).build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetFiscalSequences", observer -> client.getFiscalSequences(request, authorization, observer),
-            HttpStatus.OK, "Receipt ranges retrieved", InvoiceRestMapper::sequences);
+            HttpStatus.OK, "Receipt ranges retrieved", InvoiceRestMapper::toSequences);
     }
 
     /** Only with the simulated provider (404 otherwise): what the DGII will answer to the company's invoices. */
     @PutMapping("/simulation")
-    @Returns(FiscalSequencesBody.class)
+    @ResponseBodyType(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> simulate(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("result"));
-            String result = shape.requiredText(json, "result");
-            var request = SetElectronicSimulationRequest.newBuilder().setCompanyId(shape.companyId(companyId))
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("result"));
+            String result = validator.requiredText(json, "result");
+            var request = SetElectronicSimulationRequest.newBuilder().setCompanyId(validator.companyId(companyId))
                 .setResult(result == null ? "" : result).build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("SetElectronicSimulation",
                 observer -> client.setElectronicSimulation(request, authorization, observer),
-                HttpStatus.OK, "Simulation updated", InvoiceRestMapper::sequences);
+                HttpStatus.OK, "Simulation updated", InvoiceRestMapper::toSequences);
         });
     }
 
     /** Loads the authorized range of {@code series}: {@code from}, {@code to} and {@code expiresOn} (optional). */
     @PutMapping("/{series}")
-    @Returns(FiscalSequencesBody.class)
+    @ResponseBodyType(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> set(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("from", "to", "expiresOn"));
-            var request = SetFiscalSequenceRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setSeries(series).setFrom(shape.requiredLong(json, "from")).setTo(shape.requiredLong(json, "to"))
-                .setExpiresOn(shape.optionalText(json, "expiresOn")).build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("from", "to", "expiresOn"));
+            var request = SetFiscalSequenceRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setSeries(series).setFrom(validator.requiredLong(json, "from"))
+                .setTo(validator.requiredLong(json, "to"))
+                .setExpiresOn(validator.optionalText(json, "expiresOn")).build();
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("SetFiscalSequence", observer -> client.setFiscalSequence(request, authorization, observer),
-                HttpStatus.OK, "Range saved", InvoiceRestMapper::sequences);
+                HttpStatus.OK, "Range saved", InvoiceRestMapper::toSequences);
         });
     }
 
@@ -115,45 +116,47 @@ public class FiscalSequenceGatewayController {
      * It cannot be undone.
      */
     @PostMapping("/{series}/voids")
-    @Returns(FiscalSequencesBody.class)
+    @ResponseBodyType(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> voidRange(@PathVariable("companyId") String companyId,
             @PathVariable("series") String series,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("from", "to", "reason", "dgiiType"));
-            String reason = shape.requiredText(json, "reason");
-            var request = VoidFiscalRangeRequest.newBuilder().setCompanyId(shape.companyId(companyId))
-                .setSeries(series).setFrom(shape.requiredLong(json, "from")).setTo(shape.requiredLong(json, "to"))
-                .setReason(reason == null ? "" : reason).setDgiiType(shape.optionalText(json, "dgiiType")).build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("from", "to", "reason", "dgiiType"));
+            String reason = validator.requiredText(json, "reason");
+            var request = VoidFiscalRangeRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setSeries(series).setFrom(validator.requiredLong(json, "from"))
+                .setTo(validator.requiredLong(json, "to"))
+                .setReason(reason == null ? "" : reason).setDgiiType(validator.optionalText(json, "dgiiType")).build();
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("VoidFiscalRange", observer -> client.voidFiscalRange(request, authorization, observer),
-                HttpStatus.CREATED, "Numbers voided", InvoiceRestMapper::sequences);
+                HttpStatus.CREATED, "Numbers voided", InvoiceRestMapper::toSequences);
         });
     }
 
     /** Reports a rejected voiding to the DGII again (409 if it is not rejected). */
     @PostMapping("/voids/{voidId}/resend")
-    @Returns(FiscalSequencesBody.class)
+    @ResponseBodyType(FiscalSequencesBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> resendVoid(@PathVariable("companyId") String companyId,
             @PathVariable("voidId") String voidId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = ResendFiscalVoidRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setVoidId(voidId)
+        var validator = new RequestValidator();
+        var request = ResendFiscalVoidRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+            .setVoidId(voidId)
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ResendFiscalVoid", observer -> client.resendFiscalVoid(request, authorization, observer),
-            HttpStatus.OK, "Void resent to the DGII", InvoiceRestMapper::sequences);
+            HttpStatus.OK, "Void resent to the DGII", InvoiceRestMapper::toSequences);
     }
 }

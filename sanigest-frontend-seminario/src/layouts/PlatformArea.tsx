@@ -9,7 +9,7 @@ import type { AppModule } from './modules'
 import { NotFoundPage } from '@/components/common/StatusPages'
 import { translator } from '@/shared/i18n'
 import { Button } from '@/components/ui'
-import { MessageScreen } from '@/components/ui/screens'
+import { MessageScreen } from '@/components/ui/fullPageScreens'
 
 const t = translator('platform')
 const layout = translator('layout')

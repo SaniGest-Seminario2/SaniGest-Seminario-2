@@ -9,7 +9,7 @@ import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.AcceptInvitationBody;
 import com.sanigest.gateway.dtos.AcceptedInvitationBody;
 import com.sanigest.gateway.mappers.CompanyRestMapper;
-import com.sanigest.gateway.openapi.Returns;
+import com.sanigest.gateway.openapi.ResponseBodyType;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.ValidationErrors;
@@ -79,14 +79,15 @@ public class InvitationGatewayController {
     }
 
     @PostMapping("/{invitationId}/accept")
-    @Returns(AcceptedInvitationBody.class)
+    @ResponseBodyType(AcceptedInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> acceptInvitation(
         @PathVariable("invitationId") String invitationId,
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body
     ) {
         if (authorization == null || authorization.isBlank()) {
-            return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null));
+            return Mono.just(errorResponse(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED,
+                null));
         }
         // The body is decoded after checking the header: without credentials it is always 401.
         return body
@@ -94,7 +95,7 @@ public class InvitationGatewayController {
                 var problems = new ArrayList<String>();
                 var value = parse(invitationId, json, problems);
                 if (!problems.isEmpty()) {
-                    return Mono.just(error(400, "Validation error", String.join("; ", problems)));
+                    return Mono.just(errorResponse(400, "Validation error", String.join("; ", problems)));
                 }
                 var request = AcceptInvitationRequest.newBuilder()
                     .setInvitationId(invitationId);
@@ -104,18 +105,18 @@ public class InvitationGatewayController {
                 return send(request.build(), authorization);
             })
             .switchIfEmpty(Mono.fromSupplier(InvitationGatewayController::invalidBody))
-            .onErrorResume(ServerWebInputException.class, e -> Mono.just(invalidBody()));
+            .onErrorResume(ServerWebInputException.class, exception -> Mono.just(invalidBody()));
     }
 
     /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 
     private static ResponseEntity<ApiResponse<?>> invalidBody() {
-        return error(400, "Validation error", "body: invalidBody");
+        return errorResponse(400, "Validation error", "body: invalidBody");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> send(AcceptInvitationRequest request, String authorization) {
@@ -143,13 +144,14 @@ public class InvitationGatewayController {
             .<ResponseEntity<ApiResponse<?>>>map(response -> ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(ApiResponse.success(ACCEPTED_MESSAGE, toBody(response))))
-            .doOnNext(r -> log.info("AcceptInvitation: status=200, durationMs={}", elapsedMillis(started)))
+            .doOnNext(responseEntity -> log.info("AcceptInvitation: status=200, durationMs={}", elapsedMillis(started)))
             .onErrorResume(error -> {
-                Status status = error instanceof StatusRuntimeException e ? e.getStatus() : Status.INTERNAL;
+                Status status = error instanceof StatusRuntimeException exception ? exception.getStatus()
+                    : Status.INTERNAL;
                 var mapped = ErrorMapper.toHttp(status);
                 log.info("AcceptInvitation: status={}, grpc={}, durationMs={}", mapped.status(), status.getCode(),
                     elapsedMillis(started));
-                return Mono.just(error(mapped.status(), mapped.message(), mapped.details()));
+                return Mono.just(errorResponse(mapped.status(), mapped.message(), mapped.details()));
             });
     }
 
@@ -163,7 +165,7 @@ public class InvitationGatewayController {
             problems.add("invitationId: invalidUuid");
         }
         var typeErrors = new ArrayList<String>();
-        var body = new AcceptInvitationBody(text(json, "token", typeErrors));
+        var body = new AcceptInvitationBody(parseText(json, "token", typeErrors));
         problems.addAll(typeErrors.stream().map(field -> field + ": mustBeText").toList());
 
         var errors = new ValidationErrors();
@@ -179,7 +181,7 @@ public class InvitationGatewayController {
         return body;
     }
 
-    private static String text(Map<String, Object> json, String field, List<String> typeErrors) {
+    private static String parseText(Map<String, Object> json, String field, List<String> typeErrors) {
         Object value = json.get(field);
         if (value == null || value instanceof String) {
             return (String) value;
@@ -194,7 +196,7 @@ public class InvitationGatewayController {
         }
         try {
             return UUID.fromString(value).toString().equalsIgnoreCase(value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }
@@ -219,7 +221,7 @@ public class InvitationGatewayController {
             response.getMembershipId(),
             response.getCompanyId(),
             response.getUserId(),
-            CompanyRestMapper.role(response.getRole()),
+            CompanyRestMapper.toRole(response.getRole()),
             toRest(response.getMembershipStatus()),
             CompanyRestMapper.invitationStatus(response.getInvitationStatus()),
             response.hasAcceptedAt() ? toInstant(response.getAcceptedAt()) : null);
@@ -234,7 +236,7 @@ public class InvitationGatewayController {
     }
 
     /** All of this operation's responses are {@code no-store}: the request carries a secret. */
-    private static ResponseEntity<ApiResponse<?>> error(int status, String message, Object details) {
+    private static ResponseEntity<ApiResponse<?>> errorResponse(int status, String message, Object details) {
         return ResponseEntity.status(status).cacheControl(CacheControl.noStore()).body(ApiResponse.error(message, details));
     }
 }

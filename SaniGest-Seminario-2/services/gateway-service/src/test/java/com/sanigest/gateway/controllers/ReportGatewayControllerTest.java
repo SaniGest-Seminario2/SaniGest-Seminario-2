@@ -51,7 +51,7 @@ class ReportGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -67,7 +67,7 @@ class ReportGatewayControllerTest {
             .setOpeningBalance("1000.00").setClosingBalance("324.50").build());
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Analytics(), new Billing()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new ReportGatewayController(
+        webClient = WebTestClient.bindToController(new ReportGatewayController(
                 new AnalyticsServiceClient(channel, Duration.ofSeconds(5)),
                 new MovementServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
@@ -87,7 +87,7 @@ class ReportGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec get(String path) {
-        return web.get().uri("/companies/10/reports/" + path).header("Authorization", "Bearer t").exchange();
+        return webClient.get().uri("/companies/10/reports/" + path).header("Authorization", "Bearer t").exchange();
     }
 
     /** Nor the payment of taxes: it is money that was owed, not an expense of the period. */
@@ -147,10 +147,10 @@ class ReportGatewayControllerTest {
     @Test
     void requiresAuthorizationCompanyAndRange() {
         for (String path : List.of("income-statement", "cash-flow")) {
-            web.get().uri("/companies/10/reports/" + path + RANGE).exchange().expectStatus().isUnauthorized();
+            webClient.get().uri("/companies/10/reports/" + path + RANGE).exchange().expectStatus().isUnauthorized();
             get(path).expectStatus().isBadRequest();
             get(path + "?from=2026-12-01").expectStatus().isBadRequest();
-            web.get().uri("/companies/abc/reports/" + path + RANGE).header("Authorization", "Bearer t").exchange()
+            webClient.get().uri("/companies/abc/reports/" + path + RANGE).header("Authorization", "Bearer t").exchange()
                 .expectStatus().isBadRequest();
         }
         assertTrue(statements.isEmpty());

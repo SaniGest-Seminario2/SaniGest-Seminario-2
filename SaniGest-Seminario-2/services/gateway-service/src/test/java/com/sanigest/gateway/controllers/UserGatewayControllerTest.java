@@ -41,7 +41,7 @@ class UserGatewayControllerTest {
     private volatile Status failure;
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -71,7 +71,8 @@ class UserGatewayControllerTest {
         server = new GrpcServer(0, InsecureServerCredentials.create(), backend);
         server.start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new UserGatewayController(new UserServiceClient(channel, Duration.ofSeconds(5))))
+        webClient = WebTestClient.bindToController(new UserGatewayController(new UserServiceClient(channel,
+            Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
     }
@@ -83,7 +84,7 @@ class UserGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec patch(String json) {
-        return web.patch().uri("/users/me").header("Authorization", "Bearer token")
+        return webClient.patch().uri("/users/me").header("Authorization", "Bearer token")
             .contentType(MediaType.APPLICATION_JSON).bodyValue(json).exchange();
     }
 
@@ -126,7 +127,7 @@ class UserGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec password(String json) {
-        return web.post().uri("/users/me/password").header("Authorization", "Bearer token")
+        return webClient.post().uri("/users/me/password").header("Authorization", "Bearer token")
             .contentType(MediaType.APPLICATION_JSON).bodyValue(json).exchange();
     }
 
@@ -148,7 +149,7 @@ class UserGatewayControllerTest {
 
     @Test
     void withoutAuthorizationIs401() {
-        web.patch().uri("/users/me").contentType(MediaType.APPLICATION_JSON).bodyValue("{\"phone\":null}")
+        webClient.patch().uri("/users/me").contentType(MediaType.APPLICATION_JSON).bodyValue("{\"phone\":null}")
             .exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }

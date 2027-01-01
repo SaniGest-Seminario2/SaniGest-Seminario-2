@@ -43,8 +43,8 @@ def main() -> int:
     (out / "__init__.py").write_text(header, encoding="utf-8")
     well_known = resources.files("grpc_tools") / "_proto"
 
-    with tempfile.TemporaryDirectory() as tmp:
-        staged = Path(tmp) / PACKAGE
+    with tempfile.TemporaryDirectory() as temporary_folder:
+        staged = Path(temporary_folder) / PACKAGE
         staged.mkdir(parents=True)
         names = []
         for library, protos in PROTOS.items():
@@ -57,7 +57,7 @@ def main() -> int:
                 (staged / proto).write_text(text, encoding="utf-8")
                 names.append(f"{PACKAGE}/{proto}")
         code = protoc.main([
-            "grpc_tools.protoc", f"-I{tmp}", f"-I{well_known}", f"--python_out={SERVICE_DIR}",
+            "grpc_tools.protoc", f"-I{temporary_folder}", f"-I{well_known}", f"--python_out={SERVICE_DIR}",
             f"--pyi_out={SERVICE_DIR}", f"--grpc_python_out={SERVICE_DIR}", *names,
         ])
     if code == 0:

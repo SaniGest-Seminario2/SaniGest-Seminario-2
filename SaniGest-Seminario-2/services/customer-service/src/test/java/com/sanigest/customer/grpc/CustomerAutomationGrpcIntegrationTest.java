@@ -76,8 +76,9 @@ class CustomerAutomationGrpcIntegrationTest {
     void theServerRejectsACallWithoutServiceCredentials() {
         try (var channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create())) {
             var client = new CustomerAutomationClient(channel, Duration.ofSeconds(5));
-            var e = assertThrows(StatusRuntimeException.class, () -> client.getReminderContact(request(10, UUID.randomUUID())));
-            assertEquals(Status.Code.UNAUTHENTICATED, e.getStatus().getCode());
+            var exception = assertThrows(StatusRuntimeException.class,
+                () -> client.getReminderContact(request(10, UUID.randomUUID())));
+            assertEquals(Status.Code.UNAUTHENTICATED, exception.getStatus().getCode());
         }
     }
 

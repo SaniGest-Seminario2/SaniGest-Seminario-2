@@ -61,7 +61,7 @@ class PurchaseFacadeTest {
 
     private void grant(String... granted) {
         when(permissions.grantedPermissions(eq(10L), anyCollection(), eq(TOKEN))).thenReturn(Set.of(granted));
-        when(permissions.grant(eq(10L), anyCollection(), eq(TOKEN)))
+        when(permissions.requestGrant(eq(10L), anyCollection(), eq(TOKEN)))
             .thenReturn(new CompanyPermissionClient.Grant(Set.of(granted), closed, 0, false));
     }
 
@@ -92,9 +92,9 @@ class PurchaseFacadeTest {
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(calendar.today()).thenReturn(DATE.minusDays(1));
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(
+        var exception = assertThrows(ServiceException.class, () -> facade.create(
             new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
-        assertEquals("documentDate: dateInFuture", e.getMessage());
+        assertEquals("documentDate: dateInFuture", exception.getMessage());
 
         facade.create(new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.DRAFT), KEY), TOKEN);
         verify(service).create(any(), any(), any());
@@ -104,9 +104,9 @@ class PurchaseFacadeTest {
     void nothingIsRegisteredInAClosedMonthButADraftIsSaved() {
         closed = new com.sanigest.grpc.company.ClosedMonths(DATE);
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
-        var e = assertThrows(ServiceException.class, () -> facade.create(
+        var exception = assertThrows(ServiceException.class, () -> facade.create(
             new CreatePurchaseCommand(expense(10, SUPPLIER, PurchaseStatus.REGISTERED), KEY), TOKEN));
-        assertTrue(e.getMessage().startsWith("documentDate: monthClosed("), e.getMessage());
+        assertTrue(exception.getMessage().startsWith("documentDate: monthClosed("), exception.getMessage());
 
         var draft = stored(PurchaseType.EXPENSE, PurchaseStatus.DRAFT);
         when(service.get(10, ID)).thenReturn(draft);
@@ -138,13 +138,13 @@ class PurchaseFacadeTest {
         var command = new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH),
             KEY);
 
-        var e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("lines[0].productId: notAProduct", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("lines[0].productId: notAProduct", exception.getMessage());
 
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());
-        e = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
-        assertEquals("lines[0].productId: productNotFound", e.getMessage());
+        exception = assertThrows(ServiceException.class, () -> facade.create(command, TOKEN));
+        assertEquals("lines[0].productId: productNotFound", exception.getMessage());
         verify(service, never()).create(any(), any(), any());
     }
 
@@ -175,20 +175,21 @@ class PurchaseFacadeTest {
     void accountantListsOnlyExpenses() {
         grant("EXPENSES_READ");
 
-        facade.list(query(null), TOKEN, p -> p);
+        facade.list(query(null), TOKEN, purchase -> purchase);
 
-        verify(service).list(argThat(q -> q.visibleTypes().equals(EnumSet.of(PurchaseType.EXPENSE))), any());
+        verify(service).list(argThat(query -> query.visibleTypes().equals(EnumSet.of(PurchaseType.EXPENSE))), any());
     }
 
     @Test
     void filteringByAnUnreadableTypeOrHavingNoReadPermissionIsDenied() {
         grant("EXPENSES_READ");
-        var e = assertThrows(ServiceException.class, () -> facade.list(query(PurchaseType.ASSET), TOKEN, p -> p));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.list(query(PurchaseType.ASSET), TOKEN, purchase -> purchase));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
 
         grant();
-        e = assertThrows(ServiceException.class, () -> facade.list(query(null), TOKEN, p -> p));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        exception = assertThrows(ServiceException.class, () -> facade.list(query(null), TOKEN, purchase -> purchase));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         verify(service, never()).list(any(), any());
     }
 
@@ -198,8 +199,8 @@ class PurchaseFacadeTest {
         var expense = stored(PurchaseType.EXPENSE, PurchaseStatus.REGISTERED);
         when(service.get(10, ID)).thenReturn(expense);
 
-        var e = assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.get(10, ID, TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
     }
 
     @Test
@@ -209,8 +210,8 @@ class PurchaseFacadeTest {
         when(service.get(10, ID)).thenReturn(draft);
         var toExpense = new UpdatePurchaseCommand(ID, 0, expense(10, SUPPLIER, PurchaseStatus.DRAFT));
 
-        var e = assertThrows(ServiceException.class, () -> facade.update(toExpense, TOKEN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.update(toExpense, TOKEN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
 
         grant("PURCHASES_UPDATE", "EXPENSES_UPDATE");
         facade.update(toExpense, TOKEN);
@@ -223,9 +224,9 @@ class PurchaseFacadeTest {
         var registered = stored(PurchaseType.ASSET, PurchaseStatus.REGISTERED);
         when(service.get(10, ID)).thenReturn(registered);
 
-        var e = assertThrows(ServiceException.class, () -> facade.update(
+        var exception = assertThrows(ServiceException.class, () -> facade.update(
             new UpdatePurchaseCommand(ID, 0, asset(10, SUPPLIER, PurchaseStatus.REGISTERED)), TOKEN));
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         verify(service, never()).update(any(), any());
     }
 
@@ -234,14 +235,16 @@ class PurchaseFacadeTest {
     void aPurchaseWithLotsOrSerialsIsNotRecordedAsAlreadyReceived() {
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Leche", true, true, true)));
-        var e = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
+        var exception = assertThrows(ServiceException.class,
+            () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
             PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
-        assertEquals("receptionStatus: receptionNeedsLots", e.getMessage());
+        assertEquals("receptionStatus: receptionNeedsLots", exception.getMessage());
 
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Laptop", true, true, false, true)));
-        e = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
+        exception = assertThrows(ServiceException.class,
+            () -> facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER,
             PurchaseStatus.REGISTERED, PaymentCondition.CASH, ReceptionStatus.COMPLETE), KEY), TOKEN));
-        assertEquals("receptionStatus: receptionNeedsSerials", e.getMessage());
+        assertEquals("receptionStatus: receptionNeedsSerials", exception.getMessage());
 
         facade.create(new CreatePurchaseCommand(purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH,
             ReceptionStatus.PENDING), KEY), TOKEN);
@@ -254,16 +257,16 @@ class PurchaseFacadeTest {
     void aRegisteredPurchaseStoresItsWarehouseAndADraftOnlyIfItSaysIt() {
         when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Papel", true, true)));
-        when(products.warehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
+        when(products.requireWarehouse(10, null, TOKEN)).thenReturn(WAREHOUSE);
         var draft = purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH);
         var registered = purchase(10, SUPPLIER, PurchaseStatus.REGISTERED, PaymentCondition.CASH);
 
         facade.create(new CreatePurchaseCommand(draft, KEY), TOKEN);
-        verify(products, never()).warehouse(anyLong(), any(), any());
+        verify(products, never()).requireWarehouse(anyLong(), any(), any());
         facade.create(new CreatePurchaseCommand(registered, KEY), TOKEN);
         verify(service).create(eq(new CreatePurchaseCommand(registered.withWarehouse(WAREHOUSE), KEY)), any(), any());
 
-        when(products.warehouse(10, ID, TOKEN))
+        when(products.requireWarehouse(10, ID, TOKEN))
             .thenThrow(new ServiceException(ErrorCode.INVALID_ARGUMENT, "warehouseId: x"));
         assertThrows(ServiceException.class,
             () -> facade.create(new CreatePurchaseCommand(draft.withWarehouse(ID), KEY), TOKEN));

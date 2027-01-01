@@ -28,16 +28,17 @@ public class ProductCostOutbox {
     }
 
     /** Call it after the flush: the event is identified by the product's version. */
-    public void recorded(Product product) {
+    public void appendCost(Product product) {
         if (product.getType() != ProductType.PRODUCT) return;
         var event = ProductCostEvent.of(product.getUpdatedAt(), product.getVersion(), new ProductCostEvent.Data(
-            product.getId(), product.getCompanyId(), plain(inventory.openingStock(product.getCompanyId(), product.getId())),
-            plain(product.getCost())));
+            product.getId(), product.getCompanyId(),
+            toPlainText(inventory.openingStock(product.getCompanyId(), product.getId())),
+            toPlainText(product.getCost())));
         outbox.append(new OutboxMessage(event.eventId(), event.eventType(), event.eventVersion(),
             ProductCostEvent.AGGREGATE_TYPE, product.getId().toString(), topic, event.partitionKey(), event));
     }
 
-    private static String plain(BigDecimal value) {
+    private static String toPlainText(BigDecimal value) {
         return value.stripTrailingZeros().toPlainString();
     }
 }

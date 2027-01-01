@@ -125,9 +125,9 @@ class RedisCacheServiceIntegrationTest {
 
     private static LettuceConnectionFactory connectionFactory(String host, int port) {
         var client = LettuceClientConfiguration.builder().commandTimeout(Duration.ofMillis(300)).build();
-        var f = new LettuceConnectionFactory(new RedisStandaloneConfiguration(host, port), client);
-        f.afterPropertiesSet();
-        f.start();
-        return f;
+        var connectionFactory = new LettuceConnectionFactory(new RedisStandaloneConfiguration(host, port), client);
+        connectionFactory.afterPropertiesSet();
+        connectionFactory.start();
+        return connectionFactory;
     }
 }

@@ -22,7 +22,7 @@ const REJECTED = {
 } as unknown as InvoiceDetail
 const ACCEPTED = { ...REJECTED, ncf: 'E310000000002', electronic: { ...REJECTED.electronic!, status: 'ACCEPTED', message: null } } as InvoiceDetail
 
-function Page() {
+function ElectronicSectionPage() {
   const { data } = useGetInvoiceQuery({ companyId: 1, id: 'f1' })
   return data?.electronic ? <ElectronicSection invoice={data} electronic={data.electronic} canResend /> : null
 }
@@ -35,7 +35,7 @@ it('a rejected one explains the reason, does not show the stamp and is resent', 
     http.get(apiUrl('/companies/1/invoices/f1'), () => ok(current)),
     http.post(apiUrl('/companies/1/invoices/f1/electronic/resend'), () => { current = ACCEPTED; return ok(current) }),
   )
-  renderAt('/x', '/x', <Page />)
+  renderAt('/x', '/x', <ElectronicSectionPage />)
   expect((await screen.findByRole('alert')).textContent).toContain('RNC inactivo')
   expect(screen.getByText('Factura de prueba, sin validez fiscal')).toBeTruthy()
   expect(screen.queryByText('Código de seguridad')).toBeNull()

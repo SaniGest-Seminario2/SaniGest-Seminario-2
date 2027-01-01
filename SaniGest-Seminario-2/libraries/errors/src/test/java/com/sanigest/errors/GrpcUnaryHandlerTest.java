@@ -60,7 +60,7 @@ class GrpcUnaryHandlerTest {
         boolean completed;
 
         @Override public void onNext(T value) { values.add(value); }
-        @Override public void onError(Throwable t) { error = t; }
+        @Override public void onError(Throwable throwable) { error = throwable; }
         @Override public void onCompleted() { completed = true; }
     }
 
@@ -68,7 +68,7 @@ class GrpcUnaryHandlerTest {
         T succeeded;
         ErrorCode failed;
 
-        @Override public void succeeded(T response, Duration elapsed) { succeeded = response; }
-        @Override public void failed(ErrorCode code, Duration elapsed) { failed = code; }
+        @Override public void recordSuccess(T response, Duration elapsed) { succeeded = response; }
+        @Override public void recordFailure(ErrorCode code, Duration elapsed) { failed = code; }
     }
 }

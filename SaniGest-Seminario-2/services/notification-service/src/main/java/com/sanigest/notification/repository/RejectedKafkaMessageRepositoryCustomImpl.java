@@ -29,25 +29,25 @@ public class RejectedKafkaMessageRepositoryCustomImpl implements RejectedKafkaMe
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public boolean insertIfAbsent(RejectedKafkaMessage m) {
+    public boolean insertIfAbsent(RejectedKafkaMessage rejectedKafkaMessage) {
         return jdbc.sql(INSERT)
-            .param("id", m.getId())
-            .param("consumerName", m.getConsumerName())
-            .param("topic", m.getTopic())
-            .param("partition", m.getPartitionNumber())
-            .param("offset", m.getKafkaOffset())
-            .param("eventId", m.getEventId())
-            .param("errorCode", m.getErrorCode())
-            .param("fingerprint", m.getPayloadFingerprint())
-            .param("rawSha256", m.getRawPayloadSha256())
-            .param("payloadBytes", m.getPayloadBytes())
-            .param("recordTimestamp", ts(m.getRecordTimestamp()))
-            .param("receivedAt", ts(m.getReceivedAt()))
-            .param("rejectedAt", ts(m.getRejectedAt()))
+            .param("id", rejectedKafkaMessage.getId())
+            .param("consumerName", rejectedKafkaMessage.getConsumerName())
+            .param("topic", rejectedKafkaMessage.getTopic())
+            .param("partition", rejectedKafkaMessage.getPartitionNumber())
+            .param("offset", rejectedKafkaMessage.getKafkaOffset())
+            .param("eventId", rejectedKafkaMessage.getEventId())
+            .param("errorCode", rejectedKafkaMessage.getErrorCode())
+            .param("fingerprint", rejectedKafkaMessage.getPayloadFingerprint())
+            .param("rawSha256", rejectedKafkaMessage.getRawPayloadSha256())
+            .param("payloadBytes", rejectedKafkaMessage.getPayloadBytes())
+            .param("recordTimestamp", toUtc(rejectedKafkaMessage.getRecordTimestamp()))
+            .param("receivedAt", toUtc(rejectedKafkaMessage.getReceivedAt()))
+            .param("rejectedAt", toUtc(rejectedKafkaMessage.getRejectedAt()))
             .update() == 1;
     }
 
-    private static OffsetDateTime ts(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

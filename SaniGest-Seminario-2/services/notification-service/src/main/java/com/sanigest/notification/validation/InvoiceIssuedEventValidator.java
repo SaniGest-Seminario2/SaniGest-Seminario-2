@@ -70,52 +70,54 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
         if (eventIdHeader != null && !eventIdHeader.strip().equalsIgnoreCase(eventId.toString())) {
             throw new InvalidEventException("EVENT_ID_HEADER_MISMATCH", eventId);
         }
-        String eventType = EventValidator.string(root, "eventType", "eventType", 150, eventId);
+        String eventType = EventValidator.requireString(root, "eventType", "eventType", 150, eventId);
         if (!InvoiceIssuedEvent.EVENT_TYPE.equals(eventType)) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_TYPE", eventId);
         }
-        int eventVersion = EventValidator.integer(root, "eventVersion", eventId);
+        int eventVersion = EventValidator.requireInteger(root, "eventVersion", eventId);
         if (eventVersion != InvoiceIssuedEvent.EVENT_VERSION) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
         }
-        Instant occurredAt = EventValidator.instant(root, "occurredAt", "occurredAt", eventId);
-        String aggregateType = EventValidator.string(root, "aggregateType", "aggregateType", 100, eventId);
-        String aggregateId = EventValidator.string(root, "aggregateId", "aggregateId", 100, eventId);
+        Instant occurredAt = EventValidator.requireInstant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = EventValidator.requireString(root, "aggregateType", "aggregateType", 100, eventId);
+        String aggregateId = EventValidator.requireString(root, "aggregateId", "aggregateId", 100, eventId);
 
-        JsonNode data = EventValidator.object(root, "data", "data", eventId);
-        UUID invoiceId = EventValidator.uuid(data, "invoiceId", "data.invoiceId", eventId);
+        JsonNode data = EventValidator.requireObject(root, "data", "data", eventId);
+        UUID invoiceId = EventValidator.requireUuid(data, "invoiceId", "data.invoiceId", eventId);
         long companyId = EventValidator.longValue(data, "companyId", "data.companyId", eventId);
-        String number = text(data, "number", 40, eventId);
-        String ncf = optional(data, "ncf", 40, eventId);
-        String issueDate = text(data, "issueDate", 10, eventId);
-        String dueDate = optional(data, "dueDate", 10, eventId);
-        String paymentCondition = text(data, "paymentCondition", 20, eventId);
-        String subtotal = text(data, "subtotal", 20, eventId);
-        String discount = text(data, "discount", 20, eventId);
-        String itbis = text(data, "itbis", 20, eventId);
-        String total = text(data, "total", 20, eventId);
-        String customerName = text(data, "customerName", 1000, eventId);
-        String recipientEmail = text(data, "recipientEmail", 1000, eventId);
-        String companyName = text(data, "companyName", 1000, eventId);
-        String companyEmail = optional(data, "companyEmail", 1000, eventId);
-        String invoiceFooter = optional(data, "invoiceFooter", 2000, eventId);
+        String number = requireText(data, "number", 40, eventId);
+        String ncf = optionalText(data, "ncf", 40, eventId);
+        String issueDate = requireText(data, "issueDate", 10, eventId);
+        String dueDate = optionalText(data, "dueDate", 10, eventId);
+        String paymentCondition = requireText(data, "paymentCondition", 20, eventId);
+        String subtotal = requireText(data, "subtotal", 20, eventId);
+        String discount = requireText(data, "discount", 20, eventId);
+        String itbis = requireText(data, "itbis", 20, eventId);
+        String total = requireText(data, "total", 20, eventId);
+        String customerName = requireText(data, "customerName", 1000, eventId);
+        String recipientEmail = requireText(data, "recipientEmail", 1000, eventId);
+        String companyName = requireText(data, "companyName", 1000, eventId);
+        String companyEmail = optionalText(data, "companyEmail", 1000, eventId);
+        String invoiceFooter = optionalText(data, "invoiceFooter", 2000, eventId);
 
-        String companyTaxId = optional(data, "companyTaxId", 11, eventId);
-        InvoiceIssuedEvent.Electronic electronic = electronic(data, eventId);
-        String addedTaxes = optional(data, "addedTaxes", 20, eventId);
-        String language = EventValidator.language(data, eventId);
+        String companyTaxId = optionalText(data, "companyTaxId", 11, eventId);
+        InvoiceIssuedEvent.Electronic electronic = requireElectronic(data, eventId);
+        String addedTaxes = optionalText(data, "addedTaxes", 20, eventId);
+        String language = EventValidator.requireLanguage(data, eventId);
 
         var canonical = new ArrayList<>(Arrays.asList(
-            eventId.toString(), eventType, Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType,
-            aggregateId, invoiceId.toString(), Long.toString(companyId), number, empty(ncf), issueDate, empty(dueDate),
+            eventId.toString(), eventType, Integer.toString(eventVersion), EventValidator.toIsoText(occurredAt),
+            aggregateType,
+            aggregateId, invoiceId.toString(), Long.toString(companyId), number, nullToEmpty(ncf), issueDate,
+            nullToEmpty(dueDate),
             paymentCondition, subtotal, discount, itbis, total, customerName, recipientEmail, companyName,
-            empty(companyEmail), empty(invoiceFooter)));
+            nullToEmpty(companyEmail), nullToEmpty(invoiceFooter)));
         if (companyTaxId != null || electronic != null) {
-            canonical.add(empty(companyTaxId));
+            canonical.add(nullToEmpty(companyTaxId));
         }
         if (electronic != null) {
-            canonical.addAll(List.of(empty(electronic.securityCode()), empty(electronic.qrUrl()),
-                electronic.signedAt() == null ? "" : EventValidator.iso(electronic.signedAt()),
+            canonical.addAll(List.of(nullToEmpty(electronic.securityCode()), nullToEmpty(electronic.qrUrl()),
+                electronic.signedAt() == null ? "" : EventValidator.toIsoText(electronic.signedAt()),
                 Boolean.toString(electronic.simulated())));
         }
         if (addedTaxes != null) {
@@ -147,14 +149,14 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
                 || electronic.securityCode() != null && !SECURITY_CODE.matcher(electronic.securityCode()).matches())) {
             throw new InvalidEventException("INVALID_ELECTRONIC_SEAL", identified);
         }
-        LocalDate issued = date(issueDate, identified);
-        if (dueDate != null && date(dueDate, identified).isBefore(issued)) {
+        LocalDate issued = parseDate(issueDate, identified);
+        if (dueDate != null && parseDate(dueDate, identified).isBefore(issued)) {
             throw new InvalidEventException("INVALID_DUE_DATE", identified);
         }
         InvoiceIssuedEvent.PaymentCondition condition;
         try {
             condition = InvoiceIssuedEvent.PaymentCondition.valueOf(paymentCondition);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException("INVALID_PAYMENT_CONDITION", identified);
         }
         for (String amount : List.of(subtotal, discount, itbis, total)) {
@@ -165,10 +167,10 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
         if (addedTaxes != null && !AMOUNT.matcher(addedTaxes).matches()) {
             throw new InvalidEventException("INVALID_AMOUNT", identified);
         }
-        if (!name(customerName, NAME_MAX) || !name(companyName, NAME_MAX)) {
+        if (!isValidName(customerName, NAME_MAX) || !isValidName(companyName, NAME_MAX)) {
             throw new InvalidEventException("INVALID_NAME", identified);
         }
-        if (invoiceFooter != null && !name(invoiceFooter, FOOTER_MAX)) {
+        if (invoiceFooter != null && !isValidName(invoiceFooter, FOOTER_MAX)) {
             throw new InvalidEventException("INVALID_FOOTER", identified);
         }
         try {
@@ -176,7 +178,7 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
             if (companyEmail != null) {
                 RecipientPolicy.normalize(NotificationChannel.EMAIL, companyEmail);
             }
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException("INVALID_RECIPIENT", identified);
         }
 
@@ -188,49 +190,49 @@ public class InvoiceIssuedEventValidator implements IncomingEventValidator {
             aggregateId, fingerprint, event);
     }
 
-    private static InvoiceIssuedEvent.Electronic electronic(JsonNode data, UUID eventId) {
+    private static InvoiceIssuedEvent.Electronic requireElectronic(JsonNode data, UUID eventId) {
         JsonNode node = data.get("electronic");
         if (node == null || node.isNull()) {
             return null;
         }
-        JsonNode seal = EventValidator.object(data, "electronic", "data.electronic", eventId);
+        JsonNode seal = EventValidator.requireObject(data, "electronic", "data.electronic", eventId);
         JsonNode simulated = seal.get("simulated");
         if (simulated == null || !simulated.isBoolean()) {
             throw new InvalidEventException("INVALID_ELECTRONIC_SEAL", eventId);
         }
         JsonNode signedAt = seal.get("signedAt");
-        return new InvoiceIssuedEvent.Electronic(optional(seal, "securityCode", 20, eventId),
-            optional(seal, "qrUrl", 1000, eventId), signedAt == null || signedAt.isNull() ? null
-                : EventValidator.instant(seal, "signedAt", "data.electronic.signedAt", eventId),
+        return new InvoiceIssuedEvent.Electronic(optionalText(seal, "securityCode", 20, eventId),
+            optionalText(seal, "qrUrl", 1000, eventId), signedAt == null || signedAt.isNull() ? null
+                : EventValidator.requireInstant(seal, "signedAt", "data.electronic.signedAt", eventId),
             simulated.booleanValue());
     }
 
-    private static String text(JsonNode data, String name, int max, UUID eventId) {
-        return EventValidator.string(data, name, "data." + name, max, eventId);
+    private static String requireText(JsonNode data, String name, int max, UUID eventId) {
+        return EventValidator.requireString(data, name, "data." + name, max, eventId);
     }
 
-    private static String optional(JsonNode data, String name, int max, UUID eventId) {
+    private static String optionalText(JsonNode data, String name, int max, UUID eventId) {
         JsonNode node = data.get(name);
         if (node == null || node.isNull()) {
             return null;
         }
-        String value = text(data, name, max, eventId);
+        String value = requireText(data, name, max, eventId);
         return value.isBlank() ? null : value;
     }
 
-    private static LocalDate date(String text, InvalidEventException.Identified identified) {
+    private static LocalDate parseDate(String text, InvalidEventException.Identified identified) {
         try {
             return LocalDate.parse(text);
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             throw new InvalidEventException("INVALID_DATE", identified);
         }
     }
 
-    private static boolean name(String value, int max) {
+    private static boolean isValidName(String value, int max) {
         return !value.isBlank() && value.length() <= max && !CONTROL.matcher(value).find();
     }
 
-    private static String empty(String value) {
+    private static String nullToEmpty(String value) {
         return Objects.requireNonNullElse(value, "");
     }
 }

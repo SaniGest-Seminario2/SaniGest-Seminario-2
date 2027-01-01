@@ -25,8 +25,8 @@ const t = translator('cash')
 
 const METHOD_OPTIONS = TENDER_METHODS.map((value) => ({ value, label: TENDER_METHOD_LABELS[value] }))
 
-type Line = TenderDraft & { key: number }
-const emptyLine = (key: number): Line => ({ key, method: 'CASH', account: '', amount: '', reference: '' })
+type TenderLine = TenderDraft & { key: number }
+const emptyLine = (key: number): TenderLine => ({ key, method: 'CASH', account: '', amount: '', reference: '' })
 
 type Props = {
   /** `null` = closed. */
@@ -77,15 +77,15 @@ function EditorBody(props: BodyProps) {
   return <Spinner />
 }
 
-type Invoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
-type FormProps = BodyProps & { invoice: Invoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: Invoice }> }
+type CollectableInvoice = NonNullable<ReturnType<typeof useGetReceivableQuery>['data']>
+type FormProps = BodyProps & { invoice: CollectableInvoice; refreshing: boolean; refetchInvoice: () => PromiseLike<{ data?: CollectableInvoice }> }
 
 function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, onCollected, onAlreadyPaid, onSessionClosed, onSessionExpired, onBusy, firstField }: FormProps) {
   const companyId = useActiveCompanyId() as number
   const { refetch: refetchSession } = useGetCurrentSessionQuery({ companyId })
   const [createCollection] = useCreateCollectionMutation()
   const nextKey = useRef(1)
-  const [lines, setLines] = useState<Line[]>([emptyLine(0)])
+  const [lines, setLines] = useState<TenderLine[]>([emptyLine(0)])
   const [notes, setNotes] = useState('')
   const [touched, setTouched] = useState(false)
   const [notice, setNotice] = useState<{ text: string; retry?: CreateCollectionRequest } | null>(null)
@@ -94,9 +94,9 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
   useEffect(() => firstField.current?.focus(), [firstField])
   const { valid, errors, totals } = validateCollection(invoice.balance, lines, notes)
 
-  const update = (key: number, change: Partial<TenderDraft>) => setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)))
+  const update = (key: number, change: Partial<TenderDraft>) => setLines((all) => all.map((line) => (line.key === key ? { ...line, ...change } : line)))
 
-  async function send(body: CreateCollectionRequest) {
+  async function sendCollection(body: CreateCollectionRequest) {
     onBusy(true)
     try {
       const result = await createCollection({ companyId, sessionId: session.id, body, idempotencyKey: idempotency.keyFor(body) })
@@ -125,7 +125,7 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
       onBusy(false)
     }
   }
-  const [submit, saving] = useSingleSubmit(send)
+  const [submit, saving] = useSingleSubmit(sendCollection)
 
   const body: CreateCollectionRequest = {
     invoiceId: invoice.invoiceId, invoiceVersion: invoice.invoiceVersion, tenders: toTenders(lines), notes: notes.trim() || null,
@@ -152,24 +152,24 @@ function EditorForm({ session, invoice, refreshing, refetchInvoice, onCancel, on
           {ADD_TENDER}
         </Button>
       </div>
-      {lines.map((line, i) => {
-        const e = errors.lines[i] ?? {}
+      {lines.map((line, index) => {
+        const tenderErrors = errors.lines[index] ?? {}
         const needsReference = TENDERS_WITH_REFERENCE.includes(line.method)
         return (
-          <fieldset key={line.key} className={styles.tender} aria-label={t('tenderNumber', { number: i + 1 })} style={{ minInlineSize: 0 }}>
-            <SelectField ref={i === 0 ? firstField : undefined} label={t('method')} required options={METHOD_OPTIONS} value={line.method}
+          <fieldset key={line.key} className={styles.tender} aria-label={t('tenderNumber', { number: index + 1 })} style={{ minInlineSize: 0 }}>
+            <SelectField ref={index === 0 ? firstField : undefined} label={t('method')} required options={METHOD_OPTIONS} value={line.method}
               onChange={(event) => update(line.key, { method: event.target.value as TenderMethod })} />
-            <AccountField method={line.method} value={line.account} error={touched || line.amount !== '' ? e.account : undefined}
+            <AccountField method={line.method} value={line.account} error={touched || line.amount !== '' ? tenderErrors.account : undefined}
               onChange={(account) => update(line.key, { account })} onSuggest={(account) => update(line.key, { account })} />
             <MoneyInput label={t('amountReceived')} showPrefix={false} required allowEmpty value={line.amount}
-              error={touched || line.amount !== '' ? e.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
+              error={touched || line.amount !== '' ? tenderErrors.amount : undefined} onChange={(amount) => update(line.key, { amount })} />
             {line.method !== 'CASH' && (
               <TextField label={t('reference')} placeholder={t('referencePlaceholder')} required={needsReference} maxLength={REFERENCE_MAX} autoComplete="off" value={line.reference}
-                error={touched || line.reference !== '' ? e.reference : undefined}
+                error={touched || line.reference !== '' ? tenderErrors.reference : undefined}
                 onChange={(event) => update(line.key, { reference: event.target.value })} />
             )}
             <Button variant="secondary" disabled={lines.length === 1}
-              onClick={() => setLines((all) => all.filter((l) => l.key !== line.key))}>{common('delete')}</Button>
+              onClick={() => setLines((all) => all.filter((existing) => existing.key !== line.key))}>{common('delete')}</Button>
           </fieldset>
         )
       })}

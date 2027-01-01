@@ -59,52 +59,54 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
     public void getCurrentSession(GetCurrentSessionRequest request, StreamObserver<CashSessionResponse> observer) {
         GrpcUnaryHandler.unary(log, CURRENT, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return mapper.toResponse(cash.current(request.getCompanyId(), bearer()));
-        }, listener(CURRENT));
+            return mapper.toResponse(cash.getCurrentSession(request.getCompanyId(), currentAuthorization()));
+        }, metricsListener(CURRENT));
     }
 
     @Override
     public void openSession(OpenSessionRequest request, StreamObserver<CashSessionResponse> observer) {
         GrpcUnaryHandler.unary(log, OPEN, observer, () -> {
             var command = mapper.toCommand(request);
-            var session = cash.open(command, bearer());
+            var session = cash.open(command, currentAuthorization());
             log.info("{}: companyId={}, sessionId={}", OPEN, command.companyId(), session.getId());
             return mapper.toResponse(session);
-        }, listener(OPEN));
+        }, metricsListener(OPEN));
     }
 
     @Override
     public void extendSession(ExtendSessionRequest request, StreamObserver<CashSessionResponse> observer) {
         GrpcUnaryHandler.unary(log, EXTEND, observer, () -> {
             var command = mapper.toCommand(request);
-            var session = cash.extend(command, bearer());
+            var session = cash.extend(command, currentAuthorization());
             log.info("{}: companyId={}, sessionId={}", EXTEND, command.companyId(), session.getId());
             return mapper.toResponse(session);
-        }, listener(EXTEND));
+        }, metricsListener(EXTEND));
     }
 
     @Override
     public void closeSession(CloseSessionRequest request, StreamObserver<CashSessionResponse> observer) {
         GrpcUnaryHandler.unary(log, CLOSE, observer, () -> {
             var command = mapper.toCommand(request);
-            var session = cash.close(command, bearer());
+            var session = cash.close(command, currentAuthorization());
             log.info("{}: companyId={}, sessionId={}", CLOSE, command.companyId(), session.getId());
             return mapper.toResponse(session);
-        }, listener(CLOSE));
+        }, metricsListener(CLOSE));
     }
 
     @Override
     public void getSession(GetSessionRequest request, StreamObserver<CashSessionDetailResponse> observer) {
         GrpcUnaryHandler.unary(log, GET, observer, () -> {
             if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
-            return mapper.toResponse(cash.get(request.getCompanyId(), mapper.toSessionId(request.getSessionId()), bearer()));
-        }, listener(GET));
+            return mapper.toResponse(cash.get(request.getCompanyId(), mapper.toSessionId(request.getSessionId()),
+                currentAuthorization()));
+        }, metricsListener(GET));
     }
 
     @Override
     public void listSessions(ListSessionsRequest request, StreamObserver<ListSessionsResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer,
-            () -> mapper.toListResponse(cash.list(mapper.toQuery(request), bearer(), mapper::session)), listener(LIST));
+            () -> mapper.toListResponse(cash.list(mapper.toQuery(request), currentAuthorization(), mapper::toSession)),
+            metricsListener(LIST));
     }
 
     /** The response is emitted after the commit (or it is the collection already recorded with the same key). */
@@ -112,27 +114,27 @@ public class CashSessionGrpcService extends CashSessionServiceGrpc.CashSessionSe
     public void registerCollection(RegisterCollectionRequest request, StreamObserver<RegisterCollectionResponse> observer) {
         GrpcUnaryHandler.unary(log, COLLECT, observer, () -> {
             var command = mapper.toCommand(request);
-            var result = cash.collect(command, bearer());
+            var result = cash.collect(command, currentAuthorization());
             log.info("{}: companyId={}, sessionId={}, collectionId={}", COLLECT, command.companyId(),
                 command.sessionId(), result.collection().getId());
             return mapper.toResponse(result);
-        }, listener(COLLECT));
+        }, metricsListener(COLLECT));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

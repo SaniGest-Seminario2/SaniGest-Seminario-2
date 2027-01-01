@@ -66,8 +66,8 @@ public class CurrentUserResolver {
             Optional<CurrentUserIdentity> cached = cache.get(key.get(), CurrentUserIdentity.class);
             if (cached.isPresent()) return cached.get();
         }
-        CurrentUserIdentity identity = fetch(authorization);
-        key.ifPresent(k -> cache.put(k, identity, cacheTtl));
+        CurrentUserIdentity identity = fetchIdentity(authorization);
+        key.ifPresent(cacheKey -> cache.put(cacheKey, identity, cacheTtl));
         return identity;
     }
 
@@ -79,7 +79,7 @@ public class CurrentUserResolver {
         Jwt jwt;
         try {
             jwt = contextJwt.get();
-        } catch (RuntimeException e) {
+        } catch (RuntimeException exception) {
             return Optional.empty();
         }
         if (jwt == null || authorization == null || jwt.getIssuer() == null || jwt.getSubject() == null
@@ -89,12 +89,12 @@ public class CurrentUserResolver {
         return Optional.of("current-user:" + CacheKeys.hash(jwt.getIssuer().toString(), jwt.getSubject()));
     }
 
-    private CurrentUserIdentity fetch(String authorization) {
+    private CurrentUserIdentity fetchIdentity(String authorization) {
         UserResponse user;
         try {
             user = client.getCurrentUser(authorization);
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "users");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "users");
         }
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw CommonErrors.accountInactive();
@@ -103,11 +103,12 @@ public class CurrentUserResolver {
             throw CommonErrors.emailNotVerified();
         }
         String name = (user.getFirstName().strip() + " " + user.getLastName().strip()).strip();
-        return new CurrentUserIdentity(parseUserId(user.getId()), name.isEmpty() ? shortened(user.getEmail()) : name);
+        return new CurrentUserIdentity(parseUserId(user.getId()),
+            name.isEmpty() ? shortenForAuthor(user.getEmail()) : name);
     }
 
     /** The columns of the author hold 200 characters and an email can have 254. */
-    private static String shortened(String email) {
+    private static String shortenForAuthor(String email) {
         return email.length() <= AUTHOR_LENGTH ? email : email.substring(0, AUTHOR_LENGTH);
     }
 

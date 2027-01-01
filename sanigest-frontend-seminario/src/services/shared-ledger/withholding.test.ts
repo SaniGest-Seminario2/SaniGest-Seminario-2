@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { proposedBases } from '@/schemas/payables'
 import { MOCK_RATES } from '@/mocks/withholding'
 import {
-  calculateWithholding, itbisConceptsFor, overBase, rateOn, refundable, toWithholding, withholdingDefaults, withholdingIssues,
+  calculateWithholding, itbisConceptsFor, overBase, rateOn, refundableAmount, toWithholding, withholdingDefaults, withholdingIssues,
 } from './withholding'
 
-const values = (withholding: Partial<ReturnType<typeof withholdingDefaults>['withholding']>) =>
+const valuesOf = (withholding: Partial<ReturnType<typeof withholdingDefaults>['withholding']>) =>
   ({ withholds: true, withholding: { ...withholdingDefaults().withholding, ...withholding } })
 
 describe('rates', () => {
@@ -36,14 +36,14 @@ describe('form', () => {
   const available = { isr: '100.00', itbis: '18.00' }
   it('requires a tax, and a base greater than 0 within what is left', () => {
     expect(withholdingIssues(withholdingDefaults(), available)).toEqual([])
-    expect(withholdingIssues(values({}), available)[0].path).toBe('withholding.isrConcept')
-    expect(withholdingIssues(values({ isrConcept: 'ISR_RENT', isrBase: '100.00' }), available)).toEqual([])
-    expect(withholdingIssues(values({ isrConcept: 'ISR_RENT', isrBase: '100.01', itbisConcept: 'ITBIS_SECURITY' }), available))
+    expect(withholdingIssues(valuesOf({}), available)[0].path).toBe('withholding.isrConcept')
+    expect(withholdingIssues(valuesOf({ isrConcept: 'ISR_RENT', isrBase: '100.00' }), available)).toEqual([])
+    expect(withholdingIssues(valuesOf({ isrConcept: 'ISR_RENT', isrBase: '100.01', itbisConcept: 'ITBIS_SECURITY' }), available))
       .toEqual([{ path: 'withholding.isrBase', message: overBase('100.00') }, { path: 'withholding.itbisBase', message: 'Debe ser mayor que 0' }])
   })
 
   it('only the tax being withheld is sent', () => {
-    expect(toWithholding(values({ isrConcept: 'ISR_RENT', isrBase: '100.00', itbisBase: '5.00' }))).toEqual({ isrConcept: 'ISR_RENT', isrBase: '100.00' })
+    expect(toWithholding(valuesOf({ isrConcept: 'ISR_RENT', isrBase: '100.00', itbisBase: '5.00' }))).toEqual({ isrConcept: 'ISR_RENT', isrBase: '100.00' })
     expect(toWithholding(withholdingDefaults())).toBeUndefined()
   })
 })
@@ -65,9 +65,9 @@ describe('proposed base', () => {
 
 describe('refund from a note', () => {
   it('never more money than was moved', () => {
-    const w = { isrWithheld: '15.00', itbisWithheld: '18.00' }
-    expect(refundable('118.00', '118.00', w)).toBe('85.00')
-    expect(refundable('50.00', '118.00', w)).toBe('50.00')
-    expect(refundable('33.00', '33.00', w)).toBe('0.00')
+    const width = { isrWithheld: '15.00', itbisWithheld: '18.00' }
+    expect(refundableAmount('118.00', '118.00', width)).toBe('85.00')
+    expect(refundableAmount('50.00', '118.00', width)).toBe('50.00')
+    expect(refundableAmount('33.00', '33.00', width)).toBe('0.00')
   })
 })

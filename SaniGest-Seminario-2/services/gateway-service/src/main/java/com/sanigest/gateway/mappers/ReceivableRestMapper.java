@@ -54,8 +54,10 @@ public final class ReceivableRestMapper {
 
     private ReceivableRestMapper() {}
 
-    public static List<CustomerBalanceBody> balances(CustomerBalancesResponse r) {
-        return r.getBalancesList().stream().map(b -> new CustomerBalanceBody(b.getCustomerId(), b.getOutstanding())).toList();
+    public static List<CustomerBalanceBody> toBalances(CustomerBalancesResponse response) {
+        return response.getBalancesList().stream()
+            .map(customerBalance -> new CustomerBalanceBody(customerBalance.getCustomerId(),
+                customerBalance.getOutstanding())).toList();
     }
 
     public static ReceivableStatusFilter parseStatus(String value) {
@@ -89,66 +91,84 @@ public final class ReceivableRestMapper {
         };
     }
 
-    public static ReceivablePageBody receivables(ListReceivablesResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new ReceivablePageBody(r.getReceivablesList().stream().map(ReceivableRestMapper::listItem).toList(),
+    public static ReceivablePageBody toReceivables(ListReceivablesResponse response) {
+        var page = response.getPage();
+        var receivableTotals = response.getSummary();
+        return new ReceivablePageBody(response.getReceivablesList().stream().map(ReceivableRestMapper::listItem)
+            .toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new ReceivableTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
-                s.getD6190(), s.getD90Plus(), s.getCollectedInRange()));
+            new ReceivableTotalsBody(receivableTotals.getOutstanding(), receivableTotals.getOverdue(),
+                receivableTotals.getCurrent(), receivableTotals.getD130(), receivableTotals.getD3160(),
+                receivableTotals.getD6190(), receivableTotals.getD90Plus(), receivableTotals.getCollectedInRange()));
     }
 
-    public static AgingPageBody<CustomerAgingBody> byCustomer(ListReceivablesByCustomerResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new AgingPageBody<>(r.getCustomersList().stream().map(ReceivableRestMapper::customerAging).toList(),
+    public static AgingPageBody<CustomerAgingBody> byCustomer(ListReceivablesByCustomerResponse response) {
+        var page = response.getPage();
+        var agingAmounts = response.getSummary();
+        return new AgingPageBody<>(response.getCustomersList().stream().map(ReceivableRestMapper::customerAging)
+            .toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new AgingTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
-                s.getD6190(), s.getD90Plus()), r.getAsOf());
+            new AgingTotalsBody(agingAmounts.getOutstanding(), agingAmounts.getOverdue(), agingAmounts.getCurrent(),
+                agingAmounts.getD130(), agingAmounts.getD3160(),
+                agingAmounts.getD6190(), agingAmounts.getD90Plus()), response.getAsOf());
     }
 
     private static CustomerAgingBody customerAging(CustomerAgingRow row) {
-        var a = row.getAmounts();
-        return new CustomerAgingBody(row.getCustomerId(), row.getCustomerName(), a.getOutstanding(), a.getOverdue(), a.getCurrent(),
-            a.getD130(), a.getD3160(), a.getD6190(), a.getD90Plus());
+        var agingAmounts = row.getAmounts();
+        return new CustomerAgingBody(row.getCustomerId(), row.getCustomerName(), agingAmounts.getOutstanding(),
+            agingAmounts.getOverdue(), agingAmounts.getCurrent(),
+            agingAmounts.getD130(), agingAmounts.getD3160(), agingAmounts.getD6190(), agingAmounts.getD90Plus());
     }
 
-    public static ReceivableBody detail(ReceivableResponse r) {
-        var s = r.getReceivable();
-        return new ReceivableBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
-            s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
-            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), r.getInvoiceVersion(),
-            r.getPaymentsList().stream().map(ReceivableRestMapper::payment).toList(), s.getCredited(),
-            s.getIsrWithheld(), s.getItbisWithheld(), r.getIsrWithholdable(), r.getItbisWithholdable(),
-            s.getOpeningBalance(), r.getLastReminderOn().isEmpty() ? null : r.getLastReminderOn());
+    public static ReceivableBody toDetail(ReceivableResponse response) {
+        var receivableSummary = response.getReceivable();
+        return new ReceivableBody(receivableSummary.getInvoiceId(), receivableSummary.getInvoiceNumber(),
+            receivableSummary.getNcf(), receivableSummary.getCustomerId(),
+            receivableSummary.getCustomerName(), receivableSummary.getIssueDate(), receivableSummary.getDueDate(),
+            receivableSummary.getTotal(), receivableSummary.getCollected(), receivableSummary.getBalance(),
+            paymentStatus(receivableSummary.getPaymentStatus()), receivableSummary.getDaysOverdue(),
+            response.getInvoiceVersion(),
+            response.getPaymentsList().stream().map(ReceivableRestMapper::toPayment).toList(),
+            receivableSummary.getCredited(),
+            receivableSummary.getIsrWithheld(), receivableSummary.getItbisWithheld(), response.getIsrWithholdable(),
+            response.getItbisWithholdable(),
+            receivableSummary.getOpeningBalance(),
+            response.getLastReminderOn().isEmpty() ? null : response.getLastReminderOn());
     }
 
-    public static ReminderScheduleBody schedule(ReminderScheduleResponse r) {
-        return new ReminderScheduleBody(r.getDaysList(), r.getIncluded());
+    public static ReminderScheduleBody schedule(ReminderScheduleResponse response) {
+        return new ReminderScheduleBody(response.getDaysList(), response.getIncluded());
     }
 
-    public static SentReminderBody reminded(SendCollectionReminderResponse r) {
-        return new SentReminderBody(r.getRecipientEmail(), r.getDocuments(), r.getTotal(), r.getSentOn());
+    public static SentReminderBody toReminded(SendCollectionReminderResponse response) {
+        return new SentReminderBody(response.getRecipientEmail(), response.getDocuments(), response.getTotal(),
+            response.getSentOn());
     }
 
-    public static RegisteredPaymentBody registered(RegisterPaymentResponse r) {
-        return new RegisteredPaymentBody(payment(r.getPayment()), r.getBalance(), paymentStatus(r.getPaymentStatus()),
-            r.getInvoiceVersion(), r.getIsrWithheld(), r.getItbisWithheld());
+    public static RegisteredPaymentBody toRegistered(RegisterPaymentResponse response) {
+        return new RegisteredPaymentBody(toPayment(response.getPayment()), response.getBalance(),
+            paymentStatus(response.getPaymentStatus()),
+            response.getInvoiceVersion(), response.getIsrWithheld(), response.getItbisWithheld());
     }
 
-    private static ReceivableListItemBody listItem(ReceivableSummary s) {
-        return new ReceivableListItemBody(s.getInvoiceId(), s.getInvoiceNumber(), s.getNcf(), s.getCustomerId(),
-            s.getCustomerName(), s.getIssueDate(), s.getDueDate(), s.getTotal(), s.getCollected(), s.getBalance(),
-            paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(), s.getCredited(), s.getOpeningBalance());
+    private static ReceivableListItemBody listItem(ReceivableSummary receivableSummary) {
+        return new ReceivableListItemBody(receivableSummary.getInvoiceId(), receivableSummary.getInvoiceNumber(),
+            receivableSummary.getNcf(), receivableSummary.getCustomerId(),
+            receivableSummary.getCustomerName(), receivableSummary.getIssueDate(), receivableSummary.getDueDate(),
+            receivableSummary.getTotal(), receivableSummary.getCollected(), receivableSummary.getBalance(),
+            paymentStatus(receivableSummary.getPaymentStatus()), receivableSummary.getDaysOverdue(),
+            receivableSummary.getCredited(), receivableSummary.getOpeningBalance());
     }
 
     /** Without a method, the customer only handed over the withholding certificate: no money came in. */
-    private static PaymentBody payment(Payment p) {
-        return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
-            p.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null : domainName(p.getMethod(), METHOD),
-            emptyToNull(p.getReference()), emptyToNull(p.getNotes()), p.getCreatedBy(),
-            p.hasCreatedAt() ? instant(p.getCreatedAt()) : null, p.getIsrWithheld(), p.getItbisWithheld(),
-            p.getReceived(), null);
+    private static PaymentBody toPayment(Payment payment) {
+        return new PaymentBody(payment.getId(), payment.getNumber(), payment.getAmount(), payment.getPaymentDate(),
+            payment.getMethod() == PaymentMethod.PAYMENT_METHOD_UNSPECIFIED ? null
+            : domainName(payment.getMethod(), METHOD),
+            emptyToNull(payment.getReference()), emptyToNull(payment.getNotes()), payment.getCreatedBy(),
+            payment.hasCreatedAt() ? toInstant(payment.getCreatedAt()) : null, payment.getIsrWithheld(),
+            payment.getItbisWithheld(),
+            payment.getReceived(), null);
     }
 
     /** A receivable is always issued: it has a payment status. */
@@ -163,7 +183,7 @@ public final class ReceivableRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -180,7 +200,7 @@ public final class ReceivableRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 }

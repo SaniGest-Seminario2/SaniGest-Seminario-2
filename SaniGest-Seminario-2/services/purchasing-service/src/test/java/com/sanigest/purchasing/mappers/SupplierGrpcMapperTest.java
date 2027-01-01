@@ -58,14 +58,14 @@ class SupplierGrpcMapperTest {
 
     @Test
     void reportsAllShapeErrors() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
             .setCompanyId(0).setEmail("no-es-correo").setPhone("abc").setContactName("a".repeat(151)).build()));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("companyId: positiveId"), e.getMessage());
-        assertTrue(e.getMessage().contains("name: required"), e.getMessage());
-        assertTrue(e.getMessage().contains("email: invalidEmail"), e.getMessage());
-        assertTrue(e.getMessage().contains("phone: invalidPhone"), e.getMessage());
-        assertTrue(e.getMessage().contains("contactName: maxCharacters(max=150)"), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains("companyId: positiveId"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("name: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("email: invalidEmail"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("phone: invalidPhone"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("contactName: maxCharacters(max=150)"), exception.getMessage());
     }
 
     @Test
@@ -75,8 +75,8 @@ class SupplierGrpcMapperTest {
         assertEquals(10, mapper.toCommands(request.build()).get(0).companyId());
 
         request.addRows(row.toBuilder().clearName());
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
-        assertEquals("rows[1].name: required", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
+        assertEquals("rows[1].name: required", exception.getMessage());
     }
 
     @Test
@@ -88,12 +88,12 @@ class SupplierGrpcMapperTest {
         assertNull(query.status());
         assertEquals(com.sanigest.purchasing.enums.SupplierSort.NAME_ASC, query.sort());
 
-        var e = assertThrows(ServiceException.class, () -> mapper.toQuery(
+        var exception = assertThrows(ServiceException.class, () -> mapper.toQuery(
             com.sanigest.contract.purchasing.v1.ListSuppliersRequest.newBuilder().setCompanyId(10).setSize(101)
                 .setPage(-1).setQuery("a".repeat(101)).build()));
-        assertTrue(e.getMessage().contains("size: between(min=1|max=100)"), e.getMessage());
-        assertTrue(e.getMessage().contains("page: atLeast(min=0)"), e.getMessage());
-        assertTrue(e.getMessage().contains("text: maxCharactersExceeded(max=100)"), e.getMessage());
+        assertTrue(exception.getMessage().contains("size: between(min=1|max=100)"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("page: atLeast(min=0)"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("text: maxCharactersExceeded(max=100)"), exception.getMessage());
     }
 
     @Test
@@ -111,9 +111,9 @@ class SupplierGrpcMapperTest {
 
     @Test
     void unknownEnumValueIsAValidationError() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateSupplierRequest.newBuilder()
             .setCompanyId(1).setName("Sol").setCategoryValue(99).build()));
-        assertTrue(e.getMessage().startsWith("category: invalidValue"), e.getMessage());
+        assertTrue(exception.getMessage().startsWith("category: invalidValue"), exception.getMessage());
     }
 
     @Test
@@ -147,16 +147,16 @@ class SupplierGrpcMapperTest {
         assertEquals("Sol", command.values().name());
         assertEquals(SupplierPaymentTerm.CASH, command.values().paymentTerm());
 
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateSupplierRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(UpdateSupplierRequest.newBuilder()
             .setSupplierId(id.toString()).setSupplier(CreateSupplierRequest.newBuilder().setCompanyId(10)).build()));
-        assertEquals("name: required", e.getMessage());
+        assertEquals("name: required", exception.getMessage());
     }
 
     @Test
     void malformedSupplierIdIsNotFound() {
         for (String value : new String[] {"", "abc", "1-1-1-1-1", "../10"}) {
-            var e = assertThrows(ServiceException.class, () -> mapper.toSupplierId(value));
-            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+            var exception = assertThrows(ServiceException.class, () -> mapper.toSupplierId(value));
+            assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
         }
     }
 }

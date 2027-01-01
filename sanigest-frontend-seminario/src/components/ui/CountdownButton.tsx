@@ -12,8 +12,8 @@ type Props = {
   children: ReactNode
 }
 
-function formatRemaining(ms: number): string {
-  const total = Math.ceil(ms / 1000)
+function formatRemaining(milliseconds: number): string {
+  const total = Math.ceil(milliseconds / 1000)
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
 }
 

@@ -48,7 +48,7 @@ class InvoiceServiceIntegrationTest {
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private com.sanigest.billing.repository.InvoiceQuota quota;
+    @Autowired private com.sanigest.billing.repository.InvoiceQuotaRepository quota;
 
     @BeforeEach
     void clean() {
@@ -107,9 +107,9 @@ class InvoiceServiceIntegrationTest {
 
         jdbc.update("UPDATE money_accounts SET active = FALSE WHERE company_id = 11");
         try {
-            var e = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
-            assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-            assertEquals("paymentAccount: accountInactive", e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
+            assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+            assertEquals("paymentAccount: accountInactive", exception.getMessage());
         } finally {
             jdbc.update("UPDATE money_accounts SET active = TRUE WHERE company_id = 11");
         }
@@ -146,7 +146,7 @@ class InvoiceServiceIntegrationTest {
                         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 4),
                             WITH_TAX_ID, ITEMS, ACTOR);
                         return true;
-                    } catch (ServiceException e) {
+                    } catch (ServiceException exception) {
                         return false;
                     }
                 }));
@@ -219,7 +219,7 @@ class InvoiceServiceIntegrationTest {
                     start.await();
                     try {
                         return service.create(command, WITH_TAX_ID, ITEMS, ACTOR);
-                    } catch (DuplicateIdempotencyKeyException e) {
+                    } catch (DuplicateIdempotencyKeyException exception) {
                         return service.findByIdempotencyKey(10, command.idempotencyKey()).orElseThrow();
                     }
                 }));
@@ -244,21 +244,23 @@ class InvoiceServiceIntegrationTest {
 
         assertEquals("B0200000001", issued.getNcf());
         assertEquals("FAC-000001", issued.getNumber());
-        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+        var exception = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateInvoiceCommand(draft.getId(),
             issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS, ACTOR));
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceErrors.ALREADY_ISSUED, e.getMessage());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(InvoiceErrors.ALREADY_ISSUED, exception.getMessage());
     }
 
     @Test
     void aStaleVersionIsAConflict() {
         var draft = create(cash(10, InvoiceStatus.DRAFT));
 
-        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+        var exception = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateInvoiceCommand(draft.getId(),
             draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS, ACTOR));
 
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceErrors.VERSION_CONFLICT, e.getMessage());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(InvoiceErrors.VERSION_CONFLICT, exception.getMessage());
     }
 
     @Test
@@ -277,10 +279,10 @@ class InvoiceServiceIntegrationTest {
     void withoutAnAuthorizedRangeOnlyDraftsAreSaved() {
         jdbc.update("DELETE FROM ncf_sequences");
 
-        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+        var exception = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: rangeRequired(series=B02)"), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().startsWith("receiptType: rangeRequired(series=B02)"), exception.getMessage());
         assertEquals(0, repository.count());
         assertNull(create(cash(10, InvoiceStatus.DRAFT)).getNcf());
     }
@@ -289,10 +291,10 @@ class InvoiceServiceIntegrationTest {
     void anExhaustedSeriesRejectsTheIssueAndConsumesNothing() {
         jdbc.update("UPDATE ncf_sequences SET last_value = 5, range_end = 5 WHERE company_id = 10 AND series = 'B02'");
 
-        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+        var exception = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: "), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().startsWith("receiptType: "), exception.getMessage());
         assertEquals(5L, jdbc.queryForObject("SELECT last_value FROM ncf_sequences WHERE company_id = 10 AND series = 'B02'",
             Long.class));
         assertEquals(0, repository.count());

@@ -56,18 +56,19 @@ public class ReceptionService {
 
     @Transactional(readOnly = true)
     public PurchaseReceptions list(long companyId, UUID purchaseId) {
-        return detail(receivable(purchases.findByCompanyIdAndId(companyId, purchaseId)));
+        return toReceptions(requireReceivable(purchases.findByCompanyIdAndId(companyId, purchaseId)));
     }
 
     /** Warehouse of the purchase to receive; empty in one from before warehouses. */
     @Transactional(readOnly = true)
     public Optional<UUID> warehouseOf(long companyId, UUID purchaseId) {
-        return Optional.ofNullable(receivable(purchases.findByCompanyIdAndId(companyId, purchaseId)).getWarehouseId());
+        return Optional.ofNullable(requireReceivable(purchases.findByCompanyIdAndId(companyId, purchaseId))
+            .getWarehouseId());
     }
 
     @Transactional(readOnly = true)
     public Optional<ReceptionResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return receptions.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(this::result);
+        return receptions.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(this::toReceptionResult);
     }
 
     /**
@@ -79,9 +80,10 @@ public class ReceptionService {
     public ReceptionResult register(RegisterReceptionCommand command, UUID actorId, String actorName, LocalDate today) {
         var existing = receptions.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return result(existing.get());
+            return toReceptionResult(existing.get());
         }
-        var purchase = receivable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
+        var purchase = requireReceivable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(),
+            command.purchaseId()));
         if (purchase.getReceptionStatus() == ReceptionStatus.COMPLETE) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.ALREADY_COMPLETE);
         }
@@ -90,7 +92,7 @@ public class ReceptionService {
         }
         var previous = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(command.companyId(), purchase.getId());
         var before = PurchaseReceptions.of(purchase, previous);
-        var lines = lines(command, before, today);
+        var lines = buildLines(command, before, today);
 
         var reception = PurchaseReception.create(purchase, numbers.next(command.companyId()), command.receptionDate(),
             command.notes(), command.warehouseId(), lines, command.idempotencyKey(), actorId, actorName);
@@ -100,15 +102,15 @@ public class ReceptionService {
         try {
             receptions.saveAndFlush(reception);
             purchases.saveAndFlush(purchase);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        stockOutbox.received(purchase, reception, before.products());
+        stockOutbox.appendReception(purchase, reception, before.products());
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 
     /** Lines to save, with the product's name in the purchase; those of each product, among all of them, within what is pending. */
-    private static List<PurchaseReceptionLine> lines(RegisterReceptionCommand command, PurchaseReceptions current,
+    private static List<PurchaseReceptionLine> buildLines(RegisterReceptionCommand command, PurchaseReceptions current,
             LocalDate today) {
         var errors = new ValidationErrors();
         if (command.receptionDate().isAfter(today)) {
@@ -137,17 +139,17 @@ public class ReceptionService {
         return lines;
     }
 
-    private ReceptionResult result(PurchaseReception reception) {
-        return new ReceptionResult(reception, detail(purchases.findByCompanyIdAndId(reception.getCompanyId(),
+    private ReceptionResult toReceptionResult(PurchaseReception reception) {
+        return new ReceptionResult(reception, toReceptions(purchases.findByCompanyIdAndId(reception.getCompanyId(),
             reception.getPurchaseId()).orElseThrow()));
     }
 
-    private PurchaseReceptions detail(Purchase purchase) {
+    private PurchaseReceptions toReceptions(Purchase purchase) {
         return PurchaseReceptions.of(purchase, receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(
             purchase.getCompanyId(), purchase.getId()));
     }
 
-    private static Purchase receivable(Optional<Purchase> purchase) {
+    private static Purchase requireReceivable(Optional<Purchase> purchase) {
         return purchase.filter(Purchase::isReceivable)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, ReceptionErrors.NOT_FOUND));
     }

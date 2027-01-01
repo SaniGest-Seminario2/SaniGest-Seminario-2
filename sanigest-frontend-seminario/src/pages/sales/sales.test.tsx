@@ -15,7 +15,7 @@ import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createSalesHandlers, resetSalesMock, saleIdOf } from '@/mocks/sales'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { BOM, tooManyRows } from '@/services/sales/csv'
+import { BOM, tooManyRows } from '@/services/sales/salesCsv'
 import type { Sale, SalesPage } from '@/types/sales'
 
 /** Sales screen on the real routes, with the menu and the customer and sales mocks. Today: Wednesday 23/12/2026. */
@@ -72,9 +72,9 @@ function captureRequests(): URL[] {
   return urls
 }
 
-const rows = () => screen.getAllByRole('row').slice(1)
-const select = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
-const input = (label: string) => screen.getByLabelText(label) as HTMLInputElement
+const getRows = () => screen.getAllByRole('row').slice(1)
+const getSelect = (label: RegExp | string) => screen.getByLabelText(label) as HTMLSelectElement
+const getInput = (label: string) => screen.getByLabelText(label) as HTMLInputElement
 
 describe('sales list', () => {
   it('header, menu after Facturación, mockup columns and no creation button', async () => {
@@ -85,8 +85,8 @@ describe('sales list', () => {
     expect(nav.getAttribute('href')).toBe('/sales')
     const invoices = screen.getByRole('link', { name: 'Facturación' })
     expect(invoices.compareDocumentPosition(nav) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
-    expect(screen.getAllByRole('columnheader').map((h) => h.textContent))
+    await waitFor(() => expect(getRows().length).toBeGreaterThan(0))
+    expect(screen.getAllByRole('columnheader').map((element) => element.textContent))
       .toEqual(['Factura', 'Cliente', 'Fecha', 'Condición', 'Total', 'Estado de pago', 'Acciones'])
     expect(screen.queryByRole('button', { name: /nueva|crear/i })).toBeNull()
     expect(screen.getByPlaceholderText('Buscar cliente o factura')).toBeTruthy()
@@ -99,14 +99,14 @@ describe('sales list', () => {
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
     expect(urls[0].searchParams.get('from')).toBe('2026-12-01')
     expect(urls[0].searchParams.get('to')).toBe('2026-12-31')
-    expect(input('Desde').value).toBe('2026-12-01')
-    expect(input('Hasta').value).toBe('2026-12-31')
-    expect(select('Período').value).toBe('month')
+    expect(getInput('Desde').value).toBe('2026-12-01')
+    expect(getInput('Hasta').value).toBe('2026-12-31')
+    expect(getSelect('Período').value).toBe('month')
     // First row: the most recent one (today), with the NCF under the number.
-    await waitFor(() => expect(rows().length).toBe(8))
-    expect(within(rows()[0]).getByText('FAC-950001')).toBeTruthy()
-    expect(within(rows()[0]).getByText('B0200095001')).toBeTruthy()
-    expect(within(rows()[0]).getByText('23/12/2026')).toBeTruthy()
+    await waitFor(() => expect(getRows().length).toBe(8))
+    expect(within(getRows()[0]).getByText('FAC-950001')).toBeTruthy()
+    expect(within(getRows()[0]).getByText('B0200095001')).toBeTruthy()
+    expect(within(getRows()[0]).getByText('23/12/2026')).toBeTruthy()
   })
 
   it('the URL filters go to the request (the search as search)', async () => {
@@ -119,40 +119,40 @@ describe('sales list', () => {
       search: 'Sarai', from: '2026-10-01', to: '2026-11-30', paymentCondition: 'CREDIT', paymentStatus: 'PARTIAL', customerId,
       page: '1', size: '20',
     })
-    expect(select('Período').value).toBe('')
-    expect(select(/^Condición de pago/).value).toBe('CREDIT')
-    expect(select('Estado de pago').value).toBe('PARTIAL')
+    expect(getSelect('Período').value).toBe('')
+    expect(getSelect(/^Condición de pago/).value).toBe('CREDIT')
+    expect(getSelect('Estado de pago').value).toBe('PARTIAL')
   })
 
   it('quick selector: changes Desde and Hasta in the URL and in the request', async () => {
     const { router, user } = setup('/sales')
     const urls = captureRequests()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
-    await user.selectOptions(select('Período'), 'Esta semana')
+    await user.selectOptions(getSelect('Período'), 'Esta semana')
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('from')).toBe('2026-12-21'))
     expect(urls.at(-1)?.searchParams.get('to')).toBe('2026-12-27')
     expect(router.state.location.search).toBe('?from=2026-12-21&to=2026-12-27')
-    expect(input('Desde').value).toBe('2026-12-21')
-    await user.selectOptions(select('Período'), 'Mes anterior')
-    await waitFor(() => expect(input('Desde').value).toBe('2026-11-01'))
-    expect(input('Hasta').value).toBe('2026-11-30')
-    await user.selectOptions(select('Período'), 'Este año')
-    await waitFor(() => expect(input('Desde').value).toBe('2026-01-01'))
-    expect(input('Hasta').value).toBe('2026-12-31')
-    await user.selectOptions(select('Período'), 'Hoy')
-    await waitFor(() => expect(input('Desde').value).toBe('2026-12-23'))
-    expect(input('Hasta').value).toBe('2026-12-23')
+    expect(getInput('Desde').value).toBe('2026-12-21')
+    await user.selectOptions(getSelect('Período'), 'Mes anterior')
+    await waitFor(() => expect(getInput('Desde').value).toBe('2026-11-01'))
+    expect(getInput('Hasta').value).toBe('2026-11-30')
+    await user.selectOptions(getSelect('Período'), 'Este año')
+    await waitFor(() => expect(getInput('Desde').value).toBe('2026-01-01'))
+    expect(getInput('Hasta').value).toBe('2026-12-31')
+    await user.selectOptions(getSelect('Período'), 'Hoy')
+    await waitFor(() => expect(getInput('Desde').value).toBe('2026-12-23'))
+    expect(getInput('Hasta').value).toBe('2026-12-23')
   })
 
   it('changing a boundary leaves the period at "Personalizado"', async () => {
     const { router, user } = setup('/sales')
     const urls = captureRequests()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))
-    await user.clear(input('Desde'))
-    await user.type(input('Desde'), '2026-12-10')
-    const current = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
-    await waitFor(() => expect(current()).toEqual({ from: '2026-12-10', to: '2026-12-31' }))
-    expect(select('Período').value).toBe('')
+    await user.clear(getInput('Desde'))
+    await user.type(getInput('Desde'), '2026-12-10')
+    const currentQuery = () => Object.fromEntries(new URLSearchParams(router.state.location.search))
+    await waitFor(() => expect(currentQuery()).toEqual({ from: '2026-12-10', to: '2026-12-31' }))
+    expect(getSelect('Período').value).toBe('')
   })
 
   it('an inverted range warns and does not query', async () => {
@@ -175,13 +175,13 @@ describe('sales list', () => {
     }
     setup('/sales')
     server.use(http.get(LIST_URL, () => ok(page)))
-    const card = async (label: string) => (await screen.findByText(label, { selector: 'small' })).closest('div') as HTMLElement
-    await waitFor(async () => expect(within(await card('Total vendido')).getByText(/9,999\.99/)).toBeTruthy())
-    expect(within(await card('Contado')).getByText(/1,234\.56/)).toBeTruthy()
-    expect(within(await card('Crédito')).getByText(/8,765\.43/)).toBeTruthy()
-    expect(within(await card('Operaciones')).getByText('77')).toBeTruthy()
-    expect(within(await card('Ticket promedio')).getByText(/129\.87/)).toBeTruthy()
-    expect(within(await card('Saldo pendiente')).getByText(/4,321\.00/)).toBeTruthy()
+    const findCard = async (label: string) => (await screen.findByText(label, { selector: 'small' })).closest('div') as HTMLElement
+    await waitFor(async () => expect(within(await findCard('Total vendido')).getByText(/9,999\.99/)).toBeTruthy())
+    expect(within(await findCard('Contado')).getByText(/1,234\.56/)).toBeTruthy()
+    expect(within(await findCard('Crédito')).getByText(/8,765\.43/)).toBeTruthy()
+    expect(within(await findCard('Operaciones')).getByText('77')).toBeTruthy()
+    expect(within(await findCard('Ticket promedio')).getByText(/129\.87/)).toBeTruthy()
+    expect(within(await findCard('Saldo pendiente')).getByText(/4,321\.00/)).toBeTruthy()
   })
 
   it('empty state and pagination', async () => {
@@ -224,9 +224,9 @@ describe('detail', () => {
 
   it('without INVOICES_READ, "Ver detalle" opens the sale\'s detail page: header and amounts, without lines or "Ver factura"', async () => {
     const { router, user } = setup('/sales?paymentCondition=CREDIT', { permissions: NO_INVOICES })
-    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
+    await waitFor(() => expect(getRows().length).toBeGreaterThan(0))
     // FAC-950002: Carmen Báez 3, credit half collected.
-    const link = within(rows()[0]).getByRole('link', { name: 'Ver detalle' })
+    const link = within(getRows()[0]).getByRole('link', { name: 'Ver detalle' })
     expect(link.getAttribute('href')).toBe(`/sales/${saleIdOf(1, 1)}`)
     await user.click(link)
     const card = await screen.findByRole('article', { name: 'Venta FAC-950002' })
@@ -249,8 +249,8 @@ describe('detail', () => {
     vi.stubEnv('VITE_MOCK_SALES', 'true')
     const { user } = setup('/sales')
     expect(await screen.findByText(MOCK_BADGE)).toBeTruthy()
-    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
-    const link = within(rows()[0]).getByRole('link', { name: 'Ver detalle' })
+    await waitFor(() => expect(getRows().length).toBeGreaterThan(0))
+    const link = within(getRows()[0]).getByRole('link', { name: 'Ver detalle' })
     expect(link.getAttribute('href')).toBe(`/sales/${saleIdOf(1, 0)}`)
     await user.click(link)
     const card = await screen.findByRole('article', { name: 'Venta FAC-950001' })
@@ -268,7 +268,7 @@ describe('detail', () => {
 describe('export CSV', () => {
   function spyDownload() {
     const blobs: Blob[] = []
-    Object.assign(URL, { createObjectURL: vi.fn((b: Blob) => { blobs.push(b); return 'blob:x' }), revokeObjectURL: vi.fn() })
+    Object.assign(URL, { createObjectURL: vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:x' }), revokeObjectURL: vi.fn() })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     return { blobs, click }
   }
@@ -280,7 +280,7 @@ describe('export CSV', () => {
     await screen.findByText('Mostrando 20 de 20 registros')
     await user.click(screen.getByRole('button', { name: EXPORT_LABEL }))
     await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
-    const exportRequest = urls.find((u) => u.searchParams.get('size') === '100')
+    const exportRequest = urls.find((url) => url.searchParams.get('size') === '100')
     expect(exportRequest?.searchParams.get('paymentCondition')).toBe('CREDIT')
     const bytes = new Uint8Array(await blobs[0].arrayBuffer())
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
@@ -289,7 +289,7 @@ describe('export CSV', () => {
     const lines = text.split('\r\n')
     expect(lines.length).toBe(21)
     expect(lines[0]).toBe('"Factura";"NCF";"Cliente";"Fecha";"Condición";"Total";"Acreditado";"Cobrado";"Saldo";"Estado de pago"')
-    expect(lines.slice(1).every((l) => l.includes('"Crédito"'))).toBe(true)
+    expect(lines.slice(1).every((line) => line.includes('"Crédito"'))).toBe(true)
     expect(lines[1]).toMatch(/^"FAC-950002";"B0100095002";"[^"]+";"2026-12-20";"Crédito";"4130\.00";"0\.00";"2065\.00";"2065\.00";"Parcial"$/)
   })
 

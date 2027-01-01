@@ -46,7 +46,7 @@ class It1GatewayControllerTest {
     private GrpcServer purchasing;
     private GrpcClient billingChannel;
     private GrpcClient purchasingChannel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -54,7 +54,7 @@ class It1GatewayControllerTest {
         purchasing = new GrpcServer(0, InsecureServerCredentials.create(), new Purchases()).start();
         billingChannel = new GrpcClient("localhost:" + billing.port(), InsecureChannelCredentials.create());
         purchasingChannel = new GrpcClient("localhost:" + purchasing.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new It1GatewayController(
+        webClient = WebTestClient.bindToController(new It1GatewayController(
                 new SalesTaxReportServiceClient(billingChannel, Duration.ofSeconds(5)),
                 new PurchaseTaxReportServiceClient(purchasingChannel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter()).build();
@@ -69,7 +69,7 @@ class It1GatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec get(String path) {
-        return web.get().uri("/companies/10/reports/it1" + path).header("Authorization", "Bearer t").exchange();
+        return webClient.get().uri("/companies/10/reports/it1" + path).header("Authorization", "Bearer t").exchange();
     }
 
     @Test
@@ -94,7 +94,7 @@ class It1GatewayControllerTest {
 
     @Test
     void theDraftIsSavedWithoutItsMissingAmounts() {
-        web.put().uri("/companies/10/reports/it1/draft?month=2026-11").header("Authorization", "Bearer t")
+        webClient.put().uri("/companies/10/reports/it1/draft?month=2026-11").header("Authorization", "Bearer t")
             .contentType(MediaType.APPLICATION_JSON).bodyValue("{\"cardWithheld\":\"20.00\",\"adjustmentCount\":2}")
             .exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("IT-1 draft saved")
@@ -108,7 +108,8 @@ class It1GatewayControllerTest {
     @Test
     void theMonthTheTokenAndTheErrorsOfTheService() {
         get("/sales").expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo("month: Required");
-        web.get().uri("/companies/10/reports/it1/purchases?month=2026-11").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/reports/it1/purchases?month=2026-11").exchange().expectStatus()
+            .isUnauthorized();
         get("/purchases?month=2030-01").expectStatus().isForbidden();
     }
 

@@ -3,7 +3,7 @@ package com.sanigest.gateway.dtos;
 import com.sanigest.contract.company.v1.CompanyRole;
 import com.sanigest.contract.company.v1.InvitationStatus;
 import com.sanigest.contract.company.v1.MembershipStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -17,8 +17,8 @@ public record AcceptedInvitationBody(
     String membershipId,
     Long companyId,
     String userId,
-    @Values(of = CompanyRole.class) String role,
-    @Values(of = MembershipStatus.class) String membershipStatus,
-    @Values(of = InvitationStatus.class) String invitationStatus,
+    @AllowedValues(of = CompanyRole.class) String role,
+    @AllowedValues(of = MembershipStatus.class) String membershipStatus,
+    @AllowedValues(of = InvitationStatus.class) String invitationStatus,
     Instant acceptedAt
 ) {}

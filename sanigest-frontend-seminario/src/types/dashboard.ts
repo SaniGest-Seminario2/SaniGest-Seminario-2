@@ -17,7 +17,7 @@ export type SalesProjection = Schemas['AnalyticsBodies.SalesProjection']
 export type SalesDrop = Schemas['AnalyticsBodies.SalesDrop']
 export type InactiveCustomer = Schemas['AnalyticsBodies.InactiveCustomer']
 /** `salesDrop` is `null` if there is no drop or if it could not be evaluated. `inactiveCustomers` carries up to 10 of `inactiveCustomerCount`. */
-export type Alerts = Schemas['AnalyticsBodies.Alerts']
+export type DashboardAlerts = Schemas['AnalyticsBodies.Alerts']
 
 export const PURCHASE_TYPES = ['PURCHASE', 'EXPENSE', 'ASSET'] as const
 export type PurchaseType = (typeof PURCHASE_TYPES)[number]

@@ -33,13 +33,13 @@ class SubscriptionGatewayControllerTest {
     private final List<Message> received = new CopyOnWriteArrayList<>();
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend().bindService()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(new SubscriptionGatewayController(
+        webClient = WebTestClient.bindToController(new SubscriptionGatewayController(
             new CompanyServiceClient(channel, Duration.ofSeconds(5)))).webFilter(new ContractCheck()).build();
     }
 
@@ -51,7 +51,7 @@ class SubscriptionGatewayControllerTest {
 
     @Test
     void returnsTheSubscriptionWithMoneyAsTextAndNoCard() {
-        web.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isOk().expectBody()
+        webClient.get().uri(BASE).header("Authorization", "Bearer t").exchange().expectStatus().isOk().expectBody()
             .jsonPath("$.data.status").isEqualTo("TRIAL")
             .jsonPath("$.data.periodEnd").isEqualTo("1970-01-01T00:01:00Z")
             .jsonPath("$.data.card").isEmpty()
@@ -84,7 +84,7 @@ class SubscriptionGatewayControllerTest {
 
     @Test
     void mapsAServiceConflictTo409() {
-        web.put().uri(BASE + "/renewal").header("Authorization", "Bearer t")
+        webClient.put().uri(BASE + "/renewal").header("Authorization", "Bearer t")
             .bodyValue(Map.of("autoRenew", true, "plan", "PRO")).exchange().expectStatus().isEqualTo(409);
     }
 
@@ -92,16 +92,16 @@ class SubscriptionGatewayControllerTest {
     void rejectsCardDataBadShapesAndMissingCredentialsWithoutCallingTheService() {
         post("/checkouts", Map.of("plan", "PRO", "cardNumber", "4242424242424242")).expectStatus().isBadRequest();
         post("/checkouts/no-uuid/confirm", Map.of("result", "APPROVED")).expectStatus().isBadRequest();
-        web.put().uri(BASE + "/renewal").header("Authorization", "Bearer t")
+        webClient.put().uri(BASE + "/renewal").header("Authorization", "Bearer t")
             .bodyValue(Map.of("autoRenew", "true", "plan", "PRO")).exchange().expectStatus().isBadRequest();
-        web.get().uri("/companies/x/subscription").header("Authorization", "Bearer t").exchange()
+        webClient.get().uri("/companies/x/subscription").header("Authorization", "Bearer t").exchange()
             .expectStatus().isBadRequest();
-        web.get().uri(BASE).exchange().expectStatus().isUnauthorized();
+        webClient.get().uri(BASE).exchange().expectStatus().isUnauthorized();
         assertTrue(received.isEmpty());
     }
 
     private WebTestClient.ResponseSpec post(String path, Object body) {
-        return web.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
+        return webClient.post().uri(BASE + path).header("Authorization", "Bearer t").bodyValue(body).exchange();
     }
 
     private final class Backend extends CompanyServiceGrpc.CompanyServiceImplBase {

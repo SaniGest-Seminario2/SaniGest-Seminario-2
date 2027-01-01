@@ -79,7 +79,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals(invoice.getTotal().setScale(2).toPlainString(), data.total());
         // Products and services: the sale includes both lines.
         assertEquals(2, data.lines().size());
-        var product = data.lines().stream().filter(l -> l.productId().equals(PRODUCT)).findFirst().orElseThrow();
+        var product = data.lines().stream().filter(line -> line.productId().equals(PRODUCT)).findFirst().orElseThrow();
         assertEquals(SaleRecordedEvent.ItemType.PRODUCT, product.itemType());
         assertEquals("2", product.quantity());
         assertEquals("Resma papel carta", product.productName());

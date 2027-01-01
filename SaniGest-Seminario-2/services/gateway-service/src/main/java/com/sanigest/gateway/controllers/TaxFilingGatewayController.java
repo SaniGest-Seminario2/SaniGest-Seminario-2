@@ -8,8 +8,8 @@ import com.sanigest.contract.company.v1.UndoTaxFilingRequest;
 import com.sanigest.gateway.dtos.TaxFilingsBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.TaxFilingRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -47,59 +47,59 @@ public class TaxFilingGatewayController {
     }
 
     @GetMapping
-    @Returns(TaxFilingsBody.class)
+    @ResponseBodyType(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "month", required = false) String month) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        var shape = new RequestShape();
-        long id = shape.companyId(companyId);
-        if (month == null || month.isBlank()) shape.add("month: required");
-        if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        var validator = new RequestValidator();
+        long id = validator.companyId(companyId);
+        if (month == null || month.isBlank()) validator.add("month: required");
+        if (validator.hasProblems()) return Mono.just(validator.badRequest());
         var request = GetTaxFilingsRequest.newBuilder().setCompanyId(id).setMonth(month.strip()).build();
         return unary("GetTaxFilings", observer -> client.getTaxFilings(request, authorization, observer),
-            HttpStatus.OK, "Filed returns retrieved", TaxFilingRestMapper::filings);
+            HttpStatus.OK, "Filed returns retrieved", TaxFilingRestMapper::toFilings);
     }
 
     /** Body: {@code {month, form, filedOn}}. */
     @PostMapping("/mark")
-    @Returns(TaxFilingsBody.class)
+    @ResponseBodyType(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> mark(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("month", "form", "filedOn"));
-            long id = shape.companyId(companyId);
-            String month = shape.requiredText(json, "month");
-            String form = shape.requiredText(json, "form");
-            String filedOn = shape.requiredText(json, "filedOn");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("month", "form", "filedOn"));
+            long id = validator.companyId(companyId);
+            String month = validator.requiredText(json, "month");
+            String form = validator.requiredText(json, "form");
+            String filedOn = validator.requiredText(json, "filedOn");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = MarkTaxFilingRequest.newBuilder().setCompanyId(id).setMonth(month).setForm(form)
                 .setFiledOn(filedOn).build();
             return unary("MarkTaxFiling", observer -> client.markTaxFiling(request, authorization, observer),
-                HttpStatus.OK, "Return marked as filed", TaxFilingRestMapper::filings);
+                HttpStatus.OK, "Return marked as filed", TaxFilingRestMapper::toFilings);
         });
     }
 
     /** Body: {@code {month, form}}. */
     @PostMapping("/undo")
-    @Returns(TaxFilingsBody.class)
+    @ResponseBodyType(TaxFilingsBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> undo(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticated());
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("month", "form"));
-            long id = shape.companyId(companyId);
-            String month = shape.requiredText(json, "month");
-            String form = shape.requiredText(json, "form");
-            if (shape.hasProblems()) return Mono.just(shape.badRequest());
+        if (RequestValidator.isMissing(authorization)) return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("month", "form"));
+            long id = validator.companyId(companyId);
+            String month = validator.requiredText(json, "month");
+            String form = validator.requiredText(json, "form");
+            if (validator.hasProblems()) return Mono.just(validator.badRequest());
             var request = UndoTaxFilingRequest.newBuilder().setCompanyId(id).setMonth(month).setForm(form).build();
             return unary("UndoTaxFiling", observer -> client.undoTaxFiling(request, authorization, observer),
-                HttpStatus.OK, "Filed mark removed", TaxFilingRestMapper::filings);
+                HttpStatus.OK, "Filed mark removed", TaxFilingRestMapper::toFilings);
         });
     }
 }

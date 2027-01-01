@@ -22,27 +22,27 @@ public final class CustomerSpecifications {
     private CustomerSpecifications() {}
 
     public static Specification<Customer> matching(CustomerQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
             if (query.status() != null) {
-                predicates.add(cb.equal(root.get("status"), query.status()));
+                predicates.add(criteriaBuilder.equal(root.get("status"), query.status()));
             }
             String text = query.text().toLowerCase(Locale.ROOT);
             if (!text.isEmpty()) {
                 String like = "%" + escape(text) + "%";
                 var any = new ArrayList<Predicate>();
-                any.add(cb.like(cb.lower(root.get("fullName")), like, ESCAPE));
-                any.add(cb.like(cb.lower(root.get("email")), like, ESCAPE));
-                any.add(cb.like(root.get("primaryPhone"), like, ESCAPE));
+                any.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("fullName")), like, ESCAPE));
+                any.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("email")), like, ESCAPE));
+                any.add(criteriaBuilder.like(root.get("primaryPhone"), like, ESCAPE));
                 String digits = text.replaceAll("[\\s-]", "");
                 if (!digits.isEmpty() && digits.chars().allMatch(Character::isDigit)) {
-                    any.add(cb.like(root.get("taxId"), "%" + digits + "%"));
-                    any.add(cb.like(root.get("primaryPhone"), "%" + digits + "%"));
+                    any.add(criteriaBuilder.like(root.get("taxId"), "%" + digits + "%"));
+                    any.add(criteriaBuilder.like(root.get("primaryPhone"), "%" + digits + "%"));
                 }
-                predicates.add(cb.or(any.toArray(Predicate[]::new)));
+                predicates.add(criteriaBuilder.or(any.toArray(Predicate[]::new)));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 

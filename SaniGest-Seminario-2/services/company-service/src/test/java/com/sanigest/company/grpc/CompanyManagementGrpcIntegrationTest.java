@@ -22,7 +22,7 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.service.AuditTrail;
+import com.sanigest.company.service.AuditService;
 import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationFacade;
 import com.sanigest.company.service.CompanySettingsService;
@@ -105,8 +105,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.service.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    AuditService.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
+    CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
     InvitationTokenEncryptionService.class,
     CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
@@ -157,7 +160,8 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
+            mock(com.sanigest.company.service.SubscriptionBillingService.class),
+            mock(com.sanigest.company.service.CompanyActivityService.class),
             monthClosing, taxFilings);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
@@ -197,9 +201,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, mine.getCompaniesCount());
         assertEquals(CompanyRole.COMPANY_ROLE_OWNER, mine.getCompanies(0).getRole());
 
-        var me = call(owner, client::getMyMembership,
+        var response = call(owner, client::getMyMembership,
             GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(owner.id.toString(), me.getUserId(), "Internal UUID from User Service, not the Keycloak sub");
+        assertEquals(owner.id.toString(), response.getUserId(),
+            "Internal UUID from User Service, not the Keycloak sub");
 
         var permissions = call(owner, client::getMyPermissions,
             GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
@@ -278,7 +283,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var all = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(2, all.getMembersCount());
-        var marta = all.getMembersList().stream().filter(m -> m.getUserId().equals(cashier.id.toString()))
+        var marta = all.getMembersList().stream().filter(response -> response.getUserId().equals(cashier.id.toString()))
             .findFirst().orElseThrow();
         assertEquals("marta", marta.getFirstName());
         assertEquals("Pérez", marta.getLastName());
@@ -509,7 +514,7 @@ class CompanyManagementGrpcIntegrationTest {
 
     private static UpdateCompanySettingsRequest withAlertDays(long company, long version, int... days) {
         var inventory = InventorySettings.newBuilder();
-        for (int n : days) inventory.addExpiryAlertDays(n);
+        for (int alertDay : days) inventory.addExpiryAlertDays(alertDay);
         return settingsRequest(company, version).setInventory(inventory).build();
     }
 
@@ -704,24 +709,25 @@ class CompanyManagementGrpcIntegrationTest {
         return company;
     }
 
-    private <Q, R> R call(TestUser user, Rpc<Q, R> rpc, Q request) throws Exception {
-        return send("Bearer " + user.token, rpc, request).get(30, TimeUnit.SECONDS);
+    private <Q, R> R call(TestUser user, Rpc<Q, R> call, Q request) throws Exception {
+        return send("Bearer " + user.token, call, request).get(30, TimeUnit.SECONDS);
     }
 
-    private <Q, R> Status failure(TestUser user, Rpc<Q, R> rpc, Q request) {
-        return failure("Bearer " + user.token, rpc, request);
+    private <Q, R> Status failure(TestUser user, Rpc<Q, R> call, Q request) {
+        return failure("Bearer " + user.token, call, request);
     }
 
-    private <Q, R> Status failure(String authorization, Rpc<Q, R> rpc, Q request) {
-        var error = assertThrows(ExecutionException.class, () -> send(authorization, rpc, request).get(30, TimeUnit.SECONDS));
+    private <Q, R> Status failure(String authorization, Rpc<Q, R> call, Q request) {
+        var error = assertThrows(ExecutionException.class,
+            () -> send(authorization, call, request).get(30, TimeUnit.SECONDS));
         return Status.fromThrowable(error.getCause());
     }
 
-    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> rpc, Q request) {
+    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> call, Q request) {
         var result = new CompletableFuture<R>();
-        rpc.invoke(request, authorization, new StreamObserver<>() {
+        call.invoke(request, authorization, new StreamObserver<>() {
             @Override public void onNext(R value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;
@@ -763,11 +769,13 @@ class CompanyManagementGrpcIntegrationTest {
                 String query = request.getQuery().toLowerCase(java.util.Locale.ROOT);
                 var response = GetUserProfilesResponse.newBuilder();
                 users.values().stream()
-                    .filter(u -> request.getUserIdsList().contains(u.getId()))
-                    .filter(u -> (u.getFirstName() + " " + u.getLastName()).toLowerCase(java.util.Locale.ROOT).contains(query)
-                        || u.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
-                    .forEach(u -> response.addProfiles(UserProfile.newBuilder().setId(u.getId())
-                        .setFirstName(u.getFirstName()).setLastName(u.getLastName()).setEmail(u.getEmail())));
+                    .filter(userResponse -> request.getUserIdsList().contains(userResponse.getId()))
+                    .filter(userResponse -> (userResponse.getFirstName() + " " + userResponse.getLastName())
+                        .toLowerCase(java.util.Locale.ROOT).contains(query)
+                        || userResponse.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
+                    .forEach(userResponse -> response.addProfiles(UserProfile.newBuilder().setId(userResponse.getId())
+                        .setFirstName(userResponse.getFirstName()).setLastName(userResponse.getLastName())
+                        .setEmail(userResponse.getEmail())));
                 observer.onNext(response.build());
                 observer.onCompleted();
             }

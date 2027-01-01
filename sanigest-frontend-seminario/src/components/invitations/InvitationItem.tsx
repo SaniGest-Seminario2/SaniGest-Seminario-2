@@ -29,7 +29,7 @@ export function InvitationItem({ invitation, onResult }: InvitationItemProps) {
 
   // Accepting goes through the same page as the email's link (consent, errors and result), but without a token: the
   // backend authorizes with the verified email.
-  function accept() {
+  function acceptInvitation() {
     navigate(ACCEPT_PATH, { state: { invitation: { invitationId: invitation.invitationId } } })
   }
 
@@ -64,7 +64,7 @@ export function InvitationItem({ invitation, onResult }: InvitationItemProps) {
       ) : (
         <Actions>
           <Button variant="secondary" onClick={() => setConfirming(true)}>{t('decline')}</Button>
-          <Button onClick={accept}>{t('accept')}</Button>
+          <Button onClick={acceptInvitation}>{t('accept')}</Button>
         </Actions>
       )}
     </Panel>

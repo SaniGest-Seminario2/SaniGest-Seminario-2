@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.company.v1.CompanyRole;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -10,7 +10,7 @@ public record MyInvitationBody(
     String invitationId,
     long companyId,
     String companyName,
-    @Values(of = CompanyRole.class) String role,
+    @AllowedValues(of = CompanyRole.class) String role,
     Instant createdAt,
     Instant expiresAt
 ) {}

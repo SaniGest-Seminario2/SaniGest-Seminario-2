@@ -66,50 +66,53 @@ public final class SupplierRestMapper {
         };
     }
 
-    public static PageBody<SupplierListItemBody> suppliers(ListSuppliersResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getSuppliersList().stream().map(SupplierRestMapper::listItem).toList(),
+    public static PageBody<SupplierListItemBody> toSuppliers(ListSuppliersResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getSuppliersList().stream().map(SupplierRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static SupplierListItemBody listItem(SupplierSummary s) {
+    private static SupplierListItemBody listItem(SupplierSummary supplierSummary) {
         return new SupplierListItemBody(
-            s.getId(),
-            s.getName(),
-            emptyToNull(s.getTaxId()),
-            emptyToNull(s.getContactName()),
-            emptyToNull(s.getPhone()),
-            s.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(s.getCategory(), CATEGORY),
-            domainName(s.getPaymentTerm(), PAYMENT_TERM),
-            domainName(s.getStatus(), STATUS),
+            supplierSummary.getId(),
+            supplierSummary.getName(),
+            emptyToNull(supplierSummary.getTaxId()),
+            emptyToNull(supplierSummary.getContactName()),
+            emptyToNull(supplierSummary.getPhone()),
+            supplierSummary.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null
+            : domainName(supplierSummary.getCategory(), CATEGORY),
+            domainName(supplierSummary.getPaymentTerm(), PAYMENT_TERM),
+            domainName(supplierSummary.getStatus(), STATUS),
             // Empty ⇒ the user cannot see accounts payable.
-            emptyToNull(s.getOutstandingBalance()));
+            emptyToNull(supplierSummary.getOutstandingBalance()));
     }
 
-    public static SupplierDetailBody detail(SupplierResponse r) {
-        return new SupplierDetailBody(supplier(r), r.getVersion(), emptyToNull(r.getOutstandingBalance()));
+    public static SupplierDetailBody toDetail(SupplierResponse response) {
+        return new SupplierDetailBody(toSupplier(response), response.getVersion(),
+            emptyToNull(response.getOutstandingBalance()));
     }
 
-    public static SupplierBody supplier(SupplierResponse r) {
+    public static SupplierBody toSupplier(SupplierResponse response) {
         return new SupplierBody(
-            r.getId(),
-            r.getCompanyId(),
-            r.getName(),
-            emptyToNull(r.getTaxId()),
-            emptyToNull(r.getContactName()),
-            emptyToNull(r.getPhone()),
-            emptyToNull(r.getEmail()),
-            emptyToNull(r.getAddress()),
-            domainName(r.getSupplyType(), SUPPLY_TYPE),
+            response.getId(),
+            response.getCompanyId(),
+            response.getName(),
+            emptyToNull(response.getTaxId()),
+            emptyToNull(response.getContactName()),
+            emptyToNull(response.getPhone()),
+            emptyToNull(response.getEmail()),
+            emptyToNull(response.getAddress()),
+            domainName(response.getSupplyType(), SUPPLY_TYPE),
             // The category is optional: UNSPECIFIED means "no category", not a misaligned contract.
-            r.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null : domainName(r.getCategory(), CATEGORY),
-            domainName(r.getPaymentTerm(), PAYMENT_TERM),
-            r.getCreditTermDays() == 0 ? null : r.getCreditTermDays(),
-            domainName(r.getStatus(), STATUS),
-            emptyToNull(r.getNotes()),
-            r.getCreatedBy(),
-            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null);
+            response.getCategory() == SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED ? null
+                : domainName(response.getCategory(), CATEGORY),
+            domainName(response.getPaymentTerm(), PAYMENT_TERM),
+            response.getCreditTermDays() == 0 ? null : response.getCreditTermDays(),
+            domainName(response.getStatus(), STATUS),
+            emptyToNull(response.getNotes()),
+            response.getCreatedBy(),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null);
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
@@ -119,7 +122,7 @@ public final class SupplierRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -127,7 +130,7 @@ public final class SupplierRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
@@ -136,11 +139,11 @@ public final class SupplierRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Purchasing Service").asRuntimeException();
     }
 }

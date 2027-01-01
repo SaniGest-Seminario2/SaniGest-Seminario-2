@@ -60,10 +60,10 @@ class OpeningReceivableFacadeTest {
     }
 
     private String rejected(OpeningReceivable... rows) {
-        var e = assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(rows), true, TOKEN));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> facade.importAll(10, List.of(rows), true, TOKEN));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         verifyNoInteractions(service);
-        return e.getMessage();
+        return exception.getMessage();
     }
 
     @Test

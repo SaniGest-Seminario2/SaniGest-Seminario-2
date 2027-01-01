@@ -4,7 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.config.SubscriptionConfig;
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.CreateCompanyCommand;
 import com.sanigest.company.dtos.CompanySettingsValues;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.entity.CompanySettings;
@@ -59,10 +59,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({CompanyService.class, SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class,
+@Import({CompanyService.class, SubscriptionService.class, SubscriptionBillingService.class,
+    SubscriptionAccessService.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
     CompanySettingsService.class,
-    AuditTrail.class, SubscriptionNotices.class,
+    AuditService.class, SubscriptionNoticeOutbox.class,
     com.sanigest.company.repository.MonthClosingRepository.class, SubscriptionIntegrationTest.Beans.class})
 @DirtiesContext
 class SubscriptionIntegrationTest {
@@ -88,7 +89,7 @@ class SubscriptionIntegrationTest {
     private static int nextTaxId = 100_000_000;
 
     @Autowired private CompanyService companyService;
-    @Autowired private SubscriptionBilling billing;
+    @Autowired private SubscriptionBillingService billing;
     @Autowired private SubscriptionService service;
     @Autowired private CompanyAuthorizationService authorization;
     @Autowired private CompanyQueryService queries;
@@ -98,7 +99,7 @@ class SubscriptionIntegrationTest {
     @Autowired private CompanyRepository companies;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private SubscriptionAccess access;
+    @Autowired private SubscriptionAccessService access;
     @Autowired private org.springframework.transaction.support.TransactionTemplate transaction;
 
     @BeforeEach
@@ -333,10 +334,12 @@ class SubscriptionIntegrationTest {
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> seat(id));
         // The second accountant does take up a seat, and so does the first one if they change role.
         assertCode(ErrorCode.RESOURCE_EXHAUSTED,
-            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT)));
+            () -> transaction.executeWithoutResult(transaction -> access.requireSeatToInvite(id,
+                CompanyRole.ACCOUNTANT)));
         assertCode(ErrorCode.RESOURCE_EXHAUSTED, () -> transaction.executeWithoutResult(
-            s -> access.requireSeatToChangeRole(id, CompanyRole.ACCOUNTANT, CompanyRole.ADMIN)));
-        transaction.executeWithoutResult(s -> access.requireSeatToChangeRole(id, CompanyRole.CASHIER, CompanyRole.ADMIN));
+            transaction -> access.requireSeatToChangeRole(id, CompanyRole.ACCOUNTANT, CompanyRole.ADMIN)));
+        transaction.executeWithoutResult(transaction -> access.requireSeatToChangeRole(id, CompanyRole.CASHIER,
+            CompanyRole.ADMIN));
     }
 
     @Test
@@ -347,9 +350,9 @@ class SubscriptionIntegrationTest {
             memberships.save(new CompanyMembership(company, UUID.randomUUID(), CompanyRole.CASHIER));
         }
         pay(id, SubscriptionPlan.BASIC);
-        transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT));
+        transaction.executeWithoutResult(transaction -> access.requireSeatToInvite(id, CompanyRole.ACCOUNTANT));
         assertCode(ErrorCode.RESOURCE_EXHAUSTED,
-            () -> transaction.executeWithoutResult(s -> access.requireSeatToInvite(id, CompanyRole.CASHIER)));
+            () -> transaction.executeWithoutResult(transaction -> access.requireSeatToInvite(id, CompanyRole.CASHIER)));
     }
 
     @Test
@@ -535,10 +538,11 @@ class SubscriptionIntegrationTest {
     @Test
     void theNoticesAreInTheLanguageOfTheCompanySettings() {
         long id = company();
-        var d = CompanySettingsValues.defaults("Empresa", "DO");
+        var companySettingsValues = CompanySettingsValues.defaults("Empresa", "DO");
         settingsRows.saveAndFlush(CompanySettings.create(id, new CompanySettingsValues(
-            new CompanySettingsValues.General("en-US", "America/Santo_Domingo", 1, 2), d.fiscal(), d.finance(), d.inventory(),
-            d.documents()), OWNER));
+            new CompanySettingsValues.General("en-US", "America/Santo_Domingo", 1, 2), companySettingsValues.fiscal(),
+            companySettingsValues.finance(), companySettingsValues.inventory(),
+            companySettingsValues.documents()), OWNER));
         pay(id, "RENEWAL_FAILS");
         clock.set(billing.get(id, OWNER).periodEnd());
         billing.renewDue();
@@ -601,7 +605,7 @@ class SubscriptionIntegrationTest {
     }
 
     private long company(String taxId) {
-        return companyService.create(new CompanyRequest("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
+        return companyService.create(new CreateCompanyCommand("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1"), OWNER).getId();
     }
@@ -629,7 +633,8 @@ class SubscriptionIntegrationTest {
     }
 
     private long declined(long id) {
-        return billing.get(id, OWNER).payments().stream().filter(p -> !p.isApproved()).count();
+        return billing.get(id, OWNER).payments().stream()
+            .filter(subscriptionPayment -> !subscriptionPayment.isApproved()).count();
     }
 
     private int auditCount(long id, String action) {

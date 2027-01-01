@@ -20,7 +20,7 @@ import { useAdjustStockMutation } from '@/apis/inventory/stockApi'
 import { LotCountModal } from '@/components/inventory/LotCountModal'
 import {
   ADJUSTMENT_MAX_LINES, ADJUSTMENT_NOTES_MAX, countedProblem, stockDifference, type AdjustStockRequest, type CountEntry,
-} from '@/services/inventory/adjustments'
+} from '@/services/inventory/stockAdjustments'
 import { STOCK_STATUS_LABELS, STOCK_STATUSES, type StockStatus } from '@/types/products'
 import { useQuantityDecimals } from '@/hooks/company-settings/useQuantityDecimals'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -41,7 +41,7 @@ const STOCK_OPTIONS = [
   { value: '', label: t('allStock') }, ...STOCK_STATUSES.map((value) => ({ value, label: STOCK_STATUS_LABELS[value] })),
 ]
 
-const nameOf = (e: CountEntry) => (e.lot === undefined ? e.name : `${e.name} · ${lotName(e.lot)}`)
+const nameOf = (countEntry: CountEntry) => (countEntry.lot === undefined ? countEntry.name : `${countEntry.name} · ${lotName(countEntry.lot)}`)
 
 export function StockCountRoute() {
   return <ProductsGuard need="adjust"><StockCountPage /></ProductsGuard>
@@ -54,7 +54,7 @@ function StockCountPage() {
   const list = useListQueryParams<never, { stockStatus: StockStatus }>({ filters: FILTERS })
   const warehouses = useWarehouses(companyId)
   const [chosen, setChosen] = useState(useSearchParams()[0].get('warehouse') ?? '')
-  const warehouseId = warehouses.active.some((w) => w.id === chosen) ? chosen : warehouses.defaultId
+  const warehouseId = warehouses.active.some((warehouse) => warehouse.id === chosen) ? chosen : warehouses.defaultId
   const { currentData: data, error, isFetching, refetch } = useGetStockLevelsQuery(
     warehouseId ? { companyId, warehouseId, page: list.page, size: PAGE_SIZE, query: list.q, allProducts: true, ...list.filters } : skipToken,
     { refetchOnMountOrArgChange: true })
@@ -66,23 +66,23 @@ function StockCountPage() {
   const idempotency = useIdempotencyKey()
 
   const problemOf = (entry: CountEntry) => entry.serverError ?? countedProblem(entry.text, entry.expected, 'COUNT', decimals)
-  const remove = (key: string) => setEntries((all) => all.filter((e) => e.key !== key))
+  const removeEntry = (key: string) => setEntries((all) => all.filter((entry) => entry.key !== key))
 
-  function write(product: StockLevel, text: string) {
+  function writeCount(product: StockLevel, text: string) {
     setNotice(null)
-    if (text.trim() === '') return remove(product.productId)
+    if (text.trim() === '') return removeEntry(product.productId)
     setEntries((all) => {
-      const current = all.find((e) => e.key === product.productId)
+      const current = all.find((entry) => entry.key === product.productId)
       // After a rejection it is counted again, against the stock that is visible now.
       const expected = current && !current.serverError ? current.expected : product.onHand
       const entry: CountEntry = { key: product.productId, productId: product.productId, sku: product.sku, name: product.productName, expected, text }
-      return current ? all.map((e) => (e === current ? entry : e)) : [...all, entry]
+      return current ? all.map((line) => (line === current ? entry : line)) : [...all, entry]
     })
   }
 
   function writeLots(product: StockLevel, counted: CountEntry[]) {
     setNotice(null)
-    setEntries((all) => [...all.filter((e) => e.productId !== product.productId), ...counted])
+    setEntries((all) => [...all.filter((line) => line.productId !== product.productId), ...counted])
     setCountingLots(null)
   }
 
@@ -106,40 +106,40 @@ function StockCountPage() {
       const line = /^lines\.(\d+)\./.exec(field)
       if (line) rejected.set(Number(line[1]), message)
     }
-    setEntries((all) => all.map((e, i) => ({ ...e, serverError: rejected.get(i) })))
+    setEntries((all) => all.map((line, index) => ({ ...line, serverError: rejected.get(index) })))
     setNotice({ variant: 'error', text: rejected.size > 0 ? REJECTED : getErrorMessage(failure) })
   }
   const [submit, saving] = useSingleSubmit(send)
 
   const columns: readonly Column<StockLevel>[] = [
-    { key: 'sku', header: 'SKU', render: (p) => p.sku },
-    { key: 'name', header: t('product'), render: (p) => p.productName },
-    { key: 'stock', header: t('inSaniGest'), align: 'end', render: (p) => formatQuantity(p.onHand) },
+    { key: 'sku', header: 'SKU', render: (level) => level.sku },
+    { key: 'name', header: t('product'), render: (level) => level.productName },
+    { key: 'stock', header: t('inSaniGest'), align: 'end', render: (level) => formatQuantity(level.onHand) },
     {
       key: 'counted', header: t('counted'), align: 'end',
-      render: (p) => {
-        if (p.tracking === 'SERIAL') {
-          const counted = entries.filter((e) => e.productId === p.productId)
+      render: (level) => {
+        if (level.tracking === 'SERIAL') {
+          const counted = entries.filter((line) => line.productId === level.productId)
           return (
             <>
-              <Button variant="link" disabled={saving} onClick={() => setCountingLots(p)} aria-label={t('countSerialsOf', { name: p.productName })}>{t('countSerials')}</Button>
-              {counted.length > 0 && <p className={styles.lots}>{t('serialDifferences', { count: counted.filter((e) => e.text !== e.expected).length })}</p>}
+              <Button variant="link" disabled={saving} onClick={() => setCountingLots(level)} aria-label={t('countSerialsOf', { name: level.productName })}>{t('countSerials')}</Button>
+              {counted.length > 0 && <p className={styles.lots}>{t('serialDifferences', { count: counted.filter((line) => line.text !== line.expected).length })}</p>}
             </>
           )
         }
-        if (p.tracking === 'LOT') {
-          const lots = entries.filter((e) => e.productId === p.productId).length
+        if (level.tracking === 'LOT') {
+          const lots = entries.filter((line) => line.productId === level.productId).length
           return (
             <>
-              <Button variant="link" disabled={saving} onClick={() => setCountingLots(p)} aria-label={t('countLotsOf', { name: p.productName })}>{t('countLots')}</Button>
+              <Button variant="link" disabled={saving} onClick={() => setCountingLots(level)} aria-label={t('countLotsOf', { name: level.productName })}>{t('countLots')}</Button>
               {lots > 0 && <p className={styles.lots}>{t('lotsCounted', { count: lots })}</p>}
             </>
           )
         }
-        const entry = entries.find((e) => e.key === p.productId)
+        const entry = entries.find((line) => line.key === level.productId)
         return (
-          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={t('countedOf', { name: p.productName })} disabled={saving}
-            aria-invalid={entry && problemOf(entry) ? true : undefined} value={entry?.text ?? ''} onChange={(e) => write(p, e.target.value)} />
+          <input className={styles.counted} inputMode="decimal" autoComplete="off" aria-label={t('countedOf', { name: level.productName })} disabled={saving}
+            aria-invalid={entry && problemOf(entry) ? true : undefined} value={entry?.text ?? ''} onChange={(event) => writeCount(level, event.target.value)} />
         )
       },
     },
@@ -147,18 +147,18 @@ function StockCountPage() {
   const reviewColumns: readonly Column<CountEntry>[] = [
     {
       key: 'name', header: t('product'),
-      render: (e) => {
-        const problem = problemOf(e)
-        return <>{e.sku} · {nameOf(e)}{problem && <p className={styles.error}>{problem}</p>}</>
+      render: (line) => {
+        const problem = problemOf(line)
+        return <>{line.sku} · {nameOf(line)}{problem && <p className={styles.error}>{problem}</p>}</>
       },
     },
-    { key: 'expected', header: t('inSaniGest'), align: 'end', render: (e) => formatQuantity(e.expected) },
-    { key: 'counted', header: t('counted'), align: 'end', render: (e) => formatQuantity(e.text) },
+    { key: 'expected', header: t('inSaniGest'), align: 'end', render: (line) => formatQuantity(line.expected) },
+    { key: 'counted', header: t('counted'), align: 'end', render: (line) => formatQuantity(line.text) },
     {
       key: 'difference', header: t('difference'), align: 'end',
-      render: (e) => {
-        const counted = normalizeQuantity(e.text)
-        return counted === null ? '—' : formatSignedQuantity(stockDifference(counted, e.expected))
+      render: (line) => {
+        const counted = normalizeQuantity(line.text)
+        return counted === null ? '—' : formatSignedQuantity(stockDifference(counted, line.expected))
       },
     },
   ]
@@ -181,25 +181,25 @@ function StockCountPage() {
           label: t('stock'), value: list.filters.stockStatus ?? '', options: STOCK_OPTIONS,
           onChange: (value) => list.setFilter('stockStatus', value === '' ? undefined : (value as StockStatus)),
         }}
-        showTotal noun={t('nounProducts')} columns={columns} rowKey={(p) => p.productId} data={data} loading={isFetching || warehouses.isLoading}
+        showTotal noun={t('nounProducts')} columns={columns} rowKey={(level) => level.productId} data={data} loading={isFetching || warehouses.isLoading}
         errorMessage={loadError ? getErrorMessage(loadError) : null}
         onRetry={() => void (warehouses.error ? warehouses.refetch() : refetch())} onPageChange={list.setPage}
         emptyText={t('noProducts')} noResultsText={common('nothingFound')} filtered={list.hasFilters} />
       {entries.length > 0 && (
         <Panel as="section" className={styles.review}>
           <h2>{t('countSummary')}</h2>
-          <DataTable bare caption={t('countSummary')} columns={reviewColumns} rows={entries} rowKey={(e) => e.key}
-            actions={(e) => <Button variant="link" disabled={saving} onClick={() => remove(e.key)} aria-label={t('removeItem', { name: nameOf(e) })}>{t('remove')}</Button>} />
+          <DataTable bare caption={t('countSummary')} columns={reviewColumns} rows={entries} rowKey={(line) => line.key}
+            actions={(line) => <Button variant="link" disabled={saving} onClick={() => removeEntry(line.key)} aria-label={t('removeItem', { name: nameOf(line) })}>{t('remove')}</Button>} />
           <TextAreaField label={doc('remarks')} rows={2} maxLength={ADJUSTMENT_NOTES_MAX} placeholder={t('countNotesExample')}
-            value={notes} disabled={saving} onChange={(e) => setNotes(e.target.value)} />
+            value={notes} disabled={saving} onChange={(event) => setNotes(event.target.value)} />
           {tooMany && <Alert variant="error">{TOO_MANY}</Alert>}
           <Actions>
-            <Button loading={saving} loadingText={t('recording')} disabled={tooMany || entries.some((e) => problemOf(e) !== null)}
+            <Button loading={saving} loadingText={t('recording')} disabled={tooMany || entries.some((line) => problemOf(line) !== null)}
               onClick={() => void submit({
                 reason: 'COUNT', notes: notes.trim() || null, ...(warehouses.several && { warehouseId }),
-                lines: entries.map((e) => ({
-                  productId: e.productId, ...(e.lot && { lot: e.lot }), ...(e.expiresOn && { expiresOn: e.expiresOn }),
-                  expectedStock: e.expected, countedStock: normalizeQuantity(e.text) as string,
+                lines: entries.map((line) => ({
+                  productId: line.productId, ...(line.lot && { lot: line.lot }), ...(line.expiresOn && { expiresOn: line.expiresOn }),
+                  expectedStock: line.expected, countedStock: normalizeQuantity(line.text) as string,
                 })),
               })}>{t('recordCount')}</Button>
           </Actions>
@@ -207,12 +207,12 @@ function StockCountPage() {
       )}
       {countingLots?.tracking === 'SERIAL' && (
         <SerialCountModal companyId={companyId} warehouseId={warehouseId} product={countingLots}
-          entries={entries.filter((e) => e.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
+          entries={entries.filter((line) => line.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
           onCounted={(counted) => writeLots(countingLots, counted)} />
       )}
       {countingLots?.tracking === 'LOT' && (
         <LotCountModal companyId={companyId} warehouseId={warehouseId} product={countingLots} quantityDecimals={decimals}
-          entries={entries.filter((e) => e.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
+          entries={entries.filter((line) => line.productId === countingLots.productId)} onClose={() => setCountingLots(null)}
           onCounted={(counted) => writeLots(countingLots, counted)} />
       )}
       <UnsavedChangesDialog when={entries.length > 0} />

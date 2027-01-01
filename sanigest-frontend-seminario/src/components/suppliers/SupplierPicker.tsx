@@ -39,18 +39,18 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
   const [initialId] = useState(value)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
   const [searchText, setSearchText] = useState('')
-  const [q, setQ] = useState('')
+  const [searchQuery, setQ] = useState('')
   useEffect(() => {
     const id = setTimeout(() => setQ(searchText.trim()), LIST_SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(id)
   }, [searchText])
 
-  const list = useGetSuppliersQuery(canRead ? { companyId, status: 'ACTIVE', size: PAGE_SIZE, q: q || undefined } : skipToken)
+  const list = useGetSuppliersQuery(canRead ? { companyId, status: 'ACTIVE', size: PAGE_SIZE, q: searchQuery || undefined } : skipToken)
   const initial = useGetSupplierQuery(canRead && initialId ? { companyId, id: initialId } : skipToken).data
 
   const found = list.data?.items ?? []
   const options = [{ value: '', label: emptyLabel }]
-  const isListed = (id: string) => found.some((s) => s.id === id)
+  const isListed = (id: string) => found.some((supplier) => supplier.id === id)
   if (initialId && !isListed(initialId)) {
     const label = initial?.name ?? currentName ?? t('currentSupplier')
     options.push({ value: initialId, label: initial?.status === 'INACTIVE' ? t('inactiveSupplier', { name: label }) : label })
@@ -59,9 +59,9 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
   if (picked && picked.id === value && picked.id !== initialId && !isListed(picked.id)) {
     options.push({ value: picked.id, label: picked.name })
   }
-  options.push(...found.map((s) => ({ value: s.id, label: s.name })))
+  options.push(...found.map((supplier) => ({ value: supplier.id, label: supplier.name })))
 
-  const searchable = searchText !== '' || q !== '' || (list.data?.totalPages ?? 0) > 1
+  const searchable = searchText !== '' || searchQuery !== '' || (list.data?.totalPages ?? 0) > 1
   return (
     <div className={styles.supplier}>
       <SelectField label={label} required={required} options={options} name={name} ref={ref} value={value} disabled={!canRead}
@@ -79,7 +79,7 @@ export function SupplierPicker({ companyId, value, onChange, onBlur, name, ref, 
       )}
       {canRead && (
         <p className={styles.supplierStatus} role="status">
-          {list.isError ? `${t('suppliersFailed')} ` : searchable && statusText(list.isFetching || q !== searchText.trim(), list.data)}
+          {list.isError ? `${t('suppliersFailed')} ` : searchable && statusText(list.isFetching || searchQuery !== searchText.trim(), list.data)}
           {list.isError && <Button variant="link" onClick={() => void list.refetch()}>{common('retry')}</Button>}
         </p>
       )}

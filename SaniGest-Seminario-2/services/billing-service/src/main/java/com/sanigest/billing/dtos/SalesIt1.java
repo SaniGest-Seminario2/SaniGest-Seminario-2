@@ -24,8 +24,8 @@ public record SalesIt1(YearMonth month, Counted fiscalCredit, Counted consumer, 
 
         public static final Counted NONE = new Counted(0, BigDecimal.ZERO);
 
-        public Counted plus(Counted o) {
-            return new Counted(count + o.count, amount.add(o.amount));
+        public Counted plus(Counted other) {
+            return new Counted(count + other.count, amount.add(other.amount));
         }
     }
 

@@ -1,5 +1,5 @@
 import type { AgingReport, AgingReportParams } from '@/services/shared-ledger/agingReport'
-import type { ImportResult } from '@/services/data-import/importer'
+import type { ImportResult } from '@/services/data-import/importFile'
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { Schemas } from '@/types/api'
@@ -17,7 +17,7 @@ export function applyPayment(draft: ReceivableDetail, { payment, balance, ...res
   draft.itbisWithholdable = subtractMoney(draft.itbisWithholdable, payment.itbisWithheld)
   Object.assign(draft, rest)
   if (toCents(balance) === 0n) draft.daysOverdue = 0
-  if (!draft.payments.some((p) => p.id === payment.id)) draft.payments.push(payment)
+  if (!draft.payments.some((existing) => existing.id === payment.id)) draft.payments.push(payment)
 }
 
 type ReceivableKey = { companyId: number; invoiceId: string }
@@ -32,7 +32,7 @@ export const receivablesApi = baseApi.injectEndpoints({
     getReceivables: build.query<ReceivablesPage, ReceivableListParams>({
       query: ({ companyId, ...params }) => ({
         url: companyPath(companyId, '/receivables'),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '' && v !== 0 && v !== false)),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0 && value !== false)),
       }),
       providesTags: ['Receivable'],
     }),

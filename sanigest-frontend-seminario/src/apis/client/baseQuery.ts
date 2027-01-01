@@ -116,11 +116,11 @@ export function refreshSession(dispatch: Dispatch): Promise<string | null> {
   })
 }
 
-export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (args, api, extraOptions) => {
+export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = async (args, baseQueryApi, extraOptions) => {
   // If there is a refresh in progress, the request would wait only to fail with the old token.
   await refreshMutex.waitForUnlock()
   const generation = refreshGeneration
-  let raw = await rawBaseQuery(args, api, extraOptions)
+  let raw = await rawBaseQuery(args, baseQueryApi, extraOptions)
   if (!isUnauthorized(raw)) {
     return toResult(raw)
   }
@@ -129,7 +129,7 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = asy
   try {
     if (refreshGeneration === generation) {
       // This request is the first one to see the 401 since its generation: it renews.
-      await performRefresh(api.dispatch)
+      await performRefresh(baseQueryApi.dispatch)
     }
     if (lastRefreshToken === null) {
       return toResult(raw)
@@ -138,6 +138,6 @@ export const baseQuery: BaseQueryFn<string | FetchArgs, unknown, ApiError> = asy
     release()
   }
   // A single repetition: it is safe even for writes because the 401 indicates that the server did not process it.
-  raw = await rawBaseQuery(args, api, extraOptions)
+  raw = await rawBaseQuery(args, baseQueryApi, extraOptions)
   return toResult(raw)
 }

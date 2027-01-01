@@ -5,7 +5,7 @@ import { SerialsField } from './SerialsField'
 import { getErrorMessage } from '@/errors/apiError'
 import { translator } from '@/shared/i18n'
 import { Actions, Alert, Button, Modal, Spinner } from '@/components/ui'
-import { countSerials, scannedBefore, serialDifferences, type CountEntry } from '@/services/inventory/adjustments'
+import { countSerials, scannedBefore, serialDifferences, type CountEntry } from '@/services/inventory/stockAdjustments'
 import styles from './StockAdjustments.module.css'
 
 const t = translator('products')
@@ -28,7 +28,7 @@ export function SerialCountModal({ companyId, warehouseId, product, onClose, ...
   return (
     <Modal open wide title={t('countSerialsOf', { name: product.productName })} onClose={onClose}>
       {currentData && !isFetching
-        ? <Count known={currentData} product={product} onClose={onClose} {...rest} />
+        ? <SerialCountForm known={currentData} product={product} onClose={onClose} {...rest} />
         : error && !isFetching
           ? <Alert variant="error"><p>{getErrorMessage(error)}</p><Button variant="link" onClick={() => void refetch()}>{common('retry')}</Button></Alert>
           : <Spinner />}
@@ -36,7 +36,7 @@ export function SerialCountModal({ companyId, warehouseId, product, onClose, ...
   )
 }
 
-function Count({ known, product, entries, onClose, onCounted }: Pick<Props, 'product' | 'entries' | 'onClose' | 'onCounted'> & { known: readonly string[] }) {
+function SerialCountForm({ known, product, entries, onClose, onCounted }: Pick<Props, 'product' | 'entries' | 'onClose' | 'onCounted'> & { known: readonly string[] }) {
   const [present, setPresent] = useState<string[]>(() => scannedBefore(known, entries))
   const { missing, added } = serialDifferences(known, present)
   return (

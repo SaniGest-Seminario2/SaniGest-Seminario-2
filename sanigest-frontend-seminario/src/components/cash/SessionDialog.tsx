@@ -45,7 +45,7 @@ export function SessionDialog({ mode, onClose, onOpened, onAlreadyOpen, onClosed
   )
 }
 
-function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onClose' | 'onOpened' | 'onAlreadyOpen'> & { onBusy: (b: boolean) => void }) {
+function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onClose' | 'onOpened' | 'onAlreadyOpen'> & { onBusy: (right: boolean) => void }) {
   const companyId = useActiveCompanyId() as number
   const [openSession] = useOpenSessionMutation()
   const { refetch } = useGetCurrentSessionQuery({ companyId })
@@ -91,12 +91,12 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
       else setErrors({ openingFloat: amount === '' ? FLOAT_REQUIRED : undefined, durationHours: durationHours === null ? hoursRange(MAX_HOURS) : undefined })
     }}>
       <p>{OPENING_PROMPT}</p>
-      {notice && <Notice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as OpenSessionRequest) : undefined} saving={saving} />}
+      {notice && <SubmissionNotice text={notice.text} onRetry={notice.retry !== undefined ? () => void submit(notice.retry as OpenSessionRequest) : undefined} saving={saving} />}
       <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={amount} error={errors.openingFloat}
-        onChange={(value) => { setAmount(value); setErrors((e) => ({ ...e, openingFloat: undefined })) }} />
+        onChange={(value) => { setAmount(value); setErrors((entry) => ({ ...entry, openingFloat: undefined })) }} />
       <div className={styles.notes}>
         <DurationField label={t('duration')} value={duration} max={MAX_HOURS} from={now} now={now} error={errors.durationHours}
-          onChange={(value) => { setDuration(value); setErrors((e) => ({ ...e, durationHours: undefined })) }} />
+          onChange={(value) => { setDuration(value); setErrors((entry) => ({ ...entry, durationHours: undefined })) }} />
       </div>
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onClose} disabled={saving}>{common('cancel')}</Button>
@@ -106,7 +106,7 @@ function OpenForm({ onClose, onOpened, onAlreadyOpen, onBusy }: Pick<Props, 'onC
   )
 }
 
-function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void; saving: boolean }) {
+function SubmissionNotice({ text, onRetry, saving }: { text: string; onRetry?: () => void; saving: boolean }) {
   return (
     <Alert variant={onRetry || text === SESSION_CHANGED || text === ALREADY_OPEN ? 'info' : 'error'}>
       <p>{text}</p>
@@ -115,7 +115,7 @@ function Notice({ text, onRetry, saving }: { text: string; onRetry?: () => void;
   )
 }
 
-type CloseProps = { session: CashSession; onClose: () => void; onClosed: (s: CashSession) => void; onBusy: (b: boolean) => void }
+type CloseProps = { session: CashSession; onClose: () => void; onClosed: (cashSession: CashSession) => void; onBusy: (right: boolean) => void }
 
 function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
   const companyId = useActiveCompanyId() as number
@@ -163,7 +163,7 @@ function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
   }
   const [submit, saving] = useSingleSubmit(send)
 
-  function review() {
+  function reviewCount() {
     const next: typeof errors = {}
     if (counted === '') next.countedCash = COUNTED_REQUIRED
     if (needsNotes && notes.trim() === '') next.notes = NOTES_REQUIRED
@@ -175,22 +175,22 @@ function CloseForm({ session, onClose, onClosed, onBusy }: CloseProps) {
   return (
     <form noValidate onSubmit={(event) => {
       event.preventDefault()
-      if (step === 'form') review()
+      if (step === 'form') reviewCount()
       else void submit(body)
     }}>
       <p>{closingPrompt(expected)}</p>
-      {notice && <Notice text={notice.text} onRetry={notice.retry ? () => void submit(notice.retry as CloseSessionRequest) : undefined} saving={saving} />}
+      {notice && <SubmissionNotice text={notice.text} onRetry={notice.retry ? () => void submit(notice.retry as CloseSessionRequest) : undefined} saving={saving} />}
       {step === 'form' ? (
         <>
           <MoneyInput label={t('cashAmount')} showPrefix={false} required allowEmpty value={counted} error={errors.countedCash}
-            onChange={(value) => { setCounted(value); setErrors((e) => ({ ...e, countedCash: undefined })) }} />
+            onChange={(value) => { setCounted(value); setErrors((entry) => ({ ...entry, countedCash: undefined })) }} />
           <p className={`${styles.difference} ${tone ? styles[tone] : ''}`} aria-live="polite">
             {t('differenceValue', { amount: difference === null ? '—' : formatMoney(difference) })}
           </p>
           <div className={styles.notes}>
             <TextAreaField label={t('countNotes')} placeholder={t('countNotesPlaceholder')} required={needsNotes} maxLength={NOTES_MAX} rows={3} value={notes} error={errors.notes}
               hint={needsNotes ? t('countNotesHint') : undefined}
-              onChange={(event) => { setNotes(event.target.value); setErrors((e) => ({ ...e, notes: undefined })) }} />
+              onChange={(event) => { setNotes(event.target.value); setErrors((entry) => ({ ...entry, notes: undefined })) }} />
           </div>
         </>
       ) : (

@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.company.v1.CompanyRole;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.Map;
 
@@ -13,6 +13,6 @@ import org.jspecify.annotations.Nullable;
  */
 public record PermissionCheckBody(
     boolean allowed,
-    @Values(of = CompanyRole.class) @Nullable String role,
+    @AllowedValues(of = CompanyRole.class) @Nullable String role,
     Map<String, Boolean> decisions
 ) {}

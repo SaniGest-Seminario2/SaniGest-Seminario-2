@@ -75,17 +75,17 @@ class CompanyInvitationGrpcMapperAcceptTest {
         "Ab-_0123456789abcdefghijklmnopqrstuvwxyzAñ",     // not ASCII
         "                                           "})
     void rejectsMalformedTokenWithoutEchoingIt(String token) {
-        var e = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
+        var exception = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
         if (!token.isBlank()) {
-            assertFalse(e.getMessage().contains(token.strip()), "The message does not repeat the value");
+            assertFalse(exception.getMessage().contains(token.strip()), "The message does not repeat the value");
         }
     }
 
     @Test
     void rejectsTooLongTokenWithoutEchoingIt() {
         String token = "A".repeat(10_000);
-        var e = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
-        assertTrue(e.getMessage().length() < 200);
+        var exception = assertInvalid(request(INVITATION.toString(), token), "token: invalidFormat");
+        assertTrue(exception.getMessage().length() < 200);
     }
 
     @Test
@@ -138,7 +138,8 @@ class CompanyInvitationGrpcMapperAcceptTest {
 
     @Test
     void responseHasNoSecretFields() {
-        var fields = AcceptInvitationRequest.getDescriptor().getFields().stream().map(f -> f.getName()).toList();
+        var fields = AcceptInvitationRequest.getDescriptor().getFields().stream()
+            .map(fieldDescriptor -> fieldDescriptor.getName()).toList();
         assertEquals(java.util.List.of("invitation_id", "token"), fields, "The request only carries id and token");
 
         var responseFields = com.sanigest.contract.company.v1.AcceptInvitationResponse.getDescriptor().getFields();
@@ -161,9 +162,9 @@ class CompanyInvitationGrpcMapperAcceptTest {
     }
 
     private ServiceException assertInvalid(AcceptInvitationRequest request, String fragment) {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains(fragment), e.getMessage());
-        return e;
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(request));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains(fragment), exception.getMessage());
+        return exception;
     }
 }

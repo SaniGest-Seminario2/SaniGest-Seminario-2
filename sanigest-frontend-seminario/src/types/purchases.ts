@@ -1,6 +1,6 @@
 import type { CashPaymentInput, WithholdingInput } from './sharedLedger'
 import type { Schemas } from './api'
-import type { Amounts } from '@/shared/lib/decimal'
+import type { LineAmounts } from '@/shared/lib/decimal'
 
 import { translator } from '@/shared/i18n'
 import type { PurchaseType } from './documents'
@@ -72,7 +72,7 @@ export type CreatePurchaseRequest = CommonInput & PurchaseVariantInput
 export type UpdatePurchaseRequest = CreatePurchaseRequest & { version: number }
 
 /** Amounts calculated by the server (rounding rule in `@/shared/lib/decimal`). */
-export type { Amounts }
+export type { LineAmounts as Amounts }
 
 export type PurchaseLine = Schemas['PurchaseLineBody']
 

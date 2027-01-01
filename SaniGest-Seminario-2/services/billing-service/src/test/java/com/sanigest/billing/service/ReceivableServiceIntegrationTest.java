@@ -118,8 +118,8 @@ class ReceivableServiceIntegrationTest {
 
         assertEquals(java.util.List.of(new CustomerBalance(other, new BigDecimal("0.00")),
                 new CustomerBalance(debtor, new BigDecimal("1624.00"))),
-            service.balances(10, java.util.List.of(other, debtor, debtor)));
-        assertEquals(0, service.balances(11, java.util.List.of(debtor)).getFirst().outstanding().signum());
+            service.listCustomerBalances(10, java.util.List.of(other, debtor, debtor)));
+        assertEquals(0, service.listCustomerBalances(11, java.util.List.of(debtor)).getFirst().outstanding().signum());
     }
 
     @Test
@@ -161,11 +161,11 @@ class ReceivableServiceIntegrationTest {
         var foreign = credit(11);
 
         for (var invoice : new Invoice[] {cash, draft}) {
-            var e = assertThrows(ServiceException.class, () -> service.get(10, invoice.getId(), true, TODAY));
-            assertEquals(ErrorCode.NOT_FOUND, e.getCode());
+            var exception = assertThrows(ServiceException.class, () -> service.get(10, invoice.getId(), true, TODAY));
+            assertEquals(ErrorCode.NOT_FOUND, exception.getCode());
         }
         assertThrows(ServiceException.class, () -> service.get(10, foreign.getId(), true, TODAY));
-        assertEquals(0, service.list(query(null, null, true), i -> i).page().totalElements());
+        assertEquals(0, service.list(query(null, null, true), invoice -> invoice).page().totalElements());
     }
 
     @Test
@@ -186,7 +186,7 @@ class ReceivableServiceIntegrationTest {
         var paid = credit(10);
         service.register(pay(paid, paid.getVersion(), "2624.00", UUID.randomUUID()), ACTOR, "Ana", TODAY, "REC-");
 
-        var open = service.list(query(null, null, false), i -> i);
+        var open = service.list(query(null, null, false), invoice -> invoice);
         assertEquals(1, open.page().totalElements());
         assertEquals(overdue.getId(), open.page().items().get(0).getId());
         assertEquals(TOTAL, open.totals().outstanding());
@@ -194,13 +194,15 @@ class ReceivableServiceIntegrationTest {
         assertEquals(TOTAL, open.totals().d1To30());
         assertEquals(0, open.totals().current().signum());
 
-        assertEquals(2, service.list(query(null, null, true), i -> i).page().totalElements());
-        assertEquals(1, service.list(query(ReceivableStatusFilter.PAID, null, false), i -> i)
+        assertEquals(2, service.list(query(null, null, true), invoice -> invoice).page().totalElements());
+        assertEquals(1, service.list(query(ReceivableStatusFilter.PAID, null, false), invoice -> invoice)
             .page().totalElements());
-        assertEquals(1, service.list(query(ReceivableStatusFilter.OVERDUE, null, false), i -> i)
+        assertEquals(1, service.list(query(ReceivableStatusFilter.OVERDUE, null, false), invoice -> invoice)
             .page().totalElements());
-        assertEquals(1, service.list(query(null, ReceivableAging.D1_30, false), i -> i).page().totalElements());
-        assertEquals(0, service.list(query(null, ReceivableAging.CURRENT, false), i -> i).page().totalElements());
+        assertEquals(1, service.list(query(null, ReceivableAging.D1_30, false), invoice -> invoice).page()
+            .totalElements());
+        assertEquals(0, service.list(query(null, ReceivableAging.CURRENT, false), invoice -> invoice).page()
+            .totalElements());
     }
 
     /** One row per customer, each balance in its bucket; no paid ones, cash ones, drafts or other companies. */
@@ -245,7 +247,8 @@ class ReceivableServiceIntegrationTest {
         // The total is of all the customers, on the second page too.
         var page = service.byCustomer(new ReceivableQuery(10, 1, 1, null, null, null, null, null, null, false, null,
             TODAY));
-        assertEquals(java.util.List.of(other), page.page().items().stream().map(c -> c.customerId()).toList());
+        assertEquals(java.util.List.of(other),
+            page.page().items().stream().map(customerAging -> customerAging.customerId()).toList());
         assertEquals(2, page.page().totalPages());
         assertEquals(new BigDecimal("17368.00"), page.totals().outstanding());
     }

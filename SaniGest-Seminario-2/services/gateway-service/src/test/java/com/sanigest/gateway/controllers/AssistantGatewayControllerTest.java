@@ -40,7 +40,7 @@ class AssistantGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
@@ -48,7 +48,7 @@ class AssistantGatewayControllerTest {
             .addLinks(AnswerLink.newBuilder().setLabel("Ver ventas").setPath("/sales")).build());
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new AssistantGatewayController(new AssistantServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -61,14 +61,14 @@ class AssistantGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec ask(Object body) {
-        return web.post().uri("/companies/10/assistant/ask").header("Authorization", TOKEN)
+        return webClient.post().uri("/companies/10/assistant/ask").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
     }
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/assistant/capabilities").exchange().expectStatus().isUnauthorized();
-        web.post().uri("/companies/10/assistant/ask").contentType(MediaType.APPLICATION_JSON)
+        webClient.get().uri("/companies/10/assistant/capabilities").exchange().expectStatus().isUnauthorized();
+        webClient.post().uri("/companies/10/assistant/ask").contentType(MediaType.APPLICATION_JSON)
             .bodyValue(Map.of("question", "hola")).exchange().expectStatus().isUnauthorized();
         assertTrue(asked.isEmpty());
         assertTrue(companies.isEmpty());
@@ -76,7 +76,7 @@ class AssistantGatewayControllerTest {
 
     @Test
     void returnsTheTopicsOfTheRole() {
-        web.get().uri("/companies/10/assistant/capabilities").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/assistant/capabilities").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.data.available").isEqualTo(true)
             .jsonPath("$.data.starters[0].label").isEqualTo("Buscar una factura")
@@ -111,7 +111,8 @@ class AssistantGatewayControllerTest {
         ask(Map.of("question", "hola", "language", "fr-FR")).expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("language: Value not allowed. Values: es-DO, en-US");
         for (String language : List.of("en-US", "fr-FR")) {
-            web.get().uri("/companies/10/assistant/capabilities?language=" + language).header("Authorization", TOKEN)
+            webClient.get().uri("/companies/10/assistant/capabilities?language=" + language)
+                .header("Authorization", TOKEN)
                 .exchange().expectStatus().isEqualTo(language.equals("en-US") ? 200 : 400);
         }
         assertEquals(List.of("en-US"), languages);
@@ -147,7 +148,7 @@ class AssistantGatewayControllerTest {
         ask(Map.of("question", "hola", "history", List.of(Map.of("author", "USER", "text", "x".repeat(4001)))))
             .expectStatus().isBadRequest().expectBody()
             .jsonPath("$.data").isEqualTo("history[0].text: Must be 4000 characters or fewer");
-        web.get().uri("/companies/abc/assistant/capabilities").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/abc/assistant/capabilities").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertTrue(asked.isEmpty());
     }

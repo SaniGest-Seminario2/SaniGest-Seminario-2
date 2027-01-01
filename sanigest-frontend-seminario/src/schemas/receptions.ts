@@ -45,17 +45,17 @@ export const receptionSchema = (
   receptionDate: z.string(),
   lines: z.array(z.object({ productId: z.string(), quantity: z.string(), lot: z.string().trim(), expiresOn: z.string(), serials: z.array(z.string()) })),
   notes: optionalText(RECEPTION_NOTES_MAX),
-}).superRefine((v, ctx) => {
-  const fail = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message })
-  if (!isIsoDate(v.receptionDate)) fail(['receptionDate'], DATE_MESSAGE)
-  else if (v.receptionDate > today) fail(['receptionDate'], DATE_IN_FUTURE)
+}).superRefine((values, context) => {
+  const addProblem = (path: (string | number)[], message: string) => context.addIssue({ code: 'custom', path, message })
+  if (!isIsoDate(values.receptionDate)) addProblem(['receptionDate'], DATE_MESSAGE)
+  else if (values.receptionDate > today) addProblem(['receptionDate'], DATE_IN_FUTURE)
 
   let received = false
   let valid = true
   const totals = new Map<string, string>()
   const lots = new Set<string>()
-  v.lines.forEach((line, i) => {
-    const product = pending.find((p) => p.productId === line.productId)
+  values.lines.forEach((line, index) => {
+    const product = pending.find((product) => product.productId === line.productId)
     if (!product) return
     const text = quantityOf(line, controlled).trim()
     const value = text === '' ? '0' : normalizeQuantity(text)
@@ -67,24 +67,24 @@ export const receptionSchema = (
         : compareQuantities(total, product.pending) > 0 ? overPending(product.pending) : null
     if (problem) {
       valid = false
-      fail(['lines', i, 'quantity'], problem)
+      addProblem(['lines', index, 'quantity'], problem)
     } else if (value !== '0') received = true
     if (value === '0' || !controlled.byLot.has(line.productId)) return
     const key = JSON.stringify([line.productId, line.lot])
-    if (line.lot === '') fail(['lines', i, 'lot'], LOT_REQUIRED)
-    else if (lots.has(key)) fail(['lines', i, 'lot'], LOT_REPEATED)
+    if (line.lot === '') addProblem(['lines', index, 'lot'], LOT_REQUIRED)
+    else if (lots.has(key)) addProblem(['lines', index, 'lot'], LOT_REPEATED)
     lots.add(key)
   })
-  if (valid && !received) fail(['lines', 0, 'quantity'], NOTHING_RECEIVED)
+  if (valid && !received) addProblem(['lines', 0, 'quantity'], NOTHING_RECEIVED)
 })
 
-export const pendingProducts = (data: PurchaseReceptions) => data.products.filter((p) => p.pending !== '0')
+export const pendingProducts = (data: PurchaseReceptions) => data.products.filter((product) => product.pending !== '0')
 
 export const receivedLine = (productId: string, quantity = ''): ReceivedLine => ({ productId, quantity, lot: '', expiresOn: '', serials: [] })
 
 /** Everything pending is proposed: the usual case is that the delivery comes complete. */
 export const receptionDefaults = (pending: readonly ReceptionProduct[], today: string): ReceptionFormValues => ({
-  receptionDate: today, lines: pending.map((p) => receivedLine(p.productId, p.pending)), notes: '',
+  receptionDate: today, lines: pending.map((product) => receivedLine(product.productId, product.pending)), notes: '',
 })
 
 /** The lines that arrived, with their position in the form. */

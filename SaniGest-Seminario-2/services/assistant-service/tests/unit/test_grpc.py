@@ -48,39 +48,50 @@ def auth(user=None, service=None):
 
 
 async def code_of(call) -> grpc.StatusCode:
-    with pytest.raises(grpc.aio.AioRpcError) as e:
+    with pytest.raises(grpc.aio.AioRpcError) as raised:
         await call
-    return e.value.code()
+    return raised.value.code()
 
 
 async def test_capabilities_of_a_cashier(start):
     stub, _ = await start("CASHIER")
-    r = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10), metadata=auth())
-    assert not r.available  # without ANTHROPIC_API_KEY
-    assert [t.id for t in r.topics] == ["day", "receivables", "invoices", "customers", "products", "help"]
-    assert [s.label for s in r.starters][0] == "¿Qué debo atender hoy?"
-    assert not next(s for t in r.topics if t.id == "customers" for s in t.suggestions).complete
+    response = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10), metadata=auth())
+    assert not response.available  # without ANTHROPIC_API_KEY
+    assert [topic.id for topic in response.topics] == [
+        "day",
+        "receivables",
+        "invoices",
+        "customers",
+        "products",
+        "help",
+    ]
+    assert [suggestion.label for suggestion in response.starters][0] == "¿Qué debo atender hoy?"
+    assert not next(
+        suggestion for topic in response.topics if topic.id == "customers" for suggestion in topic.suggestions
+    ).complete
 
 
 async def test_capabilities_and_suggestions_in_english(start):
     stub, _ = await start("CASHIER", FakeModel(reply(stop="refusal")))
     for language, name, find in (("en-US", "Invoices", "Find invoice FAC-"), ("", "Facturas", "Busca la factura FAC-"),
                                  ("fr-FR", "Facturas", "Busca la factura FAC-")):
-        r = await stub.GetCapabilities(pb.GetCapabilitiesRequest(company_id=10, language=language), metadata=auth())
-        topic = next(t for t in r.topics if t.id == "invoices")
+        response = await stub.GetCapabilities(
+            pb.GetCapabilitiesRequest(company_id=10, language=language), metadata=auth()
+        )
+        topic = next(candidate for candidate in response.topics if candidate.id == "invoices")
         assert (topic.name, topic.suggestions[0].prompt) == (name, find)
-    r = await stub.Ask(pb.AskRequest(company_id=10, question="hi", language="en-US"), metadata=auth())
-    assert r.answer.startswith("I can’t help")
-    assert r.suggestions[0].label == "What needs my attention today?"
+    response = await stub.Ask(pb.AskRequest(company_id=10, question="hi", language="en-US"), metadata=auth())
+    assert response.answer.startswith("I can’t help")
+    assert response.suggestions[0].label == "What needs my attention today?"
 
 
 async def test_ask_and_limit(start):
     stub, backends = await start("OWNER", FakeModel(reply(text("Hola"))))
     request = pb.AskRequest(company_id=10, question=" hola ")
     for _ in range(2):
-        r = await stub.Ask(request, metadata=auth())
-        assert (r.answer, r.outcome) == ("Hola", pb.ANSWER_OUTCOME_ANSWERED)
-    assert all(q.company_id == 10 for _, q in backends.requests)
+        response = await stub.Ask(request, metadata=auth())
+        assert (response.answer, response.outcome) == ("Hola", pb.ANSWER_OUTCOME_ANSWERED)
+    assert all(request_.company_id == 10 for _, request_ in backends.requests)
     assert await code_of(stub.Ask(request, metadata=auth())) == grpc.StatusCode.RESOURCE_EXHAUSTED
     other = user_token(sub="otro-usuario")
     assert (await stub.Ask(request, metadata=auth(user=other))).answer == "Hola"
@@ -93,9 +104,9 @@ async def test_a_question_counts_against_the_plan_only_if_it_is_answered(start):
     assert backends.names().count("use_question") == 1 and "return_question" not in backends.names()
 
     backends.fail["use_question"] = BackendExhausted("La empresa ya usó las 30 preguntas")
-    with pytest.raises(grpc.aio.AioRpcError) as e:
+    with pytest.raises(grpc.aio.AioRpcError) as raised:
         await stub.Ask(request, metadata=auth())
-    assert (e.value.code(), e.value.details()) == (
+    assert (raised.value.code(), raised.value.details()) == (
         grpc.StatusCode.RESOURCE_EXHAUSTED, "La empresa ya usó las 30 preguntas")
 
     broken, backends = await start("OWNER", FakeModel(reply(text(""))))

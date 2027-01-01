@@ -195,16 +195,16 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         }
         List<Row> rows = jdbc.sql(CLAIM)
             .param("workerId", workerId)
-            .param("now", ts(now))
-            .param("leaseUntil", ts(leaseUntil))
+            .param("now", toUtc(now))
+            .param("leaseUntil", toUtc(leaseUntil))
             .param("maxAttempts", maxAttempts)
             .param("limit", limit)
-            .query(NotificationRepositoryCustomImpl::row)
+            .query(NotificationRepositoryCustomImpl::mapRow)
             .list();
         // RETURNING does not guarantee order: the selection's deterministic order is restored.
         return rows.stream()
             .sorted(Comparator.comparing(Row::nextAttemptAt).thenComparing(Row::createdAt)
-                .thenComparing(r -> r.claimed().notificationId()))
+                .thenComparing(row -> row.claimed().notificationId()))
             .map(Row::claimed)
             .toList();
     }
@@ -214,7 +214,8 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         if (limit <= 0) {
             return 0;
         }
-        return jdbc.sql(REQUEUE_STARTED).param("now", ts(now)).param("maxAttempts", maxAttempts).param("limit", limit)
+        return jdbc.sql(REQUEUE_STARTED).param("now", toUtc(now)).param("maxAttempts", maxAttempts)
+            .param("limit", limit)
             .update();
     }
 
@@ -223,7 +224,7 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         if (limit <= 0) {
             return 0;
         }
-        return jdbc.sql(UNKNOWN_STARTED).param("now", ts(now)).param("limit", limit).update();
+        return jdbc.sql(UNKNOWN_STARTED).param("now", toUtc(now)).param("limit", limit).update();
     }
 
     @Override
@@ -231,8 +232,8 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         if (limit <= 0) {
             return List.of();
         }
-        return jdbc.sql(EXPIRE).param("now", ts(now)).param("limit", limit)
-            .query((rs, n) -> rs.getObject("id", UUID.class)).list();
+        return jdbc.sql(EXPIRE).param("now", toUtc(now)).param("limit", limit)
+            .query((resultSet, rowNumber) -> resultSet.getObject("id", UUID.class)).list();
     }
 
     @Override
@@ -240,75 +241,78 @@ public class NotificationRepositoryCustomImpl implements NotificationRepositoryC
         if (limit <= 0) {
             return List.of();
         }
-        return jdbc.sql(FAIL_EXHAUSTED).param("now", ts(now)).param("maxAttempts", maxAttempts).param("limit", limit)
-            .query((rs, n) -> NotificationStatus.valueOf(rs.getString("previous_status"))).list();
+        return jdbc.sql(FAIL_EXHAUSTED).param("now", toUtc(now)).param("maxAttempts", maxAttempts).param("limit", limit)
+            .query((resultSet, rowNumber) -> NotificationStatus.valueOf(resultSet.getString("previous_status"))).list();
     }
 
     @Override
     public boolean markDeliveryStarted(UUID id, UUID claimId, Instant now) {
-        return jdbc.sql(MARK_DELIVERY_STARTED).param("id", id).param("claimId", claimId).param("now", ts(now)).update() == 1;
+        return jdbc.sql(MARK_DELIVERY_STARTED).param("id", id).param("claimId", claimId).param("now", toUtc(now))
+            .update() == 1;
     }
 
     @Override
     public boolean markSent(UUID id, UUID claimId, Instant sentAt, String smtpMessageId, Instant now) {
-        return jdbc.sql(MARK_SENT).param("id", id).param("claimId", claimId).param("sentAt", ts(sentAt))
-            .param("messageId", smtpMessageId).param("now", ts(now)).update() == 1;
+        return jdbc.sql(MARK_SENT).param("id", id).param("claimId", claimId).param("sentAt", toUtc(sentAt))
+            .param("messageId", smtpMessageId).param("now", toUtc(now)).update() == 1;
     }
 
     @Override
     public boolean scheduleRetry(UUID id, UUID claimId, Instant nextAttemptAt, String errorCode, boolean refundAttempt,
                                  Instant now) {
         return jdbc.sql(SCHEDULE_RETRY).param("id", id).param("claimId", claimId)
-            .param("nextAttemptAt", ts(nextAttemptAt)).param("errorCode", errorCode).param("refund", refundAttempt ? 1 : 0)
-            .param("now", ts(now)).update() == 1;
+            .param("nextAttemptAt", toUtc(nextAttemptAt)).param("errorCode", errorCode)
+            .param("refund", refundAttempt ? 1 : 0)
+            .param("now", toUtc(now)).update() == 1;
     }
 
     @Override
     public boolean markFailed(UUID id, UUID claimId, String errorCode, Instant now) {
         return jdbc.sql(MARK_FAILED).param("id", id).param("claimId", claimId).param("errorCode", errorCode)
-            .param("now", ts(now)).update() == 1;
+            .param("now", toUtc(now)).update() == 1;
     }
 
     @Override
     public boolean markExpired(UUID id, UUID claimId, String errorCode, Instant now) {
         return jdbc.sql(MARK_EXPIRED).param("id", id).param("claimId", claimId).param("errorCode", errorCode)
-            .param("now", ts(now)).update() == 1;
+            .param("now", toUtc(now)).update() == 1;
     }
 
     @Override
     public boolean markDeliveryUnknown(UUID id, UUID claimId, String errorCode, Instant now) {
         return jdbc.sql(MARK_DELIVERY_UNKNOWN).param("id", id).param("claimId", claimId).param("errorCode", errorCode)
-            .param("now", ts(now)).update() == 1;
+            .param("now", toUtc(now)).update() == 1;
     }
 
     @Override
     public boolean recordLateAcceptance(UUID id, String smtpMessageId, Instant now) {
-        return jdbc.sql(RECORD_LATE_ACCEPTANCE).param("id", id).param("messageId", smtpMessageId).param("now", ts(now))
+        return jdbc.sql(RECORD_LATE_ACCEPTANCE).param("id", id).param("messageId", smtpMessageId)
+            .param("now", toUtc(now))
             .update() == 1;
     }
 
     private record Row(ClaimedNotification claimed, Instant nextAttemptAt, Instant createdAt) {}
 
-    private static Row row(ResultSet rs, int n) throws SQLException {
+    private static Row mapRow(ResultSet resultSet, int rowNumber) throws SQLException {
         var claimed = new ClaimedNotification(
-            rs.getObject("id", UUID.class),
-            rs.getObject("claim_id", UUID.class),
-            NotificationType.valueOf(rs.getString("type")),
-            NotificationChannel.valueOf(rs.getString("channel")),
-            rs.getInt("attempts"),
-            instant(rs, "locked_until"),
-            instant(rs, "expires_at"),
-            NotificationStatus.PROCESSING.name().equals(rs.getString("previous_status")));
-        return new Row(claimed, instant(rs, "next_attempt_at"), instant(rs, "created_at"));
+            resultSet.getObject("id", UUID.class),
+            resultSet.getObject("claim_id", UUID.class),
+            NotificationType.valueOf(resultSet.getString("type")),
+            NotificationChannel.valueOf(resultSet.getString("channel")),
+            resultSet.getInt("attempts"),
+            readInstant(resultSet, "locked_until"),
+            readInstant(resultSet, "expires_at"),
+            NotificationStatus.PROCESSING.name().equals(resultSet.getString("previous_status")));
+        return new Row(claimed, readInstant(resultSet, "next_attempt_at"), readInstant(resultSet, "created_at"));
     }
 
-    private static Instant instant(ResultSet rs, String column) throws SQLException {
-        OffsetDateTime value = rs.getObject(column, OffsetDateTime.class);
+    private static Instant readInstant(ResultSet resultSet, String column) throws SQLException {
+        OffsetDateTime value = resultSet.getObject(column, OffsetDateTime.class);
         return value == null ? null : value.toInstant();
     }
 
     /** Same precision as the columns (microseconds) and in UTC. */
-    private static OffsetDateTime ts(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

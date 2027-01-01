@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.billing.v1.InvoicePaymentStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -24,7 +24,7 @@ public record ReceivableBody(
     String total,
     String collected,
     String balance,
-    @Values(of = InvoicePaymentStatus.class) String paymentStatus,
+    @AllowedValues(of = InvoicePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     long invoiceVersion,
     List<PaymentBody> payments,

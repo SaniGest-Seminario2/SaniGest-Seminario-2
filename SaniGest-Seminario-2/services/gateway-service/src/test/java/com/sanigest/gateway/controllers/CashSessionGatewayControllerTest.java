@@ -42,13 +42,13 @@ class CashSessionGatewayControllerTest {
 
     private GrpcServer server;
     private GrpcClient channel;
-    private WebTestClient web;
+    private WebTestClient webClient;
 
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), new Backend()).start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
-        web = WebTestClient.bindToController(
+        webClient = WebTestClient.bindToController(
                 new CashSessionGatewayController(new CashSessionServiceClient(channel, Duration.ofSeconds(5))))
             .webFilter(new ContractCheck(), new CorrelationIdWebFilter())
             .build();
@@ -61,7 +61,7 @@ class CashSessionGatewayControllerTest {
     }
 
     private WebTestClient.ResponseSpec post(String path, Map<String, Object> body, String key) {
-        var spec = web.post().uri("/companies/10/cash-sessions" + path).header("Authorization", TOKEN)
+        var spec = webClient.post().uri("/companies/10/cash-sessions" + path).header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
         if (key != null) spec = spec.header("Idempotency-Key", key);
         return spec.bodyValue(body).exchange();
@@ -79,13 +79,13 @@ class CashSessionGatewayControllerTest {
 
     @Test
     void requiresAuthorization() {
-        web.get().uri("/companies/10/cash-sessions/current").exchange().expectStatus().isUnauthorized();
-        web.get().uri("/companies/10/cash-sessions").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/cash-sessions/current").exchange().expectStatus().isUnauthorized();
+        webClient.get().uri("/companies/10/cash-sessions").exchange().expectStatus().isUnauthorized();
     }
 
     @Test
     void readsTheCurrentSession() {
-        web.get().uri("/companies/10/cash-sessions/current").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/cash-sessions/current").header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.number").isEqualTo("CAJ-000001")
@@ -96,7 +96,7 @@ class CashSessionGatewayControllerTest {
 
     @Test
     void readsTheCashSalesAndRefundsOfASession() {
-        web.get().uri("/companies/10/cash-sessions/" + SESSION).header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/cash-sessions/" + SESSION).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody()
             .jsonPath("$.data.totals.cashSales").isEqualTo("118.00")
@@ -110,7 +110,7 @@ class CashSessionGatewayControllerTest {
 
     @Test
     void listsTranslatingFilters() {
-        web.get().uri("/companies/10/cash-sessions?status=CLOSED&from=2027-01-01&to=2027-01-31&page=1&size=5")
+        webClient.get().uri("/companies/10/cash-sessions?status=CLOSED&from=2027-01-01&to=2027-01-31&page=1&size=5")
             .header("Authorization", TOKEN).exchange()
             .expectStatus().isOk()
             .expectBody().jsonPath("$.data.totalElements").isEqualTo(1);
@@ -120,7 +120,7 @@ class CashSessionGatewayControllerTest {
         assertEquals("2027-01-01", request.getFrom());
         assertEquals(1, request.getPage());
 
-        web.get().uri("/companies/10/cash-sessions?status=closed").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/cash-sessions?status=closed").header("Authorization", TOKEN).exchange()
             .expectStatus().isBadRequest();
         assertEquals(1, listed.size());
     }
@@ -194,12 +194,12 @@ class CashSessionGatewayControllerTest {
     @Test
     void mapsServiceErrors() {
         failWith.set(Status.NOT_FOUND.withDescription("No hay un turno de caja abierto"));
-        web.get().uri("/companies/10/cash-sessions/current").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/cash-sessions/current").header("Authorization", TOKEN).exchange()
             .expectStatus().isNotFound();
         failWith.set(Status.ALREADY_EXISTS.withDescription("El turno de caja ya está cerrado"));
         post("/" + SESSION + "/collections", collectionBody(), KEY).expectStatus().isEqualTo(409);
         failWith.set(Status.PERMISSION_DENIED.withDescription("denied"));
-        web.get().uri("/companies/10/cash-sessions").header("Authorization", TOKEN).exchange()
+        webClient.get().uri("/companies/10/cash-sessions").header("Authorization", TOKEN).exchange()
             .expectStatus().isForbidden();
     }
 

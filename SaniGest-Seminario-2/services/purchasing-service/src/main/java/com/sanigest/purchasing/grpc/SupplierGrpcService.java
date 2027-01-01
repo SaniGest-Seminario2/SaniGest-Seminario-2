@@ -61,14 +61,14 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             return mapper.toResponse(supplier);
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(SupplierResponse response, Duration elapsed) {
-                metrics.succeeded(CREATE, elapsed);
+            public void recordSuccess(SupplierResponse response, Duration elapsed) {
+                metrics.recordSuccess(CREATE, elapsed);
                 log.info("CreateSupplier: companyId={}, supplierId={}", response.getCompanyId(), response.getId());
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(CREATE, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(CREATE, code, elapsed);
             }
         });
     }
@@ -86,13 +86,13 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             return mapper.toResponse(result);
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(ImportSuppliersResponse response, Duration elapsed) {
-                metrics.succeeded(IMPORT, elapsed);
+            public void recordSuccess(ImportSuppliersResponse response, Duration elapsed) {
+                metrics.recordSuccess(IMPORT, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(IMPORT, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(IMPORT, code, elapsed);
             }
         });
     }
@@ -107,13 +107,13 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             return mapper.toListResponse(page);
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(ListSuppliersResponse response, Duration elapsed) {
-                metrics.succeeded(LIST, elapsed);
+            public void recordSuccess(ListSuppliersResponse response, Duration elapsed) {
+                metrics.recordSuccess(LIST, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(LIST, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(LIST, code, elapsed);
             }
         });
     }
@@ -130,13 +130,13 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             return mapper.toResponse(supplier);
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(SupplierResponse response, Duration elapsed) {
-                metrics.succeeded(GET, elapsed);
+            public void recordSuccess(SupplierResponse response, Duration elapsed) {
+                metrics.recordSuccess(GET, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(GET, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(GET, code, elapsed);
             }
         });
     }
@@ -150,14 +150,14 @@ public class SupplierGrpcService extends SupplierServiceGrpc.SupplierServiceImpl
             return mapper.toResponse(supplier);
         }, new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(SupplierResponse response, Duration elapsed) {
-                metrics.succeeded(UPDATE, elapsed);
+            public void recordSuccess(SupplierResponse response, Duration elapsed) {
+                metrics.recordSuccess(UPDATE, elapsed);
                 log.info("UpdateSupplier: companyId={}, supplierId={}", response.getCompanyId(), response.getId());
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(UPDATE, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(UPDATE, code, elapsed);
             }
         });
     }

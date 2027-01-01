@@ -129,7 +129,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         this.running = true;
         Gauge.builder(NotificationDeliveryMetrics.PREFIX + "in_flight", this, NotificationDeliveryWorker::inFlight)
             .description("Deliveries in progress on this instance").register(metrics.registry());
-        Gauge.builder(NotificationDeliveryMetrics.PREFIX + "capacity", this, w -> w.slots.availablePermits())
+        Gauge.builder(NotificationDeliveryMetrics.PREFIX + "capacity", this, worker -> worker.slots.availablePermits())
             .description("Free slots for new deliveries on this instance").register(metrics.registry());
     }
 
@@ -205,13 +205,13 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 claimed.notificationId(), unexpected.getClass().getSimpleName());
             outcome = "ERROR";
         }
-        metrics.duration(outcome, Duration.ofNanos(System.nanoTime() - start));
+        metrics.recordDuration(outcome, Duration.ofNanos(System.nanoTime() - start));
     }
 
     private String deliver(ClaimedNotification claimed) {
         // 1. Validity before reading or decrypting anything.
         if (claimed.isExpired(clock.instant())) {
-            return apply(claimed, expired(), false);
+            return apply(claimed, expiredClassification(), false);
         }
 
         // 2-10. Loading, validation of the claim, renderer selection, decryption, link and rendering.
@@ -223,11 +223,11 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 return apply(claimed, invalid, false);
             }
             if (data.expiresAt() != null && !clock.instant().isBefore(data.expiresAt())) {
-                return apply(claimed, expired(), false);
+                return apply(claimed, expiredClassification(), false);
             }
             email = renderers.render(data, claimed.claimId());
             if (claimed.isExpired(clock.instant())) {
-                return apply(claimed, expired(), false);
+                return apply(claimed, expiredClassification(), false);
             }
         } catch (RuntimeException error) {
             return apply(claimed, retryPolicy.classify(error, Phase.BEFORE_DELIVERY), false);
@@ -245,9 +245,9 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         }
         if (!started) {
             if (claimed.isExpired(clock.instant())) {
-                return apply(claimed, expired(), false);
+                return apply(claimed, expiredClassification(), false);
             }
-            return stale(claimed, "DELIVERY_START_REJECTED");
+            return discardStale(claimed, "DELIVERY_START_REJECTED");
         }
 
         // 12-13. SMTP, without a transaction. The RenderedEmail is neither persisted nor logged.
@@ -265,14 +265,14 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
     private String recordAcceptance(ClaimedNotification claimed, EmailDeliveryResult result) {
         try {
             if (stateService.markSent(claimed.notificationId(), claimed.claimId(), result)) {
-                metrics.sent();
+                metrics.recordSent();
                 log.info("Delivery: notification SENT (accepted by the SMTP server, mode {}); notificationId={}, "
                     + "attempts={}, messageId={}", result.mode(), claimed.notificationId(), claimed.attempts(),
                     result.messageId());
                 return "SENT";
             }
             // The acceptance arrived when the claim was no longer the current one: the current status is not overwritten.
-            metrics.stale();
+            metrics.recordStale();
             boolean evidence = stateService.recordLateAcceptance(claimed.notificationId(), result);
             log.warn("Delivery: SMTP acceptance of a stale claim; current status kept. notificationId={}, "
                 + "claimId={}, messageId={}, evidenceRecorded={}", claimed.notificationId(), claimed.claimId(),
@@ -299,7 +299,7 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         return null;
     }
 
-    private static Classification expired() {
+    private static Classification expiredClassification() {
         return new Classification(Kind.EXPIRED, NotificationRetryPolicy.NOTIFICATION_EXPIRED);
     }
 
@@ -318,10 +318,10 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 case Retry retry -> {
                     if (!stateService.scheduleRetry(claimed.notificationId(), claimed.claimId(), retry.nextAttemptAt(),
                         retry.code(), retry.refundAttempt())) {
-                        yield stale(claimed, retry.code());
+                        yield discardStale(claimed, retry.code());
                     }
-                    metrics.retried(retry.code());
-                    throttle.warn(log, "retry:" + NotificationDeliveryMetrics.tag(retry.code()),
+                    metrics.recordRetry(retry.code());
+                    throttle.warn(log, "retry:" + NotificationDeliveryMetrics.safeTag(retry.code()),
                         "Delivery: delivery failed ({}); retry scheduled", retry.code());
                     log.debug("Delivery: retry notificationId={} attempts={} delay={}", claimed.notificationId(),
                         claimed.attempts(), retry.delay());
@@ -329,33 +329,33 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
                 }
                 case Fail fail -> {
                     if (!stateService.markFailed(claimed.notificationId(), claimed.claimId(), fail.code())) {
-                        yield stale(claimed, fail.code());
+                        yield discardStale(claimed, fail.code());
                     }
-                    metrics.failed(fail.code());
+                    metrics.recordFailure(fail.code());
                     log.error("Delivery: notification FAILED; notificationId={}, type={}, attempts={}, error={}",
                         claimed.notificationId(), claimed.type(), claimed.attempts(), fail.code());
                     yield "FAILED";
                 }
                 case Expire expire -> {
                     if (!stateService.markExpired(claimed.notificationId(), claimed.claimId(), expire.code())) {
-                        yield stale(claimed, expire.code());
+                        yield discardStale(claimed, expire.code());
                     }
-                    metrics.expired("WORKER", 1);
+                    metrics.recordExpired("WORKER", 1);
                     log.info("Delivery: notification EXPIRED without being sent; notificationId={}, reason={}",
                         claimed.notificationId(), expire.code());
                     yield "EXPIRED";
                 }
                 case Unknown unknown -> {
                     if (!stateService.markDeliveryUnknown(claimed.notificationId(), claimed.claimId(), unknown.code())) {
-                        yield stale(claimed, unknown.code());
+                        yield discardStale(claimed, unknown.code());
                     }
-                    metrics.unknown(unknown.code());
+                    metrics.recordUnknown(unknown.code());
                     log.error("Delivery: unknown SMTP result; notification DELIVERY_UNKNOWN without automatic resend "
                         + "(the email may have been sent). notificationId={}, attempts={}, reason={}",
                         claimed.notificationId(), claimed.attempts(), unknown.code());
                     yield "UNKNOWN";
                 }
-                case Discard discard -> stale(claimed, discard.code());
+                case Discard discard -> discardStale(claimed, discard.code());
             };
         } catch (RuntimeException stateError) {
             throttle.warn(log, "state", "Delivery: could not record the result ({}); notificationId={} will "
@@ -364,8 +364,8 @@ public class NotificationDeliveryWorker implements SmartLifecycle {
         }
     }
 
-    private String stale(ClaimedNotification claimed, String code) {
-        metrics.stale();
+    private String discardStale(ClaimedNotification claimed, String code) {
+        metrics.recordStale();
         log.warn("Delivery: result of a stale claim discarded; notificationId={}, claimId={}, reason={}",
             claimed.notificationId(), claimed.claimId(), code);
         return "STALE";

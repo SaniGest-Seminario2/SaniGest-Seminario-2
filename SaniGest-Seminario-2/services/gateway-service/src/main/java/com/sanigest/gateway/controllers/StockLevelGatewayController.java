@@ -11,8 +11,8 @@ import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InventoryRestMapper;
 import com.sanigest.gateway.mappers.ProductRestMapper;
 import com.sanigest.gateway.mappers.ReceivableRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -59,7 +59,7 @@ public class StockLevelGatewayController {
      * those that have never been in an active warehouse; {@code stockStatus} compares with the minimum of each warehouse. Safe to retry.
      */
     @GetMapping
-    @Returns(value = StockLevelBody.class, in = PageBody.class)
+    @ResponseBodyType(value = StockLevelBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "warehouseId", required = false) String warehouseId,
@@ -69,31 +69,33 @@ public class StockLevelGatewayController {
             @RequestParam(value = "allProducts", required = false) String allProducts,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = query == null ? "" : query.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("query: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("query: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListStockLevelsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? "" : shape.uuid("warehouseId", warehouseId.strip()))
-            .setProductId(productId == null || productId.isBlank() ? "" : shape.uuid("productId", productId.strip()))
+            .setCompanyId(validator.companyId(companyId))
+            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? ""
+                : validator.requireUuid("warehouseId", warehouseId.strip()))
+            .setProductId(productId == null || productId.isBlank() ? ""
+                : validator.requireUuid("productId", productId.strip()))
             .setQuery(text)
-            .setStockStatus(shape.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
+            .setStockStatus(validator.enumParam("stockStatus", stockStatus, ProductRestMapper::parseStockStatus,
                 StockStatus.STOCK_STATUS_UNSPECIFIED, ProductRestMapper.STOCK_STATUSES))
-            .setAllProducts(shape.enumParam("allProducts", allProducts, ReceivableRestMapper::parseBoolean,
+            .setAllProducts(validator.enumParam("allProducts", allProducts, ReceivableRestMapper::parseBoolean,
                 Boolean.FALSE, ReceivableRestMapper.BOOLEANS))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListStockLevels", observer -> client.listStockLevels(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::levels);
+            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::toLevels);
     }
 
     /**
@@ -101,32 +103,32 @@ public class StockLevelGatewayController {
      * changed with an adjustment. {@code version} is 0 if the product has never been in it; 409 if it is not the current one.
      */
     @PutMapping("/{productId}/{warehouseId}")
-    @Returns(StockLevelBody.class)
+    @ResponseBodyType(StockLevelBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("productId") String productId,
             @PathVariable("warehouseId") String warehouseId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, UPDATE_PROPERTIES);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, UPDATE_PROPERTIES);
             var request = UpdateStockLevelRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setProductId(productId)
                 .setWarehouseId(warehouseId)
-                .setMinStock(orEmpty(shape.requiredText(json, "minStock")))
-                .setMaxStock(shape.optionalText(json, "maxStock"))
-                .setLocation(shape.optionalText(json, "location"))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setMinStock(orEmpty(validator.requiredText(json, "minStock")))
+                .setMaxStock(validator.optionalText(json, "maxStock"))
+                .setLocation(validator.optionalText(json, "location"))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateStockLevel", observer -> client.updateStockLevel(request, authorization, observer),
-                HttpStatus.OK, UPDATED_MESSAGE, InventoryRestMapper::level);
+                HttpStatus.OK, UPDATED_MESSAGE, InventoryRestMapper::toLevel);
         });
     }
 
@@ -136,7 +138,7 @@ public class StockLevelGatewayController {
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

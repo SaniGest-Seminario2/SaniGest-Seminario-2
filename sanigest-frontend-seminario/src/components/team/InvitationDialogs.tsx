@@ -3,7 +3,7 @@ import { useAppDispatch } from '@/hooks/common/useAppDispatch'
 import { useGetMeQuery } from '@/apis/session/sessionApi'
 import { baseApi } from '@/apis/client'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/errors/apiError'
-import { RoleBadge } from '@/components/common/badges'
+import { RoleBadge } from '@/components/common/memberBadges'
 import { useNow } from '@/hooks/common/useNow'
 import { translator } from '@/shared/i18n'
 import { formatDateTime } from '@/shared/lib/formatDate'
@@ -21,7 +21,7 @@ import { InvitationStatusBadge } from './InvitationStatusBadge'
 const t = translator('team')
 const common = translator('common')
 
-export type Notice = { variant: 'success' | 'error'; text: string }
+export type DialogNotice = { variant: 'success' | 'error'; text: string }
 
 const GONE = t('invitationGone')
 
@@ -49,7 +49,7 @@ export function InvitationDetailModal({ companyId, invitation, actor, onResend, 
   const now = useNow(1000)
   const current = data ?? invitation
   const gone = isApiError(error) && error.status === 404
-  const who = (userId: string) => memberDisplayName({ userId }, me?.id).name
+  const memberName = (userId: string) => memberDisplayName({ userId }, me?.id).name
 
   // 404: it is closed, the list is refreshed (it removes the invitation that disappeared) and the tab gives notice.
   useEffect(() => {
@@ -59,17 +59,17 @@ export function InvitationDetailModal({ companyId, invitation, actor, onResend, 
     }
   }, [gone]) // eslint-disable-line react-hooks/exhaustive-deps -- only when it becomes 404
 
-  const outcome = (at: string | null, by: string | null): ReactNode =>
-    at ? `${formatDateTime(at)}${by ? ` · ${who(by)}` : ''}` : null
+  const describeOutcome = (at: string | null, by: string | null): ReactNode =>
+    at ? `${formatDateTime(at)}${by ? ` · ${memberName(by)}` : ''}` : null
   const items: DetailItem[] = [
-    { label: t('invitedBy'), value: current.invitedBy ? who(current.invitedBy) : null },
+    { label: t('invitedBy'), value: current.invitedBy ? memberName(current.invitedBy) : null },
     { label: t('created'), value: current.createdAt ? formatDateTime(current.createdAt) : null },
     { label: t('expires'), value: current.expiresAt ? formatDateTime(current.expiresAt) : null },
     { label: t('resends'), value: t('resendsOf', { n: current.resendCount, max: MAX_RESENDS }) },
     { label: t('lastSent'), value: current.lastSentAt ? formatDateTime(current.lastSentAt) : null },
-    { label: t('accepted'), value: outcome(current.acceptedAt, current.acceptedBy) },
-    { label: t('revoked'), value: outcome(current.revokedAt, current.revokedBy) },
-    { label: t('declined'), value: outcome(current.declinedAt, current.declinedBy) },
+    { label: t('accepted'), value: describeOutcome(current.acceptedAt, current.acceptedBy) },
+    { label: t('revoked'), value: describeOutcome(current.revokedAt, current.revokedBy) },
+    { label: t('declined'), value: describeOutcome(current.declinedAt, current.declinedBy) },
   ].filter((item) => item.value !== null)
 
   const actions = actor ? getInvitationActions(actor, current, now) : null
@@ -99,7 +99,7 @@ type ActionDialogProps = {
   invitation: InvitationDetailBody
   onClose: () => void
   /** Closes the dialog and shows the notice in the tab. */
-  onDone: (notice: Notice) => void
+  onDone: (notice: DialogNotice) => void
 }
 
 /** Revoking is idempotent: after a 504 "Reintentar" is offered (without doing it on its own). */

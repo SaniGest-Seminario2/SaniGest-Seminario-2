@@ -47,11 +47,12 @@ public class OpeningReceivableService {
         if (!validateOnly) invoices.lock("import-opening-receivables-" + companyId);
         var seen = invoices.findByStatusAndNumbers(companyId, InvoiceStatus.OPENING_BALANCE,
                 rows.stream().map(row -> row.number().toLowerCase(Locale.ROOT)).toList())
-            .stream().map(i -> key(i.getCustomerId(), i.getNumber())).collect(Collectors.toSet());
+            .stream().map(invoice -> duplicateKey(invoice.getCustomerId(), invoice.getNumber()))
+            .collect(Collectors.toSet());
         var existing = new ArrayList<Integer>();
         var added = new ArrayList<Invoice>();
         for (int i = 0; i < rows.size(); i++) {
-            if (seen.add(key(customers.get(i).id(), rows.get(i).number()))) {
+            if (seen.add(duplicateKey(customers.get(i).id(), rows.get(i).number()))) {
                 added.add(Invoice.openingBalance(companyId, rows.get(i), customers.get(i), actorId));
             } else {
                 existing.add(i);
@@ -70,7 +71,7 @@ public class OpeningReceivableService {
         invoices.delete(invoice);
     }
 
-    private static String key(UUID customerId, String number) {
+    private static String duplicateKey(UUID customerId, String number) {
         return customerId + "|" + number.toLowerCase(Locale.ROOT);
     }
 }

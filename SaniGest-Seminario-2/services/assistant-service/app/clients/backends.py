@@ -98,7 +98,7 @@ class Backends:
         """Runs one of ``METHODS``. ``company_id`` always comes from ``caller``, never from the request's author."""
         request.company_id = caller.company_id
         try:
-            service_token = await self._tokens.token()
+            service_token = await self._tokens.get_token()
         except ServiceTokenError:
             raise BackendUnavailable from None
         metadata = [("authorization", caller.authorization), ("x-service-authorization", f"Bearer {service_token}")]
@@ -106,8 +106,8 @@ class Backends:
             metadata.append(("x-correlation-id", caller.correlation_id))
         try:
             return await self._calls[name](request, metadata=metadata, timeout=self._timeout)
-        except grpc.aio.AioRpcError as e:
-            match e.code():
+        except grpc.aio.AioRpcError as error:
+            match error.code():
                 case grpc.StatusCode.UNAUTHENTICATED:
                     raise BackendUnauthenticated from None
                 case grpc.StatusCode.PERMISSION_DENIED:
@@ -115,9 +115,9 @@ class Backends:
                 case grpc.StatusCode.NOT_FOUND:
                     raise BackendNotFound from None
                 case grpc.StatusCode.INVALID_ARGUMENT:
-                    raise BackendInvalid(e.details() or "invalidValue") from None
+                    raise BackendInvalid(error.details() or "invalidValue") from None
                 case grpc.StatusCode.RESOURCE_EXHAUSTED:
-                    raise BackendExhausted(e.details() or "planLimitReached") from None
+                    raise BackendExhausted(error.details() or "planLimitReached") from None
                 case _:
                     raise BackendUnavailable from None
 

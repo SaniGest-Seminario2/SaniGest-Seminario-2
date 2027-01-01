@@ -116,7 +116,7 @@ export function parseFieldErrors(detail: string | null | undefined): Record<stri
 
 function serverErrors(value: unknown): ServerError[] {
   return Array.isArray(value)
-    ? value.filter((e): e is ServerError => isRecord(e) && typeof e.message === 'string' && isRecord(e.params))
+    ? value.filter((entry): entry is ServerError => isRecord(entry) && typeof entry.message === 'string' && isRecord(entry.params))
     : []
 }
 
@@ -127,7 +127,7 @@ const isServerCode = (code: string | null): code is keyof typeof serverMessages 
  * The text of the errors in the user's language, in the form of `data`: `"field: message; field2: message"`. One
  * without a code gives the status's generic message: its text is technical and does not depend on the user's language.
  */
-function translated(status: ApiErrorStatus, errors: readonly ServerError[]): string {
+function translateServerErrors(status: ApiErrorStatus, errors: readonly ServerError[]): string {
   return errors.map(({ field, code, params }) =>
     `${field ? `${field}: ` : ''}${isServerCode(code) ? server(code, params) : genericMessage(status)}`).join('; ')
 }
@@ -139,13 +139,13 @@ function translated(status: ApiErrorStatus, errors: readonly ServerError[]): str
 export function toApiError(status: ApiErrorStatus, body: unknown): ApiError {
   if (isApiResponse(body)) {
     const errors = serverErrors(body.errors)
-    const text = errors.length > 0 ? translated(status, errors) : null
+    const text = errors.length > 0 ? translateServerErrors(status, errors) : null
     const detail = typeof body.data === 'string' ? text ?? body.data : null
     return {
       status,
       message: detail === null ? text ?? body.message : body.message,
       detail,
-      codes: errors.length > 0 ? errors.flatMap((e) => e.code ?? []) : undefined,
+      codes: errors.length > 0 ? errors.flatMap((error) => error.code ?? []) : undefined,
       fieldErrors: status === 400 ? parseFieldErrors(detail) : {},
     }
   }

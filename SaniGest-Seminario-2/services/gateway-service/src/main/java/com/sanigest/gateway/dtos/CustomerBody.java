@@ -5,7 +5,7 @@ import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.CustomerType;
 import com.sanigest.contract.customer.v1.FiscalReceiptType;
 import com.sanigest.contract.customer.v1.PaymentTerm;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 
@@ -18,7 +18,7 @@ import org.jspecify.annotations.Nullable;
 public record CustomerBody(
     String id,
     long companyId,
-    @Values(of = CustomerType.class) String customerType,
+    @AllowedValues(of = CustomerType.class) String customerType,
     String fullName,
     @Nullable String taxId,
     @Nullable String primaryPhone,
@@ -28,10 +28,10 @@ public record CustomerBody(
     @Nullable String province,
     @Nullable String municipality,
     String country,
-    @Values(of = FiscalReceiptType.class) String fiscalReceiptType,
-    @Values(of = PaymentTerm.class) String paymentTerm,
-    @Values(of = CustomerCategory.class) String category,
-    @Values(of = CustomerStatus.class) String status,
+    @AllowedValues(of = FiscalReceiptType.class) String fiscalReceiptType,
+    @AllowedValues(of = PaymentTerm.class) String paymentTerm,
+    @AllowedValues(of = CustomerCategory.class) String category,
+    @AllowedValues(of = CustomerStatus.class) String status,
     @Nullable String notes,
     String createdBy,
     Instant createdAt,

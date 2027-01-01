@@ -80,24 +80,26 @@ TOPICS: tuple[Topic, ...] = (
 )
 HELP = "help"
 HELP_NAME = "Cómo usar SaniGest"
-BY_ID = {t.id: t for t in TOPICS}
+BY_ID = {topic.id: topic for topic in TOPICS}
 TOPIC_IDS = (*BY_ID, HELP)
 
 # Permissions checked on every question: those of the topics and those of the user guide.
-PERMISSIONS = frozenset().union(*(t.permissions for t in TOPICS), *(a.permissions for a in help_guide.ARTICLES))
+PERMISSIONS = frozenset().union(
+    *(topic.permissions for topic in TOPICS), *(article.permissions for article in help_guide.ARTICLES)
+)
 
 
 def allowed_topics(access: Access) -> list[Topic]:
     """Allowed topics, with the user guide at the end."""
-    topics = [t for t in TOPICS if access.allows(t.permissions)]
-    articles = help_guide.allowed(access)
+    topics = [topic for topic in TOPICS if access.allows(topic.permissions)]
+    articles = help_guide.allowed_articles(access)
     if articles:
-        topics.append(Topic(HELP, HELP_NAME, frozenset(), tuple(Suggestion(a.question) for a in articles)))
+        topics.append(Topic(HELP, HELP_NAME, frozenset(), tuple(Suggestion(article.question) for article in articles)))
     return topics
 
 
 def denied_topics(access: Access) -> list[Topic]:
-    return [t for t in TOPICS if not access.allows(t.permissions)]
+    return [topic for topic in TOPICS if not access.allows(topic.permissions)]
 
 
 def needs_plan(access: Access, topic: Topic) -> bool:
@@ -105,14 +107,17 @@ def needs_plan(access: Access, topic: Topic) -> bool:
     return topic.id == INSIGHTS and not access.allows(topic.permissions) and access.allows({"REPORTS_READ"})
 
 
-def starters(access: Access) -> list[Suggestion]:
+def starter_suggestions(access: Access) -> list[Suggestion]:
     """First question of the first topics; if there are few, it is completed with the user guide."""
-    return [t.suggestions[0] for t in allowed_topics(access)][:MAX_STARTERS]
+    return [topic.suggestions[0] for topic in allowed_topics(access)][:MAX_STARTERS]
 
 
-def alternatives(access: Access, topic_id: str | None) -> list[Suggestion]:
+def alternative_suggestions(access: Access, topic_id: str | None) -> list[Suggestion]:
     """What to offer instead of ``topic_id``: first the related topics, then the other allowed ones."""
-    allowed = {t.id: t for t in allowed_topics(access) if t.id != topic_id}
+    allowed = {topic.id: topic for topic in allowed_topics(access) if topic.id != topic_id}
     related = BY_ID[topic_id].related if topic_id in BY_ID else ()
-    order = [*(r for r in related if r in allowed), *(i for i in allowed if i not in related)]
-    return [allowed[i].suggestions[0] for i in order][:MAX_ALTERNATIVES]
+    order = [
+        *(related_id for related_id in related if related_id in allowed),
+        *(allowed_id for allowed_id in allowed if allowed_id not in related),
+    ]
+    return [allowed[allowed_id].suggestions[0] for allowed_id in order][:MAX_ALTERNATIVES]

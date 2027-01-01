@@ -24,7 +24,7 @@ export function StockReader({ companyId, id, warehouseId, onStock }: Props) {
     tracked && (warehouseId || byLot) ? { companyId, warehouseId, productId: id, size: 100 } : skipToken, { refetchOnMountOrArgChange: true })
   // `undefined`: not known yet.
   const stock = data === undefined ? undefined : !tracked ? null
-    : !warehouseId && !byLot ? data.currentStock : levels && addQuantities('0', ...levels.items.map((l) => l.available))
+    : !warehouseId && !byLot ? data.currentStock : levels && addQuantities('0', ...levels.items.map((level) => level.available))
   const price = data?.price
   useEffect(() => {
     if (stock !== undefined && price !== undefined) onStock(id, stock, price)

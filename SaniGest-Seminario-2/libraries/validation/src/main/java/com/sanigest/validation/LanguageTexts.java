@@ -34,7 +34,8 @@ public final class LanguageTexts {
     public static LanguageTexts load(String name) {
         var files = new LinkedHashMap<String, Properties>();
         for (String language : Languages.SUPPORTED) {
-            files.computeIfAbsent(file(language), suffix -> read("/texts/" + name + "_" + suffix + ".properties"));
+            files.computeIfAbsent(languageFile(language),
+                suffix -> read("/texts/" + name + "_" + suffix + ".properties"));
         }
         var keys = files.values().iterator().next().stringPropertyNames();
         files.forEach((language, texts) -> {
@@ -42,7 +43,8 @@ public final class LanguageTexts {
                 throw new IllegalStateException("texts/" + name + "_" + language + ".properties does not have the same keys");
             }
             for (String key : keys) {
-                if (!data(texts.getProperty(key)).equals(data(files.values().iterator().next().getProperty(key)))) {
+                if (!placeholdersOf(texts.getProperty(key))
+                    .equals(placeholdersOf(files.values().iterator().next().getProperty(key)))) {
                     throw new IllegalStateException("texts/" + name + "_" + language + ".properties: " + key + " has other data");
                 }
             }
@@ -52,7 +54,7 @@ public final class LanguageTexts {
 
     /** @param language one of {@link Languages#SUPPORTED} */
     public String text(String language, String key) {
-        var texts = byLanguage.get(file(language));
+        var texts = byLanguage.get(languageFile(language));
         String text = texts == null ? null : texts.getProperty(key);
         if (text == null) throw new IllegalStateException("There is no text " + key + " in " + language);
         return text;
@@ -67,7 +69,7 @@ public final class LanguageTexts {
         });
     }
 
-    private static Set<String> data(String text) {
+    private static Set<String> placeholdersOf(String text) {
         return DATA.matcher(text).results().map(match -> match.group(1)).collect(Collectors.toSet());
     }
 
@@ -80,24 +82,25 @@ public final class LanguageTexts {
      * Values whose name (key {@code prefix + value}) contains the text in any language, ignoring case and accents. Empty
      * text ⇒ none.
      */
-    public <E extends Enum<E>> Set<E> matching(Class<E> type, String prefix, String text) {
-        String needle = fold(text);
+    public <E extends Enum<E>> Set<E> findMatching(Class<E> type, String prefix, String text) {
+        String needle = foldText(text);
         var result = EnumSet.noneOf(type);
         if (needle.isEmpty()) return result;
         for (E value : type.getEnumConstants()) {
-            if (everyLanguage(prefix + value.name()).stream().anyMatch(name -> fold(name).contains(needle))) result.add(value);
+            if (everyLanguage(prefix + value.name()).stream()
+                .anyMatch(name -> foldText(name).contains(needle))) result.add(value);
         }
         return result;
     }
 
     /** Form for comparing while ignoring case and accents. */
-    public static String fold(String value) {
+    public static String foldText(String value) {
         if (value == null) return "";
         return Normalizer.normalize(value.strip(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT);
     }
 
     /** {@code es-DO} → {@code es}: two countries with the same language share the file. */
-    private static String file(String language) {
+    private static String languageFile(String language) {
         return Locale.forLanguageTag(language).getLanguage();
     }
 
@@ -107,8 +110,8 @@ public final class LanguageTexts {
             var texts = new Properties();
             texts.load(new InputStreamReader(stream, StandardCharsets.UTF_8));
             return texts;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
         }
     }
 }

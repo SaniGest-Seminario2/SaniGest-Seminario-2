@@ -54,24 +54,24 @@ public class CompanyInvitationService {
     private final CompanyRepository companies;
     private final CompanyInvitationRepository invitations;
     private final CompanyAuthorizationService authorization;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
     private final CompanyRoleDelegationPolicy delegationPolicy;
     private final InvitationTokenGenerator tokenGenerator;
     private final InvitationProperties properties;
     private final InvitationDeliveryOutbox deliveryOutbox;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final Clock clock;
 
     public CompanyInvitationService(
         CompanyRepository companies,
         CompanyInvitationRepository invitations,
         CompanyAuthorizationService authorization,
-        SubscriptionAccess subscriptions,
+        SubscriptionAccessService subscriptions,
         CompanyRoleDelegationPolicy delegationPolicy,
         InvitationTokenGenerator tokenGenerator,
         InvitationProperties properties,
         InvitationDeliveryOutbox deliveryOutbox,
-        AuditTrail audit,
+        AuditService audit,
         Clock clock
     ) {
         this.companies = companies;
@@ -93,7 +93,7 @@ public class CompanyInvitationService {
     public CreatedCompanyInvitation createInvitation(CreateCompanyInvitationCommand command, CurrentUserIdentity currentUser) {
         requireVerifiedActor(currentUser);
         if (command == null) {
-            throw invalid("invitationRequestRequired");
+            throw invalidArgument("invitationRequestRequired");
         }
         requireValidCompanyId(command.companyId());
         String email = EmailNormalizer.normalize(command.email());
@@ -105,8 +105,8 @@ public class CompanyInvitationService {
             CompanyPermission.MEMBERS_INVITE);
         delegationPolicy.requireDelegableRole(access.role(), role);
 
-        if (email.equals(EmailNormalizer.canonical(currentUser.email()))) {
-            throw invalid(InvitationErrors.SELF_INVITATION);
+        if (email.equals(EmailNormalizer.toCanonical(currentUser.email()))) {
+            throw invalidArgument(InvitationErrors.SELF_INVITATION);
         }
 
         Company company = companies.findById(access.companyId())
@@ -127,7 +127,7 @@ public class CompanyInvitationService {
             saved.getId(), "role=" + role + ",eventId=" + eventId);
         log.info("Invitation created: invitationId={}, companyId={}, role={}, eventId={}",
             saved.getId(), company.getId(), role, eventId);
-        return result(saved, company.getId());
+        return toCreatedInvitation(saved, company.getId());
     }
 
     /** Valid pending one → conflict. Expired pending one → EXPIRED, written before the new INSERT. */
@@ -140,7 +140,7 @@ public class CompanyInvitationService {
             // Hibernate runs INSERTs before UPDATEs when flushing: without this flush, the new invitation's
             // INSERT would clash with the partial index that still sees the previous one as PENDING.
             invitations.saveAndFlush(pending);
-        } catch (OptimisticLockingFailureException e) {
+        } catch (OptimisticLockingFailureException exception) {
             // Another transaction modified the same invitation (e.g. another concurrent creation that already expired it).
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
@@ -153,19 +153,20 @@ public class CompanyInvitationService {
     private CompanyInvitation insert(CompanyInvitation invitation) {
         try {
             return invitations.saveAndFlush(invitation);
-        } catch (DataIntegrityViolationException e) {
-            if (violates(e, CompanyInvitation.PENDING_EMAIL_UNIQUE_INDEX)) {
+        } catch (DataIntegrityViolationException exception) {
+            if (violatesConstraint(exception, CompanyInvitation.PENDING_EMAIL_UNIQUE_INDEX)) {
                 // Another concurrent request created the pending invitation between the check and the INSERT.
                 throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.PENDING_EXISTS);
             }
-            throw e;
+            throw exception;
         }
     }
 
-    static boolean violates(Throwable error, String constraint) {
-        for (Throwable t = error; t != null; t = t.getCause()) {
-            if (t instanceof ConstraintViolationException cve && cve.getConstraintName() != null) {
-                String name = cve.getConstraintName();
+    static boolean violatesConstraint(Throwable error, String constraint) {
+        for (Throwable throwable = error; throwable != null; throwable = throwable.getCause()) {
+            if (throwable instanceof ConstraintViolationException constraintViolation
+                && constraintViolation.getConstraintName() != null) {
+                String name = constraintViolation.getConstraintName();
                 return name.equalsIgnoreCase(constraint) || name.toLowerCase().endsWith("." + constraint);
             }
         }
@@ -184,27 +185,27 @@ public class CompanyInvitationService {
 
     private static void requireValidCompanyId(Long companyId) {
         if (companyId == null || companyId <= 0) {
-            throw invalid("invalidCompanyId");
+            throw invalidArgument("invalidCompanyId");
         }
     }
 
     private static CompanyRole requireRequestableRole(CompanyRole role) {
         if (role == null) {
-            throw invalid("roleRequired");
+            throw invalidArgument("roleRequired");
         }
         if (role == CompanyRole.OWNER) {
-            throw invalid("ownerByInvitation");
+            throw invalidArgument("ownerByInvitation");
         }
         return role;
     }
 
-    private static CreatedCompanyInvitation result(CompanyInvitation invitation, Long companyId) {
+    private static CreatedCompanyInvitation toCreatedInvitation(CompanyInvitation invitation, Long companyId) {
         return new CreatedCompanyInvitation(invitation.getId(), companyId, invitation.getEmail(),
             invitation.getRole(), invitation.getStatus(), invitation.getInvitedBy(), invitation.getCreatedAt(),
             invitation.getExpiresAt());
     }
 
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidArgument(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 }

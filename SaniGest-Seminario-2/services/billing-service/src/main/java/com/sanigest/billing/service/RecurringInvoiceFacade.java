@@ -37,7 +37,7 @@ public class RecurringInvoiceFacade {
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
-    private final SaleReferences lookups;
+    private final SaleReferenceResolver referenceResolver;
     private final RecurringInvoiceService service;
     private final BusinessCalendar calendar;
 
@@ -46,7 +46,7 @@ public class RecurringInvoiceFacade {
             BusinessCalendar calendar) {
         this.currentUser = currentUser;
         this.permissions = permissions;
-        this.lookups = new SaleReferences(customers, products);
+        this.referenceResolver = new SaleReferenceResolver(customers, products);
         this.service = service;
         this.calendar = calendar;
     }
@@ -59,11 +59,11 @@ public class RecurringInvoiceFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = references(command, authorization);
+        var references = resolveReferences(command, authorization);
         try {
             return service.create(references.values(), references.customer(), references.items(), idempotencyKey,
                 actor.userId());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(companyId, idempotencyKey)
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.DUPLICATE_SUBMISSION));
         }
@@ -71,7 +71,7 @@ public class RecurringInvoiceFacade {
 
     public RecurringInvoice update(UUID id, long expectedVersion, RecurringInvoiceCommand command, String authorization) {
         requireCreate(command.companyId(), authorization);
-        var references = references(command, authorization);
+        var references = resolveReferences(command, authorization);
         return service.update(id, expectedVersion, references.values(), references.customer(), references.items());
     }
 
@@ -98,17 +98,18 @@ public class RecurringInvoiceFacade {
     /** @param values the fields with the catalog's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, RecurringInvoiceCommand values) {}
 
-    private References references(RecurringInvoiceCommand values, String authorization) {
+    private References resolveReferences(RecurringInvoiceCommand values, String authorization) {
         var errors = new ValidationErrors();
-        var customer = lookups.customer(values.companyId(), values.customerId(), authorization, errors);
-        var items = lookups.items(values.companyId(), values.lines(), authorization, errors);
+        var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
+        var items = referenceResolver.findItems(values.companyId(), values.lines(), authorization, errors);
         if (values.nextDate().isBefore(calendar.today())) errors.reject("nextDate", QuoteErrors.PAST_DATE);
-        SaleReferences.throwIfInvalid(errors);
+        SaleReferenceResolver.throwIfInvalid(errors);
 
         // As in the invoice: whoever invoices does not decide the price; the discount is there to lower it.
-        var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(), SaleReferences.prices(items)));
+        var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(),
+            SaleReferenceResolver.catalogPrices(items)));
         RecurringInvoicePolicy.validate(priced, errors);
-        SaleReferences.throwIfInvalid(errors);
+        SaleReferenceResolver.throwIfInvalid(errors);
         return new References(customer.orElseThrow(), items, priced);
     }
 }

@@ -20,18 +20,21 @@ public final class CashSessionSpecifications {
 
     /** The dates are those of the opening, both included. */
     public static Specification<CashSession> matching(CashSessionQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            if (query.status() != null) predicates.add(cb.equal(root.get("status"), query.status()));
-            if (query.cashierId() != null) predicates.add(cb.equal(root.get("cashierId"), query.cashierId()));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
+            if (query.status() != null) predicates.add(criteriaBuilder.equal(root.get("status"), query.status()));
+            if (query.cashierId() != null) predicates.add(criteriaBuilder.equal(root.get("cashierId"),
+                query.cashierId()));
             if (query.from() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("openedAt"), query.from().atStartOfDay(ZONE).toInstant()));
+                predicates.add(criteriaBuilder.greaterThanOrEqualTo(root.get("openedAt"),
+                    query.from().atStartOfDay(ZONE).toInstant()));
             }
             if (query.to() != null) {
-                predicates.add(cb.lessThan(root.get("openedAt"), query.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
+                predicates.add(criteriaBuilder.lessThan(root.get("openedAt"),
+                    query.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 }

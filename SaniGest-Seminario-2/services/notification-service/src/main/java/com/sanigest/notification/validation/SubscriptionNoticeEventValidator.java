@@ -56,40 +56,41 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         if (eventIdHeader != null && !eventIdHeader.strip().equalsIgnoreCase(eventId.toString())) {
             throw new InvalidEventException("EVENT_ID_HEADER_MISMATCH", eventId);
         }
-        String eventType = EventValidator.string(root, "eventType", "eventType", 150, eventId);
+        String eventType = EventValidator.requireString(root, "eventType", "eventType", 150, eventId);
         if (!SubscriptionNoticeEvent.EVENT_TYPE.equals(eventType)) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_TYPE", eventId);
         }
-        int eventVersion = EventValidator.integer(root, "eventVersion", eventId);
+        int eventVersion = EventValidator.requireInteger(root, "eventVersion", eventId);
         if (eventVersion != SubscriptionNoticeEvent.EVENT_VERSION) {
             throw new InvalidEventException("UNSUPPORTED_EVENT_VERSION", eventId);
         }
-        Instant occurredAt = EventValidator.instant(root, "occurredAt", "occurredAt", eventId);
-        String aggregateType = EventValidator.string(root, "aggregateType", "aggregateType", 100, eventId);
-        String aggregateId = EventValidator.string(root, "aggregateId", "aggregateId", 100, eventId);
+        Instant occurredAt = EventValidator.requireInstant(root, "occurredAt", "occurredAt", eventId);
+        String aggregateType = EventValidator.requireString(root, "aggregateType", "aggregateType", 100, eventId);
+        String aggregateId = EventValidator.requireString(root, "aggregateId", "aggregateId", 100, eventId);
 
-        JsonNode data = EventValidator.object(root, "data", "data", eventId);
+        JsonNode data = EventValidator.requireObject(root, "data", "data", eventId);
         long companyId = EventValidator.longValue(data, "companyId", "data.companyId", eventId);
-        String kindName = text(data, "kind", 30, eventId);
-        String companyName = text(data, "companyName", 1000, eventId);
-        String recipient = text(data, "recipientEmail", 1000, eventId);
-        String plan = text(data, "plan", 20, eventId);
-        Instant date = EventValidator.instant(data, "date", "data.date", eventId);
-        String amount = optional(data, "amount", 20, eventId);
-        String card = optional(data, "card", 100, eventId);
-        String declineReason = optional(data, "declineReason", 200, eventId);
+        String kindName = requireText(data, "kind", 30, eventId);
+        String companyName = requireText(data, "companyName", 1000, eventId);
+        String recipient = requireText(data, "recipientEmail", 1000, eventId);
+        String plan = requireText(data, "plan", 20, eventId);
+        Instant date = EventValidator.requireInstant(data, "date", "data.date", eventId);
+        String amount = optionalText(data, "amount", 20, eventId);
+        String card = optionalText(data, "card", 100, eventId);
+        String declineReason = optionalText(data, "declineReason", 200, eventId);
 
-        String message = optional(data, "message", 1000, eventId);
-        String replyTo = optional(data, "replyTo", 1000, eventId);
-        String language = EventValidator.language(data, eventId);
+        String message = optionalText(data, "message", 1000, eventId);
+        String replyTo = optionalText(data, "replyTo", 1000, eventId);
+        String language = EventValidator.requireLanguage(data, eventId);
 
         var fields = new ArrayList<>(List.of(eventId.toString(), eventType,
-            Integer.toString(eventVersion), EventValidator.iso(occurredAt), aggregateType, aggregateId,
-            Long.toString(companyId), kindName, companyName, recipient, plan, EventValidator.iso(date), empty(amount),
-            empty(card), empty(declineReason)));
+            Integer.toString(eventVersion), EventValidator.toIsoText(occurredAt), aggregateType, aggregateId,
+            Long.toString(companyId), kindName, companyName, recipient, plan, EventValidator.toIsoText(date),
+            nullToEmpty(amount),
+            nullToEmpty(card), nullToEmpty(declineReason)));
         // Only if they arrive: earlier notices keep their fingerprint.
         if (message != null || replyTo != null) {
-            fields.addAll(List.of(empty(message), empty(replyTo)));
+            fields.addAll(List.of(nullToEmpty(message), nullToEmpty(replyTo)));
         }
         if (language != null) {
             fields.add(language);
@@ -110,7 +111,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         Kind kind;
         try {
             kind = Kind.valueOf(kindName);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException("INVALID_KIND", identified);
         }
         if (!PLAN.matcher(plan).matches()) {
@@ -123,7 +124,7 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
         if (companyName.isBlank() || companyName.length() > NAME_MAX || CONTROL.matcher(companyName).find()) {
             throw new InvalidEventException("INVALID_NAME", identified);
         }
-        if (CONTROL.matcher(empty(card) + empty(declineReason)).find()) {
+        if (CONTROL.matcher(nullToEmpty(card) + nullToEmpty(declineReason)).find()) {
             throw new InvalidEventException("INVALID_DETAIL", identified);
         }
         boolean support = kind == Kind.SUPPORT_REQUEST;
@@ -148,21 +149,21 @@ public class SubscriptionNoticeEventValidator implements IncomingEventValidator 
     private static void requireEmail(String value, String code, InvalidEventException.Identified identified) {
         try {
             RecipientPolicy.normalize(NotificationChannel.EMAIL, value);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             throw new InvalidEventException(code, identified);
         }
     }
 
-    private static String text(JsonNode data, String name, int max, UUID eventId) {
-        return EventValidator.string(data, name, "data." + name, max, eventId);
+    private static String requireText(JsonNode data, String name, int max, UUID eventId) {
+        return EventValidator.requireString(data, name, "data." + name, max, eventId);
     }
 
-    private static String optional(JsonNode data, String name, int max, UUID eventId) {
+    private static String optionalText(JsonNode data, String name, int max, UUID eventId) {
         JsonNode node = data.get(name);
-        return node == null || node.isNull() ? null : text(data, name, max, eventId);
+        return node == null || node.isNull() ? null : requireText(data, name, max, eventId);
     }
 
-    private static String empty(String value) {
+    private static String nullToEmpty(String value) {
         return Objects.requireNonNullElse(value, "");
     }
 }

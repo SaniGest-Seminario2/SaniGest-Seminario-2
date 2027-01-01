@@ -32,7 +32,7 @@ browser). If the backend changes, update `types/receivables.ts`, the mock and th
   the same key. 409 → a new key and the detail is read again: if it is now `PAID`, the modal closes saying the
   invoice is already paid; if not, it says the invoice changed and the balance must be checked, with the typed amount intact and revalidated
   against the new balance. 400 → the key is renewed if the body changes.
-- **Opening balances** (`openingBalance`): they are imported in `/receivables/import` with `RECEIVABLES_MANAGE` and `CUSTOMERS_READ` (`services/receivables/importSpec.ts`,
+- **Opening balances** (`openingBalance`): they are imported in `/receivables/import` with `RECEIVABLES_MANAGE` and `CUSTOMERS_READ` (`services/receivables/receivableImport.ts`,
   common columns and rules in `services/shared-ledger/openingBalance.ts`). They do not link to an invoice and are deleted from their record as long as they
   have no payments.
 - **Payment reminder** (`SendReminder.tsx`): requires `RECEIVABLES_MANAGE` and `CUSTOMERS_READ`, and a balance > 0. One a day per account: the button is

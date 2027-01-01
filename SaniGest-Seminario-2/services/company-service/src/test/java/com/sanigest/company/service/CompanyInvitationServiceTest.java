@@ -72,7 +72,7 @@ class CompanyInvitationServiceTest {
     private final InvitationTokenGenerator tokens = spy(new InvitationTokenGenerator());
     private final Company company = mock(Company.class);
     private final OutboxWriter outbox = mock(OutboxWriter.class);
-    private final AuditTrail audit = mock(AuditTrail.class);
+    private final AuditService audit = mock(AuditService.class);
     private final CompanySettingsRepository settings = mock(CompanySettingsRepository.class);
 
     /** TEST ONLY key (bytes 0..31). */
@@ -82,8 +82,9 @@ class CompanyInvitationServiceTest {
     private final InvitationTokenEncryptionService encryption = spy(new InvitationTokenEncryptionService(keys));
 
     private final CompanyInvitationService service = new CompanyInvitationService(
-        companies, invitations, new CompanyAuthorizationService(memberships, org.mockito.Mockito.mock(SubscriptionAccess.class)),
-        org.mockito.Mockito.mock(SubscriptionAccess.class), new CompanyRoleDelegationPolicy(),
+        companies, invitations, new CompanyAuthorizationService(memberships,
+            org.mockito.Mockito.mock(SubscriptionAccessService.class)),
+        org.mockito.Mockito.mock(SubscriptionAccessService.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,
             new CompanyEventProperties("company.invitation.delivery.v1", "company.subscription-notifications.v1"), settings),
@@ -162,15 +163,15 @@ class CompanyInvitationServiceTest {
     @EnumSource(value = CompanyRole.class, names = {"BILLER", "CASHIER", "SELLER", "PURCHASING_MANAGER", "ACCOUNTANT", "VIEWER"})
     void rolesWithoutMembersInviteAreDenied(CompanyRole actorRole) {
         givenMembership(COMPANY_ID, actorRole, MembershipStatus.ACTIVE);
-        var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No permission for this operation in the company", e.getMessage());
+        var exception = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
+        assertEquals("No permission for this operation in the company", exception.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
     @Test
     void actorWithoutMembershipIsDenied() {
-        var e = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals("No permission for this operation in the company", e.getMessage());
+        var exception = assertRejected(ErrorCode.PERMISSION_DENIED, command("x@example.com", CompanyRole.VIEWER));
+        assertEquals("No permission for this operation in the company", exception.getMessage());
         assertNothingQueriedOrGenerated();
     }
 
@@ -193,18 +194,18 @@ class CompanyInvitationServiceTest {
 
     @Test
     void unauthenticatedActorIsRejected() {
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> service.createInvitation(command("x@example.com", CompanyRole.VIEWER), null));
-        assertEquals(ErrorCode.UNAUTHENTICATED, e.getCode());
+        assertEquals(ErrorCode.UNAUTHENTICATED, exception.getCode());
         verifyNoInteractions(memberships);
     }
 
     @Test
     void actorWithUnverifiedEmailIsRejected() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
-        var e = assertThrows(ServiceException.class, () -> service.createInvitation(
+        var exception = assertThrows(ServiceException.class, () -> service.createInvitation(
             command("x@example.com", CompanyRole.VIEWER), new CurrentUserIdentity(ACTOR, "owner@example.com", false)));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         verifyNoInteractions(memberships);
     }
 
@@ -254,8 +255,8 @@ class CompanyInvitationServiceTest {
     @Test
     void rejectsSelfInvitationIgnoringCase() {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
-        var e = assertRejected(ErrorCode.INVALID_ARGUMENT, command(" OWNER@Example.com", CompanyRole.VIEWER));
-        assertEquals(InvitationErrors.SELF_INVITATION, e.getMessage());
+        var exception = assertRejected(ErrorCode.INVALID_ARGUMENT, command(" OWNER@Example.com", CompanyRole.VIEWER));
+        assertEquals(InvitationErrors.SELF_INVITATION, exception.getMessage());
         verify(tokens, never()).generate();
         verify(invitations, never()).saveAndFlush(any());
     }
@@ -276,9 +277,9 @@ class CompanyInvitationServiceTest {
         var existing = pending("x@example.com", NOW.minus(Duration.ofHours(1)), NOW.plus(Duration.ofHours(47)));
         givenPending("x@example.com", existing);
 
-        var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
+        var exception = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
 
-        assertEquals(InvitationErrors.PENDING_EXISTS, e.getMessage());
+        assertEquals(InvitationErrors.PENDING_EXISTS, exception.getMessage());
         assertEquals(InvitationStatus.PENDING, existing.getStatus());
         assertEquals(NOW.plus(Duration.ofHours(47)), existing.getExpiresAt());
         verify(tokens, never()).generate();
@@ -297,7 +298,7 @@ class CompanyInvitationServiceTest {
         var inOrder = inOrder(invitations, tokens);
         inOrder.verify(invitations).saveAndFlush(overdue);
         inOrder.verify(tokens).generate();
-        inOrder.verify(invitations).saveAndFlush(argThat(i -> i != overdue));
+        inOrder.verify(invitations).saveAndFlush(argThat(companyInvitation -> companyInvitation != overdue));
         assertNotEquals(overdue.getTokenHash(), recoveredTokenHash());
         assertEquals(InvitationStatus.PENDING, result.status());
     }
@@ -371,9 +372,9 @@ class CompanyInvitationServiceTest {
         givenMembership(COMPANY_ID, CompanyRole.OWNER, MembershipStatus.ACTIVE);
         doThrow(integrityViolation("uk_company_invitations_pending_email")).when(invitations).saveAndFlush(any());
 
-        var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals(InvitationErrors.PENDING_EXISTS, e.getMessage());
-        assertFalse(e.getMessage().contains("uk_"));
+        var exception = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
+        assertEquals(InvitationErrors.PENDING_EXISTS, exception.getMessage());
+        assertFalse(exception.getMessage().contains("uk_"));
     }
 
     @Test
@@ -404,8 +405,8 @@ class CompanyInvitationServiceTest {
         doThrow(new ObjectOptimisticLockingFailureException(CompanyInvitation.class, overdue.getId()))
             .when(invitations).saveAndFlush(overdue);
 
-        var e = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
-        assertEquals(InvitationErrors.CONCURRENT_CHANGE, e.getMessage());
+        var exception = assertRejected(ErrorCode.ALREADY_EXISTS, command("x@example.com", CompanyRole.VIEWER));
+        assertEquals(InvitationErrors.CONCURRENT_CHANGE, exception.getMessage());
         verify(tokens, never()).generate();
     }
 
@@ -423,12 +424,12 @@ class CompanyInvitationServiceTest {
 
         // Its only dependencies: no User Service, membership repository or event publishers.
         // The event goes out through InvitationDeliveryOutbox (transactional outbox only) and the audit through
-        // AuditTrail.
+        // AuditService.
         var dependencies = Arrays.stream(CompanyInvitationService.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
-        assertEquals(List.of("AuditTrail", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
+        assertEquals(List.of("AuditService", "Clock", "CompanyAuthorizationService", "CompanyInvitationRepository",
             "CompanyRepository", "CompanyRoleDelegationPolicy", "InvitationDeliveryOutbox", "InvitationProperties",
-            "InvitationTokenGenerator", "SubscriptionAccess"), dependencies);
+            "InvitationTokenGenerator", "SubscriptionAccessService"), dependencies);
         var outboxDependencies = Arrays.stream(InvitationDeliveryOutbox.class.getConstructors()[0].getParameterTypes())
             .map(Class::getSimpleName).sorted().toList();
         assertEquals(List.of("CompanyEventProperties", "CompanySettingsRepository", "InvitationTokenEncryptionService",
@@ -575,9 +576,9 @@ class CompanyInvitationServiceTest {
     }
 
     private ServiceException assertRejected(ErrorCode code, CreateCompanyInvitationCommand command) {
-        var e = assertThrows(ServiceException.class, () -> service.createInvitation(command, IDENTITY));
-        assertEquals(code, e.getCode());
-        return e;
+        var exception = assertThrows(ServiceException.class, () -> service.createInvitation(command, IDENTITY));
+        assertEquals(code, exception.getCode());
+        return exception;
     }
 
     /** No invitation queries, no token, no encryption and no writes (neither invitation nor outbox). */

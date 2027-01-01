@@ -1,6 +1,6 @@
 package com.sanigest.gateway.dtos;
 
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -22,8 +22,8 @@ public record TaxFilingsBody(long companyId, String month, List<Event> filings, 
      * @param actorName {@code null} if it could not be obtained
      */
     public record Event(
-        @Values({"606", "607", "608", "IT1"}) String form,
-        @Values({"FILED", "UNDONE"}) String action,
+        @AllowedValues({"606", "607", "608", "IT1"}) String form,
+        @AllowedValues({"FILED", "UNDONE"}) String action,
         @Nullable String filedOn,
         @Nullable String actorName,
         String occurredAt

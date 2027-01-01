@@ -31,7 +31,7 @@ export type WithheldTax = Schemas['WithholdingBody.Tax']
 export type Withholding = Schemas['WithholdingBody']
 
 /** What is left to withhold: services without ITBIS and ITBIS invoiced. */
-export type Bases = { isr: string; itbis: string }
+export type WithholdingBases = { isr: string; itbis: string }
 
 export type WithholdingValues = {
   withholds: boolean
@@ -55,13 +55,13 @@ export const CHOOSE_TAX = t('chooseTax')
 export const overBase = (left: string) => t('overBase', { amount: formatMoney(left) })
 
 /** Problems of a supplier's withholding; the server checks the limits that depend on the rate. */
-export function withholdingIssues({ withholds, withholding: w }: WithholdingValues, available: Bases): { path: (typeof WITHHOLDING_FIELDS)[number]; message: string }[] {
+export function withholdingIssues({ withholds, withholding }: WithholdingValues, available: WithholdingBases): { path: (typeof WITHHOLDING_FIELDS)[number]; message: string }[] {
   if (!withholds) return []
-  if (w.isrConcept === '' && w.itbisConcept === '') return [{ path: 'withholding.isrConcept', message: CHOOSE_TAX }]
-  const problem = (base: string, left: string) =>
+  if (withholding.isrConcept === '' && withholding.itbisConcept === '') return [{ path: 'withholding.isrConcept', message: CHOOSE_TAX }]
+  const validateBase = (base: string, left: string) =>
     (base === '' ? REQUIRED : toCents(base) === 0n ? AMOUNT_POSITIVE : toCents(base) > toCents(left) ? overBase(left) : null)
-  const isr = w.isrConcept === '' ? null : problem(w.isrBase, available.isr)
-  const itbis = w.itbisConcept === '' ? null : problem(w.itbisBase, available.itbis)
+  const isr = withholding.isrConcept === '' ? null : validateBase(withholding.isrBase, available.isr)
+  const itbis = withholding.itbisConcept === '' ? null : validateBase(withholding.itbisBase, available.itbis)
   return [
     ...(isr ? [{ path: 'withholding.isrBase' as const, message: isr }] : []),
     ...(itbis ? [{ path: 'withholding.itbisBase' as const, message: itbis }] : []),
@@ -69,50 +69,50 @@ export function withholdingIssues({ withholds, withholding: w }: WithholdingValu
 }
 
 /** `undefined` if nothing is withheld: it is not sent. */
-export function toWithholding({ withholds, withholding: w }: WithholdingValues): WithholdingInput | undefined {
-  if (!withholds || (w.isrConcept === '' && w.itbisConcept === '')) return undefined
+export function toWithholding({ withholds, withholding }: WithholdingValues): WithholdingInput | undefined {
+  if (!withholds || (withholding.isrConcept === '' && withholding.itbisConcept === '')) return undefined
   return {
-    ...(w.isrConcept === '' ? {} : { isrConcept: w.isrConcept, isrBase: w.isrBase }),
-    ...(w.itbisConcept === '' ? {} : { itbisConcept: w.itbisConcept, itbisBase: w.itbisBase }),
+    ...(withholding.isrConcept === '' ? {} : { isrConcept: withholding.isrConcept, isrBase: withholding.isrBase }),
+    ...(withholding.itbisConcept === '' ? {} : { itbisConcept: withholding.itbisConcept, itbisBase: withholding.itbisBase }),
   }
 }
 
 /** The rate that applies on a date; `null` if there is none. */
 export const rateOn = (rates: readonly WithholdingRate[], concept: WithholdingConcept, date: string): string | null =>
-  rates.filter((r) => r.concept === concept && r.validFrom <= date).sort((a, b) => b.validFrom.localeCompare(a.validFrom))[0]?.rate ?? null
+  rates.filter((rate) => rate.concept === concept && rate.validFrom <= date).sort((left, right) => right.validFrom.localeCompare(left.validFrom))[0]?.rate ?? null
 
 /** Amounts with the rate of the payment date. */
 export function calculateWithholding(input: WithholdingInput | undefined, rates: readonly WithholdingRate[], date: string): Withholding {
-  const tax = (concept: WithholdingConcept | undefined, base = '0.00'): WithheldTax | null => {
+  const calculateTax = (concept: WithholdingConcept | undefined, base = '0.00'): WithheldTax | null => {
     if (concept === undefined) return null
     const rate = rateOn(rates, concept, date) ?? '0.00'
     return { concept, rate, base, amount: fromCents(percentOf(toCents(base), rate)) }
   }
-  return { isr: tax(input?.isrConcept, input?.isrBase), itbis: tax(input?.itbisConcept, input?.itbisBase) }
+  return { isr: calculateTax(input?.isrConcept, input?.isrBase), itbis: calculateTax(input?.itbisConcept, input?.itbisBase) }
 }
 
 /** Norma General 02-2026: from this date on, what Norma 02-05 sets is not withheld from a company that invoiced with an e-CF. */
 export const ELECTRONIC_EXEMPTION = '2026-09-16'
 const EXEMPT: readonly WithholdingConcept[] = ['ITBIS_PROFESSIONAL', 'ITBIS_SECURITY']
-type Supplier = { taxId: string | null; ncf: string | null; date: string }
-export const isElectronicCompany = ({ taxId, ncf, date }: Supplier) =>
+type WithholdingSupplier = { taxId: string | null; ncf: string | null; date: string }
+export const isElectronicCompany = ({ taxId, ncf, date }: WithholdingSupplier) =>
   taxId?.length === 9 && ncf?.trim().toUpperCase().startsWith('E') === true && date >= ELECTRONIC_EXEMPTION
-export const itbisConceptsFor = (supplier: Supplier) =>
-  ITBIS_CONCEPTS.filter((c) => !isElectronicCompany(supplier) || !EXEMPT.includes(c))
+export const itbisConceptsFor = (supplier: WithholdingSupplier) =>
+  ITBIS_CONCEPTS.filter((concept) => !isElectronicCompany(supplier) || !EXEMPT.includes(concept))
 
-type Withheld = { isrWithheld: string; itbisWithheld: string }
-export const hasWithheld = (w: Withheld) => toCents(w.isrWithheld) + toCents(w.itbisWithheld) > 0n
+type WithheldAmounts = { isrWithheld: string; itbisWithheld: string }
+export const hasWithheld = (withheld: WithheldAmounts) => toCents(withheld.isrWithheld) + toCents(withheld.itbisWithheld) > 0n
 /** For the records: what was withheld is inside what was paid or collected. Without withholdings, nothing. */
-export const withheldIndicators = (w: Withheld, doc: DocumentTranslator = translator('documents')) => [
-  { label: doc('isrWithheld'), amount: w.isrWithheld }, { label: doc('itbisWithheld'), amount: w.itbisWithheld },
-].filter((i) => toCents(i.amount) > 0n).map(({ label, amount }) => ({ label, value: formatMoney(amount) }))
+export const withheldIndicators = (withheld: WithheldAmounts, doc: DocumentTranslator = translator('documents')) => [
+  { label: doc('isrWithheld'), amount: withheld.isrWithheld }, { label: doc('itbisWithheld'), amount: withheld.itbisWithheld },
+].filter((index) => toCents(index.amount) > 0n).map(({ label, amount }) => ({ label, value: formatMoney(amount) }))
 
 /**
  * The money that is returned when a note exceeds the balance: never more than what moved, because what was withheld did
  * not reach the other party.
  */
-export function refundable(over: string, settled: string, w: Withheld): string {
-  const moved = toCents(settled) - toCents(w.isrWithheld) - toCents(w.itbisWithheld)
+export function refundableAmount(over: string, settled: string, withheld: WithheldAmounts): string {
+  const moved = toCents(settled) - toCents(withheld.isrWithheld) - toCents(withheld.itbisWithheld)
   const cents = toCents(over) < moved ? toCents(over) : moved
   return fromCents(cents > 0n ? cents : 0n)
 }

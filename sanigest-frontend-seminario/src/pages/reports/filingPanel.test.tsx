@@ -7,7 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
-import { maskedConflict } from '@/mocks/support'
+import { maskedConflict } from '@/mocks/mockSupport'
 import { createTaxFilingHandlers } from '@/mocks/taxFilings'
 import { apiUrl, permissionsHandler, server } from '@/test/server'
 import { UNDO_FILED, FILING_CHANGED, MARK_FILED } from '@/constants/reports'
@@ -37,7 +37,7 @@ function setup(permissions = [...READ, 'REPORTS_EXPORT']) {
   return userEvent.setup()
 }
 
-const mark = async (user: ReturnType<typeof userEvent.setup>) => {
+const markFiled = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: MARK_FILED }))
   await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Guardar' }))
 }
@@ -46,7 +46,7 @@ describe('filed with the DGII', () => {
   it('is marked, unmarked and stays in the history', async () => {
     const user = setup()
     expect(await screen.findByRole('heading', { name: 'Sin presentar: venció el 15/12/2026' })).toBeTruthy()
-    await mark(user)
+    await markFiled(user)
     expect(await screen.findByRole('heading', { name: 'Presentado el 16/12/2026' })).toBeTruthy()
     expect(screen.getByText('Lo marcó Usuario de prueba.')).toBeTruthy()
 
@@ -61,7 +61,7 @@ describe('filed with the DGII', () => {
   it('if someone else gets there first, it says so', async () => {
     const user = setup()
     server.use(http.post(apiUrl('/companies/1/tax-filings/mark'), () => maskedConflict()))
-    await mark(user)
+    await markFiled(user)
     expect(await screen.findByText(FILING_CHANGED)).toBeTruthy()
   })
 

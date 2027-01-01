@@ -47,15 +47,15 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
         String qr = "https://dgii-simulada.invalid/ConsultaTimbre?RncEmisor=" + encode(document.issuerTaxId())
             + "&ENCF=" + fiscal.getNcf() + "&MontoTotal=" + fiscal.getTotal().toPlainString()
             + "&CodigoSeguridad=" + code;
-        return new ElectronicInvoiceResult(status(result), message(result), "SIM-" + fiscal.getNcf(), code, qr,
+        return new ElectronicInvoiceResult(toStatus(result), messageFor(result), "SIM-" + fiscal.getNcf(), code, qr,
             clock.instant());
     }
 
     /** A submission in process stays that way until another response is chosen. */
     @Override
-    public ElectronicInvoiceResult status(ElectronicInvoiceDocument document) {
+    public ElectronicInvoiceResult checkStatus(ElectronicInvoiceDocument document) {
         var result = resultFor(document);
-        return new ElectronicInvoiceResult(status(result), message(result), null, null, null, null);
+        return new ElectronicInvoiceResult(toStatus(result), messageFor(result), null, null, null, null);
     }
 
     @Override
@@ -81,11 +81,11 @@ public class SimulatedElectronicInvoiceProvider implements ElectronicInvoiceProv
         return result;
     }
 
-    private static ElectronicStatus status(SimulatedResult result) {
+    private static ElectronicStatus toStatus(SimulatedResult result) {
         return ElectronicStatus.valueOf(result.name());
     }
 
-    private static String message(SimulatedResult result) {
+    private static String messageFor(SimulatedResult result) {
         return switch (result) {
             case REJECTED -> REJECTED;
             case ACCEPTED_CONDITIONAL -> CONDITIONAL;

@@ -85,7 +85,9 @@ import com.sanigest.company.security.InvitationTokenGenerator;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, com.sanigest.company.service.AuditTrail.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, com.sanigest.company.service.AuditService.class,
+        com.sanigest.company.service.InvitationDeliveryOutbox.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class,
     CompanyInvitationOutboxIntegrationTest.FailureInjection.class
@@ -247,10 +249,10 @@ class CompanyInvitationOutboxIntegrationTest {
         var company = companyWith(actor);
         FailureInjection.FAIL_ENCRYPTION.set(true);
 
-        var e = assertThrows(ServiceException.class,
+        var exception = assertThrows(ServiceException.class,
             () -> service.createInvitation(command(company, "x@example.com", CompanyRole.VIEWER), actor));
 
-        assertEquals(ErrorCode.INTERNAL, e.getCode());
+        assertEquals(ErrorCode.INTERNAL, exception.getCode());
         assertEquals(0, invitationCount(company));
         assertEquals(0, eventCount(company));
     }
@@ -319,8 +321,9 @@ class CompanyInvitationOutboxIntegrationTest {
                 awaitBlockedTransaction();
                 return second;
             });
-            var e = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
-            assertEquals(ErrorCode.ALREADY_EXISTS, assertInstanceOf(ServiceException.class, e.getCause()).getCode());
+            var exception = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
+            assertEquals(ErrorCode.ALREADY_EXISTS,
+                assertInstanceOf(ServiceException.class, exception.getCause()).getCode());
         } finally {
             executor.shutdownNow();
         }
@@ -387,7 +390,8 @@ class CompanyInvitationOutboxIntegrationTest {
         // The result carries no secret material.
         assertFalse(result.toString().contains(raw));
         assertTrue(Arrays.stream(CreatedCompanyInvitation.class.getRecordComponents())
-            .noneMatch(c -> c.getName().toLowerCase().contains("token") || c.getName().toLowerCase().contains("hash")));
+            .noneMatch(recordComponent -> recordComponent.getName().toLowerCase()
+                .contains("token") || recordComponent.getName().toLowerCase().contains("hash")));
     }
 
     // --- Utilities ---

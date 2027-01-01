@@ -63,7 +63,8 @@ final class SmtpFailureClassifier {
         if (error instanceof MailSendException send) {
             Map<Object, Exception> failed = send.getFailedMessages();
             Throwable cause = send.getCause();
-            if (cause != null && !failed.isEmpty() && failed.values().stream().allMatch(v -> v == cause)) {
+            if (cause != null && !failed.isEmpty() && failed.values().stream()
+                .allMatch(exception -> exception == cause)) {
                 return connectionPhase(cause);
             }
             if (failed.isEmpty()) {
@@ -75,7 +76,7 @@ final class SmtpFailureClassifier {
     }
 
     private static Classification connectionPhase(Throwable cause) {
-        MailDeliveryFailure failure = contains(cause, SocketTimeoutException.class)
+        MailDeliveryFailure failure = causedBy(cause, SocketTimeoutException.class)
             ? MailDeliveryFailure.MAIL_CONNECTION_TIMEOUT
             : MailDeliveryFailure.MAIL_CONNECTION_FAILED;
         return of(failure, replyCode(cause), cause);
@@ -89,7 +90,7 @@ final class SmtpFailureClassifier {
         if (code != null && code >= 500 && code < 600) {
             return of(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, code, cause);
         }
-        if (!contains(cause, SocketTimeoutException.class) && contains(cause, SendFailedException.class)) {
+        if (!causedBy(cause, SocketTimeoutException.class) && causedBy(cause, SendFailedException.class)) {
             return of(MailDeliveryFailure.MAIL_PERMANENT_REJECTION, null, cause);
         }
         return of(MailDeliveryFailure.MAIL_DELIVERY_UNKNOWN, code, cause);
@@ -101,39 +102,39 @@ final class SmtpFailureClassifier {
 
     /** First valid SMTP response code (100–599) in the chain of causes. */
     static Integer replyCode(Throwable error) {
-        for (Throwable t : chain(error)) {
+        for (Throwable throwable : causeChain(error)) {
             try {
-                Method m = t.getClass().getMethod("getReturnCode");
-                if (m.getReturnType() == int.class) {
-                    int code = (int) m.invoke(t);
+                Method method = throwable.getClass().getMethod("getReturnCode");
+                if (method.getReturnType() == int.class) {
+                    int code = (int) method.invoke(throwable);
                     if (code >= 100 && code <= 599) {
                         return code;
                     }
                 }
-            } catch (ReflectiveOperationException | RuntimeException e) {
+            } catch (ReflectiveOperationException | RuntimeException exception) {
                 // no code in this exception
             }
         }
         return null;
     }
 
-    private static boolean contains(Throwable error, Class<? extends Throwable> type) {
-        return chain(error).stream().anyMatch(type::isInstance);
+    private static boolean causedBy(Throwable error, Class<? extends Throwable> type) {
+        return causeChain(error).stream().anyMatch(type::isInstance);
     }
 
     private static Throwable rootCause(Throwable error) {
-        var all = chain(error);
+        var all = causeChain(error);
         return all.isEmpty() ? error : all.get(all.size() - 1);
     }
 
     /** Chain of causes (it includes {@code MessagingException.getNextException}), without cycles or excessive depth. */
-    private static List<Throwable> chain(Throwable error) {
+    private static List<Throwable> causeChain(Throwable error) {
         var result = new ArrayList<Throwable>();
         Set<Throwable> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-        Throwable t = error;
-        while (t != null && result.size() < MAX_DEPTH && seen.add(t)) {
-            result.add(t);
-            t = t.getCause();
+        Throwable throwable = error;
+        while (throwable != null && result.size() < MAX_DEPTH && seen.add(throwable)) {
+            result.add(throwable);
+            throwable = throwable.getCause();
         }
         return result;
     }

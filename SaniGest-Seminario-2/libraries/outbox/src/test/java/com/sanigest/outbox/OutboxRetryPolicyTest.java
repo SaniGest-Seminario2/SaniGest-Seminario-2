@@ -45,7 +45,7 @@ class OutboxRetryPolicyTest {
         for (int attempt = 1; attempt <= expected.length; attempt++) {
             assertEquals(Duration.ofSeconds(expected[attempt - 1]), delay(noJitter, attempt, TRANSIENT), "attempt " + attempt);
         }
-        assertEquals(Duration.ofMinutes(30), noJitter.backoff(10)); // 5s x 512 = 42m40s > 30m
+        assertEquals(Duration.ofMinutes(30), noJitter.backoffDelay(10)); // 5s x 512 = 42m40s > 30m
     }
 
     @Test
@@ -59,7 +59,7 @@ class OutboxRetryPolicyTest {
     void hugeAttemptCountsDoNotOverflow() {
         var policy = policy(100, Duration.ofDays(1), Duration.ofDays(3650), 1.0);
         for (int attempt : new int[] {30, 61, 62, 63, 64, 99, Integer.MAX_VALUE}) {
-            assertEquals(Duration.ofDays(3650), policy.backoff(attempt), "attempt " + attempt);
+            assertEquals(Duration.ofDays(3650), policy.backoffDelay(attempt), "attempt " + attempt);
         }
     }
 

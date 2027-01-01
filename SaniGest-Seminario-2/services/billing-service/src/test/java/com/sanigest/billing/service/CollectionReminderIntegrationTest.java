@@ -75,7 +75,8 @@ class CollectionReminderIntegrationTest {
         openings.importAll(10, List.of(new OpeningReceivable(customer.taxId(), customer.name(), number,
             LocalDate.parse("2026-11-01"), LocalDate.parse(dueDate), new BigDecimal(balance), BigDecimal.ZERO.setScale(2))),
             List.of(customer), ACTOR, false);
-        return repository.findAll().stream().filter(i -> i.getNumber().equals(number)).findFirst().orElseThrow().getId();
+        return repository.findAll().stream().filter(invoice -> invoice.getNumber().equals(number)).findFirst()
+            .orElseThrow().getId();
     }
 
     private SentReminder send(UUID invoiceId, boolean includeOverdue, LocalDate day) {
@@ -83,14 +84,15 @@ class CollectionReminderIntegrationTest {
     }
 
     private static String rejected(ErrorCode code, Runnable call) {
-        var e = assertThrows(ServiceException.class, call::run);
-        assertEquals(code, e.getCode());
-        return e.getMessage();
+        var exception = assertThrows(ServiceException.class, call::run);
+        assertEquals(code, exception.getCode());
+        return exception.getMessage();
     }
 
     private List<CollectionReminderEvent> events() {
         return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY created_at", String.class,
-            CollectionReminderEvent.DEFAULT_TOPIC).stream().map(p -> JSON.readValue(p, CollectionReminderEvent.class)).toList();
+            CollectionReminderEvent.DEFAULT_TOPIC).stream()
+            .map(payload -> JSON.readValue(payload, CollectionReminderEvent.class)).toList();
     }
 
     @Test
@@ -131,7 +133,8 @@ class CollectionReminderIntegrationTest {
 
     @Test
     void anEmailCarriesAtMostTheOldestAccountsThatFit() {
-        IntStream.range(0, 30).forEach(i -> account(WITH_TAX_ID, "V-" + (10 + i), LocalDate.parse("2026-12-01").plusDays(i)
+        IntStream.range(0, 30).forEach(index -> account(WITH_TAX_ID, "V-" + (10 + index),
+            LocalDate.parse("2026-12-01").plusDays(index)
             .toString(), "1.00"));
         var current = account(WITH_TAX_ID, "A-1", "2027-02-10", "5.00");
 
@@ -149,7 +152,7 @@ class CollectionReminderIntegrationTest {
             try {
                 send(id, true, TODAY);
                 return true;
-            } catch (ServiceException e) {
+            } catch (ServiceException exception) {
                 return false;
             }
         };

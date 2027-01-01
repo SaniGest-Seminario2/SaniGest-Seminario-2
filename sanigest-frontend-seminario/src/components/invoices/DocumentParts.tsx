@@ -3,7 +3,7 @@ import type { AddedTaxes } from '@/types/sharedLedger'
 import { type DocumentTranslator } from '@/shared/i18n'
 import { usePrintTranslator } from '@/hooks/common/usePrintTranslator'
 import { trimPercent } from '@/shared/lib/businessDate'
-import type { Amounts } from '@/shared/lib/decimal'
+import type { LineAmounts } from '@/shared/lib/decimal'
 import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
@@ -34,30 +34,30 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
 }
 
 /** Of an invoice or a credit note: it is printed in the language of the tax authority. */
-type Printed = { taxDocument?: boolean }
+type PrintedProps = { taxDocument?: boolean }
 
 type DocumentLine = Omit<InvoiceLine, 'productId'>
 
 const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] => [
-  { key: 'item', header: doc('item'), render: (l) => <>{l.productName}{l.lot && <><br /><small>{doc('lotNumber', { lot: l.lot })}</small></>}{l.serials.length > 0 && <><br /><small>{doc('serialNumbers', { serials: l.serials.join(', ') })}</small></>}</> },
-  { key: 'quantity', header: doc('quantity'), align: 'end', render: (l) => formatQuantity(l.quantity) },
-  { key: 'unit', header: doc('unit'), render: (l) => (l.unit ? doc(`unit_${l.unit}`) : '—') },
-  { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (l) => formatMoney(l.unitPrice) },
-  { key: 'discount', header: doc('discount'), align: 'end', render: (l) => `${trimPercent(l.discountPercent)}%` },
-  { key: 'rate', header: 'ITBIS', align: 'end', render: (l) => `${itbisLabel(l, doc)} · ${formatMoney(l.itbis)}` },
-  { key: 'total', header: doc('total'), align: 'end', render: (l) => formatMoney(l.total) },
+  { key: 'item', header: doc('item'), render: (documentLine) => <>{documentLine.productName}{documentLine.lot && <><br /><small>{doc('lotNumber', { lot: documentLine.lot })}</small></>}{documentLine.serials.length > 0 && <><br /><small>{doc('serialNumbers', { serials: documentLine.serials.join(', ') })}</small></>}</> },
+  { key: 'quantity', header: doc('quantity'), align: 'end', render: (documentLine) => formatQuantity(documentLine.quantity) },
+  { key: 'unit', header: doc('unit'), render: (documentLine) => (documentLine.unit ? doc(`unit_${documentLine.unit}`) : '—') },
+  { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (documentLine) => formatMoney(documentLine.unitPrice) },
+  { key: 'discount', header: doc('discount'), align: 'end', render: (documentLine) => `${trimPercent(documentLine.discountPercent)}%` },
+  { key: 'rate', header: 'ITBIS', align: 'end', render: (documentLine) => `${itbisLabel(documentLine, doc)} · ${formatMoney(documentLine.itbis)}` },
+  { key: 'total', header: doc('total'), align: 'end', render: (documentLine) => formatMoney(documentLine.total) },
 ]
 
-export function DocumentLines({ lines, caption, taxDocument }: Printed & { lines: readonly DocumentLine[]; caption?: string }) {
+export function DocumentLines({ lines, caption, taxDocument }: PrintedProps & { lines: readonly DocumentLine[]; caption?: string }) {
   const doc = usePrintTranslator('documents', { taxDocument })
   return (
     <div className={styles.lines}>
-      <DataTable caption={caption ?? doc('items')} columns={lineColumns(doc)} rows={lines} rowKey={(l) => String(lines.indexOf(l))} />
+      <DataTable caption={caption ?? doc('items')} columns={lineColumns(doc)} rows={lines} rowKey={(documentLine) => String(lines.indexOf(documentLine))} />
     </div>
   )
 }
 
-type TotalsProps = Printed & { lines: readonly TaxedLine[]; totals: Amounts; taxes?: AddedTaxes; totalLabel: string }
+type TotalsProps = PrintedProps & { lines: readonly TaxedLine[]; totals: LineAmounts; taxes?: AddedTaxes; totalLabel: string }
 
 export function DocumentTotals({ lines, totals, taxes, totalLabel, taxDocument }: TotalsProps) {
   const doc = usePrintTranslator('documents', { taxDocument })

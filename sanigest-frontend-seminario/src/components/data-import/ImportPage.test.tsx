@@ -66,24 +66,24 @@ function setup(path: string, permissions = ALL) {
   return router
 }
 
-const excel = (headers: string[], ...rows: string[][]) =>
+const createExcelFile = (headers: string[], ...rows: string[][]) =>
   new File([writeXlsx([{ name: 'Datos', columns: headers.map((header) => ({ header, width: 10 })), rows }])], 'datos.xlsx', { type: XLSX_TYPE })
-const choose = async (file: File) => {
+const chooseFile = async (file: File) => {
   await screen.findByRole('heading', { name: /^Importar/ })
   await userEvent.upload(screen.getByLabelText(FILE_LABEL), file)
 }
 /** `[row, …, result]` of the review table. */
-const reviewed = async () => (await within(await screen.findByRole('table', { name: 'Contenido del archivo' })).findAllByRole('row'))
+const readReviewedRows = async () => (await within(await screen.findByRole('table', { name: 'Contenido del archivo' })).findAllByRole('row'))
   .slice(1).map((row) => within(row).getAllByRole('cell')).map((cells) => [cells[0].textContent, cells.at(-1)?.textContent])
 
 describe('import items', () => {
   it('reached from the list; reviews, registers what is new and repeating it does not duplicate', async () => {
     const router = setup('/products')
     await userEvent.click(await screen.findByRole('link', { name: 'Importar desde Excel' }))
-    const file = excel(['Nombre', 'Código', 'Precio', 'Proveedor'], ['Grapadora', 'GRA-1', '350'], ['Papel bond A4', '', '350'], ['Regla', 'GRA-1', '50'], ['Lápiz', '', 'gratis'])
-    await choose(file)
+    const file = createExcelFile(['Nombre', 'Código', 'Precio', 'Proveedor'], ['Grapadora', 'GRA-1', '350'], ['Papel bond A4', '', '350'], ['Regla', 'GRA-1', '50'], ['Lápiz', '', 'gratis'])
+    await chooseFile(file)
 
-    expect(await reviewed()).toEqual([
+    expect(await readReviewedRows()).toEqual([
       ['4', 'Código (SKU): Está repetido: es igual al de la fila 2'],
       ['5', expect.stringContaining('Precio sin ITBIS: ')],
       ['2', 'Por registrar'], ['3', 'Ya existe'],
@@ -93,8 +93,8 @@ describe('import items', () => {
     expect((await screen.findByText('Se registró 1 artículo.')).textContent).toBeTruthy()
     expect(screen.getByText(/Quedaron 2 filas con errores/)).toBeTruthy()
 
-    await choose(file)
-    expect((await reviewed()).at(-2)).toEqual(['2', 'Ya existe'])
+    await chooseFile(file)
+    expect((await readReviewedRows()).at(-2)).toEqual(['2', 'Ya existe'])
     expect(screen.queryByRole('button', { name: /^Importar \d/ })).toBeNull()
     await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/products'))
@@ -118,11 +118,11 @@ describe('import customers', () => {
       const bad = body.rows.findIndex((row) => row.fullName === 'Malo')
       return bad < 0 ? ok({ newCount: 1, existingRows: [1] }) : fail(400, 'Error de validación', `rows[${bad}].taxId: No vale; rows[${bad}].email: Tampoco`)
     }))
-    await choose(excel(['Nombre'], ['Ana'], ['Malo'], ['Luis']))
-    expect(await reviewed()).toEqual([
+    await chooseFile(createExcelFile(['Nombre'], ['Ana'], ['Malo'], ['Luis']))
+    expect(await readReviewedRows()).toEqual([
       ['3', 'Cédula o RNC: No valeCorreo electrónico: Tampoco'], ['2', 'Por registrar'], ['4', 'Ya existe'],
     ])
-    expect(bodies.map((b) => [b.rows.length, b.validateOnly])).toEqual([[3, true], [2, true]])
+    expect(bodies.map((body) => [body.rows.length, body.validateOnly])).toEqual([[3, true], [2, true]])
   })
 
   it('if interrupted, it warns and can be completed', async () => {
@@ -132,7 +132,7 @@ describe('import customers', () => {
       const { validateOnly } = await request.json() as Body
       return !validateOnly && failing ? fail(503) : ok({ newCount: 1, existingRows: [] })
     }))
-    await choose(excel(['Nombre'], ['Ana']))
+    await chooseFile(createExcelFile(['Nombre'], ['Ana']))
     const confirm = await screen.findByRole('button', { name: 'Importar 1 cliente' })
     await userEvent.click(confirm)
     expect((await screen.findByRole('alert')).textContent).toContain(INTERRUPTED)
@@ -145,7 +145,7 @@ describe('import customers', () => {
 
   it('a file that is not Excel does not reach the server', async () => {
     setup('/customers/import')
-    await choose(new File(['Nombre;RNC'], 'datos.xlsx', { type: XLSX_TYPE }))
+    await chooseFile(new File(['Nombre;RNC'], 'datos.xlsx', { type: XLSX_TYPE }))
     expect((await screen.findByRole('alert')).textContent).toBe(NOT_XLSX)
     expect(screen.getByRole('button', { name: CHOOSE })).toBeTruthy()
   })
@@ -157,9 +157,9 @@ describe('import suppliers', () => {
   it('from the list to the file: registers what is new and the supplier appears in the list', async () => {
     setup('/suppliers', SUPPLIERS)
     await userEvent.click(await screen.findByRole('link', { name: 'Importar desde Excel' }))
-    const file = excel(['Suplidor', 'RNC', 'Condición'], ['Abanicos del Este', '401007551', ''], ['Repetido', '401-00755-1', ''], ['Sin RNC', '', ''], ['Fiador', '113918205', 'Crédito'])
-    await choose(file)
-    expect(await reviewed()).toEqual([
+    const file = createExcelFile(['Suplidor', 'RNC', 'Condición'], ['Abanicos del Este', '401007551', ''], ['Repetido', '401-00755-1', ''], ['Sin RNC', '', ''], ['Fiador', '113918205', 'Crédito'])
+    await chooseFile(file)
+    expect(await readReviewedRows()).toEqual([
       ['3', 'RNC o cédula: Está repetido: es igual al de la fila 2'], ['4', 'RNC o cédula: Es obligatorio'],
       ['5', expect.stringMatching(/Teléfono: .*Plazo de crédito: |Plazo de crédito: .*Teléfono: /)], ['2', 'Por registrar'],
     ])
@@ -186,8 +186,8 @@ describe('import opening balances', () => {
   it('receivable: from the list to the file, shows the Excel dates and the balance stays as opening until deleted', async () => {
     const router = setup('/receivables', RECEIVABLES)
     await userEvent.click(await screen.findByRole('link', { name: IMPORT_OPENING }))
-    await choose(excel(['Cliente', 'Factura', 'Fecha', 'Saldo'], ['Ana Pérez 1', 'V-77', '45356', '1500'], ['Nadie', 'V-78', '05/03/2024', '10']))
-    expect(await reviewed()).toEqual([['3', 'Cliente: No está registrado. Regístralo antes'], ['2', 'Por registrar']])
+    await chooseFile(createExcelFile(['Cliente', 'Factura', 'Fecha', 'Saldo'], ['Ana Pérez 1', 'V-77', '45356', '1500'], ['Nadie', 'V-78', '05/03/2024', '10']))
+    expect(await readReviewedRows()).toEqual([['3', 'Cliente: No está registrado. Regístralo antes'], ['2', 'Por registrar']])
     expect(screen.getAllByText('05/03/2024')).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Importar 1 saldo por cobrar' }))
     await screen.findByText('Se registró 1 saldo por cobrar.')
@@ -208,7 +208,7 @@ describe('import opening balances', () => {
 
   it('payable: the concept is "Saldo inicial"; with payments made in another session it is not deleted', async () => {
     setup('/payables/import', PAYABLES)
-    await choose(excel(['Proveedor', 'Tipo', 'Factura', 'Fecha', 'Saldo'], ['OfiCentro Dominicana', 'Servicio', 'Z-9', '05/03/2024', '1500']))
+    await chooseFile(createExcelFile(['Proveedor', 'Tipo', 'Factura', 'Fecha', 'Saldo'], ['OfiCentro Dominicana', 'Servicio', 'Z-9', '05/03/2024', '1500']))
     await userEvent.click(await screen.findByRole('button', { name: 'Importar 1 saldo por pagar' }))
     await userEvent.click(await screen.findByRole('link', { name: 'Ver saldos por pagar' }))
     const row = (await screen.findByText('Z-9')).closest('tr') as HTMLElement
@@ -221,8 +221,8 @@ describe('import opening balances', () => {
   })
 
   it.each([
-    ['/receivables', RECEIVABLES.filter((p) => p !== 'RECEIVABLES_MANAGE')], ['/receivables', RECEIVABLES.filter((p) => p !== 'CUSTOMERS_READ')],
-    ['/payables', PAYABLES.filter((p) => p !== 'PAYABLES_MANAGE')],
+    ['/receivables', RECEIVABLES.filter((part) => part !== 'RECEIVABLES_MANAGE')], ['/receivables', RECEIVABLES.filter((part) => part !== 'CUSTOMERS_READ')],
+    ['/payables', PAYABLES.filter((part) => part !== 'PAYABLES_MANAGE')],
   ])('%s: without permission it is neither offered nor opened', async (path, permissions) => {
     const router = setup(path, permissions)
     await screen.findByText(/^Mostrando/)

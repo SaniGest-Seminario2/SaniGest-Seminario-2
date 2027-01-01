@@ -11,7 +11,7 @@ import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { countedProblem, NO_CHANGE, NOTES_REQUIRED, ONLY_DECREASES, stockDifference, type AdjustStockRequest } from '@/services/inventory/adjustments'
+import { countedProblem, NO_CHANGE, NOTES_REQUIRED, ONLY_DECREASES, stockDifference, type AdjustStockRequest } from '@/services/inventory/stockAdjustments'
 
 /** Stock adjustments and physical count, on the real routes. */
 
@@ -59,10 +59,10 @@ async function adjustElsewhere(expectedStock: string, countedStock: string) {
   expect(response.status).toBe(201)
 }
 
-const type = (label: string, text: string) => userEvent.type(screen.getByLabelText(label), text)
-const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
-const review = () => screen.getByRole('table', { name: 'Resumen del conteo' })
-const cells = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
+const typeInto = (label: string, text: string) => userEvent.type(screen.getByLabelText(label), text)
+const getButton = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
+const getReview = () => screen.getByRole('table', { name: 'Resumen del conteo' })
+const cellTexts = (table: HTMLElement) => within(table).getAllByRole('row').slice(1)
   .map((row) => within(row).getAllByRole('cell').slice(0, 4).map((td) => td.textContent))
 
 describe('adjustment rules', () => {
@@ -78,50 +78,50 @@ describe('adjustment rules', () => {
 })
 
 describe('adjusting a product', () => {
-  const open = async () => {
+  const openAdjustment = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Ajustar existencias' }))
     await screen.findByLabelText(/^Existencias reales/)
   }
 
   it('asks for reason and explanation, and the adjustment stays in the history', async () => {
     const { sent } = setup(`/products/${PAPER_ID}?tab=inventory`)
-    await open()
+    await openAdjustment()
     await userEvent.selectOptions(screen.getByLabelText(/^Motivo/), 'DAMAGE')
     await userEvent.type(screen.getByLabelText(/^Existencias reales/), '118')
-    await userEvent.click(button('Guardar ajuste'))
+    await userEvent.click(getButton('Guardar ajuste'))
     expect(await screen.findByText(NOTES_REQUIRED)).toBeTruthy()
     expect(sent).toHaveLength(0)
 
     await userEvent.type(screen.getByLabelText(/^Explicación/), 'Humedad')
-    await userEvent.click(button('Guardar ajuste'))
+    await userEvent.click(getButton('Guardar ajuste'))
     expect(await screen.findByText('Ajuste AJU-000001 registrado')).toBeTruthy()
     expect(sent[0].body).toEqual({
       reason: 'DAMAGE', notes: 'Humedad', lines: [{ productId: PAPER_ID, expectedStock: '120', countedStock: '118' }],
     })
-    await userEvent.click(button('Historial'))
+    await userEvent.click(getButton('Historial'))
     const table = await screen.findByRole('table', { name: 'Historial de existencias' })
-    await waitFor(() => expect(cells(table).map((row) => row.slice(1))).toEqual([
+    await waitFor(() => expect(cellTexts(table).map((row) => row.slice(1))).toEqual([
       ['Ajuste: Daño — Humedad', 'AJU-000001', '−2'], ['Existencia inicial', '—', '+120'],
     ]))
   })
 
   it('if the stock changed in the meantime, it says so and compares with the new one', async () => {
     const { sent } = setup(`/products/${PAPER_ID}?tab=inventory`)
-    await open()
+    await openAdjustment()
     await adjustElsewhere('120', '100')
     await userEvent.selectOptions(screen.getByLabelText(/^Motivo/), 'COUNT')
     await userEvent.type(screen.getByLabelText(/^Existencias reales/), '99')
-    await userEvent.click(button('Guardar ajuste'))
+    await userEvent.click(getButton('Guardar ajuste'))
     expect(await screen.findByText('Las existencias cambiaron a 100 mientras contabas; vuelve a contar')).toBeTruthy()
     await waitFor(() => expect(within(screen.getByRole('dialog')).getByText('100', { selector: 'strong' })).toBeTruthy())
-    await userEvent.click(button('Guardar ajuste'))
+    await userEvent.click(getButton('Guardar ajuste'))
     expect(await screen.findByText('Ajuste AJU-000002 registrado')).toBeTruthy()
     expect(sent.at(-1)?.body.lines[0].expectedStock).toBe('100')
     expect(sent.at(-1)?.key).not.toBe(sent.at(-2)?.key)
   })
 
   it('without INVENTORY_MANAGE there is no adjustment or count, not through the URL either', async () => {
-    const permissions = ALL.filter((p) => p !== 'INVENTORY_MANAGE')
+    const permissions = ALL.filter((part) => part !== 'INVENTORY_MANAGE')
     setup(`/products/${PAPER_ID}?tab=inventory`, permissions)
     await screen.findByText('Stock mínimo')
     expect(screen.queryByRole('button', { name: 'Ajustar existencias' })).toBeNull()
@@ -139,26 +139,26 @@ describe('physical count', () => {
   it('registers only what was typed, including from a previous search', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
-    await type('Contado de Papel bond A4', '115')
-    await type('Buscar producto', 'cartucho')
+    await typeInto('Contado de Papel bond A4', '115')
+    await typeInto('Buscar producto', 'cartucho')
     await waitFor(() => expect(screen.queryByLabelText('Contado de Papel bond A4')).toBeNull())
     await screen.findByLabelText('Contado de Cartucho de tinta')
-    await type('Contado de Cartucho de tinta', '3')
-    expect(cells(review())).toEqual([
+    await typeInto('Contado de Cartucho de tinta', '3')
+    expect(cellTexts(getReview())).toEqual([
       ['PRO-004 · Papel bond A4', '120', '115', '−5'], ['PRO-005 · Cartucho de tinta', '3', '3', '0'],
     ])
-    await userEvent.click(button('Registrar conteo'))
+    await userEvent.click(getButton('Registrar conteo'))
     expect(await screen.findByText('Conteo AJU-000001 registrado. Productos contados: 2. Con diferencia: 1.')).toBeTruthy()
-    expect(sent[0].body.lines.map((l) => l.countedStock)).toEqual(['115', '3'])
+    expect(sent[0].body.lines.map((line) => line.countedStock)).toEqual(['115', '3'])
     expect(screen.queryByRole('table', { name: 'Resumen del conteo' })).toBeNull()
   })
 
   it('an invalid quantity prevents registering; clearing it removes it', async () => {
     setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
-    await type('Contado de Papel bond A4', 'x')
-    expect(within(review()).getByText('Debe ser una cantidad válida, mayor o igual que 0')).toBeTruthy()
-    expect(button('Registrar conteo').disabled).toBe(true)
+    await typeInto('Contado de Papel bond A4', 'x')
+    expect(within(getReview()).getByText('Debe ser una cantidad válida, mayor o igual que 0')).toBeTruthy()
+    expect(getButton('Registrar conteo').disabled).toBe(true)
     await userEvent.clear(screen.getByLabelText('Contado de Papel bond A4'))
     expect(screen.queryByRole('button', { name: 'Registrar conteo' })).toBeNull()
   })
@@ -166,16 +166,16 @@ describe('physical count', () => {
   it('marks the product that changed and requires counting it again', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
-    await type('Contado de Papel bond A4', '115')
+    await typeInto('Contado de Papel bond A4', '115')
     await adjustElsewhere('120', '100')
-    await userEvent.click(button('Registrar conteo'))
-    expect(await within(review()).findByText('Las existencias cambiaron a 100 mientras contabas; vuelve a contar')).toBeTruthy()
-    expect(button('Registrar conteo').disabled).toBe(true)
+    await userEvent.click(getButton('Registrar conteo'))
+    expect(await within(getReview()).findByText('Las existencias cambiaron a 100 mientras contabas; vuelve a contar')).toBeTruthy()
+    expect(getButton('Registrar conteo').disabled).toBe(true)
     await screen.findByRole('cell', { name: '100' })
 
     await userEvent.clear(screen.getByLabelText('Contado de Papel bond A4'))
-    await type('Contado de Papel bond A4', '98')
-    await userEvent.click(button('Registrar conteo'))
+    await typeInto('Contado de Papel bond A4', '98')
+    await userEvent.click(getButton('Registrar conteo'))
     expect(await screen.findByText(/^Conteo AJU-000002 registrado/)).toBeTruthy()
     expect(sent.at(-1)?.body.lines[0]).toEqual({ productId: PAPER_ID, expectedStock: '100', countedStock: '98' })
   })
@@ -183,7 +183,7 @@ describe('physical count', () => {
   it('after a 504, repeating uses the same key', async () => {
     const { sent } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
-    await type('Contado de Papel bond A4', '115')
+    await typeInto('Contado de Papel bond A4', '115')
     let failed = false
     server.use(http.post(ADJUSTMENTS, async ({ request }) => {
       if (failed) return undefined
@@ -191,9 +191,9 @@ describe('physical count', () => {
       sent.push({ key: request.headers.get('Idempotency-Key'), body: await request.clone().json() as AdjustStockRequest })
       return HttpResponse.json({ success: false, message: 'Tiempo agotado', data: null }, { status: 504 })
     }))
-    await userEvent.click(button('Registrar conteo'))
+    await userEvent.click(getButton('Registrar conteo'))
     expect(await screen.findByText(/^No sabemos si el conteo se registró/)).toBeTruthy()
-    await userEvent.click(button('Registrar conteo'))
+    await userEvent.click(getButton('Registrar conteo'))
     expect(await screen.findByText(/^Conteo AJU-000001 registrado/)).toBeTruthy()
     expect(sent).toHaveLength(2)
     expect(sent[0]).toEqual(sent[1])
@@ -202,7 +202,7 @@ describe('physical count', () => {
   it('leaving with typed quantities asks for confirmation', async () => {
     const { router } = setup('/products/count')
     await screen.findByLabelText('Contado de Papel bond A4')
-    await type('Contado de Papel bond A4', '1')
+    await typeInto('Contado de Papel bond A4', '1')
     await userEvent.click(screen.getByRole('link', { name: 'Volver al listado' }))
     await userEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(router.state.location.pathname).toBe('/products'))

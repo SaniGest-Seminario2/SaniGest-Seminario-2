@@ -52,13 +52,13 @@ class ServiceCallersTest {
                 }
                 var call = Pattern.compile("\\b" + field.group(2) + "\\s*(?:\\.|::)\\s*(\\w+)").matcher(code);
                 while (call.find()) {
-                    String rpc = client.rpcs().get(call.group(1));
-                    if (rpc == null) {
+                    String calledMethod = client.rpcs().get(call.group(1));
+                    if (calledMethod == null) {
                         continue;
                     }
                     calls++;
-                    if (!allowed(client, "sanigest-" + caller, rpc)) {
-                        missing.add(caller + " -> " + client.service() + "/" + rpc);
+                    if (!allowed(client, "sanigest-" + caller, calledMethod)) {
+                        missing.add(caller + " -> " + client.service() + "/" + calledMethod);
                     }
                 }
             }
@@ -68,15 +68,16 @@ class ServiceCallersTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static boolean allowed(Client client, String caller, String rpc) throws IOException {
+    private static boolean allowed(Client client, String caller, String calledMethod) throws IOException {
         Object value = new Yaml().load(Files.readString(configuration(client.contract())));
         for (String key : List.of("sanigest", "security", "service-auth", "callers")) {
             value = ((Map<String, Object>) value).get(key);
         }
         String service = "sanigest." + client.contract() + ".v1." + client.service() + "/";
-        return ((List<Map<String, Object>>) value).stream().filter(c -> caller.equals(c.get("client-id")))
-            .flatMap(c -> ((List<String>) c.get("methods")).stream())
-            .anyMatch(method -> method.equals(service + "*") || method.equals(service + rpc));
+        return ((List<Map<String, Object>>) value).stream()
+            .filter(callerRule -> caller.equals(callerRule.get("client-id")))
+            .flatMap(callerRule -> ((List<String>) callerRule.get("methods")).stream())
+            .anyMatch(method -> method.equals(service + "*") || method.equals(service + calledMethod));
     }
 
     private static Path configuration(String contract) {
@@ -94,9 +95,9 @@ class ServiceCallersTest {
             var rpcs = new HashMap<String, String>();
             var method = METHOD.matcher(code);
             while (method.find()) {
-                var rpc = RPC.matcher(method.group(2));
-                if (rpc.find()) {
-                    String name = rpc.group(1);
+                var calledMethod = RPC.matcher(method.group(2));
+                if (calledMethod.find()) {
+                    String name = calledMethod.group(1);
                     rpcs.put(method.group(1), Character.toUpperCase(name.charAt(0)) + name.substring(1));
                 }
             }
@@ -109,7 +110,8 @@ class ServiceCallersTest {
 
     private static List<Path> javaFiles(Path root) throws IOException {
         try (var files = Files.walk(root)) {
-            return files.filter(f -> f.toString().endsWith(".java") && f.toString().contains("main")).toList();
+            return files.filter(candidate -> candidate.toString().endsWith(".java") && candidate.toString()
+                .contains("main")).toList();
         }
     }
 }

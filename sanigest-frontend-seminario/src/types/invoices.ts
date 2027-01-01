@@ -77,7 +77,7 @@ export type ElectronicInvoice = Schemas['ElectronicInvoiceBody']
 
 /** The DGII's response arrives in the background: while it is missing, it is queried every `POLL_MS`. */
 export const POLL_MS = 3000
-export const isWaiting = (e: ElectronicInvoice) => e.status === 'PENDING' || e.status === 'IN_PROCESS'
+export const isWaiting = (electronicInvoice: ElectronicInvoice) => electronicInvoice.status === 'PENDING' || electronicInvoice.status === 'IN_PROCESS'
 
 /** Row of `GET /companies/{companyId}/invoices`. */
 export type InvoiceSummary = Schemas['InvoiceListItemBody']

@@ -50,22 +50,24 @@ final class ServiceAuthTestSupport {
 
     /** Client credentials token as Keycloak issues it for a confidential client. */
     String serviceToken(String clientId, String audience, String scope) {
-        return sign(keys, c -> c.subject("service-account-" + clientId).claim("azp", clientId)
+        return sign(keys, builder -> builder.subject("service-account-" + clientId).claim("azp", clientId)
             .audience(List.of(audience)).claim("scope", scope).claim("typ", "Bearer"));
     }
 
     /** User access token of the public client ({@code aud=sanigest-api}). */
     String userToken(String subject) {
-        return sign(keys, c -> c.subject(subject).claim("azp", "sanigest-local").audience(List.of(USER_AUDIENCE))
+        return sign(keys, builder -> builder.subject(subject).claim("azp", "sanigest-local")
+            .audience(List.of(USER_AUDIENCE))
             .claim("scope", "openid email profile").claim("typ", "Bearer"));
     }
 
     String sign(KeyPair keyPair, UnaryOperator<JwtClaimsSet.Builder> claims) {
-        var jwk = new RSAKey.Builder((RSAPublicKey) keyPair.getPublic()).privateKey((RSAPrivateKey) keyPair.getPrivate())
+        var signingKey = new RSAKey.Builder((RSAPublicKey) keyPair.getPublic())
+            .privateKey((RSAPrivateKey) keyPair.getPrivate())
             .keyID("k").build();
         var builder = JwtClaimsSet.builder().issuer(ISSUER).issuedAt(Instant.now().minusSeconds(5))
             .expiresAt(Instant.now().plusSeconds(300));
-        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)))
+        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey)))
             .encode(JwtEncoderParameters.from(JwsHeader.with(SignatureAlgorithm.RS256).build(), claims.apply(builder).build()))
             .getTokenValue();
     }
@@ -82,8 +84,8 @@ final class ServiceAuthTestSupport {
             var generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
             return generator.generateKeyPair();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 }

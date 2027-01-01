@@ -72,47 +72,47 @@ public final class CustomerRestMapper {
     }
 
     /** {@code outstandingBalance} always {@code null}: see {@code CustomerListItemBody}. */
-    public static PageBody<CustomerListItemBody> customers(ListCustomersResponse r) {
-        var page = r.getPage();
-        return new PageBody<>(r.getCustomersList().stream().map(CustomerRestMapper::listItem).toList(),
+    public static PageBody<CustomerListItemBody> toCustomers(ListCustomersResponse response) {
+        var page = response.getPage();
+        return new PageBody<>(response.getCustomersList().stream().map(CustomerRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 
-    private static CustomerListItemBody listItem(CustomerSummary s) {
+    private static CustomerListItemBody listItem(CustomerSummary customerSummary) {
         return new CustomerListItemBody(
-            s.getId(),
-            domainName(s.getCustomerType(), CUSTOMER_TYPE),
-            s.getFullName(),
-            emptyToNull(s.getTaxId()),
-            emptyToNull(s.getPrimaryPhone()),
-            domainName(s.getPaymentTerm(), PAYMENT_TERM),
-            domainName(s.getStatus(), STATUS),
+            customerSummary.getId(),
+            domainName(customerSummary.getCustomerType(), CUSTOMER_TYPE),
+            customerSummary.getFullName(),
+            emptyToNull(customerSummary.getTaxId()),
+            emptyToNull(customerSummary.getPrimaryPhone()),
+            domainName(customerSummary.getPaymentTerm(), PAYMENT_TERM),
+            domainName(customerSummary.getStatus(), STATUS),
             null);
     }
 
-    public static CustomerBody customer(CustomerResponse r) {
+    public static CustomerBody toCustomer(CustomerResponse response) {
         return new CustomerBody(
-            r.getId(),
-            r.getCompanyId(),
-            domainName(r.getCustomerType(), CUSTOMER_TYPE),
-            r.getFullName(),
-            emptyToNull(r.getTaxId()),
-            emptyToNull(r.getPrimaryPhone()),
-            emptyToNull(r.getEmail()),
-            emptyToNull(r.getSecondaryPhone()),
-            emptyToNull(r.getAddress()),
-            emptyToNull(r.getProvince()),
-            emptyToNull(r.getMunicipality()),
-            r.getCountry(),
-            domainName(r.getFiscalReceiptType(), FISCAL_RECEIPT_TYPE),
-            domainName(r.getPaymentTerm(), PAYMENT_TERM),
-            domainName(r.getCategory(), CATEGORY),
-            domainName(r.getStatus(), STATUS),
-            emptyToNull(r.getNotes()),
-            r.getCreatedBy(),
-            r.hasCreatedAt() ? instant(r.getCreatedAt()) : null,
-            r.hasUpdatedAt() ? instant(r.getUpdatedAt()) : null,
-            r.getVersion());
+            response.getId(),
+            response.getCompanyId(),
+            domainName(response.getCustomerType(), CUSTOMER_TYPE),
+            response.getFullName(),
+            emptyToNull(response.getTaxId()),
+            emptyToNull(response.getPrimaryPhone()),
+            emptyToNull(response.getEmail()),
+            emptyToNull(response.getSecondaryPhone()),
+            emptyToNull(response.getAddress()),
+            emptyToNull(response.getProvince()),
+            emptyToNull(response.getMunicipality()),
+            response.getCountry(),
+            domainName(response.getFiscalReceiptType(), FISCAL_RECEIPT_TYPE),
+            domainName(response.getPaymentTerm(), PAYMENT_TERM),
+            domainName(response.getCategory(), CATEGORY),
+            domainName(response.getStatus(), STATUS),
+            emptyToNull(response.getNotes()),
+            response.getCreatedBy(),
+            response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
+            response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
+            response.getVersion());
     }
 
     private static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type, E unspecified) {
@@ -122,7 +122,7 @@ public final class CustomerRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -130,7 +130,7 @@ public final class CustomerRestMapper {
     private static String domainName(Enum<?> value, String prefix) {
         String name = value.name();
         if (!name.startsWith(prefix) || name.equals(prefix + "UNSPECIFIED")) {
-            throw unexpected();
+            throw unexpectedResponse();
         }
         return name.substring(prefix.length());
     }
@@ -139,11 +139,11 @@ public final class CustomerRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Customer Service").asRuntimeException();
     }
 }

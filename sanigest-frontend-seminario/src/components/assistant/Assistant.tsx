@@ -22,11 +22,11 @@ export function Assistant() {
   const companyId = useActiveCompanyId()
   const visible = useAssistantAccess()
   if (!visible || companyId === null) return null
-  return <Conversation key={companyId} companyId={companyId} />
+  return <AssistantConversation key={companyId} companyId={companyId} />
 }
 
 /** The conversation lives only in memory: it survives navigating and closing the panel, not reloading the page. */
-function Conversation({ companyId }: { companyId: number }) {
+function AssistantConversation({ companyId }: { companyId: number }) {
   const [open, setOpen] = useState(false)
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [ask, { isLoading }] = useAskAssistantMutation()
@@ -40,12 +40,12 @@ function Conversation({ companyId }: { companyId: number }) {
     buttonRef.current?.focus()
   }
 
-  async function send(question: string, retryId?: number) {
+  async function sendQuestion(question: string, retryId?: number) {
     const text = question.trim()
     if (!text || busy.current) return
     busy.current = true
     const id = retryId ?? nextId.current++
-    const previous = exchanges.filter((e) => e.id !== id)
+    const previous = exchanges.filter((exchange) => exchange.id !== id)
     setExchanges([...previous, { id, question: text }])
     let result: Partial<Exchange>
     try {
@@ -54,18 +54,18 @@ function Conversation({ companyId }: { companyId: number }) {
       result = { error: getErrorMessage(error, ERRORS) }
     }
     busy.current = false
-    setExchanges((all) => all.map((e) => (e.id === id ? { ...e, ...result } : e)))
+    setExchanges((all) => all.map((exchange) => (exchange.id === id ? { ...exchange, ...result } : exchange)))
   }
 
   return (
     <>
       <button ref={buttonRef} type="button" className={styles.launcher} aria-expanded={open} aria-controls={panelId}
-        onClick={() => setOpen((v) => !v)}>
+        onClick={() => setOpen((previous) => !previous)}>
         <FontAwesomeIcon icon={faWandMagicSparkles} aria-hidden="true" />
         <span>{t('title')}</span>
       </button>
       {open && (
-        <AssistantPanel id={panelId} companyId={companyId} exchanges={exchanges} busy={isLoading} onAsk={send}
+        <AssistantPanel id={panelId} companyId={companyId} exchanges={exchanges} busy={isLoading} onAsk={sendQuestion}
           onClear={() => setExchanges([])} onClose={close} />
       )}
     </>

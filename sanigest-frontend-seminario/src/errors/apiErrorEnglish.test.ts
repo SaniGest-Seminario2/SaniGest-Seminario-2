@@ -8,12 +8,12 @@ vi.hoisted(() => {
 })
 afterAll(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals() })
 
-const failure = (data: string | null, ...errors: unknown[]) => ({ success: false, message: 'Error de validación', data, errors })
+const createFailure = (data: string | null, ...errors: unknown[]) => ({ success: false, message: 'Error de validación', data, errors })
 const required = { field: 'rows[3].taxId', code: 'required', params: {}, message: 'Es obligatorio' }
 
 describe('server errors in English', () => {
   it('translates each field with its data', () => {
-    const error = toApiError(400, failure('rows[3].taxId: Es obligatorio; name: Debe tener como máximo 150 caracteres', required,
+    const error = toApiError(400, createFailure('rows[3].taxId: Es obligatorio; name: Debe tener como máximo 150 caracteres', required,
       { field: 'name', code: 'maxCharacters', params: { max: '150' }, message: 'Debe tener como máximo 150 caracteres' }))
     expect(error.fieldErrors).toEqual({ 'rows[3].taxId': 'Required', name: 'Must be 150 characters or fewer' })
     expect(parseFieldErrors(error.detail)).toEqual(error.fieldErrors)
@@ -23,16 +23,16 @@ describe('server errors in English', () => {
   })
 
   it('does not interpret the data as part of the text', () => {
-    const error = toApiError(400, failure('x', { field: 'ncf', code: 'ncfRepeated', params: { number: '{{max}} $t(required)' }, message: 'x' }))
+    const error = toApiError(400, createFailure('x', { field: 'ncf', code: 'ncfRepeated', params: { number: '{{max}} $t(required)' }, message: 'x' }))
     expect(error.fieldErrors.ncf).toBe('Already recorded for this supplier in {{max}} $t(required)')
   })
 
   it('never shows the text of the server if the code is missing or unknown', () => {
     for (const code of [null, 'algoNuevo', 'toString']) {
-      expect(toApiError(400, failure('x', { field: 'name', code, params: {}, message: 'Algo nuevo' })).fieldErrors).toEqual({ name: 'The data sent is not valid.' })
+      expect(toApiError(400, createFailure('x', { field: 'name', code, params: {}, message: 'Algo nuevo' })).fieldErrors).toEqual({ name: 'The data sent is not valid.' })
     }
     for (const errors of [undefined, null, 'x', [null, 3, {}]]) {
-      expect(toApiError(400, { ...failure('name: Algo'), errors }).fieldErrors).toEqual({ name: 'Algo' })
+      expect(toApiError(400, { ...createFailure('name: Algo'), errors }).fieldErrors).toEqual({ name: 'Algo' })
     }
   })
 

@@ -59,7 +59,7 @@ public final class ServiceTokenProvider {
     }
 
     /** Valid token (without the {@code Bearer} prefix). */
-    public String token() {
+    public String getToken() {
         CachedToken cached = current;
         if (cached != null && cached.freshAt(clock.instant(), properties.refreshSkew())) {
             return cached.value();
@@ -72,24 +72,25 @@ public final class ServiceTokenProvider {
                 return cached.value(); // another thread renewed it while waiting
             }
             try {
-                current = request();
+                current = requestToken();
                 return current.value();
-            } catch (ServiceTokenException e) {
+            } catch (ServiceTokenException exception) {
                 if (cached != null && cached.freshAt(now, MIN_REMAINING)) {
                     log.warn("Could not renew the service token; the current one is used until it expires: clientId={}",
                         properties.clientId());
                     return cached.value();
                 }
-                throw e;
+                throw exception;
             }
         } finally {
             refreshLock.unlock();
         }
     }
 
-    private CachedToken request() {
+    private CachedToken requestToken() {
         String credentials = Base64.getEncoder().encodeToString(
-            (form(properties.clientId()) + ":" + form(properties.clientSecret())).getBytes(StandardCharsets.UTF_8));
+            (encodeForm(properties.clientId()) + ":" + encodeForm(properties.clientSecret()))
+            .getBytes(StandardCharsets.UTF_8));
         HttpRequest request = HttpRequest.newBuilder(properties.tokenUri())
             .timeout(properties.timeout())
             .header("Authorization", "Basic " + credentials)
@@ -101,11 +102,11 @@ public final class ServiceTokenProvider {
         HttpResponse<String> response;
         try {
             response = http.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            throw failure("The token endpoint did not respond", e);
-        } catch (InterruptedException e) {
+        } catch (IOException exception) {
+            throw failure("The token endpoint did not respond", exception);
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw failure("Token request interrupted", e);
+            throw failure("Token request interrupted", exception);
         }
         if (response.statusCode() != 200) {
             // Only the HTTP code: Keycloak's error body is not logged.
@@ -122,8 +123,8 @@ public final class ServiceTokenProvider {
             }
             log.info("Service token obtained: clientId={}, expiresIn={}s", properties.clientId(), seconds.longValue());
             return new CachedToken(value, requestedAt.plusSeconds(seconds.longValue()));
-        } catch (ParseException e) {
-            throw failure("Invalid token response", e);
+        } catch (ParseException exception) {
+            throw failure("Invalid token response", exception);
         }
     }
 
@@ -132,7 +133,7 @@ public final class ServiceTokenProvider {
         return cause == null ? new ServiceTokenException(message) : new ServiceTokenException(message, cause);
     }
 
-    private static String form(String value) {
+    private static String encodeForm(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 

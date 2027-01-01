@@ -91,27 +91,34 @@ public class ReconciliationService {
 
     /** @param onlyReconciled {@code null} = all the lines */
     @Transactional(readOnly = true)
-    public Reconciliation get(ReconciliationPeriod p, Boolean onlyReconciled, int page, int size) {
-        requireAccount(p.companyId(), p.accountId());
-        var found = lines.findPeriod(p.companyId(), p.accountId(), p.from(), p.to(), onlyReconciled, PageRequest.of(page, size));
-        var suggestions = suggestions(p);
-        var movementsOf = movementsOf(p.companyId(), found.getContent());
-        var totals = lines.totals(p.companyId(), p.accountId(), p.from(), p.to());
-        var net = movements.netOf(p.companyId(), p.accountId(), p.from(), p.to());
+    public Reconciliation get(ReconciliationPeriod reconciliationPeriod, Boolean onlyReconciled, int page, int size) {
+        requireAccount(reconciliationPeriod.companyId(), reconciliationPeriod.accountId());
+        var found = lines.findPeriod(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from(), reconciliationPeriod.to(), onlyReconciled, PageRequest.of(page, size));
+        var suggestions = suggestMatches(reconciliationPeriod);
+        var movementsOf = movementsOf(reconciliationPeriod.companyId(), found.getContent());
+        var totals = lines.calculateTotals(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from(), reconciliationPeriod.to());
+        var net = movements.netOf(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from(), reconciliationPeriod.to());
         return new Reconciliation(
             PageResult.of(found, line -> new Reconciliation.Line(line, movementsOf.getOrDefault(line.getId(), List.of()),
                 suggestions.get(line.getId()))),
             new Reconciliation.Summary(totals.getLines(), totals.getPending(), suggestions.size(),
-                movements.countUnreconciled(p.companyId(), p.accountId(), p.from(), p.to()),
+                movements.countUnreconciled(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+                    reconciliationPeriod.from(), reconciliationPeriod.to()),
                 totals.getNet() == null ? ZERO : totals.getNet(), net == null ? ZERO : net));
     }
 
     @Transactional(readOnly = true)
-    public PageResult<Movement> pendingMovements(ReconciliationPeriod p, String text, int page, int size) {
-        requireAccount(p.companyId(), p.accountId());
+    public PageResult<Movement> pendingMovements(ReconciliationPeriod reconciliationPeriod, String text, int page,
+        int size) {
+        requireAccount(reconciliationPeriod.companyId(), reconciliationPeriod.accountId());
         var search = MovementTexts.search(text);
-        return PageResult.of(movements.searchUnreconciled(p.companyId(), p.accountId(), p.from(), p.to(),
-            MovementSpecifications.like(search.key()), search, MovementSpecifications.like(search.number()),
+        return PageResult.of(movements.searchUnreconciled(reconciliationPeriod.companyId(),
+            reconciliationPeriod.accountId(), reconciliationPeriod.from(), reconciliationPeriod.to(),
+            MovementSpecifications.likePattern(search.key()), search,
+            MovementSpecifications.likePattern(search.number()),
             PageRequest.of(page, size)), Function.identity());
     }
 
@@ -120,14 +127,14 @@ public class ReconciliationService {
     public Reconciliation.Line reconcile(long companyId, UUID accountId, UUID lineId, Set<UUID> movementIds, String actorName) {
         requireAccount(companyId, accountId);
         lock(accountId);
-        var line = line(companyId, accountId, lineId);
+        var line = requireLine(companyId, accountId, lineId);
         if (line.isReconciled() || reconciled.existsByAccountIdAndMovementIdIn(accountId, movementIds)) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReconciliationErrors.ALREADY_RECONCILED);
         }
         var chosen = lockedMovements(companyId, movementIds).stream()
-            .filter(m -> !m.isVoided() && m.touches(accountId)).toList();
+            .filter(movement -> !movement.isVoided() && movement.touches(accountId)).toList();
         if (chosen.size() != movementIds.size()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.UNKNOWN_MOVEMENT);
-        var total = chosen.stream().map(m -> m.amountIn(accountId)).reduce(ZERO, BigDecimal::add);
+        var total = chosen.stream().map(movement -> movement.amountIn(accountId)).reduce(ZERO, BigDecimal::add);
         if (total.compareTo(line.getAmount()) != 0) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.DIFFERENT_TOTAL);
         save(accountId, line, chosen, actorName);
         return new Reconciliation.Line(line, chosen, null);
@@ -135,19 +142,20 @@ public class ReconciliationService {
 
     /** @return how many lines were reconciled */
     @Transactional
-    public int reconcileSuggested(ReconciliationPeriod p, String actorName) {
-        requireAccount(p.companyId(), p.accountId());
-        lock(p.accountId());
-        var suggestions = suggestions(p);
+    public int reconcileSuggested(ReconciliationPeriod reconciliationPeriod, String actorName) {
+        requireAccount(reconciliationPeriod.companyId(), reconciliationPeriod.accountId());
+        lock(reconciliationPeriod.accountId());
+        var suggestions = suggestMatches(reconciliationPeriod);
         if (suggestions.isEmpty()) return 0;
         // One voided between the proposal and the lock is left out.
-        var valid = lockedMovements(p.companyId(), suggestions.values().stream().map(Movement::getId).toList()).stream()
-            .filter(m -> !m.isVoided()).collect(Collectors.toMap(Movement::getId, Function.identity()));
+        var valid = lockedMovements(reconciliationPeriod.companyId(),
+            suggestions.values().stream().map(Movement::getId).toList()).stream()
+            .filter(movement -> !movement.isVoided()).collect(Collectors.toMap(Movement::getId, Function.identity()));
         int count = 0;
         for (var line : lines.findAllById(suggestions.keySet())) {
             var movement = valid.get(suggestions.get(line.getId()).getId());
             if (movement == null) continue;
-            save(p.accountId(), line, List.of(movement), actorName);
+            save(reconciliationPeriod.accountId(), line, List.of(movement), actorName);
             count++;
         }
         return count;
@@ -157,7 +165,7 @@ public class ReconciliationService {
     public StatementLine undo(long companyId, UUID accountId, UUID lineId) {
         requireAccount(companyId, accountId);
         lock(accountId);
-        var line = line(companyId, accountId, lineId);
+        var line = requireLine(companyId, accountId, lineId);
         reconciled.deleteByLineId(lineId);
         line.undo();
         return line;
@@ -165,29 +173,36 @@ public class ReconciliationService {
 
     /** @return how many lines were deleted */
     @Transactional
-    public int deletePending(ReconciliationPeriod p) {
-        requireAccount(p.companyId(), p.accountId());
-        lock(p.accountId());
-        return lines.deletePending(p.companyId(), p.accountId(), p.from(), p.to());
+    public int deletePending(ReconciliationPeriod reconciliationPeriod) {
+        requireAccount(reconciliationPeriod.companyId(), reconciliationPeriod.accountId());
+        lock(reconciliationPeriod.accountId());
+        return lines.deletePending(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from(), reconciliationPeriod.to());
     }
 
     /**
      * Proposal for each pending line of the period. It is calculated with what surrounds the period: a line from the
      * previous month that also fits the movement makes it doubtful.
      */
-    private Map<UUID, Movement> suggestions(ReconciliationPeriod p) {
+    private Map<UUID, Movement> suggestMatches(ReconciliationPeriod reconciliationPeriod) {
         int margin = ReconciliationMatcher.DAYS_BEFORE + ReconciliationMatcher.DAYS_AFTER;
-        var pending = lines.findPending(p.companyId(), p.accountId(), p.from().minusDays(margin), p.to().plusDays(margin));
+        var pending = lines.findPending(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from().minusDays(margin), reconciliationPeriod.to().plusDays(margin));
         if (pending.isEmpty()) return Map.of();
-        var candidates = movements.findUnreconciled(p.companyId(), p.accountId(), p.from().minusDays(2L * margin),
-            p.to().plusDays(2L * margin));
+        var candidates = movements.findUnreconciled(reconciliationPeriod.companyId(), reconciliationPeriod.accountId(),
+            reconciliationPeriod.from().minusDays(2L * margin),
+            reconciliationPeriod.to().plusDays(2L * margin));
         var pairs = ReconciliationMatcher.suggest(
-            pending.stream().map(l -> new Item(l.getId(), l.getDate(), l.getAmount(), l.getReference())).toList(),
-            candidates.stream().map(m -> new Item(m.getId(), m.getDate(), m.amountIn(p.accountId()), m.getReference())).toList());
+            pending.stream().map(statementLine -> new Item(statementLine.getId(), statementLine.getDate(),
+                statementLine.getAmount(), statementLine.getReference())).toList(),
+            candidates.stream().map(movement -> new Item(movement.getId(), movement.getDate(),
+                movement.amountIn(reconciliationPeriod.accountId()), movement.getReference())).toList());
         var byId = candidates.stream().collect(Collectors.toMap(Movement::getId, Function.identity()));
         return pending.stream()
-            .filter(l -> pairs.containsKey(l.getId()) && !l.getDate().isBefore(p.from()) && !l.getDate().isAfter(p.to()))
-            .collect(Collectors.toMap(StatementLine::getId, l -> byId.get(pairs.get(l.getId()))));
+            .filter(statementLine -> pairs.containsKey(statementLine.getId()) && !statementLine.getDate()
+                .isBefore(reconciliationPeriod.from()) && !statementLine.getDate().isAfter(reconciliationPeriod.to()))
+            .collect(Collectors.toMap(StatementLine::getId,
+                statementLine -> byId.get(pairs.get(statementLine.getId()))));
     }
 
     private Map<UUID, List<Movement>> movementsOf(long companyId, List<StatementLine> page) {
@@ -207,11 +222,12 @@ public class ReconciliationService {
     }
 
     private void save(UUID accountId, StatementLine line, List<Movement> chosen, String actorName) {
-        reconciled.saveAll(chosen.stream().map(m -> new ReconciledMovement(accountId, m.getId(), line.getId())).toList());
+        reconciled.saveAll(chosen.stream()
+            .map(movement -> new ReconciledMovement(accountId, movement.getId(), line.getId())).toList());
         line.reconcile(actorName, clock.instant());
     }
 
-    private StatementLine line(long companyId, UUID accountId, UUID lineId) {
+    private StatementLine requireLine(long companyId, UUID accountId, UUID lineId) {
         return lines.findByCompanyIdAndAccountIdAndId(companyId, accountId, lineId).orElseThrow(ReconciliationErrors::lineNotFound);
     }
 

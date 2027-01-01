@@ -42,14 +42,14 @@ class CustomerGrpcMapperTest {
 
     @Test
     void reportsAllShapeErrors() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(0).setEmail("no-es-correo").setPrimaryPhone("abc").build()));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("companyId: positiveId"), e.getMessage());
-        assertTrue(e.getMessage().contains("customerType: required"), e.getMessage());
-        assertTrue(e.getMessage().contains("fullName: required"), e.getMessage());
-        assertTrue(e.getMessage().contains("email: invalidEmail"), e.getMessage());
-        assertTrue(e.getMessage().contains("primaryPhone: invalidPhone"), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains("companyId: positiveId"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("customerType: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("fullName: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("email: invalidEmail"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("primaryPhone: invalidPhone"), exception.getMessage());
     }
 
     @Test
@@ -58,8 +58,9 @@ class CustomerGrpcMapperTest {
             .setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL).setFullName("Juan");
         assertEquals("US", mapper.toCommand(request.setCountry(" US ").build()).country());
         for (String country : new String[] {"República Dominicana", "do", "XX", "USA"}) {
-            var e = assertThrows(ServiceException.class, () -> mapper.toCommand(request.setCountry(country).build()));
-            assertEquals("country: valueNotAllowed", e.getMessage());
+            var exception = assertThrows(ServiceException.class,
+                () -> mapper.toCommand(request.setCountry(country).build()));
+            assertEquals("country: valueNotAllowed", exception.getMessage());
         }
     }
 
@@ -75,9 +76,9 @@ class CustomerGrpcMapperTest {
 
     @Test
     void unknownEnumValueIsAValidationError() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(1).setCustomerTypeValue(99).setFullName("Juan").build()));
-        assertTrue(e.getMessage().startsWith("customerType: invalidValue"), e.getMessage());
+        assertTrue(exception.getMessage().startsWith("customerType: invalidValue"), exception.getMessage());
     }
 
     @Test
@@ -89,8 +90,8 @@ class CustomerGrpcMapperTest {
         assertEquals(10, mapper.toCommands(request.build()).get(0).companyId());
 
         request.addRows(row.toBuilder().clearFullName());
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
-        assertEquals("rows[1].fullName: required", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
+        assertEquals("rows[1].fullName: required", exception.getMessage());
     }
 
     @Test

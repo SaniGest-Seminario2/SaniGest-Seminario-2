@@ -21,15 +21,15 @@ export function MonthPicker({ month, onChange }: { month: string; onChange: (mon
   return (
     <div className={styles.month}>
       <SelectField label={t('month')} options={offeredMonths(todayIso()).map((value) => ({ value, label: monthLabel(value) }))} value={month}
-        onChange={(e) => onChange(e.target.value)} />
+        onChange={(event) => onChange(event.target.value)} />
     </div>
   )
 }
 
-type Query<T> = { currentData?: T; error?: unknown; isFetching: boolean; refetch: () => unknown }
+type ReportQuery<T> = { currentData?: T; error?: unknown; isFetching: boolean; refetch: () => unknown }
 
 /** When the month changes it waits for the new data (`currentData`): another month's is never shown. On returning to the same one the last thing is seen while it updates. */
-export function TaxReportResult<T>({ format, query, children }: { format: string; query: Query<T>; children: (report: T) => ReactNode }) {
+export function TaxReportResult<T>({ format, query, children }: { format: string; query: ReportQuery<T>; children: (report: T) => ReactNode }) {
   if (query.error && !query.isFetching) {
     return (
       <Alert variant="error" title={t('formFailed', { form: format })}>

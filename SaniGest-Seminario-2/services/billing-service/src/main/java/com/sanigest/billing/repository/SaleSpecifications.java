@@ -22,23 +22,26 @@ public final class SaleSpecifications {
     private SaleSpecifications() {}
 
     public static Specification<Invoice> matching(SaleQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            predicates.add(cb.equal(root.get("status"), InvoiceStatus.ISSUED));
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
+            predicates.add(criteriaBuilder.equal(root.get("status"), InvoiceStatus.ISSUED));
             Path<LocalDate> issueDate = root.get("issueDate");
-            if (query.from() != null) predicates.add(cb.greaterThanOrEqualTo(issueDate, query.from()));
-            if (query.to() != null) predicates.add(cb.lessThanOrEqualTo(issueDate, query.to()));
+            if (query.from() != null) predicates.add(criteriaBuilder.greaterThanOrEqualTo(issueDate, query.from()));
+            if (query.to() != null) predicates.add(criteriaBuilder.lessThanOrEqualTo(issueDate, query.to()));
             if (query.paymentCondition() != null) {
-                predicates.add(cb.equal(root.get("paymentCondition"), query.paymentCondition()));
+                predicates.add(criteriaBuilder.equal(root.get("paymentCondition"), query.paymentCondition()));
             }
-            if (query.paymentStatus() != null) predicates.add(cb.equal(root.get("paymentStatus"), query.paymentStatus()));
-            if (query.customerId() != null) predicates.add(cb.equal(root.get("customerId"), query.customerId()));
-            String text = SearchText.key(query.text());
+            if (query.paymentStatus() != null) predicates.add(criteriaBuilder.equal(root.get("paymentStatus"),
+                query.paymentStatus()));
+            if (query.customerId() != null) predicates.add(criteriaBuilder.equal(root.get("customerId"),
+                query.customerId()));
+            String text = SearchText.toSearchKey(query.text());
             if (!text.isEmpty()) {
-                predicates.add(cb.like(root.get("searchText"), "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
+                predicates.add(criteriaBuilder.like(root.get("searchText"),
+                    "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 }

@@ -34,26 +34,26 @@ class EventValidatorTest {
     // 1
     @Test
     void acceptsValidEventAndReusesSharedContract() {
-        var v = validator.validate(fixture.json(), fixture.eventId().toString());
-        assertEquals(fixture.eventId(), v.eventId());
-        assertEquals("company.invitation.created", v.eventType());
-        assertEquals(1, v.eventVersion());
-        assertEquals("company-service", v.sourceService());
-        assertEquals(fixture.invitationId().toString(), v.aggregateId());
-        assertEquals(64, v.fingerprint().length());
-        var event = assertInstanceOf(CompanyInvitationCreatedEvent.class, v.payload());
+        var validatedEvent = validator.validate(fixture.json(), fixture.eventId().toString());
+        assertEquals(fixture.eventId(), validatedEvent.eventId());
+        assertEquals("company.invitation.created", validatedEvent.eventType());
+        assertEquals(1, validatedEvent.eventVersion());
+        assertEquals("company-service", validatedEvent.sourceService());
+        assertEquals(fixture.invitationId().toString(), validatedEvent.aggregateId());
+        assertEquals(64, validatedEvent.fingerprint().length());
+        var event = assertInstanceOf(CompanyInvitationCreatedEvent.class, validatedEvent.payload());
         assertEquals(fixture.event(), event, "same contract, same values");
-        assertFalse(v.toString().contains("ana@example.com"));
+        assertFalse(validatedEvent.toString().contains("ana@example.com"));
     }
 
     // 2
     @ParameterizedTest
     @ValueSource(strings = {"{", "not json", "{\"eventId\":1}{\"x\":2}", "{\"a\":1,\"a\":2}"})
     void rejectsMalformedJsonWithoutIdentity(String json) {
-        var e = assertThrows(InvalidEventException.class, () -> validator.validate(json, null));
-        assertEquals("MALFORMED_JSON", e.code());
-        assertNull(e.eventId());
-        assertNull(e.identified());
+        var exception = assertThrows(InvalidEventException.class, () -> validator.validate(json, null));
+        assertEquals("MALFORMED_JSON", exception.code());
+        assertNull(exception.eventId());
+        assertNull(exception.identified());
     }
 
     @Test
@@ -66,9 +66,9 @@ class EventValidatorTest {
     // 3
     @Test
     void rejectsMissingEventId() {
-        var e = rejected(root -> root.remove("eventId"));
-        assertEquals("MISSING_FIELD:eventId", e.code());
-        assertNull(e.eventId());
+        var exception = rejected(root -> root.remove("eventId"));
+        assertEquals("MISSING_FIELD:eventId", exception.code());
+        assertNull(exception.eventId());
     }
 
     // 4
@@ -81,19 +81,19 @@ class EventValidatorTest {
 
     @Test
     void rejectsHeaderThatDoesNotMatchEventId() {
-        var e = assertThrows(InvalidEventException.class,
+        var exception = assertThrows(InvalidEventException.class,
             () -> validator.validate(fixture.json(), UUID.randomUUID().toString()));
-        assertEquals("EVENT_ID_HEADER_MISMATCH", e.code());
-        assertEquals(fixture.eventId(), e.eventId());
+        assertEquals("EVENT_ID_HEADER_MISMATCH", exception.code());
+        assertEquals(fixture.eventId(), exception.eventId());
     }
 
     // 5
     @Test
     void rejectsUnknownEventTypeKeepingEventId() {
-        var e = rejected(root -> root.put("eventType", "company.invitation.revoked"));
-        assertEquals("UNSUPPORTED_EVENT_TYPE", e.code());
-        assertEquals(fixture.eventId(), e.eventId());
-        assertNull(e.identified(), "an unknown type is not identifiable for the Inbox");
+        var exception = rejected(root -> root.put("eventType", "company.invitation.revoked"));
+        assertEquals("UNSUPPORTED_EVENT_TYPE", exception.code());
+        assertEquals(fixture.eventId(), exception.eventId());
+        assertNull(exception.identified(), "an unknown type is not identifiable for the Inbox");
     }
 
     // 6
@@ -108,18 +108,18 @@ class EventValidatorTest {
     @Test
     void rejectsInvalidAggregate() {
         assertEquals("INVALID_FIELD:aggregateId", rejected(root -> root.put("aggregateId", 5)).code());
-        var e = rejected(root -> root.put("aggregateType", "COMPANY"));
-        assertEquals("INVALID_AGGREGATE_TYPE", e.code());
-        assertNotNull(e.identified(), "semantic rule: identifiable");
+        var exception = rejected(root -> root.put("aggregateType", "COMPANY"));
+        assertEquals("INVALID_AGGREGATE_TYPE", exception.code());
+        assertNotNull(exception.identified(), "semantic rule: identifiable");
     }
 
     // 8
     @Test
     void rejectsAggregateIdThatDoesNotMatchInvitationId() {
-        var e = rejected(root -> root.put("aggregateId", UUID.randomUUID().toString()));
-        assertEquals("AGGREGATE_ID_MISMATCH", e.code());
-        assertEquals(fixture.eventId(), e.identified().eventId());
-        assertEquals(64, e.identified().fingerprint().length());
+        var exception = rejected(root -> root.put("aggregateId", UUID.randomUUID().toString()));
+        assertEquals("AGGREGATE_ID_MISMATCH", exception.code());
+        assertEquals(fixture.eventId(), exception.identified().eventId());
+        assertEquals(64, exception.identified().fingerprint().length());
     }
 
     // 9
@@ -137,9 +137,9 @@ class EventValidatorTest {
     @ParameterizedTest
     @ValueSource(strings = {"ana", "ana@example", "ana perez@example.com", ""})
     void rejectsInvalidRecipientWithoutLeakingIt(String email) {
-        var e = rejected(root -> data(root).put("recipientEmail", email));
-        assertEquals("INVALID_RECIPIENT", e.code());
-        if (!email.isEmpty()) assertFalse(e.getMessage().contains(email));
+        var exception = rejected(root -> data(root).put("recipientEmail", email));
+        assertEquals("INVALID_RECIPIENT", exception.code());
+        if (!email.isEmpty()) assertFalse(exception.getMessage().contains(email));
     }
 
     // 11
@@ -213,12 +213,13 @@ class EventValidatorTest {
 
     @Test
     void ignoresPolymorphicTypeHintsAndUnknownFields() {
-        var v = validator.validate(mutate(fixture.json(), root -> {
+        var validatedEvent = validator.validate(mutate(fixture.json(), root -> {
             root.put("@class", "java.lang.ProcessBuilder");
             data(root).put("@type", "com.evil.Gadget");
         }), null);
-        assertEquals(fixture.event(), v.payload(), "type hints are ignored: classes are never instantiated");
-        assertEquals(validator.validate(fixture.json(), null).fingerprint(), v.fingerprint(),
+        assertEquals(fixture.event(), validatedEvent.payload(),
+            "type hints are ignored: classes are never instantiated");
+        assertEquals(validator.validate(fixture.json(), null).fingerprint(), validatedEvent.fingerprint(),
             "unknown fields are not part of the fingerprint");
     }
 
@@ -228,13 +229,13 @@ class EventValidatorTest {
         var without = validator.validate(fixture.json(), null);
         assertNull(((CompanyInvitationCreatedEvent) without.payload()).data().language());
         assertEquals(without.fingerprint(),
-            validator.validate(mutate(fixture.json(), r -> data(r).putNull("language")), null).fingerprint());
-        var english = validator.validate(mutate(fixture.json(), r -> data(r).put("language", "en-US")), null);
+            validator.validate(mutate(fixture.json(), node -> data(node).putNull("language")), null).fingerprint());
+        var english = validator.validate(mutate(fixture.json(), node -> data(node).put("language", "en-US")), null);
         assertEquals("en-US", ((CompanyInvitationCreatedEvent) english.payload()).data().language());
         assertNotEquals(without.fingerprint(), english.fingerprint());
         for (String bad : new String[] {"", "EN", "en_US", "../en"}) {
             assertThrows(InvalidEventException.class,
-                () -> validator.validate(mutate(fixture.json(), r -> data(r).put("language", bad)), null), bad);
+                () -> validator.validate(mutate(fixture.json(), node -> data(node).put("language", bad)), null), bad);
         }
     }
 
@@ -250,8 +251,8 @@ class EventValidatorTest {
     void fingerprintIgnoresJsonFormattingOrderAndEquivalentRepresentations() {
         String base = validator.validate(fixture.json(), null).fingerprint();
         var event = fixture.event();
-        var t = event.protectedToken();
-        var d = event.data();
+        var encryptedInvitationToken = event.protectedToken();
+        var data = event.data();
         // Different order, spaces, Unicode escapes, uppercase UUIDs and a date with another equivalent precision.
         String reordered = """
             {
@@ -262,8 +263,8 @@ class EventValidatorTest {
               "occurredAt": "2026-12-13T20:00:00.123456000Z", "eventVersion": 1,
               "eventType": "company.invitation.created", "eventId": "%s"
             }
-            """.formatted(t.ciphertext(), t.nonce(), t.keyId(), t.algorithm(), d.expiresAt(), d.recipientEmail(),
-            d.invitedBy(), d.companyName(), d.companyId(), d.invitationId(), event.aggregateId(),
+            """.formatted(encryptedInvitationToken.ciphertext(), encryptedInvitationToken.nonce(), encryptedInvitationToken.keyId(), encryptedInvitationToken.algorithm(), data.expiresAt(), data.recipientEmail(),
+            data.invitedBy(), data.companyName(), data.companyId(), data.invitationId(), event.aggregateId(),
             event.eventId().toString().toUpperCase());
         assertEquals(base, validator.validate(reordered, null).fingerprint());
     }
@@ -272,23 +273,26 @@ class EventValidatorTest {
     @Test
     void fingerprintChangesWhenRelevantDataChanges() {
         String base = validator.validate(fixture.json(), null).fingerprint();
-        assertNotEquals(base, validator.validate(mutate(fixture.json(), r -> data(r).put("companyName", "Otra")), null).fingerprint());
-        assertNotEquals(base, validator.validate(mutate(fixture.json(), r -> data(r).put("role", "VIEWER")), null).fingerprint());
+        assertNotEquals(base, validator.validate(mutate(fixture.json(), node -> data(node).put("companyName", "Otra")),
+            null).fingerprint());
+        assertNotEquals(base, validator.validate(mutate(fixture.json(), node -> data(node).put("role", "VIEWER")), null)
+            .fingerprint());
         assertNotEquals(base, validator.validate(mutate(fixture.json(),
-            r -> data(r).put("expiresAt", OCCURRED.plus(Duration.ofHours(1)).toString())), null).fingerprint());
-        assertNotEquals(base, validator.validate(mutate(fixture.json(), r -> token(r).put("keyId", "otra-clave")), null).fingerprint());
+            node -> data(node).put("expiresAt", OCCURRED.plus(Duration.ofHours(1)).toString())), null).fingerprint());
+        assertNotEquals(base, validator.validate(mutate(fixture.json(), node -> token(node).put("keyId", "otra-clave")),
+            null).fingerprint());
         var otherToken = valid(OCCURRED).event().protectedToken();
-        assertNotEquals(base, validator.validate(mutate(fixture.json(), r -> {
-            token(r).put("nonce", otherToken.nonce());
-            token(r).put("ciphertext", otherToken.ciphertext());
+        assertNotEquals(base, validator.validate(mutate(fixture.json(), node -> {
+            token(node).put("nonce", otherToken.nonce());
+            token(node).put("ciphertext", otherToken.ciphertext());
         }), null).fingerprint(), "other encrypted material");
     }
 
     @Test
     void codesAndMessagesNeverContainValues() {
-        var e = rejected(root -> data(root).put("role", "OWNER"));
-        assertFalse(e.getMessage().contains("ana@example.com"));
-        assertFalse(e.getMessage().contains(fixture.event().protectedToken().ciphertext()));
-        assertTrue(e.code().length() <= 100);
+        var exception = rejected(root -> data(root).put("role", "OWNER"));
+        assertFalse(exception.getMessage().contains("ana@example.com"));
+        assertFalse(exception.getMessage().contains(fixture.event().protectedToken().ciphertext()));
+        assertTrue(exception.code().length() <= 100);
     }
 }

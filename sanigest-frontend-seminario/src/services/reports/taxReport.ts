@@ -9,7 +9,7 @@ export type TaxReportFile = Schemas['TaxReportFileBody']
 const OFFERED = 24
 /** From the current month backwards. */
 export const offeredMonths = (today: string): string[] =>
-  Array.from({ length: OFFERED }, (_, i) => addMonths(today.slice(0, 7), -i))
+  Array.from({ length: OFFERED }, (_, index) => addMonths(today.slice(0, 7), -index))
 /** The previous month is filed. */
 export const defaultMonth = (today: string): string => addMonths(today.slice(0, 7), -1)
 /** The three are submitted no later than the 15th of the following month (Norma 07-2018). */

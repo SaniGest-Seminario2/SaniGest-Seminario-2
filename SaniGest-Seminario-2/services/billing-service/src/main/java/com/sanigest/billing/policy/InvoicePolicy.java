@@ -40,27 +40,29 @@ public final class InvoicePolicy {
 
     private InvoicePolicy() {}
 
-    public static void validate(InvoiceCommand c, ValidationErrors errors) {
-        required(c.customerId(), "customerId", errors);
-        required(c.receiptType(), "receiptType", errors);
-        required(c.paymentCondition(), "paymentCondition", errors);
-        required(c.issueDate(), "issueDate", errors);
-        required(c.status(), "status", errors);
-        notes(c.notes(), errors);
+    public static void validate(InvoiceCommand command, ValidationErrors errors) {
+        validateRequired(command.customerId(), "customerId", errors);
+        validateRequired(command.receiptType(), "receiptType", errors);
+        validateRequired(command.paymentCondition(), "paymentCondition", errors);
+        validateRequired(command.issueDate(), "issueDate", errors);
+        validateRequired(command.status(), "status", errors);
+        validateNotes(command.notes(), errors);
 
-        if (c.paymentCondition() == PaymentCondition.CREDIT) {
-            required(c.dueDate(), "dueDate", errors);
-            if (c.dueDate() != null && c.issueDate() != null && c.dueDate().isBefore(c.issueDate())) {
+        if (command.paymentCondition() == PaymentCondition.CREDIT) {
+            validateRequired(command.dueDate(), "dueDate", errors);
+            if (command.dueDate() != null && command.issueDate() != null && command.dueDate()
+                .isBefore(command.issueDate())) {
                 errors.reject("dueDate", "dueBeforeIssue");
             }
-        } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
+        } else if (command.paymentCondition() == PaymentCondition.CASH && command.dueDate() != null) {
             errors.reject("dueDate", DUE_DATE_CASH);
         }
-        cashPayment(c, errors);
+        cashPayment(command, errors);
 
-        var amounts = lines(c.lines(), errors);
-        if (amounts != null && c.receiptType() == InvoiceReceiptType.REGIMEN_ESPECIAL) withoutItbis(c.lines(), errors);
-        if (amounts != null) taxes(c, amounts, errors);
+        var amounts = validateLines(command.lines(), errors);
+        if (amounts != null
+            && command.receiptType() == InvoiceReceiptType.REGIMEN_ESPECIAL) withoutItbis(command.lines(), errors);
+        if (amounts != null) validateTaxes(command, amounts, errors);
     }
 
     private static void withoutItbis(List<InvoiceLineCommand> lines, ValidationErrors errors) {
@@ -70,30 +72,31 @@ public final class InvoicePolicy {
     }
 
     /** Whoever invoices enters them: SaniGest does not calculate which items they apply to. */
-    private static void taxes(InvoiceCommand c, InvoiceCalculator.Amounts amounts, ValidationErrors errors) {
-        var t = c.taxes();
-        boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
-            & money(t.otherTaxes(), "taxes.otherTaxes", errors)
-            & money(t.legalTip(), "taxes.legalTip", errors);
-        if (!ok || t.added().signum() == 0) return;
+    private static void validateTaxes(InvoiceCommand command, InvoiceCalculator.Amounts amounts,
+        ValidationErrors errors) {
+        var saleTaxes = command.taxes();
+        boolean valid = validateMoney(saleTaxes.selectiveTax(), "taxes.selectiveTax", errors)
+            & validateMoney(saleTaxes.otherTaxes(), "taxes.otherTaxes", errors)
+            & validateMoney(saleTaxes.legalTip(), "taxes.legalTip", errors);
+        if (!valid || saleTaxes.added().signum() == 0) return;
         if (amounts.subtotal().compareTo(amounts.discount()) == 0) {
             // A credit note splits them according to the amount: without it they could not be credited.
             errors.reject("taxes", TAXES_WITHOUT_NET);
-        } else if (amounts.total().add(t.added()).compareTo(MAX_AMOUNT) >= 0) {
+        } else if (amounts.total().add(saleTaxes.added()).compareTo(MAX_AMOUNT) >= 0) {
             errors.reject("taxes", TOTAL_TOO_LARGE);
         }
     }
 
-    static void notes(String notes, ValidationErrors errors) {
+    static void validateNotes(String notes, ValidationErrors errors) {
         if (notes != null && notes.length() > MAX_NOTES) {
             errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
     }
 
     /** An issued cash one says how and where it was collected; a draft can leave it for later. */
-    private static void cashPayment(InvoiceCommand c, ValidationErrors errors) {
-        var payment = c.cashPayment();
-        if (c.paymentCondition() == PaymentCondition.CREDIT) {
+    private static void cashPayment(InvoiceCommand command, ValidationErrors errors) {
+        var payment = command.cashPayment();
+        if (command.paymentCondition() == PaymentCondition.CREDIT) {
             if (payment.method() != null) errors.reject("paymentMethod", ONLY_CASH);
             if (payment.accountId() != null) errors.reject("paymentAccount", ONLY_CASH);
             if (payment.reference() != null) errors.reject("paymentReference", ONLY_CASH);
@@ -102,9 +105,9 @@ public final class InvoicePolicy {
         if (payment.reference() != null && payment.reference().length() > PaymentPolicy.MAX_REFERENCE) {
             errors.reject("paymentReference", "maxCharacters(max=" + PaymentPolicy.MAX_REFERENCE + ")");
         }
-        if (c.paymentCondition() == PaymentCondition.CASH && c.status() == InvoiceStatus.ISSUED) {
-            required(payment.method(), "paymentMethod", errors);
-            required(payment.accountId(), "paymentAccount", errors);
+        if (command.paymentCondition() == PaymentCondition.CASH && command.status() == InvoiceStatus.ISSUED) {
+            validateRequired(payment.method(), "paymentMethod", errors);
+            validateRequired(payment.accountId(), "paymentAccount", errors);
             if (payment.method() != null && payment.method().requiresReference() && payment.reference() == null) {
                 errors.reject("paymentReference", PaymentPolicy.REFERENCE_REQUIRED);
             }
@@ -112,7 +115,7 @@ public final class InvoicePolicy {
     }
 
     /** @return the sum of the lines; {@code null} if any is not valid */
-    static InvoiceCalculator.Amounts lines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
+    static InvoiceCalculator.Amounts validateLines(List<InvoiceLineCommand> lines, ValidationErrors errors) {
         if (lines.isEmpty() || lines.size() > MAX_LINES) {
             errors.reject("lines", "linesBetween(min=1|max=" + MAX_LINES + ")");
             return null;
@@ -121,17 +124,18 @@ public final class InvoicePolicy {
         for (int i = 0; i < lines.size(); i++) {
             InvoiceLineCommand line = lines.get(i);
             String path = "lines[" + i + "].";
-            required(line.productId(), path + "productId", errors);
-            boolean ok = positive(line.quantity(), path + "quantity", errors)
-                & money(line.unitPrice(), path + "unitPrice", errors)
-                & percent(line.discountPercent(), path + "discountPercent", errors)
+            validateRequired(line.productId(), path + "productId", errors);
+            boolean valid = validatePositive(line.quantity(), path + "quantity", errors)
+                & validateMoney(line.unitPrice(), path + "unitPrice", errors)
+                & validatePercent(line.discountPercent(), path + "discountPercent", errors)
                 & itbisRate(line.itbisRate(), path + "itbisRate", errors);
-            if (ok && line.itbisExempt() && line.itbisRate().signum() != 0) {
+            if (valid && line.itbisExempt() && line.itbisRate().signum() != 0) {
                 errors.reject(path + "itbisRate", EXEMPT_RATE);
-                ok = false;
+                valid = false;
             }
-            if (ok) {
-                var lineAmounts = InvoiceCalculator.line(line.quantity(), line.unitPrice(), line.discountPercent(),
+            if (valid) {
+                var lineAmounts = InvoiceCalculator.calculateLine(line.quantity(), line.unitPrice(),
+                    line.discountPercent(),
                     line.itbisRate());
                 if (lineAmounts.total().compareTo(MAX_AMOUNT) >= 0
                         || lineAmounts.subtotal().compareTo(MAX_AMOUNT) >= 0) {
@@ -150,8 +154,8 @@ public final class InvoicePolicy {
         return sum;
     }
 
-    static boolean positive(BigDecimal value, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+    static boolean validatePositive(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
         if (value.signum() <= 0) return reject(field, "greaterThan(min=0)", errors);
         if (value.stripTrailingZeros().scale() > MAX_QUANTITY_DECIMALS) {
             return reject(field, "maxDecimals(max=" + MAX_QUANTITY_DECIMALS + ")", errors);
@@ -160,16 +164,16 @@ public final class InvoicePolicy {
         return true;
     }
 
-    private static boolean money(BigDecimal value, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+    private static boolean validateMoney(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
         if (value.signum() < 0) return reject(field, "notNegative", errors);
         if (value.stripTrailingZeros().scale() > 2) return reject(field, "maxDecimals(max=2)", errors);
         if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "overMaximum", errors);
         return true;
     }
 
-    private static boolean percent(BigDecimal value, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+    private static boolean validatePercent(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
         if (value.signum() < 0 || value.compareTo(HUNDRED) > 0) {
             return reject(field, "between(min=0|max=100)", errors);
         }
@@ -178,11 +182,11 @@ public final class InvoicePolicy {
     }
 
     private static boolean itbisRate(BigDecimal value, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+        if (value == null) return validateRequired(null, field, errors);
         return TaxRules.isItbisRate(value) || reject(field, ITBIS_RATE, errors);
     }
 
-    private static boolean required(Object value, String field, ValidationErrors errors) {
+    private static boolean validateRequired(Object value, String field, ValidationErrors errors) {
         if (value == null) {
             errors.reject(field, REQUIRED);
             return false;

@@ -77,8 +77,8 @@ public class PayableFacade {
 
     /** Withholding rates, the same for all companies: whoever sees their accounts payable sees them. */
     public List<WithholdingRate> withholdingRates(long companyId, String authorization) {
-        grant(companyId, READ, authorization);
-        return withholdings.rates();
+        requireGrant(companyId, READ, authorization);
+        return withholdings.listRates();
     }
 
     /** Record with its history: it also requires the read permission of its type. */
@@ -97,7 +97,7 @@ public class PayableFacade {
      */
     public SupplierPaymentResult register(RegisterSupplierPaymentCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
-        var grant = grant(command.companyId(), MANAGE, authorization);
+        var grant = requireGrant(command.companyId(), MANAGE, authorization);
         var visible = readableTypes(grant);
         var existing = service.findByIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
@@ -107,7 +107,7 @@ public class PayableFacade {
         String author = actor.displayName();
         try {
             return service.register(command, visible, actor.userId(), author, calendar.today());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(command.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, PayableErrors.DUPLICATE_SUBMISSION));
         }
@@ -118,13 +118,13 @@ public class PayableFacade {
      * readable type there is nothing to show or pay: PERMISSION_DENIED.
      */
     private Set<PurchaseType> readableTypes(long companyId, String required, String authorization) {
-        return readableTypes(grant(companyId, required, authorization));
+        return readableTypes(requireGrant(companyId, required, authorization));
     }
 
-    private CompanyPermissionClient.Grant grant(long companyId, String required, String authorization) {
+    private CompanyPermissionClient.Grant requireGrant(long companyId, String required, String authorization) {
         var asked = new HashSet<>(TYPE_PERMISSIONS);
         asked.add(required);
-        var grant = permissions.grant(companyId, asked, authorization);
+        var grant = permissions.requestGrant(companyId, asked, authorization);
         if (!grant.permissions().contains(required)) {
             throw PayableErrors.denied();
         }

@@ -43,8 +43,8 @@ final class ScriptedSmtpServer implements AutoCloseable {
 
     /** Local port without a listening server (connection refused). */
     static int closedPort() throws IOException {
-        try (var s = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            return s.getLocalPort();
+        try (var serverSocket = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            return serverSocket.getLocalPort();
         }
     }
 
@@ -54,54 +54,54 @@ final class ScriptedSmtpServer implements AutoCloseable {
                 connections.incrementAndGet();
                 socket.setSoTimeout(15_000);
                 handle(socket);
-            } catch (IOException e) {
+            } catch (IOException exception) {
                 // the server or the client closed
             }
         }
     }
 
     private void handle(Socket socket) throws IOException {
-        var in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
+        var input = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.ISO_8859_1));
         OutputStream out = socket.getOutputStream();
         if (script == Script.SILENT_GREETING) {
-            hold(in);
+            hold(input);
             return;
         }
         reply(out, "220 scripted.local ESMTP");
         String line;
-        while ((line = in.readLine()) != null) {
-            String cmd = line.toUpperCase(Locale.ROOT);
-            if (cmd.startsWith("EHLO") || cmd.startsWith("HELO")) {
+        while ((line = input.readLine()) != null) {
+            String command = line.toUpperCase(Locale.ROOT);
+            if (command.startsWith("EHLO") || command.startsWith("HELO")) {
                 reply(out, "250 scripted.local");
-            } else if (cmd.startsWith("MAIL FROM")) {
+            } else if (command.startsWith("MAIL FROM")) {
                 reply(out, "250 2.1.0 Ok");
-            } else if (cmd.startsWith("RCPT TO")) {
+            } else if (command.startsWith("RCPT TO")) {
                 recipients.add(line.substring(8).strip());
                 reply(out, switch (script) {
                     case REJECT_RCPT_451 -> "451 4.3.0 Try again later";
                     case REJECT_RCPT_550 -> "550 5.1.1 Mailbox unavailable";
                     default -> "250 2.1.5 Ok";
                 });
-            } else if (cmd.equals("DATA")) {
+            } else if (command.equals("DATA")) {
                 reply(out, "354 End data with <CR><LF>.<CR><LF>");
                 var data = new StringBuilder();
                 String dataLine;
-                while ((dataLine = in.readLine()) != null && !dataLine.equals(".")) {
+                while ((dataLine = input.readLine()) != null && !dataLine.equals(".")) {
                     data.append(dataLine).append('\n');
                 }
                 messages.add(data.toString());
                 switch (script) {
                     case HANG_AFTER_DATA -> {
-                        hold(in);
+                        hold(input);
                         return;
                     }
                     case REJECT_DATA_452 -> reply(out, "452 4.3.1 Insufficient system storage");
                     case REJECT_DATA_554 -> reply(out, "554 5.7.1 Message rejected");
                     default -> reply(out, "250 2.0.0 Ok: queued");
                 }
-            } else if (cmd.startsWith("RSET") || cmd.startsWith("NOOP")) {
+            } else if (command.startsWith("RSET") || command.startsWith("NOOP")) {
                 reply(out, "250 2.0.0 Ok");
-            } else if (cmd.startsWith("QUIT")) {
+            } else if (command.startsWith("QUIT")) {
                 reply(out, "221 2.0.0 Bye");
                 return;
             } else {
@@ -111,12 +111,12 @@ final class ScriptedSmtpServer implements AutoCloseable {
     }
 
     /** It does not respond: it waits for the client to close by timeout. */
-    private static void hold(BufferedReader in) {
+    private static void hold(BufferedReader input) {
         try {
-            while (in.read() >= 0) {
+            while (input.read() >= 0) {
                 // discard
             }
-        } catch (IOException e) {
+        } catch (IOException exception) {
             // the client closed
         }
     }

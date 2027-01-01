@@ -52,17 +52,17 @@ class MovementFacadeTest {
         for (String permission : List.of("FINANCE_READ", "INVOICES_CREATE", "PAYMENTS_CREATE", "PURCHASES_CREATE",
                 "EXPENSES_CREATE", "PAYABLES_MANAGE")) {
             grant(permission);
-            assertEquals(List.of(), facade.accounts(10, "Bearer t"));
+            assertEquals(List.of(), facade.listAccounts(10, "Bearer t"));
         }
         grant("INVOICES_CREATE");
         // Choosing an account does not let them see how much it has.
         assertEquals(ErrorCode.PERMISSION_DENIED,
-            assertThrows(ServiceException.class, () -> facade.balances(10, null, null, "Bearer t")).getCode());
+            assertThrows(ServiceException.class, () -> facade.listBalances(10, null, null, "Bearer t")).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.cashFlow(10, null, null, "Bearer t")).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, () -> facade.list(new com.sanigest.billing.dtos.MovementQuery(10, 0,
-                20, "", null, null, null, null, null, null), "Bearer t", m -> m)).getCode());
+                20, "", null, null, null, null, null, null), "Bearer t", movement -> movement)).getCode());
     }
 
     @Test
@@ -84,8 +84,8 @@ class MovementFacadeTest {
         var command = new com.sanigest.billing.dtos.StartingBalanceCommand(10, id, java.math.BigDecimal.ONE,
             closedDay.plusDays(1));
         when(accounts.startingDate(10, id)).thenReturn(java.util.Optional.of(closedDay));
-        var e = assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t"));
-        assertEquals("date: monthClosed(date=30/11/2026)", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t"));
+        assertEquals("date: monthClosed(date=30/11/2026)", exception.getMessage());
         verify(accounts, never()).startWith(any(), any());
 
         var movement = mock(com.sanigest.billing.entity.Movement.class);
@@ -113,7 +113,7 @@ class MovementFacadeTest {
         var id = java.util.UUID.randomUUID();
         assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, () -> facade.voidMovement(
             new com.sanigest.billing.dtos.VoidMovementCommand(10, id, "x"), "Bearer t")).getCode());
-        assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, () -> facade.attach(
+        assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, () -> facade.attachSupport(
             new com.sanigest.billing.dtos.AttachSupportCommand(10, id, "a.pdf", "application/pdf", new byte[1]),
             "Bearer t")).getCode());
         verifyNoInteractions(service);
@@ -125,7 +125,7 @@ class MovementFacadeTest {
     void withoutAnyOfThemItIsDenied() {
         grant("INVOICES_READ");
         assertEquals(ErrorCode.PERMISSION_DENIED,
-            assertThrows(ServiceException.class, () -> facade.accounts(10, "Bearer t")).getCode());
+            assertThrows(ServiceException.class, () -> facade.listAccounts(10, "Bearer t")).getCode());
         verifyNoInteractions(accounts);
         verify(company).checkPermissions(any(), any());
     }

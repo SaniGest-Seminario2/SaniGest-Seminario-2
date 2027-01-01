@@ -6,7 +6,7 @@ import { resources } from '@/shared/i18n'
 
 /** The examples of the Excel templates do not appear on screen and match test data. */
 const textsOf = (language: keyof typeof resources) => new Set(Object.values(resources[language])
-  .flatMap((ns) => Object.entries(ns) as [string, string][]).filter(([key]) => !key.startsWith('example_')).map(([, text]) => text))
+  .flatMap((namespace) => Object.entries(namespace) as [string, string][]).filter(([key]) => !key.startsWith('example_')).map(([, text]) => text))
 const [allSpanish, allEnglish] = [textsOf('es'), textsOf('en')]
 
 export const english = new Set([...allEnglish].filter((text) => !allSpanish.has(text)))
@@ -23,7 +23,7 @@ export function leftInSpanish(): string[] {
     const node = walker.currentNode
     if (!node.parentElement?.closest(`[aria-label="${ISSUER}"]`)) texts.push(node.textContent ?? '')
   }
-  main.querySelectorAll('[aria-label], [placeholder], [title]').forEach((el) =>
-    ['aria-label', 'placeholder', 'title'].forEach((name) => texts.push(el.getAttribute(name) ?? '')))
+  main.querySelectorAll('[aria-label], [placeholder], [title]').forEach((element) =>
+    ['aria-label', 'placeholder', 'title'].forEach((name) => texts.push(element.getAttribute(name) ?? '')))
   return texts.map((text) => text.trim()).filter((text) => spanish.has(text))
 }

@@ -1,7 +1,7 @@
 package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.SerialStatus;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -15,7 +15,7 @@ public record StockSerialBody(
     String productName,
     String sku,
     String serial,
-    @Values(of = SerialStatus.class) String status,
+    @AllowedValues(of = SerialStatus.class) String status,
     @Nullable String warehouseId,
     @Nullable String purchaseId,
     @Nullable String purchaseNumber,

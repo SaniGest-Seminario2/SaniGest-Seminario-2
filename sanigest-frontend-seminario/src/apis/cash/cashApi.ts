@@ -12,12 +12,12 @@ import type {
 
 type CompanyKey = { companyId: number }
 type SessionKey = CompanyKey & { sessionId: string }
-type Write<B> = { body: B; idempotencyKey: string }
+type IdempotentWrite<B> = { body: B; idempotencyKey: string }
 
-const sessions = (companyId: number, path = '') => companyPath(companyId, `/cash-sessions${path}`)
+const cashSessionsPath = (companyId: number, path = '') => companyPath(companyId, `/cash-sessions${path}`)
 
 /** After a rejection nothing changed; after a 504 it may have been recorded. */
-const changed = (error: unknown) => !error || isUncertainWrite(error)
+const mayHaveChanged = (error: unknown) => !error || isUncertainWrite(error)
 
 /**
  * billing-service's shifts and register collections (the backend's docs/cash-api.md; notes in ./contract.md). The
@@ -27,45 +27,45 @@ const changed = (error: unknown) => !error || isUncertainWrite(error)
 export const cashApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getSession: build.query<CashSessionDetail, SessionKey>({
-      query: ({ companyId, sessionId }) => sessions(companyId, `/${encodeURIComponent(sessionId)}`),
+      query: ({ companyId, sessionId }) => cashSessionsPath(companyId, `/${encodeURIComponent(sessionId)}`),
       providesTags: ['CashSession'],
     }),
     getSessions: build.query<CashSessionsPage, CashSessionsParams>({
       query: ({ companyId, ...params }) => ({
-        url: sessions(companyId),
-        params: Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined && v !== '')),
+        url: cashSessionsPath(companyId),
+        params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '')),
       }),
       providesTags: ['CashSession'],
     }),
-    openSession: build.mutation<CashSession, CompanyKey & Write<OpenSessionRequest>>({
+    openSession: build.mutation<CashSession, CompanyKey & IdempotentWrite<OpenSessionRequest>>({
       query: ({ companyId, body, idempotencyKey }) => ({
-        url: sessions(companyId), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+        url: cashSessionsPath(companyId), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession'] : []),
+      invalidatesTags: (_result, error) => (mayHaveChanged(error) ? ['CashSession'] : []),
     }),
     /** Without a key: `version` prevents adding the hours twice. */
     extendSession: build.mutation<CashSession, SessionKey & { body: ExtendSessionRequest }>({
       query: ({ companyId, sessionId, body }) => ({
-        url: sessions(companyId, `/${encodeURIComponent(sessionId)}/extend`), method: 'POST', body,
+        url: cashSessionsPath(companyId, `/${encodeURIComponent(sessionId)}/extend`), method: 'POST', body,
       }),
-      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession'] : []),
+      invalidatesTags: (_result, error) => (mayHaveChanged(error) ? ['CashSession'] : []),
     }),
-    closeSession: build.mutation<CashSession, SessionKey & Write<CloseSessionRequest>>({
+    closeSession: build.mutation<CashSession, SessionKey & IdempotentWrite<CloseSessionRequest>>({
       query: ({ companyId, sessionId, body, idempotencyKey }) => ({
-        url: sessions(companyId, `/${encodeURIComponent(sessionId)}/close`), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
+        url: cashSessionsPath(companyId, `/${encodeURIComponent(sessionId)}/close`), method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession'] : []),
+      invalidatesTags: (_result, error) => (mayHaveChanged(error) ? ['CashSession'] : []),
     }),
     /**
      * The shift, the receivable (list, detail and `summary`), the invoice (record and list) and the customer's balance
      * change. The response is applied to whatever is cached before the re-reads of what was invalidated arrive.
      */
-    createCollection: build.mutation<CreateCollectionResponse, SessionKey & Write<CreateCollectionRequest>>({
+    createCollection: build.mutation<CreateCollectionResponse, SessionKey & IdempotentWrite<CreateCollectionRequest>>({
       query: ({ companyId, sessionId, body, idempotencyKey }) => ({
-        url: sessions(companyId, `/${encodeURIComponent(sessionId)}/collections`), method: 'POST', body,
+        url: cashSessionsPath(companyId, `/${encodeURIComponent(sessionId)}/collections`), method: 'POST', body,
         headers: { 'Idempotency-Key': idempotencyKey },
       }),
-      invalidatesTags: (_r, error) => (changed(error) ? ['CashSession', 'Receivable', 'Invoice', 'Customer', 'Movement'] : []),
+      invalidatesTags: (_result, error) => (mayHaveChanged(error) ? ['CashSession', 'Receivable', 'Invoice', 'Customer', 'Movement'] : []),
       async onQueryStarted({ companyId, sessionId, body }, { dispatch, getState, queryFulfilled }) {
         let data: CreateCollectionResponse
         try {
@@ -81,7 +81,7 @@ export const cashApi = baseApi.injectEndpoints({
         dispatch(currentSessionApi.util.updateQueryData('getCurrentSession', { companyId }, toSession))
         dispatch(cashApi.util.updateQueryData('getSession', { companyId, sessionId }, (draft) => {
           toSession(draft)
-          if (!draft.collections.some((c) => c.id === data.collection.id)) draft.collections.unshift(data.collection)
+          if (!draft.collections.some((collection) => collection.id === data.collection.id)) draft.collections.unshift(data.collection)
         }))
         const paid = invoice.paymentStatus === 'PAID'
         dispatch(receivablesApi.util.updateQueryData('getReceivable', { companyId, invoiceId }, (draft) => {
@@ -94,7 +94,7 @@ export const cashApi = baseApi.injectEndpoints({
         for (const args of receivablesApi.util.selectCachedArgsForQuery(state, 'getReceivables')) {
           if (args.companyId !== companyId) continue
           dispatch(receivablesApi.util.updateQueryData('getReceivables', args, (page) => {
-            const row = page.items.find((r) => r.invoiceId === invoiceId)
+            const row = page.items.find((receivable) => receivable.invoiceId === invoiceId)
             if (!row) return
             row.collected = fromCents(toCents(row.total) - toCents(row.credited) - toCents(invoice.balance))
             Object.assign(row, { balance: invoice.balance, paymentStatus: invoice.paymentStatus })
@@ -106,7 +106,7 @@ export const cashApi = baseApi.injectEndpoints({
         for (const args of invoicesApi.util.selectCachedArgsForQuery(state, 'getInvoices')) {
           if (args.companyId !== companyId) continue
           dispatch(invoicesApi.util.updateQueryData('getInvoices', args, (page) => {
-            const row = page.items.find((r) => r.id === invoiceId)
+            const row = page.items.find((invoice) => invoice.id === invoiceId)
             if (row) Object.assign(row, { balance: invoice.balance, paymentStatus: invoice.paymentStatus })
           }))
         }

@@ -26,7 +26,8 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void acceptsMatchingVerifiedEmailIgnoringCase() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("accountant@example.com"));
-        var resolver = resolver(b -> b.claim("email", "Accountant@Example.com").claim("email_verified", true));
+        var resolver = resolver(builder -> builder.claim("email", "Accountant@Example.com")
+            .claim("email_verified", true));
 
         var identity = resolver.resolveWithTokenEmail();
 
@@ -38,19 +39,19 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void rejectsWhenTheProfileProjectionIsStale() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("old@example.com"));
-        var resolver = resolver(b -> b.claim("email", "new@example.com").claim("email_verified", true));
+        var resolver = resolver(builder -> builder.claim("email", "new@example.com").claim("email_verified", true));
 
-        var e = assertThrows(ServiceException.class, resolver::resolveWithTokenEmail);
+        var exception = assertThrows(ServiceException.class, resolver::resolveWithTokenEmail);
 
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
-        assertFalse(e.getMessage().contains("@"), "It does not reveal emails");
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
+        assertFalse(exception.getMessage().contains("@"), "It does not reveal emails");
     }
 
     @Test
     void rejectsAnOldJwtAfterTheEmailChangeWasSynchronized() {
         // User Service already applied the new email; the earlier JWT keeps the old one.
         when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
-        var resolver = resolver(b -> b.claim("email", "old@example.com").claim("email_verified", true));
+        var resolver = resolver(builder -> builder.claim("email", "old@example.com").claim("email_verified", true));
 
         assertEquals(ErrorCode.PERMISSION_DENIED,
             assertThrows(ServiceException.class, resolver::resolveWithTokenEmail).getCode());
@@ -59,7 +60,7 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void acceptsTheNewJwtAfterTheEmailChangeWasSynchronized() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("new@example.com"));
-        var resolver = resolver(b -> b.claim("email", "new@example.com").claim("email_verified", true));
+        var resolver = resolver(builder -> builder.claim("email", "new@example.com").claim("email_verified", true));
 
         var identity = resolver.resolveWithTokenEmail();
 
@@ -70,7 +71,7 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void rejectsTokenWithoutEmailClaim() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("accountant@example.com"));
-        var resolver = resolver(b -> b.claim("email_verified", true));
+        var resolver = resolver(builder -> builder.claim("email_verified", true));
 
         assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, resolver::resolveWithTokenEmail).getCode());
     }
@@ -78,7 +79,8 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void rejectsTokenWhoseEmailIsNotVerified() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("accountant@example.com"));
-        var resolver = resolver(b -> b.claim("email", "accountant@example.com").claim("email_verified", false));
+        var resolver = resolver(builder -> builder.claim("email", "accountant@example.com")
+            .claim("email_verified", false));
 
         assertEquals(ErrorCode.PERMISSION_DENIED, assertThrows(ServiceException.class, resolver::resolveWithTokenEmail).getCode());
     }
@@ -86,7 +88,7 @@ class CurrentUserResolverTokenEmailTest {
     @Test
     void plainResolveIsUnchanged() {
         when(client.getCurrentUser("Bearer t")).thenReturn(user("old@example.com"));
-        var resolver = resolver(b -> b.claim("email", "new@example.com"));
+        var resolver = resolver(builder -> builder.claim("email", "new@example.com"));
 
         assertEquals("old@example.com", resolver.resolve().email(), "CreateCompany and CreateInvitation do not change");
     }

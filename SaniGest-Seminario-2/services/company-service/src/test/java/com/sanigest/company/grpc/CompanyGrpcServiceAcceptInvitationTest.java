@@ -254,8 +254,8 @@ class CompanyGrpcServiceAcceptInvitationTest {
         AcceptInvitationResponse value;
         Throwable failure;
 
-        @Override public void onNext(AcceptInvitationResponse v) { events.add("next"); value = v; }
-        @Override public void onError(Throwable t) { events.add("error"); failure = t; }
+        @Override public void onNext(AcceptInvitationResponse response) { events.add("next"); value = response; }
+        @Override public void onError(Throwable throwable) { events.add("error"); failure = throwable; }
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {

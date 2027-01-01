@@ -44,7 +44,7 @@ afterEach(() => {
 })
 afterAll(() => server.close())
 
-const client = (companyId: number, role: Role = 'ACCOUNTANT', change: Partial<MyCompanyBody> = {}): MyCompanyBody =>
+const createClient = (companyId: number, role: Role = 'ACCOUNTANT', change: Partial<MyCompanyBody> = {}): MyCompanyBody =>
   ({ companyId, companyName: `Cliente ${companyId}`, membershipId: `m-${companyId}`, role, membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z', language: 'es-DO', country: 'DO', ...change })
 
 function setup(companies: MyCompanyBody[], path = '/') {
@@ -54,7 +54,7 @@ function setup(companies: MyCompanyBody[], path = '/') {
     http.get(apiUrl('/users/me'), () => ok(me)),
     http.get(apiUrl('/users/me/companies'), () => ok(companies)),
     http.get(apiUrl('/users/me/invitations'), () => ok([])),
-    permissionsHandler(Object.fromEntries(companies.map((c) => [c.companyId, REPORTS]))),
+    permissionsHandler(Object.fromEntries(companies.map((company) => [company.companyId, REPORTS]))),
     ...createReport606Handlers({ latencyMs: 0 }), ...createSalesTaxReportHandlers({ latencyMs: 0 }), ...createIt1Handlers({ latencyMs: 0 }),
     ...createMonthClosingHandlers({ latencyMs: 0 }), ...createTaxFilingHandlers({ latencyMs: 0 }),
   )
@@ -68,7 +68,7 @@ const rowOf = async (name: string) => within((await screen.findByText(name)).clo
 
 describe('My clients', () => {
   it('is the first thing seen by someone who only manages clients: what is missing and overdue in each one', async () => {
-    const { router, store } = setup([client(1), client(2), client(3, 'ACCOUNTANT', { membershipStatus: 'SUSPENDED' })])
+    const { router, store } = setup([createClient(1), createClient(2), createClient(3, 'ACCOUNTANT', { membershipStatus: 'SUSPENDED' })])
     expect(await screen.findByRole('heading', { name: 'Mis clientes' })).toBeTruthy()
     expect(router.state.location.pathname).toBe('/clients')
     expect(store.getState().activeCompany.companyId).toBeNull()
@@ -84,7 +84,7 @@ describe('My clients', () => {
   })
 
   it('a client from another country only has the month closing', async () => {
-    setup([client(1), client(2, 'ACCOUNTANT', { country: 'US' })])
+    setup([createClient(1), createClient(2, 'ACCOUNTANT', { country: 'US' })])
     const row = await rowOf('Cliente 2')
     expect(await row.findByText('Abierto')).toBeTruthy()
     expect(row.getAllByText('No aplica en su país')).toHaveLength(4)
@@ -92,7 +92,7 @@ describe('My clients', () => {
   })
 
   it('marks a form as filed without entering the company', async () => {
-    const { user } = setup([client(1), client(2)])
+    const { user } = setup([createClient(1), createClient(2)])
     const row = await rowOf('Cliente 2')
     await user.click(await row.findByRole('button', { name: 'Marcar como presentado el 606 de Cliente 2' }))
     const dialog = within(screen.getByRole('dialog'))
@@ -112,7 +112,7 @@ describe('My clients', () => {
   })
 
   it("a click opens that client's report for that month, and the menu returns to the list", async () => {
-    const { user, router, store } = setup([client(1), client(2)], '/clients?month=2026-10')
+    const { user, router, store } = setup([createClient(1), createClient(2)], '/clients?month=2026-10')
     await user.click(await screen.findByRole('button', { name: 'Ver 607 de Cliente 2' }))
     expect(await screen.findByRole('heading', { name: '607 de octubre de 2026' })).toBeTruthy()
     expect(router.state.location.pathname + router.state.location.search).toBe('/reports/607?month=2026-10')
@@ -124,14 +124,14 @@ describe('My clients', () => {
   })
 
   it('the current month cannot be marked yet', async () => {
-    setup([client(1), client(2)], '/clients?month=2026-12')
+    setup([createClient(1), createClient(2)], '/clients?month=2026-12')
     const row = await rowOf('Cliente 1')
     expect(await row.findAllByText('Mes en curso')).toHaveLength(4)
     expect(row.queryByRole('button', { name: /Marcar/ })).toBeNull()
   })
 
   it("a client's failure is shown in its row and does not affect the others", async () => {
-    setup([client(1), client(2)], '/clients')
+    setup([createClient(1), createClient(2)], '/clients')
     server.use(http.get(apiUrl('/companies/1/reports/606'), () => fail(503)))
     expect(await (await rowOf('Cliente 1')).findByText(/No disponible/)).toBeTruthy()
     expect((await rowOf('Cliente 2')).queryByText(/No disponible/)).toBeNull()
@@ -139,7 +139,7 @@ describe('My clients', () => {
 
   it('requests only the clients of the page and searches by name', async () => {
     const asked = new Set<string>()
-    const { user } = setup(Array.from({ length: PAGE_SIZE + 2 }, (_, i) => client(i + 1)))
+    const { user } = setup(Array.from({ length: PAGE_SIZE + 2 }, (_, index) => createClient(index + 1)))
     server.events.on('request:start', ({ request }) => {
       const id = /companies\/(\d+)\/tax-filings/.exec(request.url)?.[1]
       if (id) asked.add(id)
@@ -154,13 +154,13 @@ describe('My clients', () => {
   })
 
   it('with a company of their own they start at the welcome page, which links to the list', async () => {
-    const { router } = setup([client(1), client(2), client(3, 'OWNER')])
+    const { router } = setup([createClient(1), createClient(2), createClient(3, 'OWNER')])
     expect((await screen.findByRole('link', { name: /Mis clientes/ })).getAttribute('href')).toBe('/clients')
     expect(router.state.location.pathname).toBe('/welcome')
   })
 
   it('someone who manages a single company does not have the screen', async () => {
-    const { router } = setup([client(1), client(2, 'VIEWER')], '/clients')
+    const { router } = setup([createClient(1), createClient(2, 'VIEWER')], '/clients')
     await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'))
     expect(screen.queryByRole('link', { name: /Mis clientes/ })).toBeNull()
   })

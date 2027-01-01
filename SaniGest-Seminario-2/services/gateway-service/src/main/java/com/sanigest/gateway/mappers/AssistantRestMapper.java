@@ -16,25 +16,28 @@ public final class AssistantRestMapper {
     private AssistantRestMapper() {}
 
     public static AssistantBodies.Capabilities toCapabilities(CapabilitiesResponse response) {
-        return new AssistantBodies.Capabilities(response.getAvailable(), suggestions(response.getStartersList()),
+        return new AssistantBodies.Capabilities(response.getAvailable(), toSuggestions(response.getStartersList()),
             response.getTopicsList().stream()
-                .map(t -> new AssistantBodies.Topic(t.getId(), t.getName(), suggestions(t.getSuggestionsList())))
+                .map(topic -> new AssistantBodies.Topic(topic.getId(), topic.getName(),
+                    toSuggestions(topic.getSuggestionsList())))
                 .toList());
     }
 
     public static AssistantBodies.Answer toAnswer(AskResponse response) {
-        return new AssistantBodies.Answer(response.getAnswer(), outcome(response.getOutcome()),
-            response.getLinksList().stream().map(l -> new AssistantBodies.Link(l.getLabel(), l.getPath())).toList(),
-            suggestions(response.getSuggestionsList()));
+        return new AssistantBodies.Answer(response.getAnswer(), toOutcomeName(response.getOutcome()),
+            response.getLinksList().stream()
+            .map(answerLink -> new AssistantBodies.Link(answerLink.getLabel(), answerLink.getPath())).toList(),
+            toSuggestions(response.getSuggestionsList()));
     }
 
-    private static List<AssistantBodies.Suggestion> suggestions(List<Suggestion> suggestions) {
+    private static List<AssistantBodies.Suggestion> toSuggestions(List<Suggestion> suggestions) {
         return suggestions.stream()
-            .map(s -> new AssistantBodies.Suggestion(s.getLabel(), s.getPrompt(), s.getComplete()))
+            .map(suggestion -> new AssistantBodies.Suggestion(suggestion.getLabel(), suggestion.getPrompt(),
+                suggestion.getComplete()))
             .toList();
     }
 
-    private static String outcome(AnswerOutcome outcome) {
+    private static String toOutcomeName(AnswerOutcome outcome) {
         return switch (outcome) {
             case ANSWER_OUTCOME_ANSWERED -> "ANSWERED";
             case ANSWER_OUTCOME_NO_PERMISSION -> "NO_PERMISSION";

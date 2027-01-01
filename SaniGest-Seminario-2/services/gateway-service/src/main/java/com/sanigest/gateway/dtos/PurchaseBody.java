@@ -9,7 +9,7 @@ import com.sanigest.contract.purchasing.v1.PurchaseType;
 import com.sanigest.contract.purchasing.v1.ReceiptType;
 import com.sanigest.contract.purchasing.v1.ReceptionStatus;
 import com.sanigest.contract.purchasing.v1.SupplierPaymentMethod;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -26,27 +26,27 @@ public record PurchaseBody(
     String id,
     long companyId,
     String number,
-    @Values(of = PurchaseType.class) String type,
-    @Values(of = PurchaseStatus.class) String status,
+    @AllowedValues(of = PurchaseType.class) String type,
+    @AllowedValues(of = PurchaseStatus.class) String status,
     String supplierId,
     String supplierName,
     String documentDate,
     @Nullable String supplierInvoiceNumber,
-    @Values(of = ReceiptType.class) String receiptType,
+    @AllowedValues(of = ReceiptType.class) String receiptType,
     @Nullable String ncf,
-    @Values(of = PaymentCondition.class) String paymentCondition,
+    @AllowedValues(of = PaymentCondition.class) String paymentCondition,
     @Nullable String dueDate,
     @Nullable String notes,
-    @Values(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
+    @AllowedValues(of = SupplierPaymentMethod.class) @Nullable String paymentMethod,
     @Nullable String paymentAccount,
     @Nullable String paymentReference,
     List<PurchaseLineBody> lines,
-    @Values(of = ReceptionStatus.class) @Nullable String receptionStatus,
+    @AllowedValues(of = ReceptionStatus.class) @Nullable String receptionStatus,
     @Nullable String warehouse,
     @Nullable String warehouseId,
-    @Values(of = AssetCategory.class) @Nullable String assetCategory,
+    @AllowedValues(of = AssetCategory.class) @Nullable String assetCategory,
     @Nullable PurchaseExpenseBody expense,
-    @Values(of = CostType.class) String costType,
+    @AllowedValues(of = CostType.class) String costType,
     String goodsAmount,
     String servicesAmount,
     String subtotal,
@@ -56,7 +56,7 @@ public record PurchaseBody(
     String credited,
     String debited,
     String balance,
-    @Values(of = PurchasePaymentStatus.class) @Nullable String paymentStatus,
+    @AllowedValues(of = PurchasePaymentStatus.class) @Nullable String paymentStatus,
     long version,
     String createdBy,
     Instant createdAt,

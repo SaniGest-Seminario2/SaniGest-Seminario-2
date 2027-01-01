@@ -55,14 +55,14 @@ const time = new Intl.DateTimeFormat(locale, { timeZone: 'America/Santo_Domingo'
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
 /** With the date: a shift may still be open from another day. */
-export function openStatus(s: CashSession, now: number): string {
-  const opened = t('statusOpened', { number: s.number, date: formatDateTime(s.openedAt), float: formatMoney(s.openingFloat) })
-  if (!s.expiresAt) return t('statusOpen', { opened })
-  const when = relativeTime(s.expiresAt, now)
-  return s.expired ? t('statusExpired', { opened, when }) : t('statusExpires', { opened, when })
+export function openStatus(cashSession: CashSession, now: number): string {
+  const opened = t('statusOpened', { number: cashSession.number, date: formatDateTime(cashSession.openedAt), float: formatMoney(cashSession.openingFloat) })
+  if (!cashSession.expiresAt) return t('statusOpen', { opened })
+  const when = relativeTime(cashSession.expiresAt, now)
+  return cashSession.expired ? t('statusExpired', { opened, when }) : t('statusExpires', { opened, when })
 }
 export const expiresSoon = (expiresAt: string, now: number) => t('expiresSoon', { when: relativeTime(expiresAt, now) })
-export const extended = (expiresAt: string, now: number) => t('extended', { when: relativeTime(expiresAt, now) })
+export const extendedMessage = (expiresAt: string, now: number) => t('extended', { when: relativeTime(expiresAt, now) })
 export const sessionClosed = (number: string) => t('sessionClosed', { number })
-export const collected = (number: string) => t('paymentRecorded', { number })
+export const collectedMessage = (number: string) => t('paymentRecorded', { number })
 export const closingPrompt = (expected: string) => t('closePrompt', { expected: formatMoney(expected) })

@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.purchasing.v1.PurchasePaymentStatus;
 import com.sanigest.contract.purchasing.v1.PurchaseType;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
@@ -15,7 +15,7 @@ import org.jspecify.annotations.Nullable;
 public record PayableBody(
     String purchaseId,
     String purchaseNumber,
-    @Values(of = PurchaseType.class) String type,
+    @AllowedValues(of = PurchaseType.class) String type,
     String concept,
     int lineCount,
     String supplierId,
@@ -29,7 +29,7 @@ public record PayableBody(
     String debited,
     String paid,
     String balance,
-    @Values(of = PurchasePaymentStatus.class) String paymentStatus,
+    @AllowedValues(of = PurchasePaymentStatus.class) String paymentStatus,
     int daysOverdue,
     long purchaseVersion,
     List<PaymentBody> payments,

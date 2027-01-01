@@ -11,7 +11,7 @@ public class CurrencyValidator implements ConstraintValidator<ValidCurrency, Str
         try {
             Currency.getInstance(value);
             return true;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return false;
         }
     }

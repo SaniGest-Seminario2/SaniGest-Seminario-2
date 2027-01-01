@@ -78,7 +78,7 @@ public class SupplierFacade {
     public SupplierDetail get(long companyId, UUID supplierId, String authorization) {
         var visible = authorize(companyId, PurchasingPermission.SUPPLIERS_READ, authorization);
         return new SupplierDetail(service.get(companyId, supplierId),
-            service.outstanding(companyId, supplierId, visible));
+            service.getOutstandingBalance(companyId, supplierId, visible));
     }
 
     /**
@@ -90,7 +90,7 @@ public class SupplierFacade {
             SupplierPolicy.apply(command.values()));
         var visible = authorize(normalized.companyId(), PurchasingPermission.SUPPLIERS_UPDATE, authorization);
         return new SupplierDetail(service.update(normalized),
-            service.outstanding(normalized.companyId(), normalized.supplierId(), visible));
+            service.getOutstandingBalance(normalized.companyId(), normalized.supplierId(), visible));
     }
 
     /**

@@ -85,8 +85,9 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         return exchange.getPrincipal()
-            .filter(p -> p instanceof Authentication a && a.isAuthenticated() && p.getName() != null)
-            .flatMap(p -> check(exchange, p.getName()))
+            .filter(principal -> principal instanceof Authentication authentication && authentication.isAuthenticated()
+                && principal.getName() != null)
+            .flatMap(principal -> check(exchange, principal.getName()))
             .defaultIfEmpty(Long.MIN_VALUE)
             .flatMap(retryAfter -> retryAfter == Long.MIN_VALUE ? chain.filter(exchange)
                 : tooManyRequests(exchange, retryAfter));
@@ -104,25 +105,25 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
         String base = "gateway:rl:" + hash(subject) + ":" + window;
         boolean write = WRITES.contains(exchange.getRequest().getMethod());
 
-        Mono<Boolean> overAll = limiter.increment(base + ":all", ttl).map(c -> c > properties.requests());
+        Mono<Boolean> overAll = limiter.increment(base + ":all", ttl).map(count -> count > properties.requests());
         Mono<Boolean> over = !write ? overAll
-            : Mono.zip(overAll, limiter.increment(base + ":write", ttl).map(c -> c > properties.writes()),
-                (a, b) -> a || b);
+            : Mono.zip(overAll, limiter.increment(base + ":write", ttl).map(count -> count > properties.writes()),
+                (left, right) -> left || right);
 
         return over
             .timeout(properties.timeout())
             .doOnNext(answered -> failures.set(0))
-            .onErrorResume(e -> {
+            .onErrorResume(throwable -> {
                 errors.increment();
                 if (failures.incrementAndGet() >= FAILURES) {
                     failures.set(0);
                     pausedUntil = clock.millis() + PAUSE.toMillis();
                 }
-                log.debug("Rate limit without Redis, the request goes on: {}", e.toString());
+                log.debug("Rate limit without Redis, the request goes on: {}", throwable.toString());
                 return Mono.just(false);
             })
             .filter(Boolean::booleanValue)
-            .map(x -> retryAfter);
+            .map(exceeded -> retryAfter);
     }
 
     private Mono<Void> tooManyRequests(ServerWebExchange exchange, long retryAfter) {
@@ -139,8 +140,8 @@ public class RateLimitWebFilter implements WebFilter, Ordered {
         try {
             return HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 no disponible", exception);
         }
     }
 }

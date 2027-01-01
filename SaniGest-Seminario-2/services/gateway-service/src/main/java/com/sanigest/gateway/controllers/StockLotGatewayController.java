@@ -7,8 +7,8 @@ import com.sanigest.gateway.dtos.PageBody;
 import com.sanigest.gateway.dtos.StockLotBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InventoryRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -43,7 +43,7 @@ public class StockLotGatewayController {
      * those that expire on that day or before, also the already expired. Safe to retry.
      */
     @GetMapping
-    @Returns(value = StockLotBody.class, in = PageBody.class)
+    @ResponseBodyType(value = StockLotBody.class, in = PageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "warehouseId", required = false) String warehouseId,
@@ -52,27 +52,29 @@ public class StockLotGatewayController {
             @RequestParam(value = "expiresUntil", required = false) String expiresUntil,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = query == null ? "" : query.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("query: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("query: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListStockLotsRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? "" : shape.uuid("warehouseId", warehouseId.strip()))
-            .setProductId(productId == null || productId.isBlank() ? "" : shape.uuid("productId", productId.strip()))
+            .setCompanyId(validator.companyId(companyId))
+            .setWarehouseId(warehouseId == null || warehouseId.isBlank() ? ""
+                : validator.requireUuid("warehouseId", warehouseId.strip()))
+            .setProductId(productId == null || productId.isBlank() ? ""
+                : validator.requireUuid("productId", productId.strip()))
             .setQuery(text)
             .setExpiresUntil(expiresUntil == null ? "" : expiresUntil.strip())
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListStockLots", observer -> client.listStockLots(request, authorization, observer),
-            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::lots);
+            HttpStatus.OK, LISTED_MESSAGE, InventoryRestMapper::toLots);
     }
 }

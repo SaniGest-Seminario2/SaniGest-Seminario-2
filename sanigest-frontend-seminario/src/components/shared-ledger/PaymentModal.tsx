@@ -21,7 +21,7 @@ import {
   type IsrConcept,
 } from '@/types/sharedLedger'
 import { WithholdingFields } from './WithholdingFields'
-import type { Bases, WithholdingValues } from '@/services/shared-ledger/withholding'
+import type { WithholdingBases, WithholdingValues } from '@/services/shared-ledger/withholding'
 import styles from './Ledger.module.css'
 import { CUSTOMER_WITHHELD, CUSTOMER_WITHHELD_HINT, ONLY_WITHHELD } from '@/constants/sharedLedger'
 
@@ -51,7 +51,7 @@ export type AccountWithholding =
   | (WithholdingLimits & {
     by: 'company'; usedIsrConcept: IsrConcept | null; supplierTaxId: string | null; ncf: string | null
     /** The bases that correspond to a payment of that amount. */
-    propose: (amount: string) => Bases
+    propose: (amount: string) => WithholdingBases
   })
 
 /** The module's own texts (collection or payment). */
@@ -145,11 +145,11 @@ type FormProps<D, B> = BodyProps<D, B> & { data: D; refetch: QueryState<D>['refe
 
 function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClose, onRegistered, onAlreadyPaid, onBusy }: FormProps<D, B>) {
   const { texts, CashNote } = config
-  const a = config.describe(data)
+  const ledgerAccount = config.describe(data)
   const [today] = useState(() => todayIso())
   const { control, register, handleSubmit, setError, setValue, trigger, getValues, formState: { errors } } = useForm<PaymentFormValues, unknown, PaymentFormOutput>({
-    resolver: zodResolver(ledgerPaymentSchema({ balance: a.balance, minDate: a.minDate, today, withholding: a.withholding }, texts.messages)),
-    defaultValues: paymentFormDefaults({ balance: a.balance, today }),
+    resolver: zodResolver(ledgerPaymentSchema({ balance: ledgerAccount.balance, minDate: ledgerAccount.minDate, today, withholding: ledgerAccount.withholding }, texts.messages)),
+    defaultValues: paymentFormDefaults({ balance: ledgerAccount.balance, today }),
     mode: 'onChange',
   })
   const [amount, method, paymentDate, withholds, isrWithheld, itbisWithheld] = useWatch({
@@ -157,17 +157,17 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
   })
   const byCustomer = { amount, withholds, isrWithheld, itbisWithheld }
   const onlyWithheld = isOnlyWithheld(byCustomer)
-  const w = a.withholding
-  const canWithhold = toCents(w.isr) > 0n || toCents(w.itbis) > 0n
-  const after = balanceAfter(a.balance, amount)
+  const accountWithholding = ledgerAccount.withholding
+  const canWithhold = toCents(accountWithholding.isr) > 0n || toCents(accountWithholding.itbis) > 0n
+  const after = balanceAfter(ledgerAccount.balance, amount)
   const idempotency = useIdempotencyKey()
   const create = config.useCreate()
   const [notice, setNotice] = useState<{ text: string; retry?: B } | null>(null)
-  const paid = a.paymentStatus === 'PAID'
+  const paid = ledgerAccount.paymentStatus === 'PAID'
   // With the new balance (after a 409) the typed amount is kept, but it is validated again against that balance.
   useEffect(() => {
     if (getValues('amount') !== '') void trigger('amount')
-  }, [a.balance, getValues, trigger])
+  }, [ledgerAccount.balance, getValues, trigger])
 
   async function send(body: B) {
     const key = idempotency.keyFor(body)
@@ -204,14 +204,14 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
   }
 
   const [submit, saving] = useSingleSubmit(send)
-  const onSubmit = handleSubmit((values) => submit(config.toRequest(toLedgerPaymentFields(values), a.version)))
+  const onSubmit = handleSubmit((values) => submit(config.toRequest(toLedgerPaymentFields(values), ledgerAccount.version)))
   const needsReference = !onlyWithheld && METHODS_WITH_REFERENCE.includes(method)
 
   return (
     <form onSubmit={(event) => void onSubmit(event)} noValidate className={styles.paymentForm}>
       <p className={styles.paymentInvoice}>
-        <strong>{a.number}</strong> · {a.party}<br />
-        <StrongText>{t('accountBalance', { amount: formatMoney(a.balance) })}</StrongText>
+        <strong>{ledgerAccount.number}</strong> · {ledgerAccount.party}<br />
+        <StrongText>{t('accountBalance', { amount: formatMoney(ledgerAccount.balance) })}</StrongText>
       </p>
       {paid && <Alert variant="info">{texts.alreadyPaid}</Alert>}
       {notice && (
@@ -228,19 +228,19 @@ function PaymentForm<D, B>({ config, accountId, data, refetch, refreshing, onClo
             name={field.name} ref={field.ref} error={fieldState.error?.message} disabled={paid} />
         )} />
         <Button variant="link" disabled={paid}
-          onClick={() => setValue('amount', a.balance, { shouldValidate: true, shouldDirty: true })}>{t('fullBalance')}</Button>
+          onClick={() => setValue('amount', ledgerAccount.balance, { shouldValidate: true, shouldDirty: true })}>{t('fullBalance')}</Button>
       </div>
       <p className={after?.negative ? styles.afterError : styles.after} aria-live="polite">
         {texts.afterLabel}: <strong>{after ? formatMoney(after.value) : '—'}</strong>
       </p>
-      <TextField label={doc('date')} type="date" required min={a.minDate} max={today} disabled={paid}
-        hint={texts.dateHint(formatBusinessDate(a.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
-      {canWithhold && w.by === 'company' && (
+      <TextField label={doc('date')} type="date" required min={ledgerAccount.minDate} max={today} disabled={paid}
+        hint={texts.dateHint(formatBusinessDate(ledgerAccount.minDate))} error={errors.paymentDate?.message} {...register('paymentDate')} />
+      {canWithhold && accountWithholding.by === 'company' && (
         <WithholdingFields control={control as unknown as Control<WithholdingValues>} setValue={setValue as unknown as UseFormSetValue<WithholdingValues>}
-          date={paymentDate} amount={amount} proposed={w.propose(amount)} available={w} usedIsrConcept={w.usedIsrConcept}
-          supplierTaxId={w.supplierTaxId} ncf={w.ncf} disabled={paid} />
+          date={paymentDate} amount={amount} proposed={accountWithholding.propose(amount)} available={accountWithholding} usedIsrConcept={accountWithholding.usedIsrConcept}
+          supplierTaxId={accountWithholding.supplierTaxId} ncf={accountWithholding.ncf} disabled={paid} />
       )}
-      {canWithhold && w.by === 'customer' && (
+      {canWithhold && accountWithholding.by === 'customer' && (
         <div className={styles.withholding}>
           <CheckboxField label={CUSTOMER_WITHHELD} hint={CUSTOMER_WITHHELD_HINT} disabled={paid} {...register('withholds')} />
           {withholds && (

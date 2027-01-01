@@ -9,8 +9,8 @@ import com.sanigest.contract.assistant.v1.GetCapabilitiesRequest;
 import com.sanigest.gateway.dtos.AssistantBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.AssistantRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.assistant.AssistantServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -60,18 +60,18 @@ public class AssistantGatewayController {
     }
 
     @GetMapping("/capabilities")
-    @Returns(AssistantBodies.Capabilities.class)
-    public Mono<ResponseEntity<ApiResponse<?>>> capabilities(@PathVariable("companyId") String companyId,
+    @ResponseBodyType(AssistantBodies.Capabilities.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> getCapabilities(@PathVariable("companyId") String companyId,
             @RequestParam(value = "language", required = false) String language,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        long company = shape.companyId(companyId);
-        String supported = language(shape, language);
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        long company = validator.companyId(companyId);
+        String supported = parseLanguage(validator, language);
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         var request = GetCapabilitiesRequest.newBuilder().setCompanyId(company).setLanguage(supported).build();
         return unary("GetAssistantCapabilities", observer -> client.getCapabilities(request, authorization, observer),
@@ -79,27 +79,27 @@ public class AssistantGatewayController {
     }
 
     @PostMapping("/ask")
-    @Returns(AssistantBodies.Answer.class)
+    @ResponseBodyType(AssistantBodies.Answer.class)
     public Mono<ResponseEntity<ApiResponse<?>>> ask(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, FIELDS);
-            var request = AskRequest.newBuilder().setCompanyId(shape.companyId(companyId));
-            String question = text(shape, json, "", "question", MAX_QUESTION);
-            List<Map<String, Object>> history = shape.objectList(json, "history", MAX_HISTORY);
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, FIELDS);
+            var request = AskRequest.newBuilder().setCompanyId(validator.companyId(companyId));
+            String question = parseText(validator, json, "", "question", MAX_QUESTION);
+            List<Map<String, Object>> history = validator.objectList(json, "history", MAX_HISTORY);
             for (int i = 0; i < history.size(); i++) {
                 if (history.get(i) != null) {
-                    message(shape, "history[" + i + "]", history.get(i), request);
+                    parseMessage(validator, "history[" + i + "]", history.get(i), request);
                 }
             }
-            request.setLanguage(language(shape, shape.optionalText(json, "language")));
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            request.setLanguage(parseLanguage(validator, validator.optionalText(json, "language")));
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             request.setQuestion(question);
             return unary("AskAssistant", observer -> client.ask(request.build(), authorization, observer),
@@ -108,27 +108,30 @@ public class AssistantGatewayController {
     }
 
     /** Interface language of whoever asks; absent ⇒ empty, which Assistant Service answers in Spanish. */
-    private static String language(RequestShape shape, String value) {
-        return shape.enumParam("language", value, v -> LANGUAGES.contains(v) ? v : null, "", "es-DO, en-US");
+    private static String parseLanguage(RequestValidator validator, String value) {
+        return validator.enumParam("language", value, candidate -> LANGUAGES.contains(candidate) ? candidate : null, "",
+            "es-DO, en-US");
     }
 
-    private static void message(RequestShape root, String path, Map<String, Object> json, AskRequest.Builder request) {
-        var shape = root.nested(path);
-        shape.onlyAllowed(json, MESSAGE_FIELDS);
-        String author = shape.requiredText(json, "author");
-        ChatAuthor parsed = shape.enumParam("author", author, AUTHORS::get, ChatAuthor.CHAT_AUTHOR_UNSPECIFIED,
+    private static void parseMessage(RequestValidator root, String path, Map<String, Object> json,
+        AskRequest.Builder request) {
+        var validator = root.atPath(path);
+        validator.onlyAllowed(json, MESSAGE_FIELDS);
+        String author = validator.requiredText(json, "author");
+        ChatAuthor parsed = validator.enumParam("author", author, AUTHORS::get, ChatAuthor.CHAT_AUTHOR_UNSPECIFIED,
             "USER, ASSISTANT");
-        String text = text(shape, json, path + ".", "text", MAX_HISTORY_TEXT);
+        String text = parseText(validator, json, path + ".", "text", MAX_HISTORY_TEXT);
         if (text != null) {
             request.addHistory(ChatMessage.newBuilder().setAuthor(parsed).setText(text));
         }
     }
 
-    private static String text(RequestShape shape, Map<String, Object> json, String prefix, String field, int max) {
-        String value = shape.requiredText(json, field);
+    private static String parseText(RequestValidator validator, Map<String, Object> json, String prefix, String field,
+        int max) {
+        String value = validator.requiredText(json, field);
         // Characters are counted, not UTF-16 units, same as Assistant Service.
         if (value != null && value.codePointCount(0, value.length()) > max) {
-            shape.add(prefix + field + ": maxCharacters(max=" + max + ")");
+            validator.add(prefix + field + ": maxCharacters(max=" + max + ")");
             return null;
         }
         return value;

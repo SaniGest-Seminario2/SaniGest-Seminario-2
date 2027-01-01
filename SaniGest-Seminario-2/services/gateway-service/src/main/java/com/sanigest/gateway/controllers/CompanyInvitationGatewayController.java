@@ -8,7 +8,7 @@ import com.sanigest.errors.CommonErrors;
 import com.sanigest.errors.ErrorMapper;
 import com.sanigest.gateway.dtos.CompanyInvitationBody;
 import com.sanigest.gateway.dtos.CreateInvitationBody;
-import com.sanigest.gateway.openapi.Returns;
+import com.sanigest.gateway.openapi.ResponseBodyType;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.validation.ValidationErrors;
@@ -68,14 +68,15 @@ public class CompanyInvitationGatewayController {
     }
 
     @PostMapping
-    @Returns(CompanyInvitationBody.class)
+    @ResponseBodyType(CompanyInvitationBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> createInvitation(
         @PathVariable("companyId") String companyId,
         @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
         @RequestBody Mono<Map<String, Object>> body
     ) {
         if (authorization == null || authorization.isBlank()) {
-            return Mono.just(error(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED, null));
+            return Mono.just(errorResponse(HttpStatus.UNAUTHORIZED.value(), CommonErrors.AUTHENTICATION_REQUIRED,
+                null));
         }
         // The body is decoded after checking the header: without credentials it is always 401.
         return body
@@ -83,7 +84,7 @@ public class CompanyInvitationGatewayController {
                 var problems = new ArrayList<String>();
                 var value = parse(companyId, json, problems);
                 if (!problems.isEmpty()) {
-                    return Mono.just(error(400, "Validation error", String.join("; ", problems)));
+                    return Mono.just(errorResponse(400, "Validation error", String.join("; ", problems)));
                 }
                 var request = CreateInvitationRequest.newBuilder()
                     .setCompanyId(Long.parseLong(companyId))
@@ -93,18 +94,18 @@ public class CompanyInvitationGatewayController {
                 return send(request, authorization);
             })
             .switchIfEmpty(Mono.fromSupplier(CompanyInvitationGatewayController::invalidBody))
-            .onErrorResume(ServerWebInputException.class, e -> Mono.just(invalidBody()));
+            .onErrorResume(ServerWebInputException.class, exception -> Mono.just(invalidBody()));
     }
 
     /** Response in the standard format when the Content-Type is not JSON (only for this controller). */
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 
     private static ResponseEntity<ApiResponse<?>> invalidBody() {
-        return error(400, "Validation error", "body: invalidBody");
+        return errorResponse(400, "Validation error", "body: invalidBody");
     }
 
     private Mono<ResponseEntity<ApiResponse<?>>> send(CreateInvitationRequest request, String authorization) {
@@ -131,14 +132,16 @@ public class CompanyInvitationGatewayController {
             })
             .<ResponseEntity<ApiResponse<?>>>map(response -> ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(CREATED_MESSAGE, toBody(response))))
-            .doOnNext(r -> log.info("CreateInvitation: companyId={}, status=201, durationMs={}", request.getCompanyId(),
+            .doOnNext(responseEntity -> log.info("CreateInvitation: companyId={}, status=201, durationMs={}",
+                request.getCompanyId(),
                 elapsedMillis(started)))
             .onErrorResume(error -> {
-                Status status = error instanceof StatusRuntimeException e ? e.getStatus() : Status.INTERNAL;
+                Status status = error instanceof StatusRuntimeException exception ? exception.getStatus()
+                    : Status.INTERNAL;
                 var mapped = ErrorMapper.toHttp(status);
                 log.info("CreateInvitation: companyId={}, status={}, grpc={}, durationMs={}", request.getCompanyId(),
                     mapped.status(), status.getCode(), elapsedMillis(started));
-                return Mono.just(error(mapped.status(), mapped.message(), mapped.details()));
+                return Mono.just(errorResponse(mapped.status(), mapped.message(), mapped.details()));
             });
     }
 
@@ -151,7 +154,7 @@ public class CompanyInvitationGatewayController {
             problems.add("companyId: positiveId");
         }
         var typeErrors = new ArrayList<String>();
-        var body = new CreateInvitationBody(text(json, "email", typeErrors), text(json, "role", typeErrors));
+        var body = new CreateInvitationBody(parseText(json, "email", typeErrors), parseText(json, "role", typeErrors));
         problems.addAll(typeErrors.stream().map(field -> field + ": mustBeText").toList());
 
         var errors = new ValidationErrors();
@@ -167,7 +170,7 @@ public class CompanyInvitationGatewayController {
         return body;
     }
 
-    private static String text(Map<String, Object> json, String field, List<String> typeErrors) {
+    private static String parseText(Map<String, Object> json, String field, List<String> typeErrors) {
         Object value = json.get(field);
         if (value == null || value instanceof String) {
             return (String) value;
@@ -179,7 +182,7 @@ public class CompanyInvitationGatewayController {
     private static boolean isPositiveLong(String value) {
         try {
             return Long.parseLong(value) > 0;
-        } catch (NumberFormatException e) {
+        } catch (NumberFormatException exception) {
             return false;
         }
     }
@@ -212,7 +215,7 @@ public class CompanyInvitationGatewayController {
             case COMPANY_ROLE_PURCHASING_MANAGER -> "PURCHASING_MANAGER";
             case COMPANY_ROLE_ACCOUNTANT -> "ACCOUNTANT";
             case COMPANY_ROLE_VIEWER -> "VIEWER";
-            case COMPANY_ROLE_UNSPECIFIED, UNRECOGNIZED -> throw unexpected();
+            case COMPANY_ROLE_UNSPECIFIED, UNRECOGNIZED -> throw unexpectedResponse();
         };
     }
 
@@ -223,7 +226,7 @@ public class CompanyInvitationGatewayController {
             case INVITATION_STATUS_EXPIRED -> "EXPIRED";
             case INVITATION_STATUS_REVOKED -> "REVOKED";
             case INVITATION_STATUS_DECLINED -> "DECLINED";
-            case INVITATION_STATUS_UNSPECIFIED, UNRECOGNIZED -> throw unexpected();
+            case INVITATION_STATUS_UNSPECIFIED, UNRECOGNIZED -> throw unexpectedResponse();
         };
     }
 
@@ -244,7 +247,7 @@ public class CompanyInvitationGatewayController {
     }
 
     /** Company Service responded with a value this Gateway does not know (misaligned contracts). */
-    private static StatusRuntimeException unexpected() {
+    private static StatusRuntimeException unexpectedResponse() {
         return Status.INTERNAL.withDescription("Unrecognized response from Company Service").asRuntimeException();
     }
 
@@ -252,7 +255,7 @@ public class CompanyInvitationGatewayController {
         return (System.nanoTime() - started) / 1_000_000;
     }
 
-    private static ResponseEntity<ApiResponse<?>> error(int status, String message, Object details) {
+    private static ResponseEntity<ApiResponse<?>> errorResponse(int status, String message, Object details) {
         return ResponseEntity.status(status).body(ApiResponse.error(message, details));
     }
 }

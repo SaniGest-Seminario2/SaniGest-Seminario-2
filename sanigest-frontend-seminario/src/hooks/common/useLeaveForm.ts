@@ -13,8 +13,8 @@ export function useLeaveForm(listPath: string): () => void {
       return
     }
     // Without its own history (new tab, direct link) it returns to the home page.
-    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
-    if (idx > 0) void navigate(-1)
+    const historyIndex = (window.history.state as { idx?: number } | null)?.idx ?? 0
+    if (historyIndex > 0) void navigate(-1)
     else void navigate('/')
   }
 }

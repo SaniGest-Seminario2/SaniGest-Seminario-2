@@ -18,10 +18,10 @@ export const PERIOD_LABELS: Readonly<Record<Period, string>> = {
 /** Default period, without `from` or `to` in the URL. */
 export const DEFAULT_PERIOD: Period = 'month'
 
-const pad = (n: number) => String(n).padStart(2, '0')
+const padTwoDigits = (count: number) => String(count).padStart(2, '0')
 const lastDayOf = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate()
 const monthRange = (year: number, month: number): DateRange => ({
-  from: `${year}-${pad(month)}-01`, to: `${year}-${pad(month)}-${pad(lastDayOf(year, month))}`,
+  from: `${year}-${padTwoDigits(month)}-01`, to: `${year}-${padTwoDigits(month)}-${padTwoDigits(lastDayOf(year, month))}`,
 })
 
 export function periodRange(period: Period, now: Date = new Date()): DateRange {
@@ -47,8 +47,8 @@ export function periodRange(period: Period, now: Date = new Date()): DateRange {
 
 /** The period that matches the range exactly, or `null` (custom range). */
 export function periodOf(range: Partial<DateRange>, now: Date = new Date()): Period | null {
-  return PERIODS.find((p) => {
-    const r = periodRange(p, now)
-    return r.from === range.from && r.to === range.to
+  return PERIODS.find((part) => {
+    const dateRange = periodRange(part, now)
+    return dateRange.from === range.from && dateRange.to === range.to
   }) ?? null
 }

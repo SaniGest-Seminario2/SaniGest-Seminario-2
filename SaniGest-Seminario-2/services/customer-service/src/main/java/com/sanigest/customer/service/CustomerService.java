@@ -53,7 +53,7 @@ public class CustomerService {
         }
         try {
             return repository.saveAndFlush(Customer.create(command, actorId));
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
     }
@@ -91,7 +91,8 @@ public class CustomerService {
     /** The ones that have any of the documents (digits only) or of the names (ignoring case). */
     @Transactional(readOnly = true)
     public List<Customer> find(long companyId, List<String> taxIds, List<String> names) {
-        return repository.findMatching(companyId, taxIds, names.stream().map(n -> n.toLowerCase(Locale.ROOT)).toList());
+        return repository.findMatching(companyId, taxIds,
+            names.stream().map(name -> name.toLowerCase(Locale.ROOT)).toList());
     }
 
     private static String nameKey(CreateCustomerCommand row) {
@@ -114,7 +115,7 @@ public class CustomerService {
         customer.update(values);
         try {
             return repository.saveAndFlush(customer);
-        } catch (DataIntegrityViolationException e) {
+        } catch (DataIntegrityViolationException exception) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, CustomerErrors.DUPLICATE_TAX_ID);
         }
     }

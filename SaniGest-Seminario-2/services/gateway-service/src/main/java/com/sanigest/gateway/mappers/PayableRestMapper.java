@@ -31,7 +31,7 @@ import com.sanigest.gateway.dtos.RegisteredSupplierPaymentBody;
 import com.sanigest.gateway.dtos.WithholdableBody;
 import com.sanigest.gateway.dtos.WithholdingBody;
 import com.sanigest.gateway.dtos.WithholdingRateBody;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.utils.RequestValidator;
 
 import io.grpc.Status;
 
@@ -103,107 +103,130 @@ public final class PayableRestMapper {
         return ReceivableRestMapper.parseBoolean(value);
     }
 
-    public static PayablePageBody payables(ListPayablesResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new PayablePageBody(r.getPayablesList().stream().map(PayableRestMapper::listItem).toList(),
+    public static PayablePageBody toPayables(ListPayablesResponse response) {
+        var page = response.getPage();
+        var payableTotals = response.getSummary();
+        return new PayablePageBody(response.getPayablesList().stream().map(PayableRestMapper::listItem).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new PayableTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
-                s.getD6190(), s.getD90Plus(), s.getPaidInRange()));
+            new PayableTotalsBody(payableTotals.getOutstanding(), payableTotals.getOverdue(),
+                payableTotals.getCurrent(), payableTotals.getD130(), payableTotals.getD3160(),
+                payableTotals.getD6190(), payableTotals.getD90Plus(), payableTotals.getPaidInRange()));
     }
 
-    public static AgingPageBody<SupplierAgingBody> bySupplier(ListPayablesBySupplierResponse r) {
-        var page = r.getPage();
-        var s = r.getSummary();
-        return new AgingPageBody<>(r.getSuppliersList().stream().map(PayableRestMapper::supplierAging).toList(),
+    public static AgingPageBody<SupplierAgingBody> bySupplier(ListPayablesBySupplierResponse response) {
+        var page = response.getPage();
+        var agingAmounts = response.getSummary();
+        return new AgingPageBody<>(response.getSuppliersList().stream().map(PayableRestMapper::supplierAging).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages(),
-            new AgingTotalsBody(s.getOutstanding(), s.getOverdue(), s.getCurrent(), s.getD130(), s.getD3160(),
-                s.getD6190(), s.getD90Plus()), r.getAsOf());
+            new AgingTotalsBody(agingAmounts.getOutstanding(), agingAmounts.getOverdue(), agingAmounts.getCurrent(),
+                agingAmounts.getD130(), agingAmounts.getD3160(),
+                agingAmounts.getD6190(), agingAmounts.getD90Plus()), response.getAsOf());
     }
 
     private static SupplierAgingBody supplierAging(SupplierAgingRow row) {
-        var a = row.getAmounts();
-        return new SupplierAgingBody(row.getSupplierId(), row.getSupplierName(), a.getOutstanding(), a.getOverdue(), a.getCurrent(),
-            a.getD130(), a.getD3160(), a.getD6190(), a.getD90Plus());
+        var agingAmounts = row.getAmounts();
+        return new SupplierAgingBody(row.getSupplierId(), row.getSupplierName(), agingAmounts.getOutstanding(),
+            agingAmounts.getOverdue(), agingAmounts.getCurrent(),
+            agingAmounts.getD130(), agingAmounts.getD3160(), agingAmounts.getD6190(), agingAmounts.getD90Plus());
     }
 
-    public static PayableBody detail(PayableResponse r) {
-        var s = r.getPayable();
-        return new PayableBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
-            s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
-            emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
-            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
-            r.getPurchaseVersion(), r.getPaymentsList().stream().map(PayableRestMapper::payment).toList(),
-            s.getIsrWithheld(), s.getItbisWithheld(), withholdable(r.getWithholdable()), s.getOpeningBalance());
+    public static PayableBody toDetail(PayableResponse response) {
+        var payableSummary = response.getPayable();
+        return new PayableBody(payableSummary.getPurchaseId(), payableSummary.getPurchaseNumber(),
+            domainName(payableSummary.getType(), TYPE),
+            payableSummary.getConcept(), payableSummary.getLineCount(), payableSummary.getSupplierId(),
+            payableSummary.getSupplierName(),
+            emptyToNull(payableSummary.getSupplierInvoiceNumber()), emptyToNull(payableSummary.getNcf()),
+            payableSummary.getDocumentDate(), payableSummary.getDueDate(),
+            payableSummary.getTotal(), payableSummary.getCredited(), payableSummary.getDebited(),
+            payableSummary.getPaid(), payableSummary.getBalance(), paymentStatus(payableSummary.getPaymentStatus()),
+            payableSummary.getDaysOverdue(),
+            response.getPurchaseVersion(),
+            response.getPaymentsList().stream().map(PayableRestMapper::toPayment).toList(),
+            payableSummary.getIsrWithheld(), payableSummary.getItbisWithheld(),
+            toWithholdable(response.getWithholdable()), payableSummary.getOpeningBalance());
     }
 
-    public static List<WithholdingRateBody> withholdingRates(ListWithholdingRatesResponse r) {
-        return r.getRatesList().stream()
+    public static List<WithholdingRateBody> withholdingRates(ListWithholdingRatesResponse response) {
+        return response.getRatesList().stream()
             .map(rate -> new WithholdingRateBody(domainName(rate.getConcept(), CONCEPT), rate.getValidFrom(), rate.getRate()))
             .toList();
     }
 
     /** {@code withholding} of a payment or of a cash purchase; {@code null} if it does not come. */
-    public static WithholdingInput withholding(RequestShape shape, Map<String, Object> json) {
-        var value = shape.optionalObject(json, "withholding");
+    public static WithholdingInput parseWithholding(RequestValidator validator, Map<String, Object> json) {
+        var value = validator.optionalObject(json, "withholding");
         if (value == null) {
             return null;
         }
-        var nested = shape.nested("withholding");
+        var nested = validator.atPath("withholding");
         nested.onlyAllowed(value, WITHHOLDING_PROPERTIES);
         return WithholdingInput.newBuilder()
-            .setIsrConcept(concept(nested, value, "isrConcept", ISR, ISR_CONCEPTS))
+            .setIsrConcept(parseConcept(nested, value, "isrConcept", ISR, ISR_CONCEPTS))
             .setIsrBase(nested.optionalText(value, "isrBase"))
-            .setItbisConcept(concept(nested, value, "itbisConcept", ITBIS, ITBIS_CONCEPTS))
+            .setItbisConcept(parseConcept(nested, value, "itbisConcept", ITBIS, ITBIS_CONCEPTS))
             .setItbisBase(nested.optionalText(value, "itbisBase"))
             .build();
     }
 
-    private static WithholdingConcept concept(RequestShape shape, Map<String, Object> json, String field, String tax,
+    private static WithholdingConcept parseConcept(RequestValidator validator, Map<String, Object> json, String field,
+        String tax,
             String allowed) {
-        return shape.enumParam(field, shape.optionalText(json, field),
+        return validator.enumParam(field, validator.optionalText(json, field),
             text -> text.startsWith(tax) ? parse(text, CONCEPT, WithholdingConcept.class,
                 WithholdingConcept.WITHHOLDING_CONCEPT_UNSPECIFIED) : null,
             WithholdingConcept.WITHHOLDING_CONCEPT_UNSPECIFIED, allowed);
     }
 
-    public static RegisteredSupplierPaymentBody registered(RegisterSupplierPaymentResponse r) {
-        return new RegisteredSupplierPaymentBody(payment(r.getPayment()), r.getBalance(),
-            paymentStatus(r.getPaymentStatus()), r.getPurchaseVersion(), r.getIsrWithheld(), r.getItbisWithheld(),
-            withholdable(r.getWithholdable()));
+    public static RegisteredSupplierPaymentBody toRegistered(RegisterSupplierPaymentResponse response) {
+        return new RegisteredSupplierPaymentBody(toPayment(response.getPayment()), response.getBalance(),
+            paymentStatus(response.getPaymentStatus()), response.getPurchaseVersion(), response.getIsrWithheld(),
+            response.getItbisWithheld(),
+            toWithholdable(response.getWithholdable()));
     }
 
-    private static PayableListItemBody listItem(PayableSummary s) {
-        return new PayableListItemBody(s.getPurchaseId(), s.getPurchaseNumber(), domainName(s.getType(), TYPE),
-            s.getConcept(), s.getLineCount(), s.getSupplierId(), s.getSupplierName(),
-            emptyToNull(s.getSupplierInvoiceNumber()), emptyToNull(s.getNcf()), s.getDocumentDate(), s.getDueDate(),
-            s.getTotal(), s.getCredited(), s.getDebited(), s.getPaid(), s.getBalance(), paymentStatus(s.getPaymentStatus()), s.getDaysOverdue(),
-            s.getOpeningBalance());
+    private static PayableListItemBody listItem(PayableSummary payableSummary) {
+        return new PayableListItemBody(payableSummary.getPurchaseId(), payableSummary.getPurchaseNumber(),
+            domainName(payableSummary.getType(), TYPE),
+            payableSummary.getConcept(), payableSummary.getLineCount(), payableSummary.getSupplierId(),
+            payableSummary.getSupplierName(),
+            emptyToNull(payableSummary.getSupplierInvoiceNumber()), emptyToNull(payableSummary.getNcf()),
+            payableSummary.getDocumentDate(), payableSummary.getDueDate(),
+            payableSummary.getTotal(), payableSummary.getCredited(), payableSummary.getDebited(),
+            payableSummary.getPaid(), payableSummary.getBalance(), paymentStatus(payableSummary.getPaymentStatus()),
+            payableSummary.getDaysOverdue(),
+            payableSummary.getOpeningBalance());
     }
 
-    private static PaymentBody payment(SupplierPayment p) {
-        return new PaymentBody(p.getId(), p.getNumber(), p.getAmount(), p.getPaymentDate(),
-            domainName(p.getMethod(), METHOD), emptyToNull(p.getReference()), emptyToNull(p.getNotes()),
-            p.getCreatedBy(), p.hasCreatedAt() ? instant(p.getCreatedAt()) : null,
-            p.hasWithholding() ? orZero(p.getWithholding().getIsrAmount()) : ZERO,
-            p.hasWithholding() ? orZero(p.getWithholding().getItbisAmount()) : ZERO,
-            p.getPaidOut(), p.hasWithholding() ? withholding(p.getWithholding()) : null);
+    private static PaymentBody toPayment(SupplierPayment supplierPayment) {
+        return new PaymentBody(supplierPayment.getId(), supplierPayment.getNumber(), supplierPayment.getAmount(),
+            supplierPayment.getPaymentDate(),
+            domainName(supplierPayment.getMethod(), METHOD), emptyToNull(supplierPayment.getReference()),
+            emptyToNull(supplierPayment.getNotes()),
+            supplierPayment.getCreatedBy(),
+            supplierPayment.hasCreatedAt() ? toInstant(supplierPayment.getCreatedAt()) : null,
+            supplierPayment.hasWithholding() ? orZero(supplierPayment.getWithholding().getIsrAmount()) : ZERO,
+            supplierPayment.hasWithholding() ? orZero(supplierPayment.getWithholding().getItbisAmount()) : ZERO,
+            supplierPayment.getPaidOut(), supplierPayment.hasWithholding()
+            ? toWithholding(supplierPayment.getWithholding()) : null);
     }
 
-    private static WithholdingBody withholding(Withholding w) {
-        return new WithholdingBody(tax(w.getIsrConcept(), w.getIsrRate(), w.getIsrBase(), w.getIsrAmount()),
-            tax(w.getItbisConcept(), w.getItbisRate(), w.getItbisBase(), w.getItbisAmount()));
+    private static WithholdingBody toWithholding(Withholding withholding) {
+        return new WithholdingBody(toTax(withholding.getIsrConcept(), withholding.getIsrRate(),
+            withholding.getIsrBase(), withholding.getIsrAmount()),
+            toTax(withholding.getItbisConcept(), withholding.getItbisRate(), withholding.getItbisBase(),
+                withholding.getItbisAmount()));
     }
 
-    private static WithholdingBody.Tax tax(WithholdingConcept concept, String rate, String base, String amount) {
+    private static WithholdingBody.Tax toTax(WithholdingConcept concept, String rate, String base, String amount) {
         return concept == WithholdingConcept.WITHHOLDING_CONCEPT_UNSPECIFIED ? null
             : new WithholdingBody.Tax(domainName(concept, CONCEPT), rate, base, amount);
     }
 
-    private static WithholdableBody withholdable(Withholdable w) {
-        return new WithholdableBody(w.getIsrBase(), w.getItbisBase(),
-            w.getIsrConcept() == WithholdingConcept.WITHHOLDING_CONCEPT_UNSPECIFIED ? null
-                : domainName(w.getIsrConcept(), CONCEPT), emptyToNull(w.getSupplierTaxId()));
+    private static WithholdableBody toWithholdable(Withholdable withholdable) {
+        return new WithholdableBody(withholdable.getIsrBase(), withholdable.getItbisBase(),
+            withholdable.getIsrConcept() == WithholdingConcept.WITHHOLDING_CONCEPT_UNSPECIFIED ? null
+                : domainName(withholdable.getIsrConcept(), CONCEPT), emptyToNull(withholdable.getSupplierTaxId()));
     }
 
     private static String orZero(String value) {
@@ -222,7 +245,7 @@ public final class PayableRestMapper {
         try {
             E parsed = Enum.valueOf(type, prefix + value);
             return parsed == unspecified ? null : parsed;
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             return null;
         }
     }
@@ -239,7 +262,7 @@ public final class PayableRestMapper {
         return value == null || value.isEmpty() ? null : value;
     }
 
-    private static Instant instant(Timestamp t) {
-        return Instant.ofEpochSecond(t.getSeconds(), t.getNanos());
+    private static Instant toInstant(Timestamp expiresAt) {
+        return Instant.ofEpochSecond(expiresAt.getSeconds(), expiresAt.getNanos());
     }
 }

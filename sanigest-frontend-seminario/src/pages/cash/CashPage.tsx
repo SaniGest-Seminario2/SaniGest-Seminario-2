@@ -25,8 +25,8 @@ import { ExtendDialog, type ExpiringSession } from '@/components/cash/ExtendDial
 import { useCashAccess } from '@/hooks/access/cashAccess'
 import { WARNING_MS } from '@/services/cash/sessionTime'
 import {
-  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, CLOSING_TITLE, collected,
-  COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extended, formatTime, MOCK_BADGE, NO_COLLECTIONS,
+  ALREADY_OPEN, ALREADY_PAID, CASH_DESCRIPTION, CASH_TITLE, CLOSE_LABEL, CLOSED_STATUS, CLOSING_TITLE, collectedMessage,
+  COUNT_FIRST, COUNT_LABEL, EXPIRED_NOTICE, expiresSoon, EXTEND_LABEL, extendedMessage, formatTime, MOCK_BADGE, NO_COLLECTIONS,
   NO_PENDING, NO_PENDING_RESULTS, OPEN_FIRST, OPEN_LABEL, openStatus, SEARCH_PLACEHOLDER, SESSION_EXPIRED,
   SESSION_NOT_OPEN,
 } from '@/constants/cash'
@@ -73,10 +73,10 @@ function CashPage() {
   )
 
   const columns: readonly Column<ReceivableSummary>[] = [
-    { key: 'invoice', header: t('invoice'), render: (r) => <InvoiceNumber row={r} /> },
-    { key: 'customer', header: t('customer'), render: (r) => r.customerName },
-    { key: 'total', header: t('total'), align: 'end', render: (r) => formatMoney(r.total) },
-    { key: 'balance', header: t('balanceDue'), align: 'end', render: (r) => formatMoney(r.balance) },
+    { key: 'invoice', header: t('invoice'), render: (receivable) => <InvoiceNumber row={receivable} /> },
+    { key: 'customer', header: t('customer'), render: (receivable) => receivable.customerName },
+    { key: 'total', header: t('total'), align: 'end', render: (receivable) => formatMoney(receivable.total) },
+    { key: 'balance', header: t('balanceDue'), align: 'end', render: (receivable) => formatMoney(receivable.balance) },
   ]
 
   return (
@@ -110,7 +110,7 @@ function CashPage() {
         onAlreadyOpen={() => { setDialog(null); setReceipt(null); showToast(ALREADY_OPEN) }}
         onClosed={(result) => { setDialog(null); setEditing(null); setReceipt(null); setClosed(result) }} />
       <ExtendDialog session={extending ? expiring : null} onClose={() => setExtending(false)}
-        onExtended={(result) => { setExtending(false); if (result.expiresAt) showToast(extended(result.expiresAt, Date.now())) }} />
+        onExtended={(result) => { setExtending(false); if (result.expiresAt) showToast(extendedMessage(result.expiresAt, Date.now())) }} />
       {closed && <ClosingResult session={closed} onDismiss={() => setClosed(null)} />}
       {canReadReceivables && (
         <ListPanel
@@ -118,11 +118,11 @@ function CashPage() {
           search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: t('searchLabel') }}
           filter={[]}
           columns={columns}
-          rowKey={(r) => r.invoiceId}
+          rowKey={(receivable) => receivable.invoiceId}
           actionsHeader={t('action')}
-          actions={(r) => (
+          actions={(receivable) => (
             <Button variant="primary" disabled={blocked !== null} title={blocked ?? undefined} aria-describedby={blocked ? 'cash-blocked' : undefined}
-              onClick={() => { setReceipt(null); setEditing(r.invoiceId) }}>{t('collect')}</Button>
+              onClick={() => { setReceipt(null); setEditing(receivable.invoiceId) }}>{t('collect')}</Button>
           )}
           data={pending.data}
           loading={pending.isFetching}
@@ -137,11 +137,11 @@ function CashPage() {
       )}
       {blocked && <span id="cash-blocked" hidden>{blocked}</span>}
       <CollectionEditor invoiceId={editing} session={open} onCancel={() => setEditing(null)}
-        onCollected={(result) => { setEditing(null); setReceipt(result); showToast(collected(result.collection.number)) }}
+        onCollected={(result) => { setEditing(null); setReceipt(result); showToast(collectedMessage(result.collection.number)) }}
         onAlreadyPaid={() => { setEditing(null); showToast(ALREADY_PAID) }}
         onSessionClosed={() => { setEditing(null); setReceipt(null); showToast(SESSION_NOT_OPEN) }}
         onSessionExpired={() => { setEditing(null); setReceipt(null); showToast(SESSION_EXPIRED) }} />
-      {receipt && <Receipt result={receipt} />}
+      {receipt && <CollectionReceipt result={receipt} />}
       {open && <SessionHistory session={open} />}
       <Toast {...toast} />
     </>
@@ -154,8 +154,8 @@ function InvoiceNumber({ row }: { row: ReceivableSummary }) {
   return <Link to={`/receivables/${row.invoiceId}`}>{row.invoiceNumber}</Link>
 }
 
-function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
-  return <dl className={styles.receipt}>{items.map(([k, v]) => <div key={k} style={{ display: 'contents' }}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+function AmountPairs({ items }: { items: readonly [string, ReactNode][] }) {
+  return <dl className={styles.receipt}>{items.map(([key, values]) => <div key={key} style={{ display: 'contents' }}><dt>{key}</dt><dd>{values}</dd></div>)}</dl>
 }
 
 /**
@@ -164,19 +164,19 @@ function Pairs({ items }: { items: readonly [string, ReactNode][] }) {
  * history.
  * The amounts are the server's.
  */
-function Receipt({ result: { collection: c, invoice } }: { result: CreateCollectionResponse }) {
+function CollectionReceipt({ result: { collection, invoice } }: { result: CreateCollectionResponse }) {
   // The receipt is given to the customer: on paper, the company's language.
   const t = usePrintTranslator('cash')
   const doc = usePrintTranslator('documents')
   const ref = useRef<HTMLDivElement>(null)
   const companyId = useActiveCompanyId() as number
   const { canReadReceivables } = useCashAccess()
-  const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: c.invoiceId }, { skip: !canReadReceivables })
-  const numberOf = (paymentId: string) => receivable?.payments.find((p) => p.id === paymentId)?.number ?? null
+  const { data: receivable } = useGetReceivableQuery({ companyId, invoiceId: collection.invoiceId }, { skip: !canReadReceivables })
+  const numberOf = (paymentId: string) => receivable?.payments.find((payment) => payment.id === paymentId)?.number ?? null
   const tenders = (
     <ul className={styles.tenders} aria-label={t('receiptTendersLabel')}>
-      {c.tenders.map((tender, i) => (
-        <li key={i}>
+      {collection.tenders.map((tender, index) => (
+        <li key={index}>
           {t('tenderLine', { method: doc(`method_${tender.method}`), amount: formatMoney(tender.amount) })}
           {tender.reference && <span className={styles.muted}>{t('tenderReference', { reference: tender.reference })}</span>}
           {tender.paymentId && <span className={styles.muted}>{t('tenderPayment', { number: numberOf(tender.paymentId) ?? '…' })}</span>}
@@ -187,10 +187,10 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
   return (
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-receipt-title">
       <h2 id="cash-receipt-title">{t('receiptTitle')}</h2>
-      <Pairs items={[
-        [t('receipt'), c.number], [t('invoice'), c.invoiceNumber], [t('customer'), c.customerName],
-        [t('receiptTenders'), tenders], [t('received'), formatMoney(c.received)], [t('applied'), formatMoney(c.applied)],
-        [t('change'), formatMoney(c.change)], [t('newBalance'), formatMoney(invoice.balance)],
+      <AmountPairs items={[
+        [t('receipt'), collection.number], [t('invoice'), collection.invoiceNumber], [t('customer'), collection.customerName],
+        [t('receiptTenders'), tenders], [t('received'), formatMoney(collection.received)], [t('applied'), formatMoney(collection.applied)],
+        [t('change'), formatMoney(collection.change)], [t('newBalance'), formatMoney(invoice.balance)],
       ]} />
       <Button variant="secondary" onClick={() => printSection(ref.current)}>{t('printReceipt')}</Button>
     </Panel></div>
@@ -198,16 +198,16 @@ function Receipt({ result: { collection: c, invoice } }: { result: CreateCollect
 }
 
 /** Result of the count (without `alert`): the closed shift with its difference. */
-function ClosingResult({ session: s, onDismiss }: { session: CashSession; onDismiss: () => void }) {
+function ClosingResult({ session, onDismiss }: { session: CashSession; onDismiss: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
-  const difference = s.difference ?? '0.00'
+  const difference = session.difference ?? '0.00'
   return (
     <div ref={ref}><Panel as="article" className={styles.panel} aria-labelledby="cash-closing-title">
       <h2 id="cash-closing-title">{CLOSING_TITLE}</h2>
-      <Pairs items={[
-        [t('shift'), s.number], [t('expected'), formatMoney(s.totals.expectedCash)], [t('counted'), formatMoney(s.countedCash ?? '0.00')],
+      <AmountPairs items={[
+        [t('shift'), session.number], [t('expected'), formatMoney(session.totals.expectedCash)], [t('counted'), formatMoney(session.countedCash ?? '0.00')],
         [t('difference'), <span className={styles[differenceTone(difference)]}>{formatMoney(difference)}</span>],
-        ...(s.notes ? [[t('notes'), s.notes] as [string, ReactNode]] : []),
+        ...(session.notes ? [[t('notes'), session.notes] as [string, ReactNode]] : []),
       ]} />
       <div className={styles.actions}>
         <Button variant="secondary" onClick={onDismiss}>{common('close')}</Button>
@@ -230,14 +230,14 @@ function SessionHistory({ session }: { session: CashSession }) {
       {data ? (<>
         {data.collections.length === 0 ? <p className={styles.muted}>{NO_COLLECTIONS}</p> : (
           <ul className={styles.history} aria-label={t('shiftPayments')}>
-            {data.collections.map((c) => (
-              <li key={c.id}>
-                <strong>{c.number}</strong>
-                <span>{formatTime(c.createdAt)}</span>
-                <span>{c.invoiceNumber}</span>
-                <span>{c.customerName}</span>
-                <strong>{formatMoney(c.applied)}</strong>
-                <span className={styles.muted}>{c.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
+            {data.collections.map((collection) => (
+              <li key={collection.id}>
+                <strong>{collection.number}</strong>
+                <span>{formatTime(collection.createdAt)}</span>
+                <span>{collection.invoiceNumber}</span>
+                <span>{collection.customerName}</span>
+                <strong>{formatMoney(collection.applied)}</strong>
+                <span className={styles.muted}>{collection.tenders.map((tender) => TENDER_METHOD_LABELS[tender.method]).join(', ')}</span>
               </li>
             ))}
           </ul>

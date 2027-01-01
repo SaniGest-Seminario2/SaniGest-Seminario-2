@@ -14,7 +14,7 @@ export function useApplyLanguage(ready: boolean): void {
   const companyId = useActiveCompanyId()
   const { data: me } = useGetMeQuery(undefined, { skip })
   const { data: companies } = useGetMyCompaniesQuery(undefined, { skip })
-  const company = companies?.find((c) => c.companyId === companyId)
+  const company = companies?.find((company) => company.companyId === companyId)
   const wanted = me && (languageOf(me.locale) === null ? company?.language : me.locale)
   useEffect(() => {
     // On return from Keycloak it is not reloaded: the action's result would be lost.

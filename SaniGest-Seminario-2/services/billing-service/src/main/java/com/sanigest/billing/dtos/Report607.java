@@ -30,8 +30,9 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
 
         public static final PaymentForms NONE = new PaymentForms(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
 
-        public PaymentForms plus(PaymentForms o) {
-            return new PaymentForms(cash.add(o.cash), transfer.add(o.transfer), card.add(o.card), credit.add(o.credit));
+        public PaymentForms plus(PaymentForms other) {
+            return new PaymentForms(cash.add(other.cash), transfer.add(other.transfer), card.add(other.card),
+                credit.add(other.credit));
         }
     }
 
@@ -39,8 +40,8 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
 
         public static final Withheld NONE = new Withheld(BigDecimal.ZERO, BigDecimal.ZERO);
 
-        public Withheld plus(Withheld o) {
-            return new Withheld(itbis.add(o.itbis), isr.add(o.isr));
+        public Withheld plus(Withheld other) {
+            return new Withheld(itbis.add(other.itbis), isr.add(other.isr));
         }
     }
 
@@ -63,7 +64,7 @@ public record Report607(YearMonth month, String taxId, List<Row> rows, Totals to
 
     /** The ones the file accepts. */
     public List<Row> valid() {
-        return rows.stream().filter(r -> r.problems().isEmpty()).toList();
+        return rows.stream().filter(row -> row.problems().isEmpty()).toList();
     }
 
     @Override

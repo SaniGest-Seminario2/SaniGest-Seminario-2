@@ -73,13 +73,13 @@ public class ReconciliationFacade {
 
     public Reconciliation.Line reconcile(long companyId, UUID accountId, UUID lineId, Set<UUID> movementIds,
             String authorization) {
-        var author = MovementFacade.author(currentUser.resolve(authorization));
+        var author = MovementFacade.authorName(currentUser.resolve(authorization));
         requireManageAndPlan(companyId, authorization);
         return service.reconcile(companyId, accountId, lineId, movementIds, author);
     }
 
     public int reconcileSuggested(ReconciliationPeriod period, String authorization) {
-        var author = MovementFacade.author(currentUser.resolve(authorization));
+        var author = MovementFacade.authorName(currentUser.resolve(authorization));
         requireManageAndPlan(period.companyId(), authorization);
         return service.reconcileSuggested(period, author);
     }

@@ -34,36 +34,37 @@ public final class CashPolicy {
 
     private CashPolicy() {}
 
-    public static void validate(OpenSessionCommand c, ValidationErrors errors) {
-        money(c.openingFloat(), "openingFloat", errors);
-        hours(c.durationHours(), "durationHours", errors);
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+    public static void validate(OpenSessionCommand command, ValidationErrors errors) {
+        validateMoney(command.openingFloat(), "openingFloat", errors);
+        validateHours(command.durationHours(), "durationHours", errors);
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
-    public static void validate(ExtendSessionCommand c, ValidationErrors errors) {
-        hours(c.hours(), "hours", errors);
-        if (c.version() < 0) errors.reject("version", "notNegativeFeminine");
+    public static void validate(ExtendSessionCommand command, ValidationErrors errors) {
+        validateHours(command.hours(), "hours", errors);
+        if (command.version() < 0) errors.reject("version", "notNegativeFeminine");
     }
 
-    private static void hours(int value, String field, ValidationErrors errors) {
+    private static void validateHours(int value, String field, ValidationErrors errors) {
         if (value < 1 || value > MAX_HOURS) errors.reject(field, HOURS_RANGE);
     }
 
-    public static void validate(CloseSessionCommand c, ValidationErrors errors) {
-        money(c.countedCash(), "countedCash", errors);
-        notes(c.notes(), errors);
-        if (c.version() < 0) errors.reject("version", "notNegativeFeminine");
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+    public static void validate(CloseSessionCommand command, ValidationErrors errors) {
+        validateMoney(command.countedCash(), "countedCash", errors);
+        validateNotes(command.notes(), errors);
+        if (command.version() < 0) errors.reject("version", "notNegativeFeminine");
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
-    public static void validate(RegisterCollectionCommand c, ValidationErrors errors) {
-        if (c.tenders().isEmpty() || c.tenders().size() > MAX_TENDERS) errors.reject("tenders", TENDERS_RANGE);
-        for (int i = 0; i < c.tenders().size(); i++) {
-            var t = c.tenders().get(i);
+    public static void validate(RegisterCollectionCommand command, ValidationErrors errors) {
+        if (command.tenders().isEmpty() || command.tenders().size() > MAX_TENDERS) errors.reject("tenders",
+            TENDERS_RANGE);
+        for (int i = 0; i < command.tenders().size(); i++) {
+            var tender = command.tenders().get(i);
             String field = "tenders[" + i + "].";
-            if (t.method() == null) errors.reject(field + "method", REQUIRED);
-            if (t.accountId() == null) errors.reject(field + "account", REQUIRED);
-            var amount = t.amount();
+            if (tender.method() == null) errors.reject(field + "method", REQUIRED);
+            if (tender.accountId() == null) errors.reject(field + "account", REQUIRED);
+            var amount = tender.amount();
             if (amount == null) {
                 errors.reject(field + "amount", REQUIRED);
             } else if (amount.stripTrailingZeros().scale() > 2) {
@@ -73,26 +74,26 @@ public final class CashPolicy {
             } else if (amount.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) {
                 errors.reject(field + "amount", "overMaximum");
             }
-            if (t.reference() != null && t.reference().length() > PaymentPolicy.MAX_REFERENCE) {
+            if (tender.reference() != null && tender.reference().length() > PaymentPolicy.MAX_REFERENCE) {
                 errors.reject(field + "reference", "maxCharacters(max=" + PaymentPolicy.MAX_REFERENCE + ")");
-            } else if (t.method() != null && t.method().requiresReference() && t.reference() == null) {
+            } else if (tender.method() != null && tender.method().requiresReference() && tender.reference() == null) {
                 errors.reject(field + "reference", PaymentPolicy.REFERENCE_REQUIRED);
             }
         }
-        notes(c.notes(), errors);
-        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
-        if (c.sessionVersion() < 0) errors.reject("sessionVersion", "notNegativeFeminine");
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        validateNotes(command.notes(), errors);
+        if (command.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
+        if (command.sessionVersion() < 0) errors.reject("sessionVersion", "notNegativeFeminine");
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 
-    private static void money(BigDecimal value, String field, ValidationErrors errors) {
+    private static void validateMoney(BigDecimal value, String field, ValidationErrors errors) {
         if (value == null) errors.reject(field, REQUIRED);
         else if (value.stripTrailingZeros().scale() > 2) errors.reject(field, PaymentPolicy.AMOUNT_DECIMALS);
         else if (value.signum() < 0) errors.reject(field, AMOUNT_NOT_NEGATIVE);
         else if (value.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, "overMaximum");
     }
 
-    private static void notes(String notes, ValidationErrors errors) {
+    private static void validateNotes(String notes, ValidationErrors errors) {
         if (notes != null && notes.length() > MAX_NOTES) {
             errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
@@ -109,14 +110,14 @@ public final class CashPolicy {
     public static Split split(BigDecimal balance, List<RegisterCollectionCommand.Tender> tenders) {
         BigDecimal received = BigDecimal.ZERO;
         BigDecimal cash = BigDecimal.ZERO;
-        for (var t : tenders) {
-            received = received.add(t.amount());
-            if (t.method() == PaymentMethod.CASH) cash = cash.add(t.amount());
+        for (var tender : tenders) {
+            received = received.add(tender.amount());
+            if (tender.method() == PaymentMethod.CASH) cash = cash.add(tender.amount());
         }
         BigDecimal applied = received.min(balance);
         BigDecimal change = received.subtract(applied);
         var byTender = new ArrayList<BigDecimal>();
-        tenders.forEach(t -> byTender.add(t.amount()));
+        tenders.forEach(tender -> byTender.add(tender.amount()));
         BigDecimal pending = change;
         for (int i = tenders.size() - 1; i >= 0 && pending.signum() > 0; i--) {
             if (tenders.get(i).method() != PaymentMethod.CASH) continue;
@@ -124,9 +125,9 @@ public final class CashPolicy {
             byTender.set(i, byTender.get(i).subtract(used));
             pending = pending.subtract(used);
         }
-        return new Split(InvoiceCalculator.round2(received), InvoiceCalculator.round2(cash),
-            InvoiceCalculator.round2(applied), InvoiceCalculator.round2(change),
-            InvoiceCalculator.round2(received.subtract(cash)),
-            byTender.stream().map(InvoiceCalculator::round2).toList(), change.compareTo(cash) > 0);
+        return new Split(InvoiceCalculator.roundToCents(received), InvoiceCalculator.roundToCents(cash),
+            InvoiceCalculator.roundToCents(applied), InvoiceCalculator.roundToCents(change),
+            InvoiceCalculator.roundToCents(received.subtract(cash)),
+            byTender.stream().map(InvoiceCalculator::roundToCents).toList(), change.compareTo(cash) > 0);
     }
 }

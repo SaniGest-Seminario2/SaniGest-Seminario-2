@@ -87,14 +87,14 @@ class ArchitectureRulesTest {
         var details = ArchitectureRules.internalContextsAreUsedThroughTheirInterface(UNTIDY).stream()
             .flatMap(rule -> details(rule).stream()).toList();
 
-        assertTrue(details.stream().anyMatch(d -> d.contains("ContextUser." + context)), details::toString);
-        assertTrue(details.stream().anyMatch(d -> d.contains(context + ".Exposed")), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains("ContextUser." + context)), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains(context + ".Exposed")), details::toString);
     }
 
     private static void assertReported(ArchRule rule, String offender) {
         var details = details(rule);
         assertFalse(details.isEmpty());
-        assertTrue(details.stream().anyMatch(d -> d.contains("." + offender)), details::toString);
+        assertTrue(details.stream().anyMatch(detail -> detail.contains("." + offender)), details::toString);
     }
 
     private static List<String> details(ArchRule rule) {

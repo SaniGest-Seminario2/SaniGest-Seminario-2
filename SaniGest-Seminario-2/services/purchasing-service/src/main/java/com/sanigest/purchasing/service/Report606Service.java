@@ -42,18 +42,18 @@ public class Report606Service {
     }
 
     @Transactional(readOnly = true)
-    public Report606 report(long companyId, YearMonth month, String companyTaxId) {
-        return Report606Policy.build(month, companyTaxId, source(companyId, month));
+    public Report606 buildReport(long companyId, YearMonth month, String companyTaxId) {
+        return Report606Policy.build(month, companyTaxId, loadSource(companyId, month));
     }
 
     /** @param companyTaxId without it, minor expenses neither go in the 606 nor are deducted */
     @Transactional(readOnly = true)
-    public PurchasesIt1 it1(long companyId, YearMonth month, String companyTaxId) {
-        var source = source(companyId, month);
+    public PurchasesIt1 buildPurchasesIt1(long companyId, YearMonth month, String companyTaxId) {
+        var source = loadSource(companyId, month);
         return PurchasesIt1Policy.build(Report606Policy.build(month, companyTaxId, source), source);
     }
 
-    private Report606Policy.Source source(long companyId, YearMonth month) {
+    private Report606Policy.Source loadSource(long companyId, YearMonth month) {
         var from = month.atDay(1);
         var to = month.atEndOfMonth();
         var found = purchases.findByCompanyIdAndStatusAndDocumentDateBetween(companyId, PurchaseStatus.REGISTERED, from, to)
@@ -67,11 +67,12 @@ public class Report606Service {
                 .collect(Collectors.groupingBy(SupplierNote::getPurchaseId));
         // This month's payments and notes on another month's documents.
         var others = new HashSet<UUID>();
-        paid.forEach(p -> others.add(p.getPurchaseId()));
-        noted.forEach(n -> others.add(n.getPurchaseId()));
+        paid.forEach(supplierPayment -> others.add(supplierPayment.getPurchaseId()));
+        noted.forEach(supplierNote -> others.add(supplierNote.getPurchaseId()));
         others.removeAll(found.keySet());
         if (!others.isEmpty()) {
-            purchases.findByCompanyIdAndIdIn(companyId, others).forEach(p -> found.put(p.getId(), p));
+            purchases.findByCompanyIdAndIdIn(companyId, others)
+                .forEach(purchase -> found.put(purchase.getId(), purchase));
         }
         var supplierIds = found.values().stream().map(Purchase::getSupplierId).collect(Collectors.toSet());
         var bySupplier = suppliers.findByCompanyIdAndIdIn(companyId, supplierIds).stream()

@@ -21,7 +21,7 @@ import { CreditNotesSection } from '@/components/invoices/CreditNotesSection'
 import { DocumentHeader, DocumentLines, DocumentTotals } from '@/components/invoices/DocumentParts'
 import { ElectronicSection } from '@/components/invoices/ElectronicSection'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
-import { ReceiptModal } from '@/components/invoices/Receipt'
+import { ReceiptModal } from '@/components/invoices/ReceiptModal'
 import { InvoiceStatusBadge } from '@/components/invoices/InvoiceStatusBadge'
 import { withheldIndicators } from '@/services/shared-ledger/withholding'
 import { translator } from '@/shared/i18n'
@@ -70,74 +70,74 @@ function InvoiceDetailPage({ id }: { id: string }) {
  * Who issues the invoice, only on the printed one. Those that did not store it (drafts and those issued before
  * it was stored) show the company's current data.
  */
-function Issuer({ invoice: i }: { invoice: InvoiceDetail }) {
-  const { data: company } = useGetCompanyQuery(i.companyId, { skip: i.issuerName !== null })
-  const title = i.status === 'DRAFT' ? null : documentTitle(i)
-  return i.issuerName === null
+function InvoiceIssuer({ invoice: receivedInvoice }: { invoice: InvoiceDetail }) {
+  const { data: company } = useGetCompanyQuery(receivedInvoice.companyId, { skip: receivedInvoice.issuerName !== null })
+  const title = receivedInvoice.status === 'DRAFT' ? null : documentTitle(receivedInvoice)
+  return receivedInvoice.issuerName === null
     ? <DocumentHeader title={title} name={company?.name} taxId={company?.taxId} details={company} />
-    : <DocumentHeader title={title} name={i.issuerName} taxId={i.issuerTaxId} details={i.issuer} />
+    : <DocumentHeader title={title} name={receivedInvoice.issuerName} taxId={receivedInvoice.issuerTaxId} details={receivedInvoice.issuer} />
 }
 
-function InvoiceCard({ invoice: i, listPath, backLabel }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
+function InvoiceCard({ invoice: receivedInvoice, listPath, backLabel }: { invoice: InvoiceDetail; listPath: string; backLabel?: string }) {
   const doc = usePrintTranslator('documents', { taxDocument: true })
   const [crediting, setCrediting] = useState(false)
   const [receipt, setReceipt] = useState(false)
   const navigate = useNavigate()
   const { canUpdate, canResend, canCredit, createBlockedReason } = useInvoicesAccess()
-  const paymentItems = useCashPaymentItems(i, doc)
-  const { several, nameOf } = useWarehouses(i.companyId)
+  const paymentItems = useCashPaymentItems(receivedInvoice, doc)
+  const { several, nameOf } = useWarehouses(receivedInvoice.companyId)
   const from: FromList = { from: listPath }
-  const isDraft = i.status === 'DRAFT'
-  const credited = toCents(i.credited) > 0n
+  const isDraft = receivedInvoice.status === 'DRAFT'
+  const credited = toCents(receivedInvoice.credited) > 0n
   return (
     <Panel as="article" className={styles.panel}>
-      <Issuer invoice={i} />
+      <InvoiceIssuer invoice={receivedInvoice} />
       <BackLink to={listPath}>{backLabel}</BackLink>
       <div className={styles.header}>
-        <h2>{i.number} · {i.customerName}</h2>
+        <h2>{receivedInvoice.number} · {receivedInvoice.customerName}</h2>
       </div>
       <div className={styles.status}>
-        <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled({ credited: i.credited, total: i.totals.total })} doc={doc} />
+        <InvoiceStatusBadge status={receivedInvoice.status} paymentStatus={receivedInvoice.paymentStatus} annulled={isAnnulled({ credited: receivedInvoice.credited, total: receivedInvoice.totals.total })} doc={doc} />
         {isDraft && <span>{doc('draftNote')}</span>}
       </div>
-      {i.electronic && <ElectronicSection invoice={i} electronic={i.electronic} canResend={canResend} />}
+      {receivedInvoice.electronic && <ElectronicSection invoice={receivedInvoice} electronic={receivedInvoice.electronic} canResend={canResend} />}
       <Indicators items={[
-        { label: doc('total'), value: formatMoney(i.totals.total) },
-        ...(credited ? [{ label: doc('credited'), value: formatMoney(i.credited) }] : []),
-        { label: doc('collected'), value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(i.totals.total, i.credited), i.balance)) },
-        ...withheldIndicators(i, doc),
-        { label: doc('outstanding'), value: formatMoney(i.balance) },
+        { label: doc('total'), value: formatMoney(receivedInvoice.totals.total) },
+        ...(credited ? [{ label: doc('credited'), value: formatMoney(receivedInvoice.credited) }] : []),
+        { label: doc('collected'), value: formatMoney(isDraft ? '0.00' : subtractMoney(subtractMoney(receivedInvoice.totals.total, receivedInvoice.credited), receivedInvoice.balance)) },
+        ...withheldIndicators(receivedInvoice, doc),
+        { label: doc('outstanding'), value: formatMoney(receivedInvoice.balance) },
       ]} />
       <div className={styles.content}>
         <DetailList empty={doc('noData')} items={[
-          { label: doc('receiptType'), value: doc(`receiptType_${i.receiptType}`) },
-          { label: i.electronic ? 'e-NCF' : 'NCF', value: i.ncf ?? doc('ncfPending') },
-          ...(i.ncfExpiresOn ? [{ label: doc('sequenceExpiry'), value: formatBusinessDate(i.ncfExpiresOn) }] : []),
-          { label: doc('customer'), value: i.customerTaxId ? doc('customerWithTaxId', { name: i.customerName, taxId: formatTaxId(i.customerTaxId) }) : i.customerName },
-          { label: doc('paymentCondition'), value: doc(`condition_${i.paymentCondition}`) },
+          { label: doc('receiptType'), value: doc(`receiptType_${receivedInvoice.receiptType}`) },
+          { label: receivedInvoice.electronic ? 'e-NCF' : 'NCF', value: receivedInvoice.ncf ?? doc('ncfPending') },
+          ...(receivedInvoice.ncfExpiresOn ? [{ label: doc('sequenceExpiry'), value: formatBusinessDate(receivedInvoice.ncfExpiresOn) }] : []),
+          { label: doc('customer'), value: receivedInvoice.customerTaxId ? doc('customerWithTaxId', { name: receivedInvoice.customerName, taxId: formatTaxId(receivedInvoice.customerTaxId) }) : receivedInvoice.customerName },
+          { label: doc('paymentCondition'), value: doc(`condition_${receivedInvoice.paymentCondition}`) },
           ...paymentItems,
-          { label: doc('issueDate'), value: formatBusinessDate(i.issueDate) },
-          { label: doc('dueDate'), value: i.dueDate && formatBusinessDate(i.dueDate) },
-          ...(i.incomeType === 'OPERATIONS' ? [] : [{ label: doc('incomeType'), value: doc(`income_${i.incomeType}`) }]),
-          ...(i.quote ? [{ label: doc('quote'), value: <Link to={quotePath(i.quote.id)}>{i.quote.number}</Link> }] : []),
-          ...(i.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(i.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
-          { label: doc('remarks'), value: i.notes },
+          { label: doc('issueDate'), value: formatBusinessDate(receivedInvoice.issueDate) },
+          { label: doc('dueDate'), value: receivedInvoice.dueDate && formatBusinessDate(receivedInvoice.dueDate) },
+          ...(receivedInvoice.incomeType === 'OPERATIONS' ? [] : [{ label: doc('incomeType'), value: doc(`income_${receivedInvoice.incomeType}`) }]),
+          ...(receivedInvoice.quote ? [{ label: doc('quote'), value: <Link to={quotePath(receivedInvoice.quote.id)}>{receivedInvoice.quote.number}</Link> }] : []),
+          ...(receivedInvoice.recurringInvoiceId ? [{ label: doc('origin'), value: <Link to={recurringPath(receivedInvoice.recurringInvoiceId)}>{doc('recurringInvoice')}</Link> }] : []),
+          { label: doc('remarks'), value: receivedInvoice.notes },
         ]} />
         {/* For whoever works with it, not for the customer: it is not printed. */}
-        {several && i.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(i.warehouseId)}</p>}
-        <DocumentLines taxDocument lines={i.lines} />
-        <DocumentTotals taxDocument lines={i.lines} totals={i.totals} taxes={i.taxes} totalLabel={doc('invoiceTotal')} />
-        {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={i} /></div>}
+        {several && receivedInvoice.warehouseId && <p className={styles.screenOnly}>{inventory('goodsFrom')}: {nameOf(receivedInvoice.warehouseId)}</p>}
+        <DocumentLines taxDocument lines={receivedInvoice.lines} />
+        <DocumentTotals taxDocument lines={receivedInvoice.lines} totals={receivedInvoice.totals} taxes={receivedInvoice.taxes} totalLabel={doc('invoiceTotal')} />
+        {credited && <div className={styles.screenOnly}><CreditNotesSection invoice={receivedInvoice} /></div>}
       </div>
       <div className={`${styles.actions} ${styles.screenOnly}`}>
         <Button variant="secondary" onClick={() => window.print()}>{common('print')}</Button>
         {!isDraft && <Button variant="secondary" onClick={() => setReceipt(true)}>{RECEIPT_TITLE}</Button>}
-        {canCredit && canBeCredited(i) && <Button variant="secondary" onClick={() => setCrediting(true)}>{CREDIT_NOTE_TITLE}</Button>}
-        {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${i.id}/edit`} state={from}>{common('edit')}</LinkButton>}
+        {canCredit && canBeCredited(receivedInvoice) && <Button variant="secondary" onClick={() => setCrediting(true)}>{CREDIT_NOTE_TITLE}</Button>}
+        {isDraft && canUpdate && <LinkButton variant="primary" to={`/invoices/${receivedInvoice.id}/edit`} state={from}>{common('edit')}</LinkButton>}
         {isDraft && createBlockedReason && <p role="note">{createBlockedReason}</p>}
       </div>
-      <ReceiptModal open={receipt} invoice={i} onClose={() => setReceipt(false)} />
-      <CreditNoteModal open={crediting} invoice={i} onClose={() => setCrediting(false)}
+      <ReceiptModal open={receipt} invoice={receivedInvoice} onClose={() => setReceipt(false)} />
+      <CreditNoteModal open={crediting} invoice={receivedInvoice} onClose={() => setCrediting(false)}
         onIssued={(note) => void navigate(creditNotePath(note), { state: { saved: true } })} />
     </Panel>
   )

@@ -13,7 +13,7 @@ import { useGetInvoiceQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation } 
 import { InvoiceForm, type InvoiceSubmit } from '@/components/invoices/InvoiceForm'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
 import { ALREADY_ISSUED, INVOICES_TITLE, UNCERTAIN } from '@/constants/invoices'
-import { toInvoiceRequest } from '@/services/invoices/mappers'
+import { toInvoiceRequest } from '@/services/invoices/invoiceMappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from '@/schemas/invoices'
 import type { InvoiceDetail, InvoiceLine } from '@/types/invoices'
 
@@ -21,7 +21,7 @@ const t = translator('invoices')
 const common = translator('common')
 
 const NOT_FOUND = t('notFound')
-const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((l) => [l.productId, l.unitPrice]))
+const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((line) => [line.productId, line.unitPrice]))
 
 export function EditInvoiceRoute() {
   const { invoiceId = '' } = useParams()

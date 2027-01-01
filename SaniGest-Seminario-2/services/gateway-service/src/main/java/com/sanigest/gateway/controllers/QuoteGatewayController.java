@@ -15,8 +15,8 @@ import com.sanigest.gateway.dtos.QuotePageBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.InvoiceRequestMapper;
 import com.sanigest.gateway.mappers.QuoteRestMapper;
-import com.sanigest.gateway.openapi.Returns;
-import com.sanigest.gateway.utils.RequestShape;
+import com.sanigest.gateway.openapi.ResponseBodyType;
+import com.sanigest.gateway.utils.RequestValidator;
 import com.sanigest.grpc.billing.QuoteServiceClient;
 import com.sanigest.http.response.ApiResponse;
 
@@ -59,130 +59,132 @@ public class QuoteGatewayController {
 
     /** Paginated list. Filters: {@code search} (number or customer) and {@code status} (OPEN, EXPIRED, REJECTED, INVOICED). */
     @GetMapping
-    @Returns(QuotePageBody.class)
+    @ResponseBodyType(QuotePageBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> list(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestParam(value = "page", required = false) String page,
             @RequestParam(value = "size", required = false) String size,
             @RequestParam(value = "search", required = false) String search,
             @RequestParam(value = "status", required = false) String status) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
+        var validator = new RequestValidator();
         String text = search == null ? "" : search.strip();
-        if (text.length() > RequestShape.MAX_QUERY_LENGTH) {
-            shape.add("search: maxCharactersExceeded(max=" + RequestShape.MAX_QUERY_LENGTH + ")");
+        if (text.length() > RequestValidator.MAX_QUERY_LENGTH) {
+            validator.add("search: maxCharactersExceeded(max=" + RequestValidator.MAX_QUERY_LENGTH + ")");
         }
         var request = ListQuotesRequest.newBuilder()
-            .setCompanyId(shape.companyId(companyId))
-            .setPage(shape.intParam("page", page, 0, RequestShape.MAX_PAGE, 0))
-            .setSize(shape.intParam("size", size, 1, RequestShape.MAX_SIZE, 0))
+            .setCompanyId(validator.companyId(companyId))
+            .setPage(validator.intParam("page", page, 0, RequestValidator.MAX_PAGE, 0))
+            .setSize(validator.intParam("size", size, 1, RequestValidator.MAX_SIZE, 0))
             .setQuery(text)
-            .setStatus(shape.enumParam("status", status, QuoteRestMapper::parseListStatus,
+            .setStatus(validator.enumParam("status", status, QuoteRestMapper::parseListStatus,
                 QuoteStatus.QUOTE_STATUS_UNSPECIFIED, QuoteRestMapper.LIST_STATUSES))
             .build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("ListQuotes", observer -> client.listQuotes(request, authorization, observer),
-            HttpStatus.OK, "Quotes retrieved", QuoteRestMapper::quotes);
+            HttpStatus.OK, "Quotes retrieved", QuoteRestMapper::toQuotes);
     }
 
     @GetMapping("/{quoteId}")
-    @Returns(QuoteBody.class)
+    @ResponseBodyType(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> get(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        var shape = new RequestShape();
-        var request = GetQuoteRequest.newBuilder().setCompanyId(shape.companyId(companyId)).setQuoteId(quoteId).build();
-        if (shape.hasProblems()) {
-            return Mono.just(shape.badRequest());
+        var validator = new RequestValidator();
+        var request = GetQuoteRequest.newBuilder().setCompanyId(validator.companyId(companyId)).setQuoteId(quoteId)
+            .build();
+        if (validator.hasProblems()) {
+            return Mono.just(validator.badRequest());
         }
         return unary("GetQuote", observer -> client.getQuote(request, authorization, observer),
-            HttpStatus.OK, "Quote retrieved", QuoteRestMapper::detail);
+            HttpStatus.OK, "Quote retrieved", QuoteRestMapper::toDetail);
     }
 
     /** It requires {@code Idempotency-Key}: repeating it with the same key returns the already created quote. */
     @PostMapping
-    @Returns(QuoteBody.class)
+    @ResponseBodyType(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> create(@PathVariable("companyId") String companyId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
-            @RequestHeader(value = RequestShape.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
+            @RequestHeader(value = RequestValidator.IDEMPOTENCY_KEY, required = false) String idempotencyKey,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = CreateQuoteRequest.newBuilder()
-                .setQuote(quoteInput(shape.companyId(companyId), json, shape, Set.of()));
+                .setQuote(quoteInput(validator.companyId(companyId), json, validator, Set.of()));
             if (idempotencyKey == null || idempotencyKey.isBlank()) {
-                shape.add(RequestShape.IDEMPOTENCY_KEY + ": required");
+                validator.add(RequestValidator.IDEMPOTENCY_KEY + ": required");
             } else {
-                request.setIdempotencyKey(shape.uuid(RequestShape.IDEMPOTENCY_KEY, idempotencyKey.strip()));
+                request.setIdempotencyKey(validator.requireUuid(RequestValidator.IDEMPOTENCY_KEY,
+                    idempotencyKey.strip()));
             }
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("CreateQuote", observer -> client.createQuote(request.build(), authorization, observer),
-                HttpStatus.CREATED, "Quote saved", QuoteRestMapper::detail);
+                HttpStatus.CREATED, "Quote saved", QuoteRestMapper::toDetail);
         });
     }
 
     /** The creation body plus {@code version}. 409 if it is not the current one or if it is rejected or invoiced. */
     @PutMapping("/{quoteId}")
-    @Returns(QuoteBody.class)
+    @ResponseBodyType(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> update(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
             var request = UpdateQuoteRequest.newBuilder()
                 .setQuoteId(quoteId)
-                .setQuote(quoteInput(shape.companyId(companyId), json, shape, Set.of("version")))
-                .setVersion(shape.requiredLong(json, "version"))
+                .setQuote(quoteInput(validator.companyId(companyId), json, validator, Set.of("version")))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("UpdateQuote", observer -> client.updateQuote(request, authorization, observer),
-                HttpStatus.OK, "Quote updated", QuoteRestMapper::detail);
+                HttpStatus.OK, "Quote updated", QuoteRestMapper::toDetail);
         });
     }
 
     /** {@code status: REJECTED} if the customer rejected it, {@code OPEN} to reopen it; plus {@code version}. */
     @PutMapping("/{quoteId}/status")
-    @Returns(QuoteBody.class)
+    @ResponseBodyType(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> changeStatus(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("status", "version"));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("status", "version"));
             var request = ChangeQuoteStatusRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setQuoteId(quoteId)
-                .setVersion(shape.requiredLong(json, "version"))
-                .setStatus(shape.requiredEnum(json, "status", QuoteRestMapper::parseStatus,
+                .setVersion(validator.requiredLong(json, "version"))
+                .setStatus(validator.requiredEnum(json, "status", QuoteRestMapper::parseStatus,
                     QuoteStatus.QUOTE_STATUS_UNSPECIFIED, QuoteRestMapper.STATUSES))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ChangeQuoteStatus", observer -> client.changeQuoteStatus(request, authorization, observer),
-                HttpStatus.OK, "Quote updated", QuoteRestMapper::detail);
+                HttpStatus.OK, "Quote updated", QuoteRestMapper::toDetail);
         });
     }
 
@@ -191,48 +193,49 @@ public class QuoteGatewayController {
      * Repeating it returns the same invoice. 409 if it expired, was rejected or changed.
      */
     @PostMapping("/{quoteId}/invoice")
-    @Returns(QuoteBody.class)
+    @ResponseBodyType(QuoteBody.class)
     public Mono<ResponseEntity<ApiResponse<?>>> convert(@PathVariable("companyId") String companyId,
             @PathVariable("quoteId") String quoteId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
             @RequestBody Mono<Map<String, Object>> body) {
-        if (RequestShape.missing(authorization)) {
-            return Mono.just(GatewayGrpcCalls.unauthenticated());
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
-        return RequestShape.withJsonBody(body, json -> {
-            var shape = new RequestShape();
-            shape.onlyAllowed(json, Set.of("version"));
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, Set.of("version"));
             var request = ConvertQuoteRequest.newBuilder()
-                .setCompanyId(shape.companyId(companyId))
+                .setCompanyId(validator.companyId(companyId))
                 .setQuoteId(quoteId)
-                .setVersion(shape.requiredLong(json, "version"))
+                .setVersion(validator.requiredLong(json, "version"))
                 .build();
-            if (shape.hasProblems()) {
-                return Mono.just(shape.badRequest());
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
             }
             return unary("ConvertQuote", observer -> client.convertQuote(request, authorization, observer),
-                HttpStatus.OK, "Invoice draft created", QuoteRestMapper::detail);
+                HttpStatus.OK, "Invoice draft created", QuoteRestMapper::toDetail);
         });
     }
 
-    private static QuoteInput quoteInput(long companyId, Map<String, Object> json, RequestShape shape, Set<String> extra) {
+    private static QuoteInput quoteInput(long companyId, Map<String, Object> json, RequestValidator validator,
+        Set<String> extra) {
         var allowed = new HashSet<>(PROPERTIES);
         allowed.addAll(extra);
-        shape.onlyAllowed(json, allowed);
-        String customerId = shape.requiredText(json, "customerId");
-        String validUntil = shape.requiredText(json, "validUntil");
+        validator.onlyAllowed(json, allowed);
+        String customerId = validator.requiredText(json, "customerId");
+        String validUntil = validator.requiredText(json, "validUntil");
         return QuoteInput.newBuilder()
             .setCompanyId(companyId)
             .setCustomerId(customerId == null ? "" : customerId)
             .setValidUntil(validUntil == null ? "" : validUntil)
-            .setNotes(shape.optionalText(json, "notes"))
-            .addAllLines(InvoiceRequestMapper.lineInputs(json, shape))
+            .setNotes(validator.optionalText(json, "notes"))
+            .addAllLines(InvoiceRequestMapper.lineInputs(json, validator))
             .build();
     }
 
     @ExceptionHandler(UnsupportedMediaTypeStatusException.class)
     ResponseEntity<ApiResponse<?>> unsupportedMediaType() {
-        return GatewayGrpcCalls.error(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
+        return GatewayGrpcCalls.errorResponse(HttpStatus.UNSUPPORTED_MEDIA_TYPE.value(), "Unsupported content type",
             "Content-Type: contentType(type=application|subtype=json)");
     }
 }

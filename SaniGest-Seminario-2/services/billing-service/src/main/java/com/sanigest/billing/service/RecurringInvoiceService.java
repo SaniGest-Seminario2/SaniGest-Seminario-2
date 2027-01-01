@@ -49,19 +49,21 @@ public class RecurringInvoiceService {
             UUID idempotencyKey, UUID actorId) {
         try {
             return repository.saveAndFlush(RecurringInvoice.create(values, customer, products, idempotencyKey, actorId));
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
     @Transactional(readOnly = true)
     public Optional<RecurringInvoice> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(RecurringInvoiceService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(RecurringInvoiceService::withLinesLoaded);
     }
 
     @Transactional(readOnly = true)
     public RecurringInvoice get(long companyId, UUID id) {
-        return loaded(repository.findByCompanyIdAndId(companyId, id).orElseThrow(RecurringInvoiceErrors::notFound));
+        return withLinesLoaded(repository.findByCompanyIdAndId(companyId, id)
+            .orElseThrow(RecurringInvoiceErrors::notFound));
     }
 
     /** From most recent to oldest; {@code mapper} is applied within the transaction. */
@@ -75,21 +77,21 @@ public class RecurringInvoiceService {
     @Transactional
     public RecurringInvoice update(UUID id, long expectedVersion, RecurringInvoiceCommand values, InvoiceCustomer customer,
             Map<UUID, CatalogItem> products) {
-        var recurring = locked(values.companyId(), id, expectedVersion);
+        var recurring = lockRecurringInvoice(values.companyId(), id, expectedVersion);
         recurring.update(values, customer, products);
-        return loaded(repository.saveAndFlush(recurring));
+        return withLinesLoaded(repository.saveAndFlush(recurring));
     }
 
     /** @param paused {@code true} to stop invoicing; {@code false} to resume from today */
     @Transactional
     public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused, LocalDate today) {
-        var recurring = locked(companyId, id, expectedVersion);
+        var recurring = lockRecurringInvoice(companyId, id, expectedVersion);
         if (recurring.getStatus() != (paused ? RecurringInvoiceStatus.ACTIVE : RecurringInvoiceStatus.PAUSED)) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.WRONG_STATUS);
         }
         if (paused) recurring.pause();
         else recurring.resume(today);
-        return loaded(repository.saveAndFlush(recurring));
+        return withLinesLoaded(repository.saveAndFlush(recurring));
     }
 
     /** The active ones, of any company, whose date has come. */
@@ -115,7 +117,7 @@ public class RecurringInvoiceService {
         return true;
     }
 
-    private RecurringInvoice locked(long companyId, UUID id, long expectedVersion) {
+    private RecurringInvoice lockRecurringInvoice(long companyId, UUID id, long expectedVersion) {
         var recurring = repository.findByCompanyIdAndIdForUpdate(companyId, id)
             .orElseThrow(RecurringInvoiceErrors::notFound);
         if (recurring.getVersion() != expectedVersion) {
@@ -124,7 +126,7 @@ public class RecurringInvoiceService {
         return recurring;
     }
 
-    private static RecurringInvoice loaded(RecurringInvoice recurring) {
+    private static RecurringInvoice withLinesLoaded(RecurringInvoice recurring) {
         recurring.getLines().size();
         return recurring;
     }

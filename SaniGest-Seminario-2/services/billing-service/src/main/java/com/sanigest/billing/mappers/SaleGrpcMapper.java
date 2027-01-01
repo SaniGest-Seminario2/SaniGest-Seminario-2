@@ -1,13 +1,13 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDate;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.paymentStatus;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseUuid;
 
 import com.sanigest.billing.dtos.SalePage;
 import com.sanigest.billing.dtos.SaleQuery;
@@ -59,10 +59,10 @@ public class SaleGrpcMapper {
         if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
         String text = request.getQuery().strip();
         if (text.length() > MAX_TEXT) errors.reject("query", "maxCharacters(max=" + MAX_TEXT + ")");
-        LocalDate from = date(request.getFrom(), "from", errors);
-        LocalDate to = date(request.getTo(), "to", errors);
+        LocalDate from = parseDate(request.getFrom(), "from", errors);
+        LocalDate to = parseDate(request.getTo(), "to", errors);
         if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
-        UUID customerId = uuid(request.getCustomerId(), "customerId", errors);
+        UUID customerId = parseUuid(request.getCustomerId(), "customerId", errors);
         var query = new SaleQuery(request.getCompanyId(), request.getPage(), size, text, from, to,
             toDomain(PaymentCondition.class, request.getPaymentCondition(), PAYMENT_CONDITION, null,
                 "paymentCondition", errors),
@@ -77,26 +77,27 @@ public class SaleGrpcMapper {
     /** An id that is not a canonical UUID does not identify any sale: NOT_FOUND. */
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
-        UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
+        UUID id = value == null || value.isBlank() ? null : parseUuid(value, "invoiceId", errors);
         if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, SaleErrors.NOT_FOUND);
         return id;
     }
 
-    public SaleSummary toSummary(Invoice i) {
+    public SaleSummary toSummary(Invoice invoice) {
         return SaleSummary.newBuilder()
-            .setInvoiceId(i.getId().toString())
-            .setNumber(i.getNumber())
-            .setNcf(orEmpty(i.getNcf()))
-            .setReceiptType(proto(InvoiceReceiptType.class, RECEIPT_TYPE, i.getReceiptType()))
-            .setCustomerId(i.getCustomerId().toString())
-            .setCustomerName(i.getCustomerName())
-            .setIssueDate(i.getIssueDate().toString())
-            .setPaymentCondition(proto(InvoicePaymentCondition.class, PAYMENT_CONDITION, i.getPaymentCondition()))
-            .setTotal(money(i.getTotal()))
-            .setCollected(money(i.getCollected()))
-            .setCredited(money(i.getCredited()))
-            .setBalance(money(i.getBalance()))
-            .setPaymentStatus(paymentStatus(i))
+            .setInvoiceId(invoice.getId().toString())
+            .setNumber(invoice.getNumber())
+            .setNcf(orEmpty(invoice.getNcf()))
+            .setReceiptType(toProto(InvoiceReceiptType.class, RECEIPT_TYPE, invoice.getReceiptType()))
+            .setCustomerId(invoice.getCustomerId().toString())
+            .setCustomerName(invoice.getCustomerName())
+            .setIssueDate(invoice.getIssueDate().toString())
+            .setPaymentCondition(toProto(InvoicePaymentCondition.class, PAYMENT_CONDITION,
+                invoice.getPaymentCondition()))
+            .setTotal(formatMoney(invoice.getTotal()))
+            .setCollected(formatMoney(invoice.getCollected()))
+            .setCredited(formatMoney(invoice.getCredited()))
+            .setBalance(formatMoney(invoice.getBalance()))
+            .setPaymentStatus(paymentStatus(invoice))
             .build();
     }
 
@@ -106,18 +107,18 @@ public class SaleGrpcMapper {
 
     public ListSalesResponse toListResponse(SalePage<SaleSummary> result) {
         var page = result.page();
-        SaleTotals t = result.totals();
+        SaleTotals saleTotals = result.totals();
         return ListSalesResponse.newBuilder()
             .addAllSales(page.items())
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
                 .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
             .setSummary(com.sanigest.contract.billing.v1.SaleTotals.newBuilder()
-                .setTotal(money(t.total()))
-                .setCash(money(t.cash()))
-                .setCredit(money(t.credit()))
-                .setCount(t.count())
-                .setAverageTicket(money(t.averageTicket()))
-                .setOutstanding(money(t.outstanding())))
+                .setTotal(formatMoney(saleTotals.total()))
+                .setCash(formatMoney(saleTotals.cash()))
+                .setCredit(formatMoney(saleTotals.credit()))
+                .setCount(saleTotals.count())
+                .setAverageTicket(formatMoney(saleTotals.averageTicket()))
+                .setOutstanding(formatMoney(saleTotals.outstanding())))
             .build();
     }
 }

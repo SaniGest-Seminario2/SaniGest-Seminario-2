@@ -16,7 +16,7 @@ export function SelectField({ label, options, error, hint, required, ref, ...res
     <FormField label={label} error={error} hint={hint} required={required}>
       {(control) => (
         <select {...rest} {...control} ref={ref} className={styles.control}>
-          {options.map((o) => <option key={o.value} value={o.value} disabled={o.disabled}>{o.label}</option>)}
+          {options.map((choice) => <option key={choice.value} value={choice.value} disabled={choice.disabled}>{choice.label}</option>)}
         </select>
       )}
     </FormField>

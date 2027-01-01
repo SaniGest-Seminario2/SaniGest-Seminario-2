@@ -35,7 +35,7 @@ export function WarehouseModal({ companyId, warehouse, onClose, onSaved }: Props
   const [update, change] = useUpdateWarehouseMutation()
   const { isLoading, error } = warehouse ? change : creation
   const fields = isApiError(error) ? error.fieldErrors : {}
-  const required = (value: string) => (checked && value.trim() === '' ? REQUIRED : undefined)
+  const validateRequired = (value: string) => (checked && value.trim() === '' ? REQUIRED : undefined)
 
   async function submit() {
     setChecked(true)
@@ -54,17 +54,17 @@ export function WarehouseModal({ companyId, warehouse, onClose, onSaved }: Props
       <form noValidate className={styles.form} onSubmit={(event) => { event.preventDefault(); void submit() }}>
         {error && Object.keys(fields).length === 0 && <Alert variant="error">{getErrorMessage(error, { 409: t('warehouseChanged') })}</Alert>}
         <TextField label={t('code')} required autoComplete="off" maxLength={CODE_MAX} placeholder={t('codeExample')} value={code}
-          error={required(code) ?? fields.code} onChange={(e) => setCode(e.target.value)} />
+          error={validateRequired(code) ?? fields.code} onChange={(event) => setCode(event.target.value)} />
         <TextField label={t('name')} required autoComplete="off" maxLength={NAME_MAX} placeholder={t('nameExample')} value={name}
-          error={required(name) ?? fields.name} onChange={(e) => setName(e.target.value)} />
+          error={validateRequired(name) ?? fields.name} onChange={(event) => setName(event.target.value)} />
         <TextField label={common('address')} autoComplete="off" maxLength={ADDRESS_MAX} value={address}
-          error={fields.address} onChange={(e) => setAddress(e.target.value)} />
+          error={fields.address} onChange={(event) => setAddress(event.target.value)} />
         {warehouse && (
           <>
             <CheckboxField label={t('isMain')} hint={warehouse.isDefault ? t('isMainLocked') : t('isMainHint')} disabled={warehouse.isDefault || !active}
-              checked={isDefault} error={fields.isDefault} onChange={(e) => setIsDefault(e.target.checked)} />
+              checked={isDefault} error={fields.isDefault} onChange={(event) => setIsDefault(event.target.checked)} />
             <CheckboxField label={t('isActive')} hint={isDefault ? t('activeLocked') : t('activeHint')} disabled={isDefault}
-              checked={active} error={fields.active} onChange={(e) => setActive(e.target.checked)} />
+              checked={active} error={fields.active} onChange={(event) => setActive(event.target.checked)} />
           </>
         )}
         <Actions>

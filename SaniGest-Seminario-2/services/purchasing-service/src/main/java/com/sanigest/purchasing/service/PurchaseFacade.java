@@ -48,7 +48,7 @@ import org.springframework.stereotype.Component;
 public class PurchaseFacade {
 
     static final Set<String> UPDATE_PERMISSIONS =
-        names(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE);
+        permissionNames(PurchasingPermission.PURCHASES_UPDATE, PurchasingPermission.EXPENSES_UPDATE);
 
     private final CurrentUserResolver currentUser;
     private final CompanyPermissionClient permissions;
@@ -82,7 +82,7 @@ public class PurchaseFacade {
         var complete = new CreatePurchaseCommand(withWarehouse(values, authorization), command.idempotencyKey());
         try {
             return service.create(complete, names, actor.userId());
-        } catch (DuplicateIdempotencyKeyException e) {
+        } catch (DuplicateIdempotencyKeyException exception) {
             return service.findByIdempotencyKey(values.companyId(), command.idempotencyKey())
                 .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, PurchaseErrors.DUPLICATE_SUBMISSION));
         }
@@ -119,7 +119,7 @@ public class PurchaseFacade {
      */
     public Purchase update(UpdatePurchaseCommand command, String authorization) {
         var values = command.values();
-        var grant = permissions.grant(values.companyId(), UPDATE_PERMISSIONS, authorization);
+        var grant = permissions.requestGrant(values.companyId(), UPDATE_PERMISSIONS, authorization);
         var granted = grant.permissions();
         if (granted.isEmpty()) {
             throw PurchaseErrors.denied();
@@ -142,7 +142,7 @@ public class PurchaseFacade {
     private PurchaseCommand withWarehouse(PurchaseCommand values, String authorization) {
         if (values.type() != PurchaseType.PURCHASE
                 || values.warehouseId() == null && values.status() != PurchaseStatus.REGISTERED) return values;
-        return values.withWarehouse(products.warehouse(values.companyId(), values.warehouseId(), authorization));
+        return values.withWarehouse(products.requireWarehouse(values.companyId(), values.warehouseId(), authorization));
     }
 
     /** A registered document carries the date of an already issued receipt, from an open month; a draft can be saved with another one. */
@@ -156,7 +156,7 @@ public class PurchaseFacade {
 
     private Set<PurchaseType> readableTypes(long companyId, String authorization) {
         var granted = permissions.grantedPermissions(companyId,
-            names(PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ), authorization);
+            permissionNames(PurchasingPermission.PURCHASES_READ, PurchasingPermission.EXPENSES_READ), authorization);
         var visible = EnumSet.noneOf(PurchaseType.class);
         for (PurchaseType type : PurchaseType.values()) {
             if (granted.contains(type.readPermission().name())) visible.add(type);
@@ -194,7 +194,7 @@ public class PurchaseFacade {
                 if (product.get().byLot()) needs.add(PurchaseErrors.RECEPTION_NEEDS_LOTS);
                 if (product.get().serialized()) needs.add(PurchaseErrors.RECEPTION_NEEDS_SERIALS);
             } else {
-                indexes.forEach(i -> errors.reject("lines[" + i + "].productId", problem));
+                indexes.forEach(index -> errors.reject("lines[" + index + "].productId", problem));
             }
         });
         // The purchase does not say the lots or the serial numbers: its receptions do.
@@ -207,7 +207,7 @@ public class PurchaseFacade {
         return names;
     }
 
-    private static Set<String> names(PurchasingPermission... permissions) {
+    private static Set<String> permissionNames(PurchasingPermission... permissions) {
         return Arrays.stream(permissions).map(Enum::name).collect(Collectors.toUnmodifiableSet());
     }
 }

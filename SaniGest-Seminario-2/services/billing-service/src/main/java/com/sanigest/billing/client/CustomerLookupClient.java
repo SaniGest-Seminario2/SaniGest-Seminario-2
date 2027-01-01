@@ -44,11 +44,11 @@ public class CustomerLookupClient {
             String email = customer.getEmail().isBlank() ? null : customer.getEmail().strip();
             return Optional.of(new InvoiceCustomer(customerId, customer.getFullName(), taxId,
                 customer.getStatus() == CustomerStatus.CUSTOMER_STATUS_ACTIVE, email));
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
-            throw RemoteErrors.translate(e.getStatus(), "customers");
+            throw RemoteErrors.translate(exception.getStatus(), "customers");
         }
     }
 
@@ -61,11 +61,12 @@ public class CustomerLookupClient {
         try {
             return client.findCustomers(FindCustomersRequest.newBuilder().setCompanyId(companyId).addAllTaxIds(taxIds)
                     .addAllFullNames(names).build(), authorization).getCustomersList().stream()
-                .map(c -> new InvoiceCustomer(UUID.fromString(c.getId()), c.getFullName(),
-                    c.getTaxId().isBlank() ? null : c.getTaxId(), true))
+                .map(customerMatch -> new InvoiceCustomer(UUID.fromString(customerMatch.getId()),
+                    customerMatch.getFullName(),
+                    customerMatch.getTaxId().isBlank() ? null : customerMatch.getTaxId(), true))
                 .toList();
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "customers");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "customers");
         }
     }
 }

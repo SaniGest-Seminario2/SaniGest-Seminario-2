@@ -40,7 +40,7 @@ type HeaderProps = {
 /** The mockup's top bar (`components/header.js`), without the bell: there is no notifications backend. */
 export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef, area = 'company' }: HeaderProps) {
   const { pathname } = useLocation()
-  const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
+  const current = modules.find((module) => pathname === module.to || pathname.startsWith(`${module.to}/`))
   return (
     <header className={styles.topbar}>
       <div className={styles.topLeft}>
@@ -99,7 +99,7 @@ function CompanySelector() {
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
+  const companies = (data ?? []).filter((company) => company.membershipStatus === 'ACTIVE')
   if (companies.length === 0) return null
   return (
     <label className={styles.company}>
@@ -117,7 +117,7 @@ function CompanySelector() {
         }
       }}>
         {companyId === null && <option value="" disabled>{t('chooseCompany')}</option>}
-        {companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
+        {companies.map((company) => <option key={company.companyId} value={company.companyId}>{company.companyName}</option>)}
       </select>
     </label>
   )
@@ -166,7 +166,7 @@ function UserMenu({ area }: { area: LayoutArea }) {
   return (
     <div className={styles.userMenu} ref={containerRef}>
       <button ref={buttonRef} type="button" className={styles.user} aria-expanded={open} aria-controls={menuId}
-        aria-label={fullName ? t('userMenuOf', { name: fullName }) : t('userMenu')} onClick={() => setOpen((v) => !v)}>
+        aria-label={fullName ? t('userMenuOf', { name: fullName }) : t('userMenu')} onClick={() => setOpen((previous) => !previous)}>
         <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
         <span className={styles.userName}>
           <strong>{fullName || t('myAccount')}</strong>

@@ -29,7 +29,7 @@ import com.sanigest.billing.enums.InvoiceStatus;
 import com.sanigest.billing.enums.PaymentCondition;
 import com.sanigest.billing.repository.ElectronicInvoiceRepository;
 import com.sanigest.billing.repository.InvoiceNumberSequence;
-import com.sanigest.billing.repository.InvoiceQuota;
+import com.sanigest.billing.repository.InvoiceQuotaRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.InvoiceSpecifications;
 import com.sanigest.billing.repository.NcfSequence;
@@ -73,7 +73,7 @@ public class InvoiceService {
     private final InvoiceRepository repository;
     private final InvoiceNumberSequence numbers;
     private final NcfSequence ncfs;
-    private final InvoiceQuota quota;
+    private final InvoiceQuotaRepository quota;
     private final InvoiceStockOutbox stockOutbox;
     private final InvoiceMailOutbox mailOutbox;
     private final SaleRecordedOutbox saleOutbox;
@@ -84,7 +84,8 @@ public class InvoiceService {
     private final CashSessionService cash;
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
-            InvoiceQuota quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox, SaleRecordedOutbox saleOutbox,
+            InvoiceQuotaRepository quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox,
+            SaleRecordedOutbox saleOutbox,
             ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock,
             MoneyAccountService accounts, CashSessionService cash) {
         this.repository = repository;
@@ -126,7 +127,7 @@ public class InvoiceService {
             UUID actorId, InvoiceMailing mailing) {
         var existing = repository.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return loaded(existing.get());
+            return withLinesLoaded(existing.get());
         }
         var values = command.values();
         requireActiveAccount(values);
@@ -139,15 +140,15 @@ public class InvoiceService {
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice);
-        session.ifPresent(s -> cash.cashSale(s, invoice));
+        session.ifPresent(cashSession -> cash.cashSale(cashSession, invoice));
         Invoice saved;
         try {
             saved = repository.saveAndFlush(invoice);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        issued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
-        return loaded(saved);
+        publishIssued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
+        return withLinesLoaded(saved);
     }
 
     /**
@@ -157,7 +158,7 @@ public class InvoiceService {
     @Transactional(propagation = Propagation.MANDATORY)
     public Invoice createDraft(Quote quote, LocalDate today, UUID actorId) {
         var customer = new InvoiceCustomer(quote.getCustomerId(), quote.getCustomerName(), quote.getCustomerTaxId(), true);
-        var invoice = draft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(),
+        var invoice = createDraft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(),
             IncomeType.OPERATIONS, actorId);
         invoice.fromQuote(quote);
         return repository.saveAndFlush(invoice);
@@ -168,20 +169,25 @@ public class InvoiceService {
     public Invoice createDraft(RecurringInvoice recurring) {
         var customer = new InvoiceCustomer(recurring.getCustomerId(), recurring.getCustomerName(),
             recurring.getCustomerTaxId(), true);
-        var invoice = draft(recurring.getCompanyId(), customer, recurring.getNextDate(), recurring.getCreditDays(),
+        var invoice = createDraft(recurring.getCompanyId(), customer, recurring.getNextDate(),
+            recurring.getCreditDays(),
             recurring.getNotes(), recurring.getLines(), recurring.getIncomeType(), recurring.getCreatedBy());
         invoice.fromRecurring(recurring);
         return repository.saveAndFlush(invoice);
     }
 
     /** Not saved. Receipt type according to the customer's document; {@code creditDays} 0 is cash. */
-    private Invoice draft(long companyId, InvoiceCustomer customer, LocalDate issueDate, int creditDays, String notes,
+    private Invoice createDraft(long companyId, InvoiceCustomer customer, LocalDate issueDate, int creditDays,
+        String notes,
             List<InvoiceLine> source, IncomeType incomeType, UUID actorId) {
         var items = new HashMap<UUID, CatalogItem>();
-        source.forEach(l -> items.put(l.getProductId(),
-            new CatalogItem(l.getProductName(), l.getProductType(), true, null, l.getUnitPrice(), l.getUnit())));
-        var lines = source.stream().map(l -> new InvoiceLineCommand(l.getProductId(), l.getQuantity(),
-            l.getUnitPrice(), l.getDiscountPercent(), l.getItbisRate(), l.isItbisExempt())).toList();
+        source.forEach(invoiceLine -> items.put(invoiceLine.getProductId(),
+            new CatalogItem(invoiceLine.getProductName(), invoiceLine.getProductType(), true, null,
+                invoiceLine.getUnitPrice(), invoiceLine.getUnit())));
+        var lines = source.stream().map(invoiceLine -> new InvoiceLineCommand(invoiceLine.getProductId(),
+            invoiceLine.getQuantity(),
+            invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(), invoiceLine.getItbisRate(),
+            invoiceLine.isItbisExempt())).toList();
         var values = new InvoiceCommand(companyId, customer.id(),
             customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
             creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,
@@ -192,17 +198,19 @@ public class InvoiceService {
 
     @Transactional(readOnly = true)
     public Optional<Invoice> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(InvoiceService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(InvoiceService::withLinesLoaded);
     }
 
     @Transactional(readOnly = true)
     public int issuedThisMonth(long companyId) {
-        return quota.used(companyId);
+        return quota.countIssued(companyId);
     }
 
     @Transactional(readOnly = true)
     public Invoice get(long companyId, UUID invoiceId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, invoiceId).filter(i -> !i.isOpeningBalance())
+        return withLinesLoaded(repository.findByCompanyIdAndId(companyId, invoiceId)
+            .filter(invoice -> !invoice.isOpeningBalance())
             .orElseThrow(InvoiceErrors::notFound));
     }
 
@@ -230,10 +238,10 @@ public class InvoiceService {
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice);
-        session.ifPresent(s -> cash.cashSale(s, invoice));
+        session.ifPresent(cashSession -> cash.cashSale(cashSession, invoice));
         var saved = repository.saveAndFlush(invoice);
-        issued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
-        return loaded(saved);
+        publishIssued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
+        return withLinesLoaded(saved);
     }
 
     /**
@@ -244,7 +252,7 @@ public class InvoiceService {
     public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer) {
         var invoice = repository.findByCompanyIdAndIdForUpdate(companyId, invoiceId).orElseThrow(InvoiceErrors::notFound);
         var electronic = electronicRepository.findForUpdate(invoiceId)
-            .filter(e -> e.getStatus() == ElectronicStatus.REJECTED)
+            .filter(electronicInvoice -> electronicInvoice.getStatus() == ElectronicStatus.REJECTED)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.NOT_REJECTED));
         String rejected = invoice.getNcf();
         var ncf = ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate());
@@ -252,7 +260,7 @@ public class InvoiceService {
         invoice.ncfExpiresOn(ncf.expiresOn());
         requireBuyerIfLarge(invoice);
         electronic.resend(rejected, clock.instant());
-        return loaded(repository.saveAndFlush(invoice));
+        return withLinesLoaded(repository.saveAndFlush(invoice));
     }
 
     /**
@@ -266,20 +274,21 @@ public class InvoiceService {
             : Sort.by(Sort.Order.desc("issueDate"), Sort.Order.desc("number"), Sort.Order.asc("id"));
         var page = repository.findAll(InvoiceSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new InvoicePage<>(PageResult.of(page, mapper), withTotals ? repository.totals(query) : null);
+        return new InvoicePage<>(PageResult.of(page, mapper), withTotals ? repository.calculateTotals(query) : null);
     }
 
-    private void issued(Invoice saved, InvoiceMailing mailing, String electronicIssuer, boolean allowNegativeStock) {
+    private void publishIssued(Invoice saved, InvoiceMailing mailing, String electronicIssuer,
+        boolean allowNegativeStock) {
         if (saved.getStatus() != InvoiceStatus.ISSUED) {
             return;
         }
-        stockOutbox.issued(saved, allowNegativeStock);
-        saleOutbox.issued(saved);
+        stockOutbox.appendIssued(saved, allowNegativeStock);
+        saleOutbox.appendIssued(saved);
         if (electronicIssuer != null) {
             // The email goes out when the DGII accepts it.
-            electronicInvoices.issued(saved, electronicIssuer, mailing);
+            electronicInvoices.registerIssued(saved, electronicIssuer, mailing);
         } else if (mailing != null) {
-            mailOutbox.issued(saved, mailing, null);
+            mailOutbox.appendIssued(saved, mailing, null);
         }
     }
 
@@ -297,7 +306,7 @@ public class InvoiceService {
 
     private void useQuotaIfIssued(InvoiceCommand values, int invoicesPerMonth) {
         if (values.status() == InvoiceStatus.ISSUED) {
-            quota.use(values.companyId(), invoicesPerMonth);
+            quota.consumeOne(values.companyId(), invoicesPerMonth);
         }
     }
 
@@ -321,7 +330,7 @@ public class InvoiceService {
     }
 
     /** The lines are lazy: they are loaded before leaving the transaction ({@code open-in-view} is off). */
-    private static Invoice loaded(Invoice invoice) {
+    private static Invoice withLinesLoaded(Invoice invoice) {
         invoice.getLines().size();
         return invoice;
     }

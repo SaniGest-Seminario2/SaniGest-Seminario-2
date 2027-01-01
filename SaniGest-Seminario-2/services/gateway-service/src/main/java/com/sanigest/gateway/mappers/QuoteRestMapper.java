@@ -2,7 +2,7 @@ package com.sanigest.gateway.mappers;
 
 import static com.sanigest.gateway.mappers.InvoiceRestMapper.domainName;
 import static com.sanigest.gateway.mappers.InvoiceRestMapper.emptyToNull;
-import static com.sanigest.gateway.mappers.InvoiceRestMapper.instant;
+import static com.sanigest.gateway.mappers.InvoiceRestMapper.toInstant;
 
 import com.sanigest.contract.billing.v1.ListQuotesResponse;
 import com.sanigest.contract.billing.v1.QuoteResponse;
@@ -31,19 +31,25 @@ public final class QuoteRestMapper {
         return status == QuoteStatus.QUOTE_STATUS_OPEN || status == QuoteStatus.QUOTE_STATUS_REJECTED ? status : null;
     }
 
-    public static QuoteBody detail(QuoteResponse r) {
-        return new QuoteBody(r.getId(), r.getCompanyId(), r.getNumber(), domainName(r.getStatus(), STATUS),
-            r.getCustomerId(), r.getCustomerName(), emptyToNull(r.getCustomerTaxId()), r.getIssueDate(), r.getValidUntil(),
-            emptyToNull(r.getNotes()), r.getLinesList().stream().map(InvoiceRestMapper::line).toList(),
-            new InvoiceAmountsBody(r.getSubtotal(), r.getDiscount(), r.getItbis(), r.getTotal()),
-            InvoiceRestMapper.reference(r.getInvoiceId(), r.getInvoiceNumber()), r.getVersion(), instant(r.getCreatedAt()),
-            instant(r.getUpdatedAt()));
+    public static QuoteBody toDetail(QuoteResponse response) {
+        return new QuoteBody(response.getId(), response.getCompanyId(), response.getNumber(),
+            domainName(response.getStatus(), STATUS),
+            response.getCustomerId(), response.getCustomerName(), emptyToNull(response.getCustomerTaxId()),
+            response.getIssueDate(), response.getValidUntil(),
+            emptyToNull(response.getNotes()), response.getLinesList().stream().map(InvoiceRestMapper::toLine).toList(),
+            new InvoiceAmountsBody(response.getSubtotal(), response.getDiscount(), response.getItbis(),
+                response.getTotal()),
+            InvoiceRestMapper.toDocumentRef(response.getInvoiceId(), response.getInvoiceNumber()),
+            response.getVersion(), toInstant(response.getCreatedAt()),
+            toInstant(response.getUpdatedAt()));
     }
 
-    public static QuotePageBody quotes(ListQuotesResponse r) {
-        var page = r.getPage();
-        return new QuotePageBody(r.getQuotesList().stream().map(q -> new QuotePageBody.Item(q.getId(), q.getNumber(),
-            domainName(q.getStatus(), STATUS), q.getCustomerName(), q.getIssueDate(), q.getValidUntil(), q.getTotal())).toList(),
+    public static QuotePageBody toQuotes(ListQuotesResponse response) {
+        var page = response.getPage();
+        return new QuotePageBody(response.getQuotesList().stream()
+            .map(quoteSummary -> new QuotePageBody.Item(quoteSummary.getId(), quoteSummary.getNumber(),
+            domainName(quoteSummary.getStatus(), STATUS), quoteSummary.getCustomerName(), quoteSummary.getIssueDate(),
+            quoteSummary.getValidUntil(), quoteSummary.getTotal())).toList(),
             page.getPage(), page.getSize(), page.getTotalElements(), page.getTotalPages());
     }
 }

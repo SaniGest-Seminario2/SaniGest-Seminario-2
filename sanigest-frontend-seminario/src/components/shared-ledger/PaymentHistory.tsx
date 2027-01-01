@@ -25,23 +25,23 @@ type Props = {
 /** History of an account's collections or payments. */
 export function PaymentHistory({ title, numberHeader, payments, canRead, emptyText, noAccessText }: Props) {
   const columns: readonly Column<LedgerPayment>[] = [
-    { key: 'number', header: numberHeader, render: (p) => p.number },
-    { key: 'date', header: doc('date'), render: (p) => formatBusinessDate(p.paymentDate) },
-    { key: 'method', header: doc('methodLabel'), render: (p) => (p.method ? PAYMENT_METHOD_LABELS[p.method] : ONLY_WITHHOLDING) },
-    { key: 'reference', header: doc('reference'), render: (p) => p.reference ?? '—' },
-    { key: 'amount', header: t('amount'), align: 'end', render: (p) => formatMoney(p.amount) },
+    { key: 'number', header: numberHeader, render: (payment) => payment.number },
+    { key: 'date', header: doc('date'), render: (payment) => formatBusinessDate(payment.paymentDate) },
+    { key: 'method', header: doc('methodLabel'), render: (payment) => (payment.method ? PAYMENT_METHOD_LABELS[payment.method] : ONLY_WITHHOLDING) },
+    { key: 'reference', header: doc('reference'), render: (payment) => payment.reference ?? '—' },
+    { key: 'amount', header: t('amount'), align: 'end', render: (payment) => formatMoney(payment.amount) },
     ...(payments.some(hasWithheld) ? ([
-      { key: 'isr', header: doc('isrWithheld'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.isrWithheld) },
-      { key: 'itbis', header: doc('itbisWithheld'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.itbisWithheld) },
-      { key: 'net', header: t('netMoney'), align: 'end', render: (p: LedgerPayment) => formatMoney(p.net) },
+      { key: 'isr', header: doc('isrWithheld'), align: 'end', render: (ledgerPayment: LedgerPayment) => formatMoney(ledgerPayment.isrWithheld) },
+      { key: 'itbis', header: doc('itbisWithheld'), align: 'end', render: (ledgerPayment: LedgerPayment) => formatMoney(ledgerPayment.itbisWithheld) },
+      { key: 'net', header: t('netMoney'), align: 'end', render: (ledgerPayment: LedgerPayment) => formatMoney(ledgerPayment.net) },
     ] satisfies Column<LedgerPayment>[]) : []),
-    { key: 'createdBy', header: doc('recordedBy'), render: (p) => p.createdBy },
+    { key: 'createdBy', header: doc('recordedBy'), render: (payment) => payment.createdBy },
   ]
   return (
     <div className={styles.section}>
       <h3>{title}</h3>
       {canRead
-        ? <DataTable caption={title} columns={columns} rows={payments} rowKey={(p) => p.id} emptyState={<p>{emptyText}</p>} />
+        ? <DataTable caption={title} columns={columns} rows={payments} rowKey={(payment) => payment.id} emptyState={<p>{emptyText}</p>} />
         : <Alert variant="info">{noAccessText}</Alert>}
     </div>
   )

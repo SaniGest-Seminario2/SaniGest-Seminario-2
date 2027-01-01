@@ -35,15 +35,15 @@ const STATUS_OPTIONS = [
 
 /** `balances` absent: the user cannot see Cuentas por cobrar and the column is not drawn. */
 const columnsOf = (balances?: ReadonlyMap<string, string>): readonly Column<CustomerListItem>[] => [
-  { key: 'name', header: t('customer'), render: (c) => <RecordLink to={`/customers/${c.id}`}>{c.fullName}</RecordLink> },
-  { key: 'type', header: common('type'), render: (c) => CUSTOMER_TYPE_LABELS[c.customerType] },
-  { key: 'phone', header: common('phone'), render: (c) => c.primaryPhone || EMPTY },
-  { key: 'paymentTerm', header: doc('paymentCondition'), render: (c) => PAYMENT_TERM_LABELS[c.paymentTerm] },
+  { key: 'name', header: t('customer'), render: (customer) => <RecordLink to={`/customers/${customer.id}`}>{customer.fullName}</RecordLink> },
+  { key: 'type', header: common('type'), render: (customer) => CUSTOMER_TYPE_LABELS[customer.customerType] },
+  { key: 'phone', header: common('phone'), render: (customer) => customer.primaryPhone || EMPTY },
+  { key: 'paymentTerm', header: doc('paymentCondition'), render: (customer) => PAYMENT_TERM_LABELS[customer.paymentTerm] },
   ...(balances ? [{
     key: 'balance', header: common('outstandingBalance'), align: 'end' as const,
-    render: (c: CustomerListItem) => { const balance = balances.get(c.id); return balance ? formatMoney(balance) : EMPTY },
+    render: (customerListItem: CustomerListItem) => { const balance = balances.get(customerListItem.id); return balance ? formatMoney(balance) : EMPTY },
   }] : []),
-  { key: 'status', header: doc('status'), render: (c) => <Badge tone={c.status === 'ACTIVE' ? 'success' : 'neutral'}>{CUSTOMER_STATUS_LABELS[c.status]}</Badge> },
+  { key: 'status', header: doc('status'), render: (customer) => <Badge tone={customer.status === 'ACTIVE' ? 'success' : 'neutral'}>{CUSTOMER_STATUS_LABELS[customer.status]}</Badge> },
 ]
 
 export function CustomersListRoute() {
@@ -62,10 +62,10 @@ function CustomersListPage() {
   // billing-service calculates the balance with the invoices on credit: if it fails, the list goes on and the column stays at
   // "—".
   const { canRead: canSeeBalances } = useReceivablesAccess()
-  const customerIds = data?.items.map((c) => c.id) ?? []
+  const customerIds = data?.items.map((customer) => customer.id) ?? []
   const { currentData: balances } = useGetCustomerBalancesQuery(
     { companyId, customerIds }, { skip: !canSeeBalances || customerIds.length === 0, refetchOnMountOrArgChange: true })
-  const columns = columnsOf(canSeeBalances ? new Map(balances?.map((b) => [b.customerId, b.outstandingBalance])) : undefined)
+  const columns = columnsOf(canSeeBalances ? new Map(balances?.map((balance) => [balance.customerId, balance.outstandingBalance])) : undefined)
   // Creation, record and edit carry it so as to return to the list with the same filters.
   const from: FromList = { from: location.pathname + location.search }
 
@@ -79,7 +79,7 @@ function CustomersListPage() {
           </>
         )} />
       {/* The summary does not exist in the backend yet: only with simulated data, so as not to mix it with the real data. */}
-      {showSummary && <Summary companyId={companyId} />}
+      {showSummary && <CustomersSummary companyId={companyId} />}
       <ListPanel
         caption={t('title')}
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: CUSTOMER_SEARCH_PLACEHOLDER, label: t('searchCustomer') }}
@@ -90,11 +90,11 @@ function CustomersListPage() {
           label: doc('status'),
         }}
         columns={columns}
-        rowKey={(c) => c.id}
-        actions={(c) => (
+        rowKey={(customer) => customer.id}
+        actions={(customer) => (
           <ListRowActions>
-            <LinkButton to={`/customers/${c.id}`} state={from}>{common('viewRecord')}</LinkButton>
-            {canUpdate && <LinkButton to={`/customers/${c.id}/edit`} state={from}>{common('edit')}</LinkButton>}
+            <LinkButton to={`/customers/${customer.id}`} state={from}>{common('viewRecord')}</LinkButton>
+            {canUpdate && <LinkButton to={`/customers/${customer.id}/edit`} state={from}>{common('edit')}</LinkButton>}
           </ListRowActions>
         )}
         data={data}
@@ -111,7 +111,7 @@ function CustomersListPage() {
 }
 
 /** Indicators for the whole company, without filters. A failure does not prevent using the list: they stay at "—". */
-function Summary({ companyId }: { companyId: number }) {
+function CustomersSummary({ companyId }: { companyId: number }) {
   const { data } = useGetCustomersSummaryQuery(companyId)
   return (
     <Indicators items={[

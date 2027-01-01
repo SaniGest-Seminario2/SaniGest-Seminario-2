@@ -12,7 +12,7 @@ import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
 import { StockReader } from '@/components/inventory/StockReader'
 import { StockSerialsField } from '@/components/inventory/StockSerialsField'
 import { WarehouseField } from '@/components/warehouses/WarehouseField'
-import type { StockByProduct } from '@/services/invoices/stock'
+import type { StockByProduct } from '@/services/invoices/stockAvailability'
 import { useLazyGetCustomerQuery, useGetCustomerBalancesQuery } from '@/apis/customers/customersApi'
 import { usePermission } from '@/hooks/company/usePermission'
 import { CustomerPicker, type PickedCustomer } from '@/components/customers/CustomerPicker'
@@ -23,7 +23,7 @@ import { MAX_LINES } from '@/schemas/invoices'
 import { RECEIPT_TYPE_LABELS } from '@/types/documents'
 import { RECEIPT_TYPE_OF_CUSTOMER, type CreateInvoiceRequest, type InvoiceDetail } from '@/types/invoices'
 import type { CashGiven } from '@/components/invoices/PrintedReceipt'
-import { ReceiptPrinter } from '@/components/invoices/Receipt'
+import { ReceiptPrinter } from '@/components/invoices/ReceiptModal'
 import { useLazyGetProductQuery, useLazyGetProductsQuery } from '@/apis/products/productsApi'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import type { ProductListItem } from '@/types/products'
@@ -58,7 +58,7 @@ const SCAN_MAX = 50
 const POS_RECEIPTS = ['CONSUMIDOR_FINAL', 'CREDITO_FISCAL'] as const
 type PosReceipt = (typeof POS_RECEIPTS)[number]
 
-type Sale = { invoice: InvoiceDetail; cash?: CashGiven; priceChanged: boolean }
+type CompletedSale = { invoice: InvoiceDetail; cash?: CashGiven; priceChanged: boolean }
 
 export function PointOfSaleRoute() {
   return <InvoicesGuard need="create"><PointOfSalePage /></InvoicesGuard>
@@ -67,7 +67,7 @@ export function PointOfSaleRoute() {
 /** Quick sale: it issues an invoice, in cash or on credit, with what goes through the scanner. */
 function PointOfSalePage() {
   const companyId = useActiveCompanyId() as number
-  const [sale, setSale] = useState<Sale | null>(null)
+  const [sale, setSale] = useState<CompletedSale | null>(null)
   return (
     <>
       <PageHeader title={POS_TITLE} description={t('description')} />
@@ -78,7 +78,7 @@ function PointOfSalePage() {
   )
 }
 
-function SaleDone({ sale: { invoice, cash, priceChanged }, onNext }: { sale: Sale; onNext: () => void }) {
+function SaleDone({ sale: { invoice, cash, priceChanged }, onNext }: { sale: CompletedSale; onNext: () => void }) {
   const next = useRef<HTMLDivElement>(null)
   useEffect(() => next.current?.querySelector('button')?.focus(), [])
   return (
@@ -98,8 +98,8 @@ function SaleDone({ sale: { invoice, cash, priceChanged }, onNext }: { sale: Sal
   )
 }
 
-type EditorProps = { companyId: number; onSold: (sale: Sale) => void }
-type Notice = { variant: 'info' | 'error'; content: ReactNode }
+type EditorProps = { companyId: number; onSold: (sale: CompletedSale) => void }
+type SaleNotice = { variant: 'info' | 'error'; content: ReactNode }
 
 function SaleEditor({ companyId, onSold }: EditorProps) {
   const { quantityDecimals, receiptTypes, creditTermDays, allowNegativeStock } = useDocumentDefaults(companyId)
@@ -123,14 +123,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const [crediting, setCrediting] = useState(false)
   const [receiptType, setReceiptType] = useState<PosReceipt>('CONSUMIDOR_FINAL')
   const [received, setReceived] = useState('')
-  const [notice, setNotice] = useState<Notice | null>(null)
+  const [notice, setNotice] = useState<SaleNotice | null>(null)
   /** Sale sent without a response: until it is clarified nothing is changed, because it may have been recorded. */
   const [unconfirmed, setUnconfirmed] = useState<CreateInvoiceRequest | null>(null)
   const scanInput = useRef<HTMLInputElement>(null)
   const { several, active, defaultId } = useWarehouses(companyId)
   const [chosen, setChosen] = useState(() => readLastWarehouse(companyId))
   // The remembered one may have been deactivated. With a single one, the document does not say it.
-  const warehouseId = several ? active.find((w) => w.id === chosen)?.id ?? defaultId : ''
+  const warehouseId = several ? active.find((warehouse) => warehouse.id === chosen)?.id ?? defaultId : ''
   const [stocks, setStocks] = useState<{ warehouseId: string; byProduct: StockByProduct }>({ warehouseId: '', byProduct: {} })
   const onStock = useCallback((id: string, stock: string | null) => setStocks((current) => ({
     warehouseId, byProduct: { ...(current.warehouseId === warehouseId ? current.byProduct : {}), [id]: stock },
@@ -139,12 +139,12 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const payment = useForm<CashPaymentValues>({ defaultValues: cashPaymentValues() })
   const canReadDebt = usePermission('RECEIVABLES_READ')
   const { data: balances } = useGetCustomerBalancesQuery(canReadDebt && customer ? { companyId, customerIds: [customer.id] } : skipToken)
-  const owed = balances?.find((b) => b.customerId === customer?.id)?.outstandingBalance ?? '0.00'
+  const owed = balances?.find((balance) => balance.customerId === customer?.id)?.outstandingBalance ?? '0.00'
   const method = useWatch({ control: payment.control, name: 'paymentMethod' })
 
   useEffect(() => scanInput.current?.focus(), [])
 
-  async function add(id: string, serial?: string) {
+  async function addProduct(id: string, serial?: string) {
     const product = await fetchProduct({ companyId, id }).unwrap()
     if (!product.availableForSale || product.status !== 'ACTIVE') return setScanError(notForSale(product.name))
     setCart((current) => addToCart(current, product, serial))
@@ -155,30 +155,30 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     const serial = value.toUpperCase()
     if (!canSeeHistory || !isSerial(serial)) return undefined
     const { data } = await searchSerials({ companyId, query: serial, status: 'IN_STOCK', warehouseId: warehouseId || undefined, size: 20 })
-    const units = data?.items.filter((s) => s.serial === serial) ?? []
+    const units = data?.items.filter((knownSerial) => knownSerial.serial === serial) ?? []
     return units.length === 1 ? units[0] : undefined
   }
 
   /** What the scanner sends, or what was typed: first as an exact code, then as a serial number and, if it is neither, as a search. */
   async function lookUp(value: string) {
-    setLookups((n) => n + 1)
+    setLookups((current) => current + 1)
     try {
       const exact = value.length <= SCAN_MAX
         ? (await searchProducts({ companyId, code: value, status: 'ACTIVE', size: 20 }).unwrap()).items : []
       const unit = exact.length === 0 ? await findSerial(value) : undefined
-      if (unit) return await add(unit.productId, unit.serial)
+      if (unit) return await addProduct(unit.productId, unit.serial)
       const found = exact.length > 0 ? exact : (await searchProducts({ companyId, q: value, status: 'ACTIVE', size: 20 }).unwrap()).items
-      if (exact.length === 1) await add(exact[0].id)
+      if (exact.length === 1) await addProduct(exact[0].id)
       else if (found.length === 0) setScanError(notFound(value))
       else setChoices(found)
     } catch (error) {
       setScanError(t('notAdded', { text: value, reason: getErrorMessage(error) }))
     } finally {
-      setLookups((n) => n - 1)
+      setLookups((current) => current - 1)
     }
   }
 
-  function scan(event: FormEvent) {
+  function handleScan(event: FormEvent) {
     event.preventDefault()
     const value = text.trim()
     // It is emptied right away: the scanner may send the next one before the server answers.
@@ -188,10 +188,10 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (value) void lookUp(value)
   }
 
-  function choose(product: ProductListItem) {
+  function chooseProduct(product: ProductListItem) {
     setChoices([])
-    setLookups((n) => n + 1)
-    add(product.id).catch((error: unknown) => setScanError(getErrorMessage(error))).finally(() => setLookups((n) => n - 1))
+    setLookups((current) => current + 1)
+    addProduct(product.id).catch((error: unknown) => setScanError(getErrorMessage(error))).finally(() => setLookups((current) => current - 1))
     scanInput.current?.focus()
   }
 
@@ -217,7 +217,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const isCash = method === 'CASH'
   const change = isCash ? changeOf(received, totals.total) : '0.00'
   const tooMany = cart.length > MAX_LINES
-  const notReady = cart.length === 0 || tooMany || lookups > 0 || problems.some((p) => p !== null)
+  const notReady = cart.length === 0 || tooMany || lookups > 0 || problems.some((problem) => problem !== null)
 
   async function send(body: CreateInvoiceRequest) {
     setNotice(null)
@@ -245,18 +245,18 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       if (line) rejected.set(body.lines[Number(line[1])].productId, message)
       else others.push(message)
     }
-    setCart((current) => current.map((l) => ({ ...l, serverError: rejected.get(l.product.id) })))
+    setCart((current) => current.map((cartLine) => ({ ...cartLine, serverError: rejected.get(cartLine.product.id) })))
     const general = others.length > 0 ? others.join('. ') : rejected.size > 0 ? t('notRecorded') : getErrorMessage(failure)
     setNotice({ variant: 'error', content: general })
   }
 
   const from = warehouseId ? { warehouseId } : {}
 
-  async function charge() {
+  async function chargeSale() {
     const values = payment.getValues()
     const issues = cashPaymentIssues({ ...values, paymentCondition: 'CASH' })
     payment.clearErrors()
-    issues.forEach(({ path, message }, i) => payment.setError(path, { message }, { shouldFocus: i === 0 }))
+    issues.forEach(({ path, message }, index) => payment.setError(path, { message }, { shouldFocus: index === 0 }))
     if (issues.length > 0) return
     let customerId = customer?.id ?? null
     try {
@@ -281,46 +281,46 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const locked = saving || unconfirmed !== null
 
   const setQuantity = (id: string, quantity: string) =>
-    setCart((current) => current.map((l) => (l.product.id === id ? { product: l.product, quantity, ...(l.serials && { serials: l.serials }) } : l)))
+    setCart((current) => current.map((cartLine) => (cartLine.product.id === id ? { product: cartLine.product, quantity, ...(cartLine.serials && { serials: cartLine.serials }) } : cartLine)))
   const setSerials = (id: string, serials: string[]) =>
-    setCart((current) => current.map((l) => (l.product.id === id ? withSerials(l, serials) : l)))
+    setCart((current) => current.map((cartLine) => (cartLine.product.id === id ? withSerials(cartLine, serials) : cartLine)))
 
   const columns: readonly Column<CartLine>[] = [
     {
       key: 'name', header: t('item'),
-      render: (l) => {
-        const problem = problems[cart.indexOf(l)]
-        return <>{l.product.name}<span className={styles.sku}>{t('itemDetail', { sku: l.product.sku, price: formatMoney(l.product.finalPrice) })}</span>
+      render: (cartLine) => {
+        const problem = problems[cart.indexOf(cartLine)]
+        return <>{cartLine.product.name}<span className={styles.sku}>{t('itemDetail', { sku: cartLine.product.sku, price: formatMoney(cartLine.product.finalPrice) })}</span>
           {problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
     },
     {
       key: 'quantity', header: doc('quantity'), align: 'end',
-      render: (l) => (
-        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={t('quantityOf', { name: l.product.name })} disabled={locked}
-          aria-invalid={problems[cart.indexOf(l)] ? true : undefined} value={l.quantity} onChange={(e) => setQuantity(l.product.id, e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') scanInput.current?.focus() }} />
+      render: (cartLine) => (
+        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={t('quantityOf', { name: cartLine.product.name })} disabled={locked}
+          aria-invalid={problems[cart.indexOf(cartLine)] ? true : undefined} value={cartLine.quantity} onChange={(event) => setQuantity(cartLine.product.id, event.target.value)}
+          onKeyDown={(event) => { if (event.key === 'Enter') scanInput.current?.focus() }} />
       ),
     },
-    { key: 'total', header: t('amount'), align: 'end', render: (l) => formatMoney(lineAmounts(l).total) },
+    { key: 'total', header: t('amount'), align: 'end', render: (cartLine) => formatMoney(lineAmounts(cartLine).total) },
   ]
 
   return (
     <div className={styles.layout}>
       <Panel as="section" className={styles.cart}>
-        <form onSubmit={scan} className={styles.scan}>
+        <form onSubmit={handleScan} className={styles.scan}>
           <TextField ref={scanInput} label={SCAN_LABEL} autoComplete="off" maxLength={100} value={text} disabled={locked}
-            error={scanError ?? undefined} onChange={(e) => setText(e.target.value)} />
+            error={scanError ?? undefined} onChange={(event) => setText(event.target.value)} />
           <Button type="submit" variant="secondary" disabled={locked || text.trim() === ''}>{t('add')}</Button>
         </form>
         {choices.length > 0 && (
           <ul className={styles.choices} aria-label={t('found')}>
-            {choices.map((p) => (
-              <li key={p.id}>
-                <Button variant="secondary" disabled={locked} onClick={() => choose(p)}>
-                  {p.currentStock === null
-                    ? t('choice', { name: p.name, sku: p.sku })
-                    : t('choiceWithStock', { name: p.name, sku: p.sku, stock: formatQuantity(p.currentStock) })}
+            {choices.map((choice) => (
+              <li key={choice.id}>
+                <Button variant="secondary" disabled={locked} onClick={() => chooseProduct(choice)}>
+                  {choice.currentStock === null
+                    ? t('choice', { name: choice.name, sku: choice.sku })
+                    : t('choiceWithStock', { name: choice.name, sku: choice.sku, stock: formatQuantity(choice.currentStock) })}
                 </Button>
               </li>
             ))}
@@ -328,14 +328,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
         )}
         {cart.length === 0
           ? <p className={styles.empty}>{EMPTY_CART}</p>
-          : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={(l) => l.product.id}
-              detail={(l) => l.product.tracking === 'SERIAL' && (
-                <StockSerialsField companyId={companyId} productId={l.product.id} warehouseId={warehouseId || undefined} label={inventory('serialsOf', { name: l.product.name })}
-                  value={l.serials ?? []} quantity={l.quantity} disabled={locked} onChange={(serials) => setSerials(l.product.id, serials)} />
+          : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={(cartLine) => cartLine.product.id}
+              detail={(cartLine) => cartLine.product.tracking === 'SERIAL' && (
+                <StockSerialsField companyId={companyId} productId={cartLine.product.id} warehouseId={warehouseId || undefined} label={inventory('serialsOf', { name: cartLine.product.name })}
+                  value={cartLine.serials ?? []} quantity={cartLine.quantity} disabled={locked} onChange={(serials) => setSerials(cartLine.product.id, serials)} />
               )}
-              actions={(l) => (
-                <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: l.product.name })}
-                  onClick={() => { setCart((current) => current.filter((x) => x.product.id !== l.product.id)); scanInput.current?.focus() }}>{t('remove')}</Button>
+              actions={(cartLine) => (
+                <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: cartLine.product.name })}
+                  onClick={() => { setCart((current) => current.filter((line) => line.product.id !== cartLine.product.id)); scanInput.current?.focus() }}>{t('remove')}</Button>
               )} />}
       </Panel>
 
@@ -348,14 +348,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
           <WarehouseField companyId={companyId} label={inventory('sellFrom')} value={warehouseId}
             onChange={(id) => { setChosen(id); saveLastWarehouse(companyId, id) }} />
           <CustomerPicker companyId={companyId} currentName={null} required={false} emptyLabel={WALK_IN_NAME} value={customer?.id ?? ''}
-            onChange={(_id, picked) => void changeCustomer(picked ?? null)} />
+            onChange={(_customerId, picked) => void changeCustomer(picked ?? null)} />
           {customer && toCents(owed) > 0n && (
             <Alert>{t('owes', { name: customer.name, amount: formatMoney(owed) })}{cash.canOperate && cash.canReadReceivables && <> <Link to={`/cash?q=${encodeURIComponent(customer.name)}`}>{t('collectDebt')}</Link></>}</Alert>
           )}
           {customer?.taxId && (
             <SelectField label={doc('receiptType')} value={receiptType} hint={OTHER_RECEIPTS_HINT}
-              options={POS_RECEIPTS.filter((r) => receiptTypes.includes(r)).map((r) => ({ value: r, label: RECEIPT_TYPE_LABELS[r] }))}
-              onChange={(e) => setReceiptType(e.target.value as PosReceipt)} />
+              options={POS_RECEIPTS.filter((row) => receiptTypes.includes(row)).map((row) => ({ value: row, label: RECEIPT_TYPE_LABELS[row] }))}
+              onChange={(event) => setReceiptType(event.target.value as PosReceipt)} />
           )}
           <CashPaymentFields control={payment.control} setValue={payment.setValue} preferredAccounts={lastAccounts} />
           {isCash && <MoneyInput label={t('received')} allowEmpty value={received} onChange={setReceived} hint={t('exactAmount')}
@@ -374,7 +374,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
           {unconfirmed
             ? <Button block loading={saving} loadingText={t('checking')} onClick={() => void submit(() => send(unconfirmed))}>{common('retry')}</Button>
             : <>
-                <Button block loading={saving} loadingText={t('recording')} onClick={() => void submit(charge)} disabled={notReady || change === null}>
+                <Button block loading={saving} loadingText={t('recording')} onClick={() => void submit(chargeSale)} disabled={notReady || change === null}>
                   {t('charge', { amount: formatMoney(totals.total) })}
                 </Button>
                 <Button block variant="secondary" disabled={saving || notReady || toCents(totals.total) === 0n} onClick={() => setCrediting(true)}>{t('sellOnCredit')}</Button>

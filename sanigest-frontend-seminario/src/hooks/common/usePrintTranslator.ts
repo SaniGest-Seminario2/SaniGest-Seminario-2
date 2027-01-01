@@ -10,13 +10,13 @@ import { language, paperLanguage, TAX_LANGUAGE, translatorIn, type Language, typ
 export function usePrintTranslator<N extends Namespace>(namespace: N, { taxDocument = false } = {}) {
   const [printed, setPrinted] = useState<Language | null>(null)
   useEffect(() => {
-    const start = () => flushSync(() => setPrinted(taxDocument ? TAX_LANGUAGE : paperLanguage()))
-    const end = () => setPrinted(null)
-    window.addEventListener('beforeprint', start)
-    window.addEventListener('afterprint', end)
+    const startPrinting = () => flushSync(() => setPrinted(taxDocument ? TAX_LANGUAGE : paperLanguage()))
+    const endPrinting = () => setPrinted(null)
+    window.addEventListener('beforeprint', startPrinting)
+    window.addEventListener('afterprint', endPrinting)
     return () => {
-      window.removeEventListener('beforeprint', start)
-      window.removeEventListener('afterprint', end)
+      window.removeEventListener('beforeprint', startPrinting)
+      window.removeEventListener('afterprint', endPrinting)
     }
   }, [taxDocument])
   return translatorIn(printed ?? language, namespace)

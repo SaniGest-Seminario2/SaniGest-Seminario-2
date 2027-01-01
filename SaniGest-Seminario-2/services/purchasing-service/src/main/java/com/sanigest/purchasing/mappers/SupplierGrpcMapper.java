@@ -40,7 +40,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.validation.Texts.blankToNull;
+import static com.sanigest.validation.TextNormalizer.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
@@ -65,7 +65,7 @@ public class SupplierGrpcMapper {
             blankToNull(request.getTaxId()),
             blankToNull(request.getContactName()),
             blankToNull(request.getPhone()),
-            EmailNormalizer.canonical(blankToNull(request.getEmail())),
+            EmailNormalizer.toCanonical(blankToNull(request.getEmail())),
             blankToNull(request.getAddress()),
             toDomain(SupplyType.class, request.getSupplyType(), "SUPPLY_TYPE_", SupplyType.BOTH, "supplyType", errors),
             toDomain(SupplierCategory.class, request.getCategory(), "SUPPLIER_CATEGORY_", null, "category", errors),
@@ -144,7 +144,7 @@ public class SupplierGrpcMapper {
             .setTaxId(orEmpty(supplier.getTaxId()))
             .setContactName(orEmpty(supplier.getContactName()))
             .setPhone(orEmpty(supplier.getPhone()))
-            .setCategory(category(supplier))
+            .setCategory(toCategory(supplier))
             .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setStatus(com.sanigest.contract.purchasing.v1.SupplierStatus.valueOf(
@@ -161,7 +161,7 @@ public class SupplierGrpcMapper {
             .build();
     }
 
-    private static com.sanigest.contract.purchasing.v1.SupplierCategory category(Supplier supplier) {
+    private static com.sanigest.contract.purchasing.v1.SupplierCategory toCategory(Supplier supplier) {
         return supplier.getCategory() == null
             ? com.sanigest.contract.purchasing.v1.SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED
             : com.sanigest.contract.purchasing.v1.SupplierCategory.valueOf(
@@ -186,7 +186,7 @@ public class SupplierGrpcMapper {
             .setAddress(orEmpty(supplier.getAddress()))
             .setSupplyType(com.sanigest.contract.purchasing.v1.SupplyType.valueOf(
                 "SUPPLY_TYPE_" + supplier.getSupplyType().name()))
-            .setCategory(category(supplier))
+            .setCategory(toCategory(supplier))
             .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setCreditTermDays(supplier.getCreditTermDays() == null ? 0 : supplier.getCreditTermDays())
@@ -195,8 +195,8 @@ public class SupplierGrpcMapper {
             .setNotes(orEmpty(supplier.getNotes()))
             .setCreatedBy(supplier.getCreatedBy().toString())
             .setVersion(supplier.getVersion());
-        if (supplier.getCreatedAt() != null) builder.setCreatedAt(timestamp(supplier.getCreatedAt()));
-        if (supplier.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(supplier.getUpdatedAt()));
+        if (supplier.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(supplier.getCreatedAt()));
+        if (supplier.getUpdatedAt() != null) builder.setUpdatedAt(toTimestamp(supplier.getUpdatedAt()));
         return builder.build();
     }
 
@@ -213,7 +213,7 @@ public class SupplierGrpcMapper {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    private static Timestamp toTimestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

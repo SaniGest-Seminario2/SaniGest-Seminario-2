@@ -28,11 +28,11 @@ public final class ImportRows {
         for (int i = 0; i < rows.size() && details.length() < MAX_DETAILS; i++) {
             try {
                 result.add(step.apply(rows.get(i)));
-            } catch (ServiceException e) {
-                if (e.getCode() != ErrorCode.INVALID_ARGUMENT) throw e;
+            } catch (ServiceException exception) {
+                if (exception.getCode() != ErrorCode.INVALID_ARGUMENT) throw exception;
                 String prefix = "rows[" + i + "].";
                 details.append(details.isEmpty() ? "" : "; ")
-                    .append(prefix).append(e.getMessage().replace("; ", "; " + prefix));
+                    .append(prefix).append(exception.getMessage().replace("; ", "; " + prefix));
             }
         }
         if (!details.isEmpty()) {

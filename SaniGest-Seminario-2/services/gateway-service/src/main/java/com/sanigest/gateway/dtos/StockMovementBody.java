@@ -2,7 +2,7 @@ package com.sanigest.gateway.dtos;
 
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
-import com.sanigest.gateway.openapi.Values;
+import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.time.Instant;
 import java.util.List;
@@ -18,13 +18,13 @@ import org.jspecify.annotations.Nullable;
  */
 public record StockMovementBody(
     String id,
-    @Values(of = StockMovementKind.class) String kind,
+    @AllowedValues(of = StockMovementKind.class) String kind,
     String quantity,
     String stockAfter,
     @Nullable String documentId,
     @Nullable String documentNumber,
     Instant occurredAt,
-    @Values(of = StockAdjustmentReason.class) @Nullable String reason,
+    @AllowedValues(of = StockAdjustmentReason.class) @Nullable String reason,
     @Nullable String notes,
     String warehouseId,
     @Nullable String missing,

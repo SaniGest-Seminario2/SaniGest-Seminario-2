@@ -39,13 +39,13 @@ public final class ConsumedInvitations {
         var payloads = mock(NotificationPayloadRepository.class);
         var savedNotification = new AtomicReference<Notification>();
         var savedPayload = new AtomicReference<NotificationPayload>();
-        when(notifications.saveAndFlush(any())).thenAnswer(inv -> {
-            savedNotification.set(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(notifications.saveAndFlush(any())).thenAnswer(invocation -> {
+            savedNotification.set(invocation.getArgument(0));
+            return invocation.getArgument(0);
         });
-        when(payloads.saveAndFlush(any())).thenAnswer(inv -> {
-            savedPayload.set(inv.getArgument(0));
-            return inv.getArgument(0);
+        when(payloads.saveAndFlush(any())).thenAnswer(invocation -> {
+            savedPayload.set(invocation.getArgument(0));
+            return invocation.getArgument(0);
         });
         var handler = new CompanyInvitationEventHandler(notifications, payloads,
             mock(com.sanigest.notification.repository.InvitationObsolescenceRepository.class),

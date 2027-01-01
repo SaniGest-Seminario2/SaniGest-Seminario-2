@@ -30,7 +30,7 @@ const doc = translator('documents')
 const PAGE_SIZE = 20
 const NOT_AVAILABLE = t('listUnavailable')
 
-type Filters = { status: InvoiceStatusFilter; paymentCondition: PaymentCondition }
+type InvoiceFilters = { status: InvoiceStatusFilter; paymentCondition: PaymentCondition }
 const FILTERS = { status: STATUS_FILTERS, paymentCondition: PAYMENT_CONDITIONS } as const
 const DATES = ['from', 'to'] as const
 const STATUS_OPTIONS = [{ value: '', label: common('all') }, ...STATUS_FILTERS.map((value) => ({ value, label: STATUS_FILTER_LABELS[value] }))]
@@ -39,15 +39,15 @@ const CONDITION_OPTIONS = [
 ]
 
 const COLUMNS: readonly Column<InvoiceSummary>[] = [
-  { key: 'number', header: doc('number'), render: (i) => <RecordLink to={`/invoices/${i.id}`}>{i.number}</RecordLink> },
-  { key: 'customer', header: doc('customer'), render: (i) => i.customerName },
-  { key: 'issueDate', header: t('issued'), render: (i) => formatBusinessDate(i.issueDate) },
-  { key: 'total', header: doc('total'), align: 'end', render: (i) => formatMoney(i.total) },
-  { key: 'status', header: doc('status'), render: (i) => (
+  { key: 'number', header: doc('number'), render: (invoice) => <RecordLink to={`/invoices/${invoice.id}`}>{invoice.number}</RecordLink> },
+  { key: 'customer', header: doc('customer'), render: (invoice) => invoice.customerName },
+  { key: 'issueDate', header: t('issued'), render: (invoice) => formatBusinessDate(invoice.issueDate) },
+  { key: 'total', header: doc('total'), align: 'end', render: (invoice) => formatMoney(invoice.total) },
+  { key: 'status', header: doc('status'), render: (invoice) => (
     <>
-      <InvoiceStatusBadge status={i.status} paymentStatus={i.paymentStatus} annulled={isAnnulled(i)} />
+      <InvoiceStatusBadge status={invoice.status} paymentStatus={invoice.paymentStatus} annulled={isAnnulled(invoice)} />
       {/* Accepted is the normal case: only what is missing or must be resolved is shown. */}
-      {i.electronicStatus && i.electronicStatus !== 'ACCEPTED' && <> <ElectronicStatusBadge status={i.electronicStatus} /></>}
+      {invoice.electronicStatus && invoice.electronicStatus !== 'ACCEPTED' && <> <ElectronicStatusBadge status={invoice.electronicStatus} /></>}
     </>
   ) },
 ]
@@ -61,7 +61,7 @@ function InvoicesListPage() {
   const companyId = useActiveCompanyId() as number
   const { canCreate, canSeeTotals, createBlockedReason } = useInvoicesAccess()
   const location = useLocation()
-  const list = useListQueryParams<never, Filters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
+  const list = useListQueryParams<never, InvoiceFilters, (typeof DATES)[number]>({ filters: FILTERS, dates: DATES })
   const { from, to } = list.dates
   const rangeError = from && to && from > to ? RANGE_ERROR : null
   const { data, error, isFetching, refetch } = useGetInvoicesQuery(rangeError ? skipToken : {
@@ -78,7 +78,7 @@ function InvoicesListPage() {
           <LinkButton to={RECURRING_PATH}>{t('recurring')}</LinkButton>
           <CreateAction canCreate={canCreate} blockedReason={createBlockedReason} fromList={fromList} />
         </>} />
-      {canSeeTotals && <Summary summary={rangeError ? undefined : data?.summary ?? undefined} draftsOnly={list.filters.status === 'DRAFT'} />}
+      {canSeeTotals && <InvoicesSummary summary={rangeError ? undefined : data?.summary ?? undefined} draftsOnly={list.filters.status === 'DRAFT'} />}
       <ListPanel
         caption={t('invoices')}
         search={{ value: list.searchText, onChange: list.setSearchText, placeholder: SEARCH_PLACEHOLDER, label: common('search') }}
@@ -104,8 +104,8 @@ function InvoicesListPage() {
         // Without the mockup's "Sin conexión al backend": it is only reported when the data is simulated.
         note={featureFlags.mockInvoices && <Badge tone="info">{MOCK_BADGE}</Badge>}
         columns={COLUMNS}
-        rowKey={(i) => i.id}
-        actions={(i) => <LinkButton to={`/invoices/${i.id}`} state={fromList}>{common('viewDetail')}</LinkButton>}
+        rowKey={(invoice) => invoice.id}
+        actions={(invoice) => <LinkButton to={`/invoices/${invoice.id}`} state={fromList}>{common('viewDetail')}</LinkButton>}
         data={rangeError ? undefined : data}
         loading={isFetching}
         errorMessage={error ? getErrorMessage(error, { 404: NOT_AVAILABLE }) : null}
@@ -133,15 +133,15 @@ function CreateAction({ canCreate, blockedReason, fromList }: { canCreate: boole
  * Indicators of **all** the issued invoices in the filter (not only the page). Drafts do not add up: with
  * `status=DRAFT` they arrive as zero, and are shown dimmed with the note.
  */
-function Summary({ summary, draftsOnly }: { summary: InvoicesTotals | undefined; draftsOnly: boolean }) {
-  const money = (value: string | undefined) => value && formatMoney(value)
+function InvoicesSummary({ summary, draftsOnly }: { summary: InvoicesTotals | undefined; draftsOnly: boolean }) {
+  const formatOptionalMoney = (value: string | undefined) => value && formatMoney(value)
   return (
     <>
       <div className={draftsOnly ? styles.muted : undefined} aria-describedby={draftsOnly ? 'borradores-no-suman' : undefined}>
         <Indicators items={[
-          { label: t('invoiced'), value: money(summary?.invoiced) },
-          { label: doc('collected'), value: money(summary?.collected) },
-          { label: doc('outstanding'), value: money(summary?.outstanding) },
+          { label: t('invoiced'), value: formatOptionalMoney(summary?.invoiced) },
+          { label: doc('collected'), value: formatOptionalMoney(summary?.collected) },
+          { label: doc('outstanding'), value: formatOptionalMoney(summary?.outstanding) },
           { label: t('issuedInvoices'), value: summary?.count },
         ]} />
       </div>

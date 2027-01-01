@@ -18,10 +18,10 @@ const CONFIG: PaymentModalConfig<ReceivableDetail, CreatePaymentRequest> = {
     const companyId = useActiveCompanyId() as number
     return useGetReceivableQuery({ companyId, invoiceId })
   },
-  describe: (r) => ({
-    number: r.invoiceNumber, party: r.customerName, balance: r.balance, minDate: r.issueDate, version: r.invoiceVersion,
-    paymentStatus: r.paymentStatus,
-    withholding: { by: 'customer', isr: r.isrWithholdable, itbis: r.itbisWithholdable },
+  describe: (receivable) => ({
+    number: receivable.invoiceNumber, party: receivable.customerName, balance: receivable.balance, minDate: receivable.issueDate, version: receivable.invoiceVersion,
+    paymentStatus: receivable.paymentStatus,
+    withholding: { by: 'customer', isr: receivable.isrWithholdable, itbis: receivable.itbisWithholdable },
   }),
   toRequest: (fields, invoiceVersion) => ({ ...fields, invoiceVersion }),
   useCreate: function useCreate() {

@@ -78,16 +78,16 @@ public class InvitationLinkBuilder {
      */
     public SensitiveInvitationLink build(UUID invitationId, DecryptedInvitationToken token) {
         if (invitationId == null || (invitationId.getMostSignificantBits() == 0 && invitationId.getLeastSignificantBits() == 0)) {
-            throw failure();
+            throw renderingFailure();
         }
         if (token == null || token.closed()) {
-            throw failure();
+            throw renderingFailure();
         }
         String id = invitationId.toString();
         String separator = "&" + TOKEN_PARAM + "=";
         int tokenLength = token.length();
         if (tokenLength != InvitationTokenFormat.TOKEN_LENGTH) {
-            throw failure();
+            throw renderingFailure();
         }
         char[] link = new char[prefix.length + id.length() + separator.length() + tokenLength];
         int at = 0;
@@ -100,27 +100,28 @@ public class InvitationLinkBuilder {
         final int tokenStart = at;
         boolean valid = token.withToken(chars -> {
             for (int i = 0; i < chars.length(); i++) {
-                char c = chars.charAt(i);
-                if (!base64Url(c)) {
+                char character = chars.charAt(i);
+                if (!base64Url(character)) {
                     return false;
                 }
-                link[tokenStart + i] = c;
+                link[tokenStart + i] = character;
             }
             return true;
         });
         if (!valid) {
             java.util.Arrays.fill(link, '\0');
-            throw failure();
+            throw renderingFailure();
         }
         return new SensitiveInvitationLink(link);
     }
 
-    private NotificationRenderingException failure() {
+    private NotificationRenderingException renderingFailure() {
         metrics.linkBuildFailure(RenderingFailure.INVALID_INVITATION_LINK);
         return new NotificationRenderingException(RenderingFailure.INVALID_INVITATION_LINK);
     }
 
-    private static boolean base64Url(char c) {
-        return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_';
+    private static boolean base64Url(char character) {
+        return (character >= 'A' && character <= 'Z') || (character >= 'a' && character <= 'z')
+            || (character >= '0' && character <= '9') || character == '-' || character == '_';
     }
 }
