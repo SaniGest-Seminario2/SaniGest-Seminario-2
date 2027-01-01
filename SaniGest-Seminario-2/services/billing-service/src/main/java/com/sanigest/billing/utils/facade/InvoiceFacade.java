@@ -234,6 +234,7 @@ public class InvoiceFacade {
      * way to resolve the rejection. It has its own permission because it can also be done with an expired subscription.
      */
     public Invoice resend(long companyId, UUID invoiceId, String authorization) {
+        var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
         var invoice = service.get(companyId, invoiceId);
         var customer = customers.find(companyId, invoice.getCustomerId(), authorization)
@@ -241,7 +242,7 @@ public class InvoiceFacade {
         if (invoice.getReceiptType().requiresCustomerTaxId() && customer.taxId() == null) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "receiptType: " + InvoiceErrors.TAX_ID_REQUIRED);
         }
-        return service.resend(companyId, invoiceId, customer);
+        return service.resend(companyId, invoiceId, customer, actor.userId());
     }
 
     /**

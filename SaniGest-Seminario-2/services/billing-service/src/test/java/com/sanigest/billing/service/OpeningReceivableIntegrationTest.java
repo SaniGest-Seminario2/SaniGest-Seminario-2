@@ -183,10 +183,10 @@ class OpeningReceivableIntegrationTest {
         var normal = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CREDIT), UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
-        assertEquals(ErrorCode.NOT_FOUND, code(() -> service.delete(11, opening.getId())));
-        assertEquals(ErrorCode.NOT_FOUND, code(() -> service.delete(10, normal.getId())));
-        assertEquals(ErrorCode.ALREADY_EXISTS, code(() -> service.delete(10, paid.getId())));
-        service.delete(10, opening.getId());
+        assertEquals(ErrorCode.NOT_FOUND, code(() -> service.delete(11, opening.getId(), ACTOR)));
+        assertEquals(ErrorCode.NOT_FOUND, code(() -> service.delete(10, normal.getId(), ACTOR)));
+        assertEquals(ErrorCode.ALREADY_EXISTS, code(() -> service.delete(10, paid.getId(), ACTOR)));
+        service.delete(10, opening.getId(), ACTOR);
         assertEquals(2, repository.count());
         assertEquals(1, load(10, false, row("A-1", "100", "0")).newCount());
     }

@@ -16,7 +16,7 @@ class OutboxPropertiesTest {
 
     private static OutboxProperties props(Duration lease, Duration publishTimeout) {
         return new OutboxProperties(true, Duration.ofSeconds(2), 50, lease, publishTimeout, 10, Duration.ofSeconds(5),
-            Duration.ofMinutes(30), Duration.ofSeconds(5), kafka(null));
+            Duration.ofMinutes(30), Duration.ofSeconds(5), kafka(null), "audit.events.v1");
     }
 
     @Test

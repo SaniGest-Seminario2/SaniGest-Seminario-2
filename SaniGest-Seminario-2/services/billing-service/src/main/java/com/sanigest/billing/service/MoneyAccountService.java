@@ -7,10 +7,14 @@ import com.sanigest.billing.entity.MoneyAccount;
 import com.sanigest.billing.enums.category.MoneyAccountName;
 import com.sanigest.billing.exceptions.MoneyAccountErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository.AccountFlow;
 import com.sanigest.billing.utils.facade.MovementFacade;
 import com.sanigest.billing.utils.text.MovementTexts;
+import com.sanigest.contract.audit.event.DocumentAuditedEvent.Action;
+import com.sanigest.contract.audit.event.DocumentSnapshot;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 
@@ -40,9 +44,11 @@ public class MoneyAccountService {
     private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
 
     private final MoneyAccountRepository accounts;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public MoneyAccountService(MoneyAccountRepository accounts) {
+    public MoneyAccountService(MoneyAccountRepository accounts, DocumentAuditOutbox auditOutbox) {
         this.accounts = accounts;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -59,21 +65,26 @@ public class MoneyAccountService {
     }
 
     @Transactional
-    public MoneyAccount create(SaveMoneyAccountCommand command) {
+    public MoneyAccount create(SaveMoneyAccountCommand command, UUID actorId) {
         ensureDefaults(command.companyId());
         requireFreeName(command, null);
-        return save(MoneyAccount.create(command.companyId(), command.name(), command.type()));
+        var account = save(MoneyAccount.create(command.companyId(), command.name(), command.type()));
+        auditOutbox.append(Action.CREATED, DocumentSnapshot.empty(), account, actorId);
+        return account;
     }
 
     @Transactional
-    public MoneyAccount update(SaveMoneyAccountCommand command) {
+    public MoneyAccount update(SaveMoneyAccountCommand command, UUID actorId) {
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
             .orElseThrow(MoneyAccountErrors::notFound);
         var nameCode = MoneyAccountName.of(account.getCode()).orElse(null);
         if (command.name() == null && nameCode == null) throw invalidArgument("name", PaymentPolicy.REQUIRED);
         requireFreeName(command, nameCode);
+        var before = AuditSnapshotMapper.of(account);
         account.update(command.name(), command.type(), command.active());
-        return save(account);
+        var saved = save(account);
+        auditOutbox.append(Action.UPDATED, before, saved, actorId);
+        return saved;
     }
 
     /** Sets or corrects the opening balance and returns the account with its current balance. */
@@ -84,12 +95,14 @@ public class MoneyAccountService {
     }
 
     @Transactional
-    public AccountBalance startWith(StartingBalanceCommand command, LocalDate today) {
+    public AccountBalance startWith(StartingBalanceCommand command, LocalDate today, UUID actorId) {
         if (command.date().isAfter(today)) throw invalidArgument("date", PaymentPolicy.DATE_IN_FUTURE);
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
             .orElseThrow(MoneyAccountErrors::notFound);
+        var before = AuditSnapshotMapper.of(account);
         account.startWith(command.amount(), command.date());
         accounts.flush();
+        auditOutbox.append(Action.UPDATED, before, account, actorId);
         return compute(List.of(account), command.companyId(), null, null).getFirst();
     }
 

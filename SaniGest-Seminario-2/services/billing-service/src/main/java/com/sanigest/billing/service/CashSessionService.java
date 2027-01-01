@@ -17,7 +17,9 @@ import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.ReceivableErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
 import com.sanigest.billing.messaging.outbox.CustomerPaymentOutbox;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashSessionRepository;
@@ -71,12 +73,13 @@ public class CashSessionService {
     private final CreditNoteRepository creditNotes;
     private final MoneyAccountService accounts;
     private final CustomerPaymentOutbox paymentOutbox;
+    private final DocumentAuditOutbox auditOutbox;
     private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
             PaymentNumberSequence paymentNumbers, CreditNoteRepository creditNotes, MoneyAccountService accounts,
-            CustomerPaymentOutbox paymentOutbox, Clock clock) {
+            CustomerPaymentOutbox paymentOutbox, DocumentAuditOutbox auditOutbox, Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
@@ -86,6 +89,7 @@ public class CashSessionService {
         this.creditNotes = creditNotes;
         this.accounts = accounts;
         this.paymentOutbox = paymentOutbox;
+        this.auditOutbox = auditOutbox;
         this.clock = clock;
     }
 
@@ -276,9 +280,11 @@ public class CashSessionService {
                 var payment = Payment.create(invoice, paymentNumbers.next(command.companyId(), receiptPrefix), applied, today,
                     tender.method(), tender.accountId(), tender.reference(), command.notes(),
                     paymentKey(command.idempotencyKey(), i), actorId, actorName);
+                var before = AuditSnapshotMapper.ofBalance(invoice);
                 invoice.applyPayment(applied);
                 payments.save(payment);
                 paymentOutbox.appendPayment(payment, invoice);
+                auditOutbox.appendPaid(before, invoice, payment, actorId);
                 paymentId = payment.getId();
             }
             tenders.add(new CashCollection.Tender(tender.method(), tender.amount(), tender.reference(), paymentId));

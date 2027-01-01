@@ -479,16 +479,16 @@ class MovementServiceIntegrationTest {
     void accountsBelongToTheCompanyAndStartWithDefaults() {
         assertEquals(List.of("GENERAL_CASH", "PETTY_CASH", "CARDS_RECEIVABLE"),
             accounts.list(10).stream().map(MovementServiceIntegrationTest::nameOf).toList());
-        var bank = accounts.create(new SaveMoneyAccountCommand(10, null, "Banco BHD", MoneyAccountType.BANK, true));
+        var bank = accounts.create(new SaveMoneyAccountCommand(10, null, "Banco BHD", MoneyAccountType.BANK, true), ACTOR);
         assertEquals(4, accounts.list(10).size());
         assertEquals(3, accounts.list(11).size());
         assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.create(
-            new SaveMoneyAccountCommand(10, null, "banco bhd", MoneyAccountType.BANK, true)));
+            new SaveMoneyAccountCommand(10, null, "banco bhd", MoneyAccountType.BANK, true), ACTOR));
         assertFails(ErrorCode.NOT_FOUND, () -> accounts.update(
-            new SaveMoneyAccountCommand(11, bank.getId(), "Ajena", MoneyAccountType.BANK, true)));
+            new SaveMoneyAccountCommand(11, bank.getId(), "Ajena", MoneyAccountType.BANK, true), ACTOR));
 
         // Deactivated: it accepts no new movements; nor does one from another company.
-        accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false));
+        accounts.update(new SaveMoneyAccountCommand(10, bank.getId(), "BHD", MoneyAccountType.BANK, false), ACTOR);
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(10, bank.getId(), "account"));
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.requireActive(11, accountId("PETTY_CASH"), "account"));
     }
@@ -499,35 +499,35 @@ class MovementServiceIntegrationTest {
         UUID pettyCash = accountId("PETTY_CASH");
         for (String name : List.of("caja general", "General Cash")) {
             assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.create(
-                new SaveMoneyAccountCommand(10, null, name, MoneyAccountType.CASH, true)));
+                new SaveMoneyAccountCommand(10, null, name, MoneyAccountType.CASH, true), ACTOR));
             assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.update(
-                new SaveMoneyAccountCommand(10, pettyCash, name, MoneyAccountType.CASH, true)));
+                new SaveMoneyAccountCommand(10, pettyCash, name, MoneyAccountType.CASH, true), ACTOR));
         }
     }
 
     @Test
     void anInitialAccountIsRenamedAndGoesBackToTheNameOfTheSystem() {
         UUID pettyCash = accountId("PETTY_CASH");
-        var renamed = accounts.update(new SaveMoneyAccountCommand(10, pettyCash, "Caja del taller", MoneyAccountType.CASH, true));
+        var renamed = accounts.update(new SaveMoneyAccountCommand(10, pettyCash, "Caja del taller", MoneyAccountType.CASH, true), ACTOR);
         assertNull(renamed.getNameCode());
         assertEquals("Caja del taller", renamed.getName());
 
         // Its old name is free; while another one has it, it cannot go back.
-        var another = accounts.create(new SaveMoneyAccountCommand(10, null, "Petty cash", MoneyAccountType.CASH, true));
+        var another = accounts.create(new SaveMoneyAccountCommand(10, null, "Petty cash", MoneyAccountType.CASH, true), ACTOR);
         assertFails(ErrorCode.ALREADY_EXISTS, () -> accounts.update(
-            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true)));
-        accounts.update(new SaveMoneyAccountCommand(10, another.getId(), "Otra", MoneyAccountType.CASH, true));
+            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true), ACTOR));
+        accounts.update(new SaveMoneyAccountCommand(10, another.getId(), "Otra", MoneyAccountType.CASH, true), ACTOR);
         assertEquals(MoneyAccountName.PETTY_CASH, accounts.update(
-            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true)).getNameCode());
+            new SaveMoneyAccountCommand(10, pettyCash, null, MoneyAccountType.CASH, true), ACTOR).getNameCode());
 
         // One the company created has no other name.
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> accounts.update(
-            new SaveMoneyAccountCommand(10, another.getId(), null, MoneyAccountType.CASH, true)));
+            new SaveMoneyAccountCommand(10, another.getId(), null, MoneyAccountType.CASH, true), ACTOR));
     }
 
     private void startWith(String account, String amount, String date) {
         accounts.startWith(new StartingBalanceCommand(10, accountId(account), new BigDecimal(amount),
-            LocalDate.parse(date)), TODAY);
+            LocalDate.parse(date)), TODAY, ACTOR);
     }
 
     /** "opening → closing" of each account, in the order of the list. */
@@ -720,9 +720,9 @@ class MovementServiceIntegrationTest {
 
         assertFails(ErrorCode.INVALID_ARGUMENT, () -> startWith("GENERAL_CASH", "1.00", "2027-01-26"));
         assertFails(ErrorCode.NOT_FOUND, () -> accounts.startWith(
-            new StartingBalanceCommand(11, account.getId(), BigDecimal.TEN, TODAY), TODAY));
+            new StartingBalanceCommand(11, account.getId(), BigDecimal.TEN, TODAY), TODAY, ACTOR));
         // Renaming it does not erase it.
-        accounts.update(new SaveMoneyAccountCommand(10, account.getId(), "Caja 1", MoneyAccountType.CASH, true));
+        accounts.update(new SaveMoneyAccountCommand(10, account.getId(), "Caja 1", MoneyAccountType.CASH, true), ACTOR);
         assertTrue(balances(null, null).contains("Caja 1: 20.00 → 20.00"));
     }
 
@@ -730,7 +730,7 @@ class MovementServiceIntegrationTest {
     void renamingAnAccountShowsInItsMovements() {
         var movement = register(MovementType.INCOME, MovementCategory.OTHER_INCOME, "Venta", "10.00", "2027-01-20");
         accounts.update(new SaveMoneyAccountCommand(10, movement.getAccountId(), "Caja principal",
-            MoneyAccountType.CASH, true));
+            MoneyAccountType.CASH, true), ACTOR);
         assertEquals("Caja principal", service.get(10, movement.getId()).getAccountName());
     }
 

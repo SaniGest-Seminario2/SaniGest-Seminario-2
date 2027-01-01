@@ -11,6 +11,8 @@ import com.sanigest.billing.entity.Movement;
 import com.sanigest.billing.entity.MovementSupport;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.MovementErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.messaging.outbox.MoneyMovementOutbox;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.ManualMovementRepository;
@@ -62,12 +64,13 @@ public class MovementService {
     private final MovementSupportRepository supports;
     private final ReconciledMovementRepository reconciled;
     private final MoneyMovementOutbox outbox;
+    private final DocumentAuditOutbox auditOutbox;
     private final Clock clock;
 
     public MovementService(MovementRepository movements, ManualMovementRepository manual,
             MovementNumberSequence numbers, MovementSummaryQuery summaries, MoneyAccountService accounts,
             MovementSupportRepository supports, ReconciledMovementRepository reconciled, MoneyMovementOutbox outbox,
-            Clock clock) {
+            DocumentAuditOutbox auditOutbox, Clock clock) {
         this.movements = movements;
         this.manual = manual;
         this.numbers = numbers;
@@ -76,6 +79,7 @@ public class MovementService {
         this.supports = supports;
         this.reconciled = reconciled;
         this.outbox = outbox;
+        this.auditOutbox = auditOutbox;
         this.clock = clock;
     }
 
@@ -122,6 +126,7 @@ public class MovementService {
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateIdempotencyKeyException(exception);
         }
+        auditOutbox.appendCreated(movement, actorId);
         return get(command.companyId(), movement.getId());
     }
 
@@ -132,6 +137,7 @@ public class MovementService {
         if (reconciled.existsByMovementId(movement.getId())) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, MovementErrors.RECONCILED);
         movement.voidIt(command.reason(), actorId, actorName, clock.instant());
         outbox.appendVoided(manual.saveAndFlush(movement));
+        auditOutbox.appendVoided(movement, actorId);
         return get(command.companyId(), command.movementId());
     }
 
@@ -140,8 +146,10 @@ public class MovementService {
     public Movement attachSupport(AttachSupportCommand command, UUID actorId, String actorName) {
         var movement = manualForUpdate(command.companyId(), command.movementId());
         var support = supports.findById(movement.getId()).orElseGet(() -> MovementSupport.of(movement));
+        var before = AuditSnapshotMapper.of(support);
         support.replace(command.fileName(), command.contentType(), command.content(), actorId, actorName, clock.instant());
         supports.saveAndFlush(support);
+        auditOutbox.appendSupport(before, movement, support, actorId);
         return get(command.companyId(), command.movementId());
     }
 

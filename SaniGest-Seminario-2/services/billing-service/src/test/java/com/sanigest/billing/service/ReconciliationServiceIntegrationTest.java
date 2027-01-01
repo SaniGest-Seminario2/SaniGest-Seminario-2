@@ -85,7 +85,7 @@ class ReconciliationServiceIntegrationTest {
     }
 
     private UUID account(String name) {
-        return accounts.create(new SaveMoneyAccountCommand(10, null, name, MoneyAccountType.BANK, true)).getId();
+        return accounts.create(new SaveMoneyAccountCommand(10, null, name, MoneyAccountType.BANK, true), ACTOR).getId();
     }
 
     private static StatementRow row(String date, String description, String amount, int occurrence) {
@@ -250,7 +250,7 @@ class ReconciliationServiceIntegrationTest {
     void rejectsCashAccountsAndWhatBelongsToOthers() {
         var cash = accounts.list(10).stream().filter(moneyAccount -> moneyAccount.getType() == MoneyAccountType.CASH)
             .findFirst()
-            .orElseGet(() -> accounts.create(new SaveMoneyAccountCommand(10, null, "Caja", MoneyAccountType.CASH, true)));
+            .orElseGet(() -> accounts.create(new SaveMoneyAccountCommand(10, null, "Caja", MoneyAccountType.CASH, true), ACTOR));
         fails(ErrorCode.INVALID_ARGUMENT, ReconciliationErrors.CASH_ACCOUNT, () -> service.get(january(cash.getId()), null, 0, 20));
         load(row("2027-01-10", "Depósito", "100.00", 1));
         var line = lineId("Depósito");

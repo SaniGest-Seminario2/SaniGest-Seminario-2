@@ -8,8 +8,12 @@ import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.enums.status.RecurringInvoiceStatus;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
 import com.sanigest.billing.utils.facade.RecurringInvoiceFacade;
+import com.sanigest.contract.audit.event.DocumentAuditedEvent.Action;
+import com.sanigest.contract.audit.event.DocumentSnapshot;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
@@ -38,21 +42,27 @@ public class RecurringInvoiceService {
 
     private final RecurringInvoiceRepository repository;
     private final InvoiceService invoices;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public RecurringInvoiceService(RecurringInvoiceRepository repository, InvoiceService invoices) {
+    public RecurringInvoiceService(RecurringInvoiceRepository repository, InvoiceService invoices,
+            DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.invoices = invoices;
+        this.auditOutbox = auditOutbox;
     }
 
     /** @throws DuplicateIdempotencyKeyException if another simultaneous submission with the same key won */
     @Transactional
     public RecurringInvoice create(RecurringInvoiceCommand values, InvoiceCustomer customer, Map<UUID, CatalogItem> products,
             UUID idempotencyKey, UUID actorId) {
+        RecurringInvoice saved;
         try {
-            return repository.saveAndFlush(RecurringInvoice.create(values, customer, products, idempotencyKey, actorId));
+            saved = repository.saveAndFlush(RecurringInvoice.create(values, customer, products, idempotencyKey, actorId));
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateIdempotencyKeyException(exception);
         }
+        auditOutbox.append(Action.CREATED, DocumentSnapshot.empty(), saved, actorId);
+        return saved;
     }
 
     @Transactional(readOnly = true)
@@ -77,22 +87,31 @@ public class RecurringInvoiceService {
 
     @Transactional
     public RecurringInvoice update(UUID id, long expectedVersion, RecurringInvoiceCommand values, InvoiceCustomer customer,
-            Map<UUID, CatalogItem> products) {
+            Map<UUID, CatalogItem> products, UUID actorId) {
         var recurring = lockRecurringInvoice(values.companyId(), id, expectedVersion);
+        var before = AuditSnapshotMapper.of(recurring);
         recurring.update(values, customer, products);
-        return withLinesLoaded(repository.saveAndFlush(recurring));
+        return saveUpdated(before, recurring, actorId);
     }
 
     /** @param paused {@code true} to stop invoicing; {@code false} to resume from today */
     @Transactional
-    public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused, LocalDate today) {
+    public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused, LocalDate today,
+            UUID actorId) {
         var recurring = lockRecurringInvoice(companyId, id, expectedVersion);
         if (recurring.getStatus() != (paused ? RecurringInvoiceStatus.ACTIVE : RecurringInvoiceStatus.PAUSED)) {
             throw new ServiceException(ErrorCode.ALREADY_EXISTS, RecurringInvoiceErrors.WRONG_STATUS);
         }
+        var before = AuditSnapshotMapper.of(recurring);
         if (paused) recurring.pause();
         else recurring.resume(today);
-        return withLinesLoaded(repository.saveAndFlush(recurring));
+        return saveUpdated(before, recurring, actorId);
+    }
+
+    private RecurringInvoice saveUpdated(DocumentSnapshot before, RecurringInvoice recurring, UUID actorId) {
+        var saved = repository.saveAndFlush(recurring);
+        auditOutbox.append(Action.UPDATED, before, saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     /** The active ones, of any company, whose date has come. */
@@ -103,7 +122,8 @@ public class RecurringInvoiceService {
 
     /**
      * Creates the draft for the next date and moves forward, in the same transaction. After the service has been down
-     * several dates are pending: each call creates one, with its own date.
+     * several dates are pending: each call creates one, with its own date. The audit log tells of the draft, not of the date
+     * moving forward.
      *
      * @return {@code false} if there is nothing left to create (another instance did it, or it was paused)
      */

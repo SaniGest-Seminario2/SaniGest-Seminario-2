@@ -33,7 +33,7 @@ class OutboxRetryPolicyTest {
         return new OutboxRetryPolicy(new OutboxProperties(true, Duration.ofSeconds(2), 50, Duration.ofMinutes(2),
             Duration.ofSeconds(15), maxAttempts, initial, max, Duration.ofSeconds(5),
             new OutboxProperties.Kafka("localhost:9092", "", Duration.ofSeconds(5), Duration.ofSeconds(10),
-                Duration.ofSeconds(3), Duration.ofSeconds(5), null)), () -> random);
+                Duration.ofSeconds(3), Duration.ofSeconds(5), null), "audit.events.v1"), () -> random);
     }
 
     private static Duration delay(OutboxRetryPolicy policy, int attempts, Throwable failure) {

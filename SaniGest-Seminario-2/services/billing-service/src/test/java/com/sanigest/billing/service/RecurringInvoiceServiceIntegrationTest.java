@@ -136,7 +136,7 @@ class RecurringInvoiceServiceIntegrationTest {
         createDrafts(recurring.getId(), JAN_31);
         var february = service.get(10, recurring.getId());
         assertEquals(LocalDate.parse("2027-02-28"), february.getNextDate());
-        service.update(recurring.getId(), february.getVersion(), values(february.getNextDate(), null, 0), WITH_TAX_ID, ITEMS);
+        service.update(recurring.getId(), february.getVersion(), values(february.getNextDate(), null, 0), WITH_TAX_ID, ITEMS, ACTOR);
         createDrafts(recurring.getId(), february.getNextDate());
         assertEquals(LocalDate.parse("2027-03-31"), service.get(10, recurring.getId()).getNextDate());
     }
@@ -148,23 +148,23 @@ class RecurringInvoiceServiceIntegrationTest {
         var finished = service.get(10, recurring.getId());
         assertEquals(RecurringInvoiceStatus.FINISHED, finished.getStatus());
         assertConflict(RecurringInvoiceErrors.WRONG_STATUS,
-            () -> service.changeStatus(10, finished.getId(), finished.getVersion(), true, JAN_31));
+            () -> service.changeStatus(10, finished.getId(), finished.getVersion(), true, JAN_31, ACTOR));
 
         var extended = service.update(finished.getId(), finished.getVersion(),
-            values(LocalDate.parse("2027-06-05"), null, 0), WITH_TAX_ID, ITEMS);
+            values(LocalDate.parse("2027-06-05"), null, 0), WITH_TAX_ID, ITEMS, ACTOR);
         assertEquals(RecurringInvoiceStatus.ACTIVE, extended.getStatus());
     }
 
     @Test
     void aPausedOneCreatesNothingAndSkipsTheMissedDatesWhenResumed() {
         var recurring = create(WITH_TAX_ID, JAN_31, null, 0);
-        var paused = service.changeStatus(10, recurring.getId(), recurring.getVersion(), true, JAN_31);
+        var paused = service.changeStatus(10, recurring.getId(), recurring.getVersion(), true, JAN_31, ACTOR);
         assertEquals(List.of(), service.dueIds(JAN_31, 10));
         assertEquals(0, createDrafts(recurring.getId(), JAN_31));
         assertConflict(RecurringInvoiceErrors.VERSION_CONFLICT,
-            () -> service.changeStatus(10, recurring.getId(), recurring.getVersion(), false, JAN_31));
+            () -> service.changeStatus(10, recurring.getId(), recurring.getVersion(), false, JAN_31, ACTOR));
 
-        var resumed = service.changeStatus(10, recurring.getId(), paused.getVersion(), false, LocalDate.parse("2027-03-10"));
+        var resumed = service.changeStatus(10, recurring.getId(), paused.getVersion(), false, LocalDate.parse("2027-03-10"), ACTOR);
         assertEquals(RecurringInvoiceStatus.ACTIVE, resumed.getStatus());
         assertEquals(LocalDate.parse("2027-03-31"), resumed.getNextDate());
         assertEquals(0, invoiceRepository.count());

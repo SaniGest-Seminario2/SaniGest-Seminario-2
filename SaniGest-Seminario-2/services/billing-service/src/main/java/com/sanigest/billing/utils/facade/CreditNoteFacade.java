@@ -70,7 +70,8 @@ public class CreditNoteFacade {
     }
 
     public CreditNote resend(long companyId, UUID creditNoteId, String authorization) {
+        var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, BillingPermission.INVOICES_RESEND.name(), authorization);
-        return service.resend(companyId, creditNoteId, calendar.today());
+        return service.resend(companyId, creditNoteId, calendar.today(), actor.userId());
     }
 }
