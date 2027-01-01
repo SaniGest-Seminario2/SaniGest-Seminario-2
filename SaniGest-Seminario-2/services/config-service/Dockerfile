@@ -11,4 +11,5 @@ WORKDIR /app
 COPY --from=build --chown=sanigest:sanigest /workspace/target/config-service-0.1.0-SNAPSHOT.jar application.jar
 USER 10001:10001
 EXPOSE 8081
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

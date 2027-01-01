@@ -194,6 +194,47 @@ To call it from another service:
 
 Limits: 5 MB of data, 200 pages and 30 seconds.
 
+## Memory of each container
+
+Measured on 2027-01-01 with the demo data: 10 minutes at rest and 10 minutes of JMeter with 20 users who list, sell and collect
+(591 sales collected, no errors). In MB, the higher of two runs; the peak also covers loading the demo data. The limits are those of
+`compose.prod.yml`: about the peak plus 25 %, so that nothing passes 80 % of its limit.
+
+| Container | Rest | Peak | Limit | Peak / limit |
+|---|---|---|---|---|
+| billing-service | 564 | 594 | 768 | 77 % |
+| company-service | 656 | 674 | 896 | 75 % |
+| catalog-service | 502 | 507 | 640 | 79 % |
+| purchasing-service | 497 | 504 | 640 | 79 % |
+| customer-service | 435 | 464 | 640 | 72 % |
+| user-service | 393 | 402 | 512 | 79 % |
+| gateway-service | 388 | 400 | 512 | 78 % |
+| notification-service | 372 | 374 | 512 | 73 % |
+| config-service | 170 | 175 | 384 | 46 % |
+| analytics-service | 65 | 79 | 256 | 31 % |
+| assistant-service | 123 | 131 | 256 | 51 % |
+| document-service | 147 | 161 | 1024 | 16 % |
+| keycloak | 832 | 834 | 1152 | 72 % |
+| kafka | 444 | 553 | 768 | 72 % |
+| redis | 9 | 14 | 320 | 4 % |
+| edge | 15 | 25 | 128 | 20 % |
+| mailpit | 12 | 17 | 128 | 13 % |
+| billing-db | 80 | 93 | 256 | 36 % |
+| keycloak-db | 56 | 71 | 256 | 28 % |
+| catalog-db | 65 | 70 | 256 | 27 % |
+| purchasing-db | 62 | 68 | 256 | 27 % |
+| customer-db | 57 | 67 | 256 | 26 % |
+| company-db | 64 | 66 | 256 | 26 % |
+| notification-db | 56 | 62 | 256 | 24 % |
+| user-db | 56 | 57 | 256 | 22 % |
+| analytics-db | 54 | 56 | 256 | 22 % |
+
+- All of them together used about 6.2 GB at most, and the limits add up to about 11.6 GB, without the operating system.
+- **A JVM needs much more than its heap.** At the end of the load each service was using at most about 110 MB of heap, and up to
+  180 MB of metaspace besides threads and code. That is why the heap is 50 % of the limit: with 75 %, billing, company, catalog and purchasing reached
+  their limit.
+- Not measured: `document-service` making a PDF (its limit is for a report of 200 pages) and databases with a lot of data.
+
 ## Keycloak
 
 Its console is at http://localhost:8080, with `KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD` from `.env`. Choose the realm

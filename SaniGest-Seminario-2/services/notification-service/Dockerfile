@@ -25,4 +25,5 @@ COPY --from=build --chown=sanigest:sanigest /workspace/services/notification-ser
 USER 10001:10001
 # Internal HTTP only (Actuator). It is not published to the host in compose.yml.
 EXPOSE 8085
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

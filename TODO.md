@@ -188,7 +188,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 
 ### Open: ask the user
 
-- [ ] **O1. Server size.** The production memory limits already add up to about 7.8 GB on an 8 GB machine, before counting most databases. Removing Eureka (`STK-01`) brought it down to about 7.4 GB, but accounting, payroll and document-service add about 1.3 GB. *Recommended: move to 16 GB.* It blocks deploying phase 3, not building it.
+- [ ] **O1. Server size.** Measured (`STK-02`): the containers use about 6.2 GB together and their limits add up to about 11.6 GB, so they do not fit on the 8 GB machine. Accounting and payroll are still to be added. *Recommended: move to 16 GB, before the next deployment.* It blocks deploying phase 3, not building it.
 - [ ] **O2. Plans.** Which modules are Pro only? *Recommended: accounting and taxes in both plans; payroll, budgets, approvals, several warehouses and branches in Pro.* Until decided, everything new is in both.
 - [ ] **O3. Prices** of the plans: the current ones (RD$1,500 and RD$3,500) are provisional.
 - [ ] **O4. Accountant review.** A certified public accountant (CPA) should check the default chart of accounts, posting rules and payroll once phases 3 and 9 work, and before the first customer. It does not block development (D6).
@@ -539,10 +539,11 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done when: a company in English sends a reminder entirely in English, a Dominican one sends exactly the same as before, and an NCF invoice stays in Spanish in both.
 - [x] **STK-01 · Remove Eureka** · S
   - Done on 2026-12-30: the service, its client dependency and settings, the `depends_on` entries, the image and the CI references. Also the gateway's load balancer dependency, which nothing used. The whole stack starts and the end-to-end tests pass without it.
-- [ ] **STK-02 · Measure memory** · S · Needs: STK-01
+- [x] **STK-02 · Measure memory** · S · Needs: STK-01
   - Measure each container (`docker stats`, JVM heap and non-heap) after 10 minutes at rest and during 10 minutes of JMeter: 20 users who list, sell and collect. Use the demo data and the limits of `compose.prod.yml`.
   - Set each limit to the peak plus 25 %. Only if that is not enough, try one service as a GraalVM native image and compare memory, startup and build time before deciding.
   - Done when: a table in `SaniGest-Seminario-2/README.md` shows rest, peak and limit of each container, none passes 80 % of its limit, and O1 is updated with the result.
+  - Done on 2027-01-01: the table is in the README. Four services reached their limit, so the limits went up and the heap went down from 75 % to 50 % of the limit. GraalVM is not needed. Still to check: the final limits on the server, because the runs used slightly different ones.
 - [x] **STK-03 · Versioned migrations with Flyway** · M · all Java services · Needs: none
   - **Today:** Hibernate changes the tables at startup (`ddl-auto=update`) and `resources/db/*.sql` repeats on every start. Nobody can review or reproduce a change, and Hibernate never removes or converts anything. A ledger needs better.
   - **How:** migrations in `resources/db/migration/V1__baseline.sql`, `V2__….sql`. `V1` is the real schema (`pg_dump --schema-only`) of a database that already ran the current version, scripts included. Use `baselineOnMigrate` with version 1 for databases that exist, and `ddl-auto=validate` always.
@@ -1101,7 +1102,7 @@ There is no UAT for now: dev does that job. After stage 4, a stable copy to revi
 ### Update and test dev
 
 - [x] Merge PR #235 (menu by task, permissions and cash shift).
-- [ ] Raise billing's memory: it reached 90 % of its 512 MB limit when loading the data. See O1.
+- [x] Raise billing's memory: it reached 90 % of its 512 MB limit when loading the data. Done with `STK-02`; deploying it needs O1.
 - [x] Deploy to dev (2026-12-30). Ask first each time.
 - [ ] Change the owner user's password: the site is public and the current one is easy to guess.
 - [ ] Decide whether to reload the demo data. First check whether dev has anything worth keeping.

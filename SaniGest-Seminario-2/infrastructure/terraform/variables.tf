@@ -3,9 +3,8 @@ variable "region" {
   default = "us-east-1"
 }
 
-# m7i-flex.large (2 vCPU, 8 GB) is eligible for the AWS free plan (accounts created since July 2025) and is enough
-# for the ~8 JVMs, Keycloak, Kafka and the PostgreSQL instances. With less than 8 GB the stack does not start
-# reliably.
+# m7i-flex.large (2 vCPU, 8 GB) is eligible for the AWS free plan (accounts created since July 2025). The limits of
+# compose.prod.yml add up to about 11.6 GB and need 16 GB: see O1 in TODO.md before the next deployment.
 variable "instance_type" {
   type    = string
   default = "m7i-flex.large"
