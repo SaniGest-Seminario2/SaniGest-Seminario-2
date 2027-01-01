@@ -31,7 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Returns marked as filed (docs/tax-filings.md). It neither authenticates nor authorizes: it forwards the
+ * Returns marked as filed. It neither authenticates nor authorizes: it forwards the
  * {@code Authorization} header to Company Service, which requires {@code REPORTS_READ} to see them and
  * {@code REPORTS_EXPORT} to mark them. The service validates the month, the form and the date. Writes are not retried:
  * repeating one is 409.

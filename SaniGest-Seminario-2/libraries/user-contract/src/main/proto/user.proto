@@ -10,12 +10,12 @@ import "google/protobuf/timestamp.proto";
 service UserService {
   rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
-  // SaniGest's own contact data. Name and email belong to Keycloak. See docs/user-profile.md.
+  // SaniGest's own contact data. Name and email belong to Keycloak.
   rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UserResponse);
   // Checks the current password and saves the new one in Keycloak; SaniGest does not store it.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   // Service to service only (company-service): the caller already authorized the user over those IDs. It is not
-  // exposed on the gateway. See docs/company-members-list.md.
+  // exposed on the gateway.
   rpc GetUserProfiles(GetUserProfilesRequest) returns (GetUserProfilesResponse);
 }
 

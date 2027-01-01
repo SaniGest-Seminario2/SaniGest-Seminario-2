@@ -6,7 +6,7 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
-/** Simulated IT-1 backend (the backend's docs/tax-report-it1.md). All the months have the same figures; the drafts are stored in memory. */
+/** Simulated IT-1 backend. All the months have the same figures; the drafts are stored in memory. */
 
 export const mockSalesIt1 = (month: string): SalesIt1 => ({
   month, fiscalCredit: { count: 12, amount: '400000.00' }, consumer: { count: 38, amount: '100000.00' },

@@ -36,5 +36,5 @@ Cada ejecución deja en `jmeter/resultados/` (fuera de git) los datos, el log y 
 ## Archivos de datos
 
 - `datos/usuarios.csv`: los 7 usuarios de demo y su rol.
-- `datos/permisos.csv`: código esperado para cada rol y ruta, según [company-rbac.md](../docs/company-rbac.md).
+- `datos/permisos.csv`: código esperado para cada rol y ruta, según [CompanyRolePermissions.java](../services/company-service/src/main/java/com/sanigest/company/policy/CompanyRolePermissions.java).
 - `datos/lecturas.csv`: las combinaciones permitidas, que usan las pruebas de rendimiento.

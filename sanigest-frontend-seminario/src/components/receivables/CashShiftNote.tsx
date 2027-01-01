@@ -10,7 +10,7 @@ import { BEFORE_SHIFT, inShift, NO_SHIFT } from '@/constants/receivables'
 
 const t = translator('receivables')
 
-/** Whether a collection's cash will count in the count of whoever records it (the backend's docs/cash-api.md). */
+/** Whether a collection's cash will count in the count of whoever records it. */
 export function CashShiftNote({ paymentDate }: { paymentDate: string }) {
   const companyId = useActiveCompanyId() as number
   const { canOperate } = useCashAccess()

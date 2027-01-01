@@ -68,7 +68,7 @@ service CompanyService {
   // Only the OWNER. Atomic: the current OWNER becomes ADMIN and the target (ACTIVE member) becomes OWNER.
   rpc TransferOwnership(TransferOwnershipRequest) returns (TransferOwnershipResponse);
 
-  // ---- Company settings (docs/company-settings.md). ----
+  // ---- Company settings. ----
 
   // Requires COMPANY_READ. If the company never saved its settings it returns the default values with
   // version = 0 (not NOT_FOUND).
@@ -82,7 +82,7 @@ service CompanyService {
   // needs.
   rpc GetInvoiceSender(GetInvoiceSenderRequest) returns (InvoiceSenderResponse);
 
-  // ---- Month close (docs/month-close.md). ----
+  // ---- Month close. ----
 
   // Up to where the books are closed and the latest closings and reopenings. Requires FINANCE_READ.
   rpc GetMonthClosing(GetMonthClosingRequest) returns (MonthClosingResponse);
@@ -91,7 +91,7 @@ service CompanyService {
   // Reopens a month and all the later ones. Requires MONTHS_REOPEN and a reason. ALREADY_EXISTS if it was not closed.
   rpc ReopenMonth(ReopenMonthRequest) returns (MonthClosingResponse);
 
-  // ---- Returns filed with the DGII (docs/tax-filings.md). ----
+  // ---- Returns filed with the DGII. ----
 
   // Which of a month's formats were marked as filed, and that month's history. Requires REPORTS_READ.
   rpc GetTaxFilings(GetTaxFilingsRequest) returns (TaxFilingsResponse);
@@ -101,7 +101,7 @@ service CompanyService {
   // Removes the mark. Requires REPORTS_EXPORT. ALREADY_EXISTS if it was not marked.
   rpc UndoTaxFiling(UndoTaxFilingRequest) returns (TaxFilingsResponse);
 
-  // ---- The company's subscription to SaniGest (docs/subscriptions.md). ----
+  // ---- The company's subscription to SaniGest. ----
 
   // Requires SUBSCRIPTION_READ (OWNER, ADMIN). Includes the available plans and the latest charges.
   rpc GetSubscription(GetSubscriptionRequest) returns (SubscriptionResponse);

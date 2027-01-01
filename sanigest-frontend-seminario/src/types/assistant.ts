@@ -1,6 +1,6 @@
 import type { Schemas } from './api'
 
-/** Contract of the assistant (the backend's docs/assistant-api.md). */
+/** Contract of the assistant. */
 
 /** `complete: false`: the text is missing something (a name, a number); it is left typed so that the user completes it. */
 export type Suggestion = Schemas['AssistantBodies.Suggestion']

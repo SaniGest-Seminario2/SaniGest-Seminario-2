@@ -4,8 +4,7 @@ option java_package = "com.sanigest.contract.company.v1";
 option java_multiple_files = true;
 
 // What another service needs from a company in a scheduled task, without a user. It is not delegated: it only
-// requires the calling service's credential, so it is never exposed on the gateway. See
-// docs/service-to-service-auth.md.
+// requires the calling service's credential, so it is never exposed on the gateway.
 service CompanyAutomationService {
   // Who signs the automatic payment reminders and whether the company can send them today. NOT_FOUND if it does not exist.
   rpc GetReminderSender(GetReminderSenderRequest) returns (ReminderSenderResponse);

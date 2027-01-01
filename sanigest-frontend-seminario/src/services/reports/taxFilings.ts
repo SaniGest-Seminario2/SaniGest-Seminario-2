@@ -3,7 +3,7 @@ import { addMonths } from './monthClosing'
 import { it1DueDate } from './it1'
 import { dueDate } from './taxReport'
 
-/** Returns marked as filed (the backend's docs/tax-filings.md). SaniGest only notes it: it does not submit them. */
+/** Returns marked as filed. SaniGest only notes it: it does not submit them. */
 
 export const TAX_FORMS = ['606', '607', '608', 'IT1'] as const
 export type TaxForm = (typeof TAX_FORMS)[number]

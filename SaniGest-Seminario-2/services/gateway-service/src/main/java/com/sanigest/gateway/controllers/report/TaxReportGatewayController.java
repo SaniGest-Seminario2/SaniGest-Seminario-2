@@ -26,7 +26,7 @@ import reactor.core.publisher.Mono;
 /**
  * DGII form 606. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Purchasing
  * Service, which requires {@code REPORTS_READ}, {@code PURCHASES_READ} and {@code EXPENSES_READ}, and
- * {@code REPORTS_EXPORT} for the file. The service validates the month. Reads only. See docs/tax-report-606.md.
+ * {@code REPORTS_EXPORT} for the file. The service validates the month. Reads only.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports/606")

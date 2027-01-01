@@ -1,7 +1,7 @@
 # Customer Service
 
 Customers per company. HTTP 8086 (actuator only), gRPC 50053 (`sanigest.customer.v1.CustomerService`). It is used
-through the gateway: `POST /companies/{companyId}/customers`. Details in [docs/customer-api.md](../../docs/customer-api.md).
+through the gateway: `POST /companies/{companyId}/customers`. Contract: [customer.proto](../../libraries/customer-contract/src/main/proto/customer.proto).
 
 ```bash
 mvn -pl services/customer-service -am test   # Testcontainers: requires Docker

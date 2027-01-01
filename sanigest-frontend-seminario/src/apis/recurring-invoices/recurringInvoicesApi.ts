@@ -9,7 +9,7 @@ type RecurringKey = { companyId: number; id: string }
 
 const recordPath = ({ companyId, id }: RecurringKey) => companyPath(companyId, `/recurring-invoices/${encodeURIComponent(id)}`)
 
-/** billing-service (the backend's docs/recurring-invoice-api.md). The writes are not retried on their own. */
+/** billing-service. The writes are not retried on their own. */
 export const recurringInvoicesApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getRecurringInvoices: build.query<RecurringPage, RecurringListParams>({

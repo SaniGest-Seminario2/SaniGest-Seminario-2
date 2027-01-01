@@ -5,7 +5,7 @@ import com.sanigest.gateway.openapi.AllowedValues;
 
 import java.util.List;
 
-/** REST bodies of the assistant (docs/assistant-api.md). */
+/** REST bodies of the assistant. */
 public final class AssistantBodies {
 
     private AssistantBodies() {}

@@ -35,7 +35,7 @@ import reactor.core.publisher.Mono;
 /**
  * A company's assistant. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to
  * Assistant Service, which answers only with what the asker's role allows. The company comes from the route, never
- * from the text. See docs/assistant-api.md.
+ * from the text.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/assistant")

@@ -48,7 +48,7 @@ management:
 purchasing:
   grpc:
     port: ${PURCHASING_GRPC_PORT:50054}
-  # Suppliers' electronic invoices (docs/received-invoice-api.md): none or simulated (development only).
+  # Suppliers' electronic invoices: none or simulated (development only).
   electronic:
     provider: ${ECF_PROVIDER:none}
     poll-interval: ${ECF_POLL_INTERVAL:3s}
@@ -75,7 +75,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${PURCHASING_SERVICE_AUDIENCE:sanigest-purchasing-service}
@@ -100,7 +100,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

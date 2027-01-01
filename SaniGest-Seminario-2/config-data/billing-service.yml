@@ -48,16 +48,16 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
-  # Drafts of the recurring invoices (docs/recurring-invoice-api.md).
+  # Drafts of the recurring invoices.
   recurring:
     enabled: ${RECURRING_INVOICES_ENABLED:true}
     check-interval: ${RECURRING_INVOICES_CHECK_INTERVAL:1m}
-  # Automatic payment reminders (docs/collection-reminder-email.md). send-from: Dominican time.
+  # Automatic payment reminders. send-from: Dominican time.
   reminders:
     enabled: ${COLLECTION_REMINDERS_ENABLED:true}
     check-interval: ${COLLECTION_REMINDERS_CHECK_INTERVAL:5m}
     send-from: "${COLLECTION_REMINDERS_SEND_FROM:08:00}"
-  # Electronic invoicing (docs/electronic-invoicing.md). Provider: none (everything with a traditional NCF) or simulated
+  # Electronic invoicing. Provider: none (everything with a traditional NCF) or simulated
   # (development only, no fiscal validity). An unknown value prevents startup.
   electronic:
     provider: ${ECF_PROVIDER:none}
@@ -66,7 +66,7 @@ billing:
     check-interval: ${ECF_CHECK_INTERVAL:10s}
     initial-backoff: ${ECF_INITIAL_BACKOFF:15s}
     max-backoff: ${ECF_MAX_BACKOFF:30m}
-  # Supplier payments from Purchasing Service, for income and expenses (docs/movement-api.md). Kafka is not part of
+  # Supplier payments from Purchasing Service, for income and expenses. Kafka is not part of
   # readiness: the consumer retries on its own thread and supplier_payment_movements deduplicates.
   kafka:
     enabled: ${BILLING_KAFKA_ENABLED:true}
@@ -102,7 +102,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${BILLING_SERVICE_AUDIENCE:sanigest-billing-service}
@@ -136,7 +136,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

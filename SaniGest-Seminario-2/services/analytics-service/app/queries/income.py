@@ -1,4 +1,4 @@
-"""Income statement of the range: net sales, cost of what was sold and expenses (docs/report-api.md).
+"""Income statement of the range: net sales, cost of what was sold and expenses.
 
 Without ITBIS, except the one the company takes to cost: that one, the selective tax, other fees and the legal tip are
 ``extra_cost``.

@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * Rules of the company settings (docs/company-settings.md). No infrastructure dependencies. It adds each problem as
+ * Rules of the company settings. No infrastructure dependencies. It adds each problem as
  * {@code seccion.campo → mensaje}; a null value was already reported when converting it (invalid enum or number) and
  * is skipped here. The messages never repeat the received value.
  */

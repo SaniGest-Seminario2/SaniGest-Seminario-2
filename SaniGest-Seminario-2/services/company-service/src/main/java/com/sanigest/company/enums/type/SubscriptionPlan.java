@@ -3,7 +3,7 @@ package com.sanigest.company.enums.type;
 import com.sanigest.company.enums.permission.CompanyPermission;
 
 /**
- * SaniGest plans (docs/subscriptions.md). Both run the full business; Pro adds volume, analysis (forecast and alerts) and the emails to
+ * SaniGest plans. Both run the full business; Pro adds volume, analysis (forecast and alerts) and the emails to
  * customers: invoices and payment reminders. The limits are per company; the monthly ones, per calendar month.
  */
 public enum SubscriptionPlan {

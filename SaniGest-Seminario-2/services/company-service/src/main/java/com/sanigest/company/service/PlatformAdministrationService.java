@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Queries and actions of SaniGest's owners on the companies (docs/platform-panel.md). The caller already checked
+ * Queries and actions of SaniGest's owners on the companies. The caller already checked
  * {@code PlatformAccess}. Each query records who made it in the same transaction that reads it: if it cannot be recorded,
  * nothing is returned.
  */

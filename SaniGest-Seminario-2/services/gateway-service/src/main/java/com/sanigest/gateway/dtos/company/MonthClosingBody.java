@@ -7,7 +7,7 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Month close (docs/month-close.md).
+ * Month close.
  *
  * @param closedThrough     last closed day; {@code null} if nothing is closed
  * @param lastClosableMonth YYYY-MM: the last finished month

@@ -2,8 +2,8 @@ package com.sanigest.purchasing.enums.permission;
 
 /**
  * Company Service permissions ({@code CompanyPermission}) that this service uses. The names must match
- * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there
- * (docs/company-rbac.md), never here.
+ * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there,
+ * never here.
  */
 public enum PurchasingPermission {
     SUPPLIERS_READ, SUPPLIERS_CREATE, SUPPLIERS_UPDATE,

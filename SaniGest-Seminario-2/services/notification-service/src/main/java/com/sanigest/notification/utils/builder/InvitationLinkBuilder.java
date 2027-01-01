@@ -40,7 +40,7 @@ import org.springframework.web.util.UriComponentsBuilder;
  *       or administrative data. Without analytics or tracking parameters.</li>
  *   <li>Opening the link (GET) accepts nothing: the frontend must ask for an explicit action and send the token through
  *   an
- *       authenticated POST (see {@code docs/notification-email-rendering.md}).</li>
+ *       authenticated POST.</li>
  * </ul>
  */
 @Component

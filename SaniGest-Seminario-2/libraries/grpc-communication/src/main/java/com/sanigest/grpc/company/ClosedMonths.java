@@ -10,7 +10,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 /**
- * The company's closed months (docs/month-close.md): nothing dated up to {@code through}, inclusive, is recorded, edited
+ * The company's closed months: nothing dated up to {@code through}, inclusive, is recorded, edited
  * or voided. It arrives with the permissions, so checking it does not cost another call; and, like them, it is not atomic
  * with the write that checks it.
  *

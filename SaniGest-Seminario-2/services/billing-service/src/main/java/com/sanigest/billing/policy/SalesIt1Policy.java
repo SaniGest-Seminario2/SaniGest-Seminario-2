@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 
-/** How sales are split among the IT-1 boxes (docs/tax-report-it1.md). No data access. */
+/** How sales are split among the IT-1 boxes. No data access. */
 public final class SalesIt1Policy {
 
     private static final BigDecimal GENERAL = new BigDecimal("18");

@@ -32,7 +32,7 @@ import reactor.core.publisher.Mono;
  * A company's sales: query of the issued invoices, collected or not. It neither authenticates nor authorizes: it
  * forwards the {@code Authorization} header to Billing Service, which validates the JWT and requires
  * {@code SALES_READ}. Only the form is validated here (integers, enums, UUIDs, search length); the service validates
- * dates and ranges. See docs/sale-api.md.
+ * dates and ranges.
  */
 @RestController
 @RequestMapping("/companies/{companyId}")

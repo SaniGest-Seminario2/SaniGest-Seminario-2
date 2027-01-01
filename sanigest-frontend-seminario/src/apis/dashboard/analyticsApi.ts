@@ -5,7 +5,7 @@ const paramsOf = (params: Record<string, unknown>) =>
   Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== ''))
 
 /**
- * Analytics (analytics-service through the gateway, the backend's docs/analytics-api.md). Without `from`/`to` the server
+ * Analytics (analytics-service through the gateway). Without `from`/`to` the server
  * uses the last 30 days. The data arrives through events: it shares the tags of sales and purchases so as to refresh
  * with them.
  */

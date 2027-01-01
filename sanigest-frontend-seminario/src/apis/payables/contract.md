@@ -1,7 +1,7 @@
 # Cuentas por pagar y pagos a proveedores: contrato
 
-**Contrato oficial**: `docs/payable-api.md` del backend (SaniGest-Seminario-2). Manda sobre este archivo.
-Referencias: `PayableGatewayController.java`, `libraries/purchasing-contract/.../payable.proto` y
+**Contrato oficial**: el código del backend (SaniGest-Seminario-2), que manda sobre este archivo:
+`PayableGatewayController.java`, `libraries/purchasing-contract/.../payable.proto` y
 `CompanyRolePermissions.java`.
 
 Las pantallas van contra purchasing-service (`VITE_FEATURE_PAYABLES=true`, `VITE_MOCK_PAYABLES=false`).
@@ -58,7 +58,7 @@ Cabecera `Idempotency-Key` (UUID, obligatoria). Cuerpo, solo:
 
 - `account`: id de la cuenta de dinero, obligatoria.
 - `method`: `CASH | TRANSFER | CARD | CHECK`. `reference` obligatoria con `TRANSFER` y `CHECK`, ≤ 50; `notes` ≤ 500.
-- `withholding` (opcional): `isrConcept, isrBase, itbisConcept, itbisBase`; `amount` incluye lo retenido ([reglas](../../../../../SaniGest-Seminario-2/docs/withholdings.md)).
+- `withholding` (opcional): `isrConcept, isrBase, itbisConcept, itbisBase`; `amount` incluye lo retenido.
 - `amount` > 0 y ≤ saldo; `paymentDate` ≥ `documentDate` y ≤ hoy.
 - **201** `{ payment, balance, paymentStatus, purchaseVersion }`. La misma clave devuelve el primer resultado.
 - **409** si está pagada o `purchaseVersion` no es la vigente (mensaje enmascarado, igual que en cobros).

@@ -11,8 +11,7 @@ import "purchase.proto";
 // RECORDED on CREDIT, or an opening balance (what was already owed when starting to use SaniGest); payments lower its balance and move its payment status (PENDING → PARTIAL → PAID)
 // in the same transaction. Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company
 // Service (CheckPermissions). Reading: PAYABLES_READ plus the type's read permission (PURCHASES_READ for purchases and
-// assets, EXPENSES_READ for expenses); recording a payment: PAYABLES_MANAGE and the type's read one. See
-// docs/payable-api.md.
+// assets, EXPENSES_READ for expenses); recording a payment: PAYABLES_MANAGE and the type's read one.
 //
 // Money as a decimal string with 2 decimals; business dates YYYY-MM-DD. "Today" is the date in the company's
 // time zone (America/Santo_Domingo). Mirror of receivable.proto (billing-service).

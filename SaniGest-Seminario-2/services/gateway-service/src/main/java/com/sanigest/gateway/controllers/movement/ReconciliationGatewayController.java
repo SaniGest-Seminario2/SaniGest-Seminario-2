@@ -44,7 +44,7 @@ import reactor.core.publisher.Mono;
 
 /**
  * REST API of an account's bank reconciliation. Billing Service authorizes: {@code FINANCE_READ} to query and
- * {@code FINANCE_MANAGE} for the rest. Only the form is validated here. See docs/bank-reconciliation.md.
+ * {@code FINANCE_MANAGE} for the rest. Only the form is validated here.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/money-accounts/{accountId}/reconciliation")

@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Receipt ranges authorized by the DGII (docs/electronic-invoicing.md). Billing Service authorizes:
+ * Receipt ranges authorized by the DGII. Billing Service authorizes:
  * {@code COMPANY_SETTINGS_READ} to query and {@code COMPANY_SETTINGS_UPDATE} to change.
  */
 @RestController

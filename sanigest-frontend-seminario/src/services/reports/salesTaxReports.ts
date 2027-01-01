@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('reports')
 
-/** Forms 607 and 608 of a month (the backend's docs/tax-report-607-608.md). Only traditional receipts. */
+/** Forms 607 and 608 of a month. Only traditional receipts. */
 
 /** How it was collected, with ITBIS, tip and other taxes. */
 export type PaymentForms = Schemas['Report607Body.PaymentForms']

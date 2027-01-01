@@ -22,7 +22,7 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
-/** How the purchases and the withholdings are split among the IT-1's boxes (docs/tax-report-it1.md). Without data access. */
+/** How the purchases and the withholdings are split among the IT-1's boxes. Without data access. */
 public final class PurchasesIt1Policy {
 
     /** Purchase receipt: the supplier is not registered as a taxpayer. */

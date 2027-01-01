@@ -3,12 +3,12 @@
 Billing: sales invoices per company (drafts, and issuing with NCF `B01`/`B02`). HTTP 8089 (actuator only), gRPC
 50056 (`sanigest.billing.v1.InvoiceService`). It is used through the gateway:
 
-- `POST` and `GET /companies/{companyId}/invoices`, `GET` and `PUT /companies/{companyId}/invoices/{invoiceId}`
-  ([docs/invoice-api.md](../../docs/invoice-api.md)). It calls customer-service (`GetCustomer`) for the customer and
+- `POST` and `GET /companies/{companyId}/invoices`, `GET` and `PUT /companies/{companyId}/invoices/{invoiceId}`.
+  It calls customer-service (`GetCustomer`) for the customer and
   catalog-service (`GetProduct`) for the lines, with the user's JWT.
 - `GET` and `POST /companies/{companyId}/movements`, `GET /companies/{companyId}/movements/{movementId}`: income and expenses,
-  with voiding (`/void`), a supporting document (`/support`) and CSV (`/movements/export`)
-  ([docs/movement-api.md](../../docs/movement-api.md)). Supplier payments arrive from purchasing-service over Kafka.
+  with voiding (`/void`), a supporting document (`/support`) and CSV (`/movements/export`).
+  Supplier payments arrive from purchasing-service over Kafka.
 
 ```bash
 mvn -pl services/billing-service -am test   # Testcontainers: requires Docker

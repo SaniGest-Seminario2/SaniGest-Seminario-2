@@ -16,7 +16,7 @@ import type { InvoiceDetail, InvoiceLine } from '@/types/invoices'
 
 const t = translator('invoices')
 
-/** Credit notes. Contract: the backend's docs/credit-note-api.md. */
+/** Credit notes. */
 
 export type CreditNoteLine = Schemas['CreditNoteBody.Line']
 

@@ -2,7 +2,7 @@ import { baseApi, companyPath } from '@/apis/client'
 import type { TaxFilings, TaxForm } from '@/services/reports/taxFilings'
 import type { TaxReportParams } from '@/services/reports/taxReport'
 
-/** Filed returns (the backend's docs/tax-filings.md). The tag goes per company: "Mis clientes" shows several. */
+/** Filed returns. The tag goes per company: "Mis clientes" shows several. */
 export const taxFilingsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getTaxFilings: build.query<TaxFilings, TaxReportParams>({

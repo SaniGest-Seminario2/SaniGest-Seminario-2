@@ -18,7 +18,7 @@ import org.springframework.core.env.Environment;
 /**
  * gRPC transport credentials from {@link GrpcTlsProperties}. Chain and hostname validation is gRPC's (there is no
  * custom TrustManager or trust-all). The files are read when creating the credentials: rotating a certificate
- * requires restarting (or recreating the channel/server); see docs/grpc-tls.md.
+ * requires restarting (or recreating the channel/server).
  */
 public final class GrpcTransportCredentials {
 

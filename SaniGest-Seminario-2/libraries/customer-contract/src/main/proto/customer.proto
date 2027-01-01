@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 
 // A company's customers. Every operation is delegated: the actor comes from the forwarded JWT and authorization is
-// evaluated in Company Service (CheckPermissions) for company_id. See docs/customer-api.md.
+// evaluated in Company Service (CheckPermissions) for company_id.
 service CustomerService {
   // Registers a customer in the company. Requires CUSTOMERS_CREATE. The document (national ID or RNC) is unique
   // per company: repeating it returns ALREADY_EXISTS. Write operation: the client must not retry it

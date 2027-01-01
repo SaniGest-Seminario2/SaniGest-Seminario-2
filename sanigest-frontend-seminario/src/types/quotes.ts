@@ -4,7 +4,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('quotes')
 
-/** Quotes contract (the backend's docs/quote-api.md). */
+/** Quotes contract. */
 
 /** `EXPIRED`: open one whose validity ended. */
 export const QUOTE_STATUSES = ['OPEN', 'EXPIRED', 'REJECTED', 'INVOICED'] as const

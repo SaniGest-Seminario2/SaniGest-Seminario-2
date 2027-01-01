@@ -64,7 +64,6 @@ import reactor.core.publisher.Mono;
  * and record; the collection history, also {@code PAYMENTS_READ}) or {@code PAYMENTS_CREATE} (recording a collection).
  * Only the form is validated here: JSON types, required fields, enum values and allowed properties. The service
  * validates amounts, dates, balance and version.
- * See docs/receivable-api.md.
  * <p>
  * The collection requires {@code Idempotency-Key} (UUID): after a 504 the client can repeat it with the same key and
  * gets the already recorded collection, without duplicating it.

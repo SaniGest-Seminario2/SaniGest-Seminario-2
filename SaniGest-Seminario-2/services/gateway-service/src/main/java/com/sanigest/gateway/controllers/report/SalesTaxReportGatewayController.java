@@ -32,7 +32,7 @@ import reactor.core.publisher.Mono;
 /**
  * DGII forms 607 and 608. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Billing
  * Service, which requires {@code REPORTS_READ}, {@code INVOICES_READ} and {@code PAYMENTS_READ}, and {@code REPORTS_EXPORT} for
- * the files. The service validates the month. Reads only. See docs/tax-report-607-608.md.
+ * the files. The service validates the month. Reads only.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports")

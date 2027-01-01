@@ -2,8 +2,8 @@ package com.sanigest.billing.enums.permission;
 
 /**
  * Company Service permissions ({@code CompanyPermission}) that this service uses. The names must match
- * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there
- * (docs/company-rbac.md), never here.
+ * exactly: Company Service answers INVALID_ARGUMENT to an unknown name. The role → permission matrix lives there,
+ * never here.
  * <p>
  * There is no {@code INVOICES_UPDATE}: editing a draft requires {@code INVOICES_CREATE} (whoever can create it can correct it before
  * issuing). {@code INVOICES_CANCEL} allows issuing credit notes: cancelling an invoice means crediting it in full. Quotes use the
@@ -12,7 +12,7 @@ package com.sanigest.billing.enums.permission;
  * Accounts receivable: {@code RECEIVABLES_READ} (list and record), {@code PAYMENTS_READ} (collection history) and
  * {@code PAYMENTS_CREATE} (recording a collection). {@code RECEIVABLES_MANAGE}: importing and deleting opening balances.
  * <p>
- * Sales: {@code SALES_READ} (querying the issued invoices; docs/sale-api.md).
+ * Sales: {@code SALES_READ} (querying the issued invoices).
  * <p>
  * Cash register: operating one's own shift (open, close and collect) requires {@code PAYMENTS_CREATE}; {@code CASH_SESSIONS_READ}
  * allows seeing every cashier's shifts (without it, only one's own).

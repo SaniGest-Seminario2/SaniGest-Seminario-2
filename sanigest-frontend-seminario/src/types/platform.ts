@@ -4,7 +4,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('platform')
 
-/** Contract: the backend's docs/platform-panel.md. Usage and status; never a company's sales, customers or invoices. */
+/** Platform panel. Usage and status; never a company's sales, customers or invoices. */
 
 export type PlatformMonth = Schemas['PlatformBodies.Month']
 

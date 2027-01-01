@@ -9,7 +9,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What the IT-1 draft takes from each service ({@code /companies/{companyId}/reports/it1}). Money as decimal text; what is missing
- * is {@code null}. The frontend calculates the boxes (docs/tax-report-it1.md).
+ * is {@code null}. The frontend calculates the boxes.
  */
 public final class It1Body {
 

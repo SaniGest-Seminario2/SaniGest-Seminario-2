@@ -32,7 +32,7 @@ import reactor.core.publisher.Mono;
  * IT-1 draft. It neither authenticates nor authorizes: it forwards the {@code Authorization} header to Billing Service (sales
  * and what was entered by hand) and to Purchasing Service (purchases and withholdings), with the permissions of the 607 and the
  * 606; saving requires {@code REPORTS_EXPORT}.
- * The services validate the month. See docs/tax-report-it1.md.
+ * The services validate the month.
  */
 @RestController
 @RequestMapping("/companies/{companyId}/reports/it1")

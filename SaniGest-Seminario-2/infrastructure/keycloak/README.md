@@ -1,17 +1,17 @@
 # Keycloak para desarrollo local
 
-Keycloak gestiona la identidad de SaniGest. Docker Compose inicia Keycloak y una base PostgreSQL independiente con almacenamiento persistente. El realm `sanigest` solo tiene los roles de realm `USER` y `PLATFORM_ADMIN`; los roles y permisos por empresa viven en company-service ([docs/company-rbac.md](../../docs/company-rbac.md)). Clientes:
+Keycloak gestiona la identidad de SaniGest. Docker Compose inicia Keycloak y una base PostgreSQL independiente con almacenamiento persistente. El realm `sanigest` solo tiene los roles de realm `USER` y `PLATFORM_ADMIN`; los roles y permisos por empresa viven en company-service. Clientes:
 
 | Cliente | Tipo | Uso |
 |---|---|---|
 | `sanigest-local` | Público, Authorization Code + PKCE S256 | Frontend (`http://localhost:3000/`) |
 | `sanigest-postman` | Público, Authorization Code + PKCE S256 | Colección Postman |
-| `sanigest-gateway-service` | Confidencial, solo client credentials | Llamadas gRPC del gateway ([service-to-service-auth.md](../../docs/service-to-service-auth.md)) |
+| `sanigest-gateway-service` | Confidencial, solo client credentials | Llamadas gRPC del gateway |
 | `sanigest-company-service` | Confidencial, solo client credentials | Llamadas gRPC de company-service a user-service |
 | `sanigest-customer-service` | Confidencial, solo client credentials | Llamadas gRPC de customer-service a user-service y company-service (`CheckPermissions`) |
 | `sanigest-purchasing-service` | Confidencial, solo client credentials | Llamadas gRPC de purchasing-service a user-service y company-service (`CheckPermissions`) |
 | `sanigest-catalog-service` | Confidencial, solo client credentials | Llamadas gRPC de catalog-service a user-service, company-service (`CheckPermissions`) y purchasing-service (`GetSupplier`) |
-| `sanigest-user-service` | Confidencial, client credentials y password grant | Cambio de contraseña desde "Mi perfil": comprueba la actual y guarda la nueva (`realm-management/manage-users`, [user-profile.md](../../docs/user-profile.md)) |
+| `sanigest-user-service` | Confidencial, client credentials y password grant | Cambio de contraseña desde "Mi perfil": comprueba la actual y guarda la nueva (`realm-management/manage-users`) |
 
 Ningún otro cliente tiene Direct Access Grants habilitado, y ningún otro puede administrar usuarios.
 
@@ -36,7 +36,7 @@ Para detener los contenedores sin borrar datos, ejecuta `docker compose down`. E
 - Asegura los idiomas: español (predeterminado) e inglés.
 - Asegura PKCE S256, la ausencia de direct grants y el mapper de audiencia `sanigest-api` en los clientes públicos; si faltan, los crea con la definición del JSON.
 - Asegura los client scopes `sanigest.user.delegated`, `sanigest.company.delegated`, `sanigest.customer.delegated`, `sanigest.purchasing.delegated` y `sanigest.catalog.delegated` con sus mappers de audiencia.
-- Asegura el acceso al panel de plataforma: el rol `PLATFORM_ADMIN`, la referencia `otp` en el paso del código de verificación y el mapper `sanigest-amr` en `sanigest-local`. No asigna el rol a nadie: eso lo hace [platform-admin.sh](platform-admin.sh) ([docs/platform-panel.md](../../docs/platform-panel.md)).
+- Asegura el acceso al panel de plataforma: el rol `PLATFORM_ADMIN`, la referencia `otp` en el paso del código de verificación y el mapper `sanigest-amr` en `sanigest-local`. No asigna el rol a nadie: eso lo hace [platform-admin.sh](platform-admin.sh).
 - Asegura los clientes confidenciales de servicio: los secretos salen de `.env` y se quita `default-roles-sanigest` de su service account.
 
 Garantías:

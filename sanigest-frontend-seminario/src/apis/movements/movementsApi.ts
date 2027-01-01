@@ -10,7 +10,7 @@ const isConflict = (error: unknown) => isApiError(error) && error.status === 409
 const mayHaveChanged = (error: unknown) => !error || isUncertainWrite(error) || isConflict(error)
 
 /**
- * billing-service's income and expenses (the backend's docs/movement-api.md; notes in ./contract.md). The
+ * billing-service's income and expenses (notes in ./contract.md). The
  * creation carries an `Idempotency-Key`: repeating it after a 504 does not duplicate it. It is not retried on its
  * own.
  */

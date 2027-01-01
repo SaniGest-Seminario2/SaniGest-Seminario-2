@@ -13,7 +13,7 @@ import { linesOf, saleErrors, toFormLines } from './quotes'
 import { companyOf, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion } from './mockSupport'
 
 /**
- * Simulated recurring invoices (the backend's docs/recurring-invoice-api.md): creation, edit, pause and list. It does
+ * Simulated recurring invoices: creation, edit, pause and list. It does
  * not create drafts as time passes; the active sample one already carries one. It is registered with
  * `VITE_MOCK_INVOICES`.
  */

@@ -1,6 +1,6 @@
 import type { Schemas } from './api'
 
-/** Responses of `/companies/{id}/analytics/...` (the backend's docs/analytics-api.md). Money as decimal text. */
+/** Responses of `/companies/{id}/analytics/...`. Money as decimal text. */
 export type AnalyticsRange = Schemas['AnalyticsBodies.Range']
 export type AnalyticsRangeParams = { companyId: number; from?: string; to?: string }
 

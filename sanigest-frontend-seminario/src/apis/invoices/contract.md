@@ -1,7 +1,6 @@
 # Facturación: contrato
 
-**Contrato oficial**: `docs/invoice-api.md` del backend (SaniGest-Seminario-2), que incluye la sección de clientes.
-Manda sobre este archivo. Referencias: `InvoiceGatewayController.java`, `CustomerGatewayController.java`,
+**Contrato oficial**: el código del backend (SaniGest-Seminario-2), que manda sobre este archivo: `InvoiceGatewayController.java`, `CustomerGatewayController.java`,
 `libraries/billing-contract/.../invoice.proto` y `CompanyRolePermissions.java`.
 
 Las pantallas van contra billing-service (`VITE_FEATURE_INVOICES=true`, `VITE_MOCK_INVOICES=false`).
@@ -46,7 +45,7 @@ navegador). Si el backend cambia, actualizar `types/invoices.ts`, el mock y esta
 - **Importes**: la vista previa usa `shared/lib/decimal.ts` (HALF_UP por línea, como `InvoiceCalculator`). La ficha y
   un borrador sin cambios muestran los importes del servidor tal cual.
 
-- **Notas de crédito** (`services/invoices/creditNotes.ts`; docs/credit-note-api.md del backend): el formulario numera las líneas de la
+- **Notas de crédito** (`services/invoices/creditNotes.ts`): el formulario numera las líneas de la
   factura y el servidor las enviadas; `CreditNoteModal` traduce los errores por campo. "Anulada" = `credited` igual al total.
   La vista previa reparte `taxes` en proporción al importe, como el servidor (`creditedTaxes`).
 

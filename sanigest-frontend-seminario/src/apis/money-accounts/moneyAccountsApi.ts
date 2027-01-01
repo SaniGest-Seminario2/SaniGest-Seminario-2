@@ -2,7 +2,7 @@ import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import type { AccountBalance, MoneyAccount, StartingBalance } from '@/types/moneyAccounts'
 
-/** The company's cash, bank and card accounts (billing-service; the backend's docs/movement-api.md). Every payment uses one. */
+/** The company's cash, bank and card accounts (billing-service). Every payment uses one. */
 export const moneyAccountsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     /** Active and inactive, by name. */

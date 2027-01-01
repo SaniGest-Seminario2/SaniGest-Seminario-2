@@ -5,7 +5,7 @@ import { isApiError } from '@/errors/apiError'
 /** The 404 of `GET /current`: the user has no open shift. It is the register being closed, not an error. */
 const isNoOpenSession = (error: unknown) => isApiError(error) && error.status === 404
 
-/** The open cash shift of whoever is working (billing-service; the backend's docs/cash-api.md). Any cash collection counts in it. */
+/** The open cash shift of whoever is working (billing-service). Any cash collection counts in it. */
 export const currentSessionApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     /** The user's open shift; `null` if they have none (404). */

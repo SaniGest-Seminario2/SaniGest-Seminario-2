@@ -5,7 +5,7 @@ import { translator } from '@/shared/i18n'
 const t = translator('cash')
 
 /**
- * billing-service's cash register (the backend's docs/cash-api.md; notes in src/apis/cash/contract.md). If something
+ * billing-service's cash register (notes in src/apis/cash/contract.md). If something
  * changes, this file, the mock (src/mocks/cash.ts) and those notes are updated in the same PR. Money: string with 2
  * decimals.
  */

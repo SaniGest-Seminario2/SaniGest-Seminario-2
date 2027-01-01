@@ -7,7 +7,7 @@ import "invoice.proto";
 
 // A company's sales: read-only query of the ISSUED invoices (never drafts), collected or not, cash or credit.
 // Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company
-// Service (CheckPermissions). Requires SALES_READ. See docs/sale-api.md.
+// Service (CheckPermissions). Requires SALES_READ.
 //
 // Money as a decimal string with 2 decimals; business dates YYYY-MM-DD (America/Santo_Domingo).
 service SaleService {

@@ -7,15 +7,14 @@ import "purchase.proto";
 
 // The DGII's 606 format (purchases of goods and services) for a month, with what was withheld from suppliers. Reads only,
 // delegated: the actor comes from the forwarded JWT. Requires REPORTS_READ, PURCHASES_READ and EXPENSES_READ (a 606
-// without expenses would be false) and COMPANY_READ, for the company's RNC; the file, also REPORTS_EXPORT. See
-// docs/tax-report-606.md.
+// without expenses would be false) and COMPANY_READ, for the company's RNC; the file, also REPORTS_EXPORT.
 //
 // Money as a decimal string with 2 decimals; dates YYYY-MM-DD; the month, YYYY-MM.
 service PurchaseTaxReportService {
   rpc GetPurchases606(Purchases606Request) returns (Purchases606Response);
   // The TXT for the Oficina Virtual, with the rows without problems. INVALID_ARGUMENT if none is left.
   rpc ExportPurchases606(Purchases606Request) returns (Purchases606FileResponse);
-  // What the IT-1 takes from the purchases and payments. See docs/tax-report-it1.md.
+  // What the IT-1 takes from the purchases and payments.
   rpc GetPurchasesIt1(Purchases606Request) returns (PurchasesIt1Response);
 }
 

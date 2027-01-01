@@ -56,7 +56,7 @@ company:
     encryption:
       key-id: ${INVITATION_ENCRYPTION_KEY_ID:invitation-key-v1}
       key: ${INVITATION_ENCRYPTION_KEY:}
-  # Subscriptions (docs/subscriptions.md). With gateway "none" nobody can pay, so nobody is blocked either.
+  # Subscriptions. With gateway "none" nobody can pay, so nobody is blocked either.
   # "simulated" is for development only (compose.override.yml).
   subscription:
     gateway: ${COMPANY_PAYMENT_GATEWAY:none}
@@ -103,7 +103,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by default;
+    # Services that may call this one over gRPC and which methods. Denies by default;
     # every operation is delegated (it also requires the user's JWT), except those of *AutomationService.
     service-auth:
       audience: ${COMPANY_SERVICE_AUDIENCE:sanigest-company-service}
@@ -153,7 +153,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

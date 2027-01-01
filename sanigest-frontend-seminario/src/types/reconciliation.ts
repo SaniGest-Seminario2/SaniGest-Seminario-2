@@ -2,7 +2,7 @@ import type { Schemas } from './api'
 import { addDays } from '@/shared/lib/businessDate'
 
 /**
- * Contract of the bank reconciliation (the backend's docs/bank-reconciliation.md). The amounts are signed: positive, it
+ * Contract of the bank reconciliation. The amounts are signed: positive, it
  * comes into the account. If something changes, this file and the mock (src/mocks/reconciliation.ts) are updated in the
  * same PR.
  */

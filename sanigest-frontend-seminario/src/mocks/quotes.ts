@@ -14,7 +14,7 @@ import { findMockProduct } from './products'
 import { companyOf, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion } from './mockSupport'
 
 /**
- * Simulated quotes (the backend's docs/quote-api.md): prices of the simulated catalog, expiry calculated on read,
+ * Simulated quotes: prices of the simulated catalog, expiry calculated on read,
  * version and conversion into a draft of the invoice mock. It is registered with `VITE_MOCK_INVOICES`.
  */
 

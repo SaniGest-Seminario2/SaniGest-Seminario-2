@@ -1,7 +1,7 @@
 import { baseApi, companyPath } from '@/apis/client'
 import type { MonthClosing } from '@/services/reports/monthClosing'
 
-/** Month close (the backend's docs/month-close.md). */
+/** Month close. */
 export const monthClosingApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
     getMonthClosing: build.query<MonthClosing, { companyId: number }>({

@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Which members and invitations an actor can manage, besides the operation's RBAC permission. It centralizes the owner
- * protection invariants described in {@code docs/company-rbac.md}:
+ * protection invariants:
  * <ol>
  *   <li><b>On oneself</b>: nobody changes their own role or suspends or removes their own membership through these
  *       operations (it avoids self-elevation and an OWNER leaving the company without an owner).</li>

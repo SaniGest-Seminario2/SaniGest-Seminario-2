@@ -10,7 +10,6 @@ import "invoice.proto";
 // (what the customer already owed when starting to use SaniGest); collections lower its balance and move its payment status (PENDING → PARTIAL → PAID) in the same transaction. Every operation
 // is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company Service (CheckPermissions). Reading:
 // RECEIVABLES_READ (the collection history also requires PAYMENTS_READ); recording a collection: PAYMENTS_CREATE.
-// See docs/receivable-api.md.
 //
 // Money as a decimal string with 2 decimals; business dates YYYY-MM-DD. "Today" is the date in the company's
 // time zone (America/Santo_Domingo).

@@ -10,7 +10,7 @@ import "movement.proto";
 // Bank reconciliation: matches the statement lines of a money account (bank or cards) with its income and expenses.
 // Reconciling changes no amount or balance. A line is reconciled with one or more movements that add up exactly to
 // its amount. Viewing: FINANCE_READ. Everything else: FINANCE_MANAGE; importing and reconciling also require the plan
-// to include it. See docs/bank-reconciliation.md.
+// to include it.
 //
 // Money as a signed decimal string with 2 decimals: positive, it comes into the account. Dates YYYY-MM-DD.
 // NOT_FOUND if the account does not exist or belongs to another company; INVALID_ARGUMENT if it is a cash account.

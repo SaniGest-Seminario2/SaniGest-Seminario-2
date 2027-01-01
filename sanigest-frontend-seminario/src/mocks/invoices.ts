@@ -33,7 +33,7 @@ import {
 } from './mockSupport'
 
 /**
- * Simulated invoicing backend, faithful to the official contract (the backend's docs/invoice-api.md): for the tests
+ * Simulated invoicing backend, faithful to the official contract: for the tests
  * (MSW in Node) and, with VITE_MOCK_INVOICES, in the browser. It stores the write body of each invoice and derives
  * from it the amounts (with the same rule as `InvoiceCalculator`), the list and the indicators. It simulates: 400 for
  * `ncf`, for exempt with a rate other than 0, for tax credit without a document and for an exhausted sequence

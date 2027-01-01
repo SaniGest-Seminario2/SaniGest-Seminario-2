@@ -1,4 +1,4 @@
-# Production override (EC2, see docs/deploy-aws.md). Always used together with compose.yml:
+# Production override (EC2). Always used together with compose.yml:
 #   docker compose -f compose.yml -f compose.prod.yml up -d --no-build
 # Changes with respect to development:
 #   - images published to GHCR (IMAGE_REGISTRY/IMAGE_TAG) instead of compiling on the machine;

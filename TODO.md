@@ -436,9 +436,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
 - [x] **FIX-01 · No code depends on documentation** · S
   - The assistant tests read the role matrix from `docs/company-rbac.md`. They now read it from `CompanyRolePermissions.java`, the code that authorizes, and the special case for that file is gone from `changed-areas.sh`.
   - `docs/` was deleted on purpose and does not come back.
-- [ ] **FIX-04 · Remove references to the deleted `docs/`** · S
+- [x] **FIX-04 · Remove references to the deleted `docs/`** · S
   - About 300 comments and several READMEs still cite files that no longer exist. Remove the citation; if the comment does not make sense without it, write the reason in the comment itself.
   - `sanigest-frontend-seminario/docs/` still exists: leave its references alone.
+  - Done. Each citation was removed or now points to the code or contract that decides. Three migrations of analytics-service (`003`, `004` and `006`) keep theirs: an applied migration is not edited.
   - Done when: `git grep "docs/"` finds no path to a missing file.
 - [ ] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
   - `README.md`, `SaniGest-Seminario-2/README.md`, `analytics-service/README.md`, `kafka-messaging/README.md`, `sanigest-frontend-seminario/README.md`, `docs/i18n.md`, `docs/api/*.md` and the remaining contracts.

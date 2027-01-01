@@ -1,6 +1,6 @@
 import type { Schemas } from './api'
 
-/** Financial reports (the backend's docs/report-api.md). Money as decimal text with 2 decimals. */
+/** Financial reports. Money as decimal text with 2 decimals. */
 
 export type ReportRange = Schemas['ReportBodies.Range']
 export type ReportParams = ReportRange & { companyId: number }

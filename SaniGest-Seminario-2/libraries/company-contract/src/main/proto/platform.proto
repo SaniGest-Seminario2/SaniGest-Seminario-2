@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "company.proto";
 import "google/protobuf/timestamp.proto";
 
-// Platform panel: queries and actions by SaniGest's owners on the companies (docs/platform-panel.md).
+// Platform panel: queries and actions by SaniGest's owners on the companies.
 // Requires Keycloak's PLATFORM_ADMIN role and amr=otp in the JWT; no company membership grants it. Every call is
 // kept in the access log. It never returns the companies' sales, customers or invoices.
 //

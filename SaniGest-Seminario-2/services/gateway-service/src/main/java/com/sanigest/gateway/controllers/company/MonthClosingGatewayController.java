@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * Month close (docs/month-close.md). It neither authenticates nor authorizes: it forwards the {@code Authorization}
+ * Month close. It neither authenticates nor authorizes: it forwards the {@code Authorization}
  * header to Company Service, which requires {@code FINANCE_READ} to see it, {@code MONTHS_CLOSE} to close and
  * {@code MONTHS_REOPEN} to reopen. Only the form is validated here. Writes are not retried: repeating an already
  * applied one is 409.

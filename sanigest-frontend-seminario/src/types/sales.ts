@@ -2,7 +2,7 @@ import type { PaymentCondition, PaymentStatus, ReceiptType } from './documents'
 import type { Schemas } from './api'
 
 /**
- * Sales contract: the backend's `docs/sale-api.md` (notes in src/apis/sales/contract.md). If something changes, this file, the
+ * Sales contract (notes in src/apis/sales/contract.md). If something changes, this file, the
  * mock (src/mocks/sales.ts) and those notes are updated in the same PR.
  */
 

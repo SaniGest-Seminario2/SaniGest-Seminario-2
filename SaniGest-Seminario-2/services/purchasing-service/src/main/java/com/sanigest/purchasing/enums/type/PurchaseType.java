@@ -4,7 +4,7 @@ import com.sanigest.purchasing.enums.permission.PurchasingPermission;
 
 /**
  * Operation type. It decides the fields that are accepted and the permissions it requires: purchases and assets
- * use {@code PURCHASES_*}; expenses, {@code EXPENSES_*} (docs/company-rbac.md). The split lives here and not in
+ * use {@code PURCHASES_*}; expenses, {@code EXPENSES_*}. The split lives here and not in
  * the client.
  */
 public enum PurchaseType {

@@ -86,7 +86,7 @@ public enum CompanyPermission {
     // Finance
     FINANCE_READ,
     FINANCE_MANAGE,
-    /** Closing a month: nobody records, edits or voids anything dated in it (docs/month-close.md). */
+    /** Closing a month: nobody records, edits or voids anything dated in it. */
     MONTHS_CLOSE,
     /** Reopening a closed month, with a reason. */
     MONTHS_REOPEN,

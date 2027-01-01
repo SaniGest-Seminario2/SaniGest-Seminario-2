@@ -3,7 +3,7 @@ import { translator } from '@/shared/i18n'
 
 const t = translator('subscription')
 
-/** Contract: the backend's docs/subscriptions.md. */
+/** The company's subscription to SaniGest. */
 export type PlanCode = PlanBody['code']
 export type SubscriptionStatus = SubscriptionBody['status']
 

@@ -2,7 +2,7 @@ import { baseApi, companyPath } from '@/apis/client'
 import type { CashFlow, IncomeStatement, ReportParams } from '@/types/reports'
 
 /**
- * Financial reports (the backend's docs/report-api.md). Sales, purchases and payments arrive through events: besides
+ * Financial reports. Sales, purchases and payments arrive through events: besides
  * the tags, the page requests them again each time it is opened.
  */
 export const reportsApi = baseApi.injectEndpoints({

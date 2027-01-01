@@ -1,8 +1,8 @@
 # Caja: contrato
 
-El contrato oficial es [`docs/cash-api.md`](../../../../../SaniGest-Seminario-2/docs/cash-api.md) del backend
-(SaniGest-Seminario-2), implementado en billing-service. Referencias: `CashSessionGatewayController.java` y
-`libraries/billing-contract/src/main/proto/cash.proto`. Si algo de aquí lo contradice, manda la doc.
+El contrato oficial es el código del backend (SaniGest-Seminario-2), implementado en billing-service:
+`CashSessionGatewayController.java` y `libraries/billing-contract/src/main/proto/cash.proto`. Si algo de aquí lo
+contradice, manda el código.
 
 Las pantallas van detrás de `VITE_FEATURE_CASH=true` (encendido en `.env.example`). `VITE_MOCK_CASH=false`: el mock
 (`src/mocks/cash.ts`) queda para los tests. Si el contrato cambia, actualiza `types/cash.ts`, el mock y estas notas en

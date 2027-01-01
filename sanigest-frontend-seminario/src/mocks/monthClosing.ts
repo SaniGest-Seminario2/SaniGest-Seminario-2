@@ -4,7 +4,7 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { todayIso } from '@/shared/lib/businessDate'
 import { companyOf, maskedConflict, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
-/** Simulated month close backend (the backend's docs/month-close.md). The other mocks do not block the closed months. */
+/** Simulated month close backend. The other mocks do not block the closed months. */
 export function createMonthClosingHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {
   const base = `${apiBaseUrl}/companies/:companyId/month-closing`
   const states = new Map<number, { closedThrough: string | null; events: MonthClosingEvent[] }>()

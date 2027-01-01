@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     # Each one is a process that uses a whole core and about 100 MB, or 800 MB with 200 pages.
     max_parallel: int = Field(default=2, alias="DOCUMENT_MAX_PARALLEL")
 
-    # --- Security: the same rules as libraries/security (docs/service-to-service-auth.md). ---
+    # --- Security: the same rules as libraries/security. ---
     # Public issuer (the one browsers see) and JWKS over the internal network.
     keycloak_issuer_uri: str = Field(default="http://localhost:8080/realms/sanigest", alias="KEYCLOAK_ISSUER_URI")
     keycloak_jwk_set_uri: str = Field(

@@ -35,7 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Mono;
 
 /**
- * The company's subscription to SaniGest (docs/subscriptions.md). Company Service authorizes:
+ * The company's subscription to SaniGest. Company Service authorizes:
  * {@code SUBSCRIPTION_READ} to query and {@code SUBSCRIPTION_MANAGE} (owner only) to pay or change the renewal. No
  * body accepts card data.
  */

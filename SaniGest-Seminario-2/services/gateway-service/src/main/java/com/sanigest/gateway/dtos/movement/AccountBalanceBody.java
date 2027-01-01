@@ -7,7 +7,7 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * Money account with its opening balance and its balances in the queried period. The last four fields are
- * {@code null} when there is no data (docs/movement-api.md).
+ * {@code null} when there is no data.
  */
 public record AccountBalanceBody(
     String id,
