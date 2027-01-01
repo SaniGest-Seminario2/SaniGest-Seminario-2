@@ -535,10 +535,10 @@ describe('detail page', () => {
   it('tabs in the URL; "Volver al listado" keeps the filters', async () => {
     const { router } = setup({ pathname: PAPER, search: '?tab=inventory', state: { from: '/products?q=papel' } })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
-    expect(tabNames()).toEqual(['Información', 'Proveedores', 'Inventario', 'Historial', 'Kardex'])
+    expect(tabNames()).toEqual(['Información', 'Proveedores', 'Inventario', 'Movimientos', 'Kardex'])
     expect([valueOf('Existencias'), valueOf('Stock mínimo'), valueOf('Stock máximo'), valueOf('Estado de stock'), valueOf('Valor del inventario')])
       .toEqual(['120', '20', '—', 'Disponible', 'RD$ 30,000.00'])
-    await userEvent.click(getButton('Historial'))
+    await userEvent.click(getButton('Movimientos'))
     expect(router.state.location.search).toBe('?tab=history')
     const initial = (await screen.findByRole('cell', { name: 'Existencia inicial' })).closest('tr') as HTMLElement
     expect(within(initial).getAllByRole('cell').slice(1).map((td) => td.textContent)).toEqual(['Existencia inicial', '—', '+120', '120'])
@@ -614,7 +614,7 @@ describe('detail page', () => {
     cleanup()
     setup(`${PAPER}?tab=suppliers`, { permissions: ['PRODUCTS_READ', 'INVENTORY_READ'] })
     await screen.findByRole('heading', { level: 2, name: 'Papel bond A4' })
-    expect(tabNames()).toEqual(['Información', 'Inventario', 'Historial', 'Kardex'])
+    expect(tabNames()).toEqual(['Información', 'Inventario', 'Movimientos', 'Kardex'])
     expect(getButton('Información').getAttribute('aria-pressed')).toBe('true')
   })
 

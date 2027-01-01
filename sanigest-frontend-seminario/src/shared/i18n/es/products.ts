@@ -35,7 +35,7 @@ export default {
   info: 'Información',
   suppliers: 'Proveedores',
   inventory: 'Inventario',
-  history: 'Historial',
+  stockMovements: 'Movimientos',
   noCategory: 'Sin categoría',
   itemRecord: 'Ficha del artículo',
   notTracked: 'Este artículo no controla existencias.',

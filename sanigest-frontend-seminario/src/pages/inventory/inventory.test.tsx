@@ -303,7 +303,7 @@ describe('products', () => {
     await screen.findByText(/^Ajuste AJU-\d+ registrado/)
     expect(sent[0].body).toMatchObject({ warehouseId: branchId, lines: [{ productId: PAPER_ID, expectedStock: '30', countedStock: '28' }] })
     await waitFor(() => expect(tableRows('Existencias por almacén').map((row) => row[1])).toEqual(['120', '28']))
-    await userEvent.click(mainRegion().getByRole('button', { name: 'Historial' }))
+    await userEvent.click(mainRegion().getByRole('button', { name: 'Movimientos' }))
     const history = await screen.findByRole('table', { name: 'Historial de existencias' })
     await waitFor(() => expect(within(history).getAllByRole('cell', { name: BRANCH })).toHaveLength(2))
   })

@@ -98,7 +98,7 @@ describe('adjusting a product', () => {
     expect(sent[0].body).toEqual({
       reason: 'DAMAGE', notes: 'Humedad', lines: [{ productId: PAPER_ID, expectedStock: '120', countedStock: '118' }],
     })
-    await userEvent.click(getButton('Historial'))
+    await userEvent.click(getButton('Movimientos'))
     const table = await screen.findByRole('table', { name: 'Historial de existencias' })
     await waitFor(() => expect(cellTexts(table).map((row) => row.slice(1))).toEqual([
       ['Ajuste: Daño — Humedad', 'AJU-000001', '−2'], ['Existencia inicial', '—', '+120'],

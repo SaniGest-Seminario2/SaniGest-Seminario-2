@@ -39,7 +39,7 @@ const TABS = [
   { id: 'info', label: t('info') },
   { id: 'suppliers', label: t('suppliers') },
   { id: 'inventory', label: t('inventory') },
-  { id: 'history', label: t('history') },
+  { id: 'history', label: t('stockMovements') },
   { id: 'kardex', label: t('kardex') },
 ] as const
 type TabId = (typeof TABS)[number]['id']
