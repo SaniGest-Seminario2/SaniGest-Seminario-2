@@ -11,8 +11,8 @@
   "paymentMethod": null,
   "paymentReference": null,
   "lines": [
-    {"description": "Laptop", "quantity": "2", "unit": "UNIT", "unitPrice": "45000.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "90000.00", "discount": "0.00", "itbis": "16200.00", "total": "106200.00"},
-    {"description": "Mouse", "quantity": "2", "unit": null, "unitPrice": "900.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "1800.00", "discount": "0.00", "itbis": "324.00", "total": "2124.00"}
+    {"description": "Laptop", "serials": ["LT14-0001", "LT14-0002"], "quantity": "2", "unit": "UNIT", "unitPrice": "45000.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "90000.00", "discount": "0.00", "itbis": "16200.00", "total": "106200.00"},
+    {"description": "Mouse", "serials": [], "quantity": "2", "unit": null, "unitPrice": "900.00", "discountPercent": "0.00", "itbisRate": "18.00", "itbisExempt": false, "subtotal": "1800.00", "discount": "0.00", "itbis": "324.00", "total": "2124.00"}
   ],
   "totals": {"subtotal": "91800.00", "discount": "0.00", "itbis": "16524.00", "selectiveTax": "0.00", "otherTaxes": "0.00", "legalTip": "0.00", "total": "108324.00"},
   "notes": null,

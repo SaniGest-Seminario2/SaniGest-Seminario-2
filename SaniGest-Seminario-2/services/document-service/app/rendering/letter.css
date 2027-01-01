@@ -26,7 +26,7 @@ dd { text-align: right; }
 h2 { margin-top: 6mm; font-size: 10pt; break-after: avoid; }
 table { width: 100%; margin-top: 3mm; border-collapse: collapse; }
 th { padding: 2mm 1.5mm; background: #153c5d; color: #fff; font-size: 8pt; text-align: left; vertical-align: bottom; }
-td { padding: 1.6mm 1.5mm; border-bottom: 0.5pt solid #e2eaf0; vertical-align: top; }
+td { padding: 1.6mm 1.5mm; border-bottom: 0.5pt solid #e2eaf0; vertical-align: top; white-space: pre-line; }
 tr { break-inside: avoid; }
 .n { text-align: right; white-space: nowrap; }
 /* Only the cells that need it: on every cell, a long report takes a third longer. */

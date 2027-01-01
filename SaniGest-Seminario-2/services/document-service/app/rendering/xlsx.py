@@ -111,6 +111,8 @@ def _write(sheet: Worksheet, row: int, column: int, value: Value):
         content = _CONTROL.sub("", value.raw)
         cell.value = content
         cell.data_type = "s"
+        if "\n" in content:
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
         # The mark that Excel sets when typing an apostrophe: editing the cell does not turn it into a formula either.
         cell.quotePrefix = content.startswith(_FORMULA)
     else:

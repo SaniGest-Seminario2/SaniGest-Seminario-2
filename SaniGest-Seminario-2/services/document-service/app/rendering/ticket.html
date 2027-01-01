@@ -16,7 +16,7 @@
   {% for field in document.party %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
 </dl>
 <ul>
-  {% for item in document.items %}<li><span>{{ item.name }}</span><div><span>{{ item.detail }}</span><span>{{ item.amount }}</span></div></li>
+  {% for item in document.items %}<li><span>{{ item.name }}</span><div><span>{{ item.detail }}</span><span>{{ item.amount }}</span></div>{% if item.serials %}<span>{{ item.serials }}</span>{% endif %}</li>
   {% endfor %}
 </ul>
 <dl>{% for field in document.summary %}<div{% if field.strong %} class="total"{% endif %}><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}</dl>

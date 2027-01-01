@@ -163,6 +163,14 @@ LOTS = {
     "leche": [("LE-0440", 21, 24), ("LE-0452", 75, 48)],
 }
 """Lot, days until it expires, and units: one expired, and one for each of the warnings of 7, 15 and 30 days."""
+SERIAL_ITEMS = {
+    "laptop": _goods("Laptop empresarial 14\"", "TECHNOLOGY", "UNIT", 38500, 52900, 18, "tecno", 0, (0, 0), (0, 0), 0, 2, "Vitrina"),
+}
+"""Products controlled by serial number, outside the daily plan too: one purchase brings them and one sale takes some."""
+SERIALS = {"laptop": ["LT14-24A001", "LT14-24A002", "LT14-24A003", "LT14-24A004", "LT14-24A005"]}
+SERIALS_SOLD = {"laptop": ["LT14-24A001", "LT14-24A002"]}
+SERIALS_CUSTOMER = "hotel"
+WARRANTY_MONTHS = 12
 REVALUATION = ("desinfectante", "372.50", "El suplidor bajó el precio de lista")
 """Product, what each unit is worth from then on, and the reason: the Kardex shows it as a row that moves no units."""
 

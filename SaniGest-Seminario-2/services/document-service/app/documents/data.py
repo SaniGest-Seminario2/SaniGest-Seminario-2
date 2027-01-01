@@ -83,6 +83,7 @@ class Line(Model):
     """``subtotal`` is before the discount, and ``total`` includes the ITBIS."""
 
     description: Text
+    serials: Annotated[list[Text], Field(max_length=500)] = []  # One for each unit, if the product has them
     quantity: Quantity
     unit: Unit | None = None
     unit_price: Money
