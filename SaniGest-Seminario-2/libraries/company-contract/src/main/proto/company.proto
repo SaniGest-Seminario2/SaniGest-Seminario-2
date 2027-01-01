@@ -91,6 +91,11 @@ service CompanyService {
   // nothing.
   rpc UpdateCompanyModule(UpdateCompanyModuleRequest) returns (CompanyModulesResponse);
 
+  // ---- Audit log. ----
+
+  // Who did what, and when, to the company and to its documents; newest first. Requires AUDIT_READ, also in read-only mode.
+  rpc ListAuditLog(ListAuditLogRequest) returns (ListAuditLogResponse);
+
   // ---- Month close. ----
 
   // Up to where the books are closed and the latest closings and reopenings. Requires FINANCE_READ.
@@ -398,6 +403,50 @@ message TransferOwnershipResponse {
   int64 company_id = 1;
   MembershipResponse previous_owner = 2;      // now ADMIN
   MembershipResponse new_owner = 3;           // now OWNER
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Audit log
+// ---------------------------------------------------------------------------------------------------------------
+
+message ListAuditLogRequest {
+  int64 company_id = 1;
+  string from = 2;                            // YYYY-MM-DD; empty = a year before `to`, or from the beginning with document_id
+  string to = 3;                              // YYYY-MM-DD, included; empty = today. At most 366 days
+  string actor_user_id = 4;                   // empty = everyone
+  string document_type = 5;                   // DocumentType, or the target of an action on the company; empty = all
+  string document_id = 6;                     // empty = all; otherwise, document_type is required
+  string action = 7;                          // empty = all
+  int32 page = 8;                             // 0-based
+  int32 size = 9;                             // 0 = 50; 100 at most
+}
+
+message AuditLogChange {
+  string field = 1;                           // stable code
+  optional string before = 2;                 // neither of them: it changed and its value is not told
+  optional string after = 3;
+}
+
+message AuditLogEntry {
+  string id = 1;
+  google.protobuf.Timestamp occurred_at = 2;
+  string actor_user_id = 3;                   // empty = the system
+  string actor_name = 4;                      // SENSITIVE; empty if it could not be obtained from User Service
+  string action = 5;
+  string document_type = 6;
+  string document_id = 7;
+  string document_number = 8;                 // empty if it has none
+  string target_user_id = 9;                  // member that an action on the company was about
+  string target_name = 10;                    // SENSITIVE
+  string reason = 11;
+  repeated AuditLogChange changes = 12;
+  int32 omitted_changes = 13;                 // how many more there were
+}
+
+message ListAuditLogResponse {
+  int64 company_id = 1;
+  repeated AuditLogEntry entries = 2;
+  PageInfo page = 3;
 }
 
 // ---------------------------------------------------------------------------------------------------------------

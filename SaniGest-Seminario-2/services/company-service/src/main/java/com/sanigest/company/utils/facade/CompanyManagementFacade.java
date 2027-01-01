@@ -6,9 +6,11 @@ import com.sanigest.company.dtos.command.UpdateCompanySettingsCommand;
 import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.dtos.integration.InvoiceSenderView;
 import com.sanigest.company.dtos.integration.MemberProfile;
+import com.sanigest.company.dtos.query.AuditLogQuery;
 import com.sanigest.company.dtos.query.InvitationQuery;
 import com.sanigest.company.dtos.query.MemberQuery;
 import com.sanigest.company.dtos.result.CheckoutResult;
+import com.sanigest.company.dtos.view.AuditLogEntry;
 import com.sanigest.company.dtos.view.CompanyModuleView;
 import com.sanigest.company.dtos.view.CompanySettingsView;
 import com.sanigest.company.dtos.view.DeclinedInvitation;
@@ -32,6 +34,7 @@ import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.enums.type.TaxForm;
 import com.sanigest.company.exceptions.CompanyErrors;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
+import com.sanigest.company.service.AuditLogService;
 import com.sanigest.company.service.CompanyActivityService;
 import com.sanigest.company.service.CompanyModuleService;
 import com.sanigest.company.service.CompanyQueryService;
@@ -50,6 +53,7 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
@@ -89,12 +93,14 @@ public class CompanyManagementFacade {
     private final MonthClosingService monthClosing;
     private final TaxFilingService taxFilings;
     private final CompanyModuleService modules;
+    private final AuditLogService auditLog;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
             SubscriptionBillingService subscriptions, CompanyActivityService activity, MonthClosingService monthClosing,
-            TaxFilingService taxFilings, CompanyModuleService modules) {
+            TaxFilingService taxFilings, CompanyModuleService modules, AuditLogService auditLog) {
+        this.auditLog = auditLog;
         this.modules = modules;
         this.subscriptions = subscriptions;
         this.activity = activity;
@@ -250,6 +256,23 @@ public class CompanyManagementFacade {
 
     public List<CompanyModuleView> updateModule(Long companyId, CompanyModule module, boolean enabled) {
         return run("update_company_module", actor -> modules.update(companyId, actor.userId(), module, enabled));
+    }
+
+    public PageResult<AuditLogEntry> listAuditLog(Long companyId, AuditLogQuery query) {
+        return run("list_audit_log", actor -> withNames(auditLog.list(companyId, actor.userId(), query)));
+    }
+
+    /** User Service also knows whoever is no longer a member: what they did keeps their name. */
+    private PageResult<AuditLogEntry> withNames(PageResult<AuditLogEntry> page) {
+        var found = optionalProfiles(page.items().stream().flatMap(entry -> Stream.of(entry.actorUserId(), entry.targetUserId())
+            .filter(Objects::nonNull)).distinct().toList());
+        return new PageResult<>(page.items().stream().map(entry -> entry.withNames(nameOf(found, entry.actorUserId()),
+            nameOf(found, entry.targetUserId()))).toList(), page.page(), page.size(), page.totalElements(), page.totalPages());
+    }
+
+    private static String nameOf(Map<UUID, MemberProfile> found, UUID userId) {
+        var profile = userId == null ? null : found.get(userId);
+        return profile == null ? null : (profile.firstName() + " " + profile.lastName()).strip();
     }
 
     public MonthClosing getMonthClosing(Long companyId) {

@@ -105,7 +105,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    com.sanigest.company.service.CompanyModuleService.class,
+    com.sanigest.company.service.CompanyModuleService.class, com.sanigest.company.service.AuditLogService.class,
+    com.sanigest.company.repository.AuditLogRepository.class,
     CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
     com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     AuditService.class, InvitationDeliveryOutbox.class,
@@ -134,6 +135,7 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
     @Autowired private com.sanigest.company.service.TaxFilingService taxFilings;
     @Autowired private com.sanigest.company.service.CompanyModuleService modules;
+    @Autowired private com.sanigest.company.service.AuditLogService auditLog;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -164,7 +166,7 @@ class CompanyManagementGrpcIntegrationTest {
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
             mock(com.sanigest.company.service.SubscriptionBillingService.class),
             mock(com.sanigest.company.service.CompanyActivityService.class),
-            monthClosing, taxFilings, modules);
+            monthClosing, taxFilings, modules, auditLog);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -543,6 +545,38 @@ class CompanyManagementGrpcIntegrationTest {
         }
         assertEquals(Status.Code.PERMISSION_DENIED, failure(user("stranger"), client::listCompanyModules,
             ListCompanyModulesRequest.newBuilder().setCompanyId(company).build()).getCode());
+    }
+
+    @Test
+    void theAuditLogTellsWhoDidItAndOnlyToWhoeverMayReadIt() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        call(owner, client::updateCompanyModule,
+            UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule("POS").setEnabled(false).build());
+
+        var log = call(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company)
+            .setDocumentType("MODULE").build());
+        assertEquals(1, log.getPage().getTotalElements());
+        assertEquals(50, log.getPage().getSize());
+        var entry = log.getEntries(0);
+        assertEquals("COMPANY_MODULE_CHANGED", entry.getAction());
+        assertEquals("POS", entry.getDocumentId());
+        assertFalse(entry.getActorUserId().isEmpty());
+        assertFalse(entry.getActorName().isEmpty());
+        assertEquals(AuditLogChange.newBuilder().setField("enabled").setAfter("false").build(), entry.getChanges(0));
+
+        profilesUnavailable = true;
+        assertEquals("", call(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company).build())
+            .getEntries(0).getActorName());
+        var invalid = failure(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company)
+            .setFrom("ayer").setActorUserId("x").setDocumentId("1").setAction("a b").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, invalid.getCode());
+        for (String field : List.of("from: invalidDate", "actorUserId: invalidUuid", "documentType: required",
+                "action: invalidValue")) {
+            assertTrue(invalid.getDescription().contains(field), invalid.getDescription());
+        }
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(user("stranger"), client::listAuditLog,
+            ListAuditLogRequest.newBuilder().setCompanyId(company).build()).getCode());
     }
 
     @Test

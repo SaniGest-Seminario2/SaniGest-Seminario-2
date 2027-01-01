@@ -77,6 +77,14 @@ company:
     invitation-delivery-topic: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
     subscription-notifications-topic: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
 
+  # Audit of the documents of every service. Kafka is not part of readiness: the consumer retries on its own thread and
+  # document_audit_events deduplicates.
+  kafka:
+    enabled: ${COMPANY_KAFKA_ENABLED:true}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    group-id: ${COMPANY_KAFKA_GROUP_ID:sanigest-company-service-v1}
+    audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
+
 # Transactional Outbox (libraries/outbox): emails about invitations and the subscription to Notification Service.
 # Without a broker the events wait in outbox_events and are published later (at-least-once). publish-timeout >
 # kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).

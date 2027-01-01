@@ -109,6 +109,9 @@ public enum CompanyPermission {
     INSIGHTS_READ,
     REPORTS_EXPORT,
 
+    /** Who did what, and when, to the company and its documents. */
+    AUDIT_READ,
+
     /** Asking the assistant. Every role has it: what it answers depends on the permissions of whoever asks. */
     ASSISTANT_USE,
 

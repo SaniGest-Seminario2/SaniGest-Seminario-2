@@ -18,7 +18,8 @@ class CompanyModulePermissionsTest {
     /** Managing the company is not a module. A new permission is added to its module or here, never forgotten. */
     private static final Set<CompanyPermission> OF_NO_MODULE = EnumSet.of(COMPANY_READ, COMPANY_OWNERSHIP_TRANSFER,
         COMPANY_SETTINGS_READ, COMPANY_SETTINGS_UPDATE, SUBSCRIPTION_READ, SUBSCRIPTION_MANAGE, MEMBERS_READ, MEMBERS_INVITE,
-        MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS, MEMBERS_REMOVE, INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE);
+        MEMBERS_UPDATE_ROLE, MEMBERS_UPDATE_STATUS, MEMBERS_REMOVE, INVITATIONS_READ, INVITATIONS_RESEND, INVITATIONS_REVOKE,
+        AUDIT_READ);
 
     @Test
     void everyPermissionBelongsToAModuleOrIsOfTheCompany() {

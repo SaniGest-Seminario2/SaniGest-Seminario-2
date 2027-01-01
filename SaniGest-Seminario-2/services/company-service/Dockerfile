@@ -38,6 +38,8 @@ COPY libraries/outbox ./libraries/outbox
 RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
 COPY libraries/company-event-contract ./libraries/company-event-contract
 RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
+COPY libraries/audit-event-contract ./libraries/audit-event-contract
+RUN mvn -B -ntp -f libraries/audit-event-contract/pom.xml install -DskipTests
 
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests

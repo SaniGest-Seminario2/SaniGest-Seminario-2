@@ -133,7 +133,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | `inventory.valued-movements.v1` (`inventory.stock.valued`) | catalog | accounting | Published since `INV-02`; no consumer yet |
 | `catalog.product-costs.v1` | catalog | analytics | Exists |
 | `payroll.runs.v1` (`payroll.posted`, `payroll.paid`) | payroll | accounting, billing | New, `PAY-06` |
-| `audit.events.v1` | all | company | New, `FND-04` |
+| `audit.events.v1` (`audit.document.recorded`) | all | company | Consumed since `FND-04`, 1 of 4; nothing publishes yet |
 | `notifications.requests.v1` | all | notification | New, `NOT-01` |
 
 ---
@@ -513,6 +513,9 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **API:** `GET /companies/{companyId}/audit?from&to&actorUserId&documentType&documentId&action&page&size` (newest first, 50 per page, 100 maximum, range up to 366 days). New permission `AUDIT_READ` for OWNER, ADMIN and ACCOUNTANT, also in read-only. Names of people are looked up when reading; a removed user still shows.
   - **Screens:** Empresa → Auditoría (`/team/audit`) with those filters and detail before/after, and a "Historial" tab on invoices, quotes, purchases, products, customers and suppliers.
   - **Edge cases:** saving without changes records nothing; a duplicate event records nothing; two edits in the same second keep their order.
+  - Done, 1 of 4 (the base): the contract with `DocumentSnapshot` (compares, hides and masks), the table, the consumer with its quarantine, `AUDIT_READ` and `GET …/audit`. Also `omittedChanges`, so that a change over the 50 is counted and not lost in silence. Without days the query reads the last year, or everything when it asks for one document.
+  - Left, in this order: 2, billing-service (invoices, quotes, notes, payments, movements, money accounts); 3, purchasing, catalog and customer; 4, the screens. The `OutboxWriter` call that every service repeats goes in `libraries/outbox`, with the first one that publishes.
+  - Salaries: `PAY-01` decides how the log hides them from whoever lacks `PAYROLL_READ`; until then no document has one.
   - Done when: changing a **draft** invoice from RD$50,000 to RD$45,000 shows who, when, before and after; an **issued** invoice cannot be edited and its change appears as a credit note; a CASHIER gets 403; and `UPDATE` or `DELETE` on the table fails in the database.
 - [x] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
   - **Data:** `companies.country char(2) NOT NULL`, ISO 3166-1 alpha-2. Existing ones are `DO`. It cannot change once the company has documents.
