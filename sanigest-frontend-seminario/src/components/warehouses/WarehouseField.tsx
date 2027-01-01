@@ -12,6 +12,8 @@ type Props = {
   label?: string
   /** One must be chosen: none is proposed. */
   emptyLabel?: string
+  /** One that cannot be chosen here, such as the source of a transfer: it is not offered. */
+  excludedId?: string
   hint?: string
   error?: string
   disabled?: boolean
@@ -19,12 +21,12 @@ type Props = {
 }
 
 /** Warehouse of a document. With a single one there is nothing to choose, so it is not shown. */
-export function WarehouseField({ companyId, value, onChange, label = t('warehouse'), emptyLabel, ...rest }: Props) {
+export function WarehouseField({ companyId, value, onChange, label = t('warehouse'), emptyLabel, excludedId, ...rest }: Props) {
   const { warehouses, active, several, defaultId } = useWarehouses(companyId)
   // That of a draft whose warehouse was deactivated later: it has to be seen to be changed.
   const inactive = warehouses.find((warehouse) => warehouse.id === value && !warehouse.active)
   if (!several && !inactive && !rest.error) return null
-  const options = [...active, ...(inactive ? [inactive] : [])].map((warehouse) => ({
+  const options = [...active, ...(inactive ? [inactive] : [])].filter((warehouse) => warehouse.id !== excludedId).map((warehouse) => ({
     value: warehouse.id, label: warehouse.active ? warehouseName(warehouse) : t('inactiveOption', { name: warehouseName(warehouse) }), disabled: !warehouse.active,
   }))
   return (

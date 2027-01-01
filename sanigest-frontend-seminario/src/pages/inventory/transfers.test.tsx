@@ -185,8 +185,6 @@ describe('transfers', () => {
     await clickButton(mainRegion(), 'Guardar borrador')
     expect(mainRegion().getByText('Selecciona el almacén que recibe')).toBeTruthy()
     expect(mainRegion().getByText('Escribe la cantidad de al menos un producto.')).toBeTruthy()
-    await userEvent.selectOptions(mainRegion().getByLabelText(/^Almacén que recibe/), MAIN)
-    expect(mainRegion().getByText('Elige un almacén distinto del de origen')).toBeTruthy()
     await userEvent.selectOptions(mainRegion().getByLabelText(/^Almacén que recibe/), BRANCH)
     await userEvent.type(paper, '0')
     expect(mainRegion().getByText('Escribe una cantidad mayor que cero')).toBeTruthy()
@@ -203,6 +201,18 @@ describe('transfers', () => {
     expect(mainRegion().getByText('No se registró nada. Revisa los productos marcados.')).toBeTruthy()
     expect(mainRegion().getByRole('button', { name: 'Enviar' })).toBeTruthy()
     expect(sent[0].body.toWarehouseId).toBe(branchId)
+  })
+
+  it('the source is not offered as the receiving warehouse, and choosing it as the source empties the other', async () => {
+    await createBackend()
+    openScreen(`${LIST}/new`)
+    const receiving = await mainRegion().findByLabelText<HTMLSelectElement>(/^Almacén que recibe/)
+    const offered = () => [...receiving.options].map((option) => option.text)
+    expect(offered()).toEqual(['Selecciona un almacén', BRANCH])
+    await userEvent.selectOptions(receiving, BRANCH)
+    await userEvent.selectOptions(mainRegion().getByLabelText(/^Almacén de donde sale/), BRANCH)
+    expect(receiving.value).toBe('')
+    expect(offered()).toEqual(['Selecciona un almacén', MAIN])
   })
 
   it('edits a draft from another source and cancels it', async () => {

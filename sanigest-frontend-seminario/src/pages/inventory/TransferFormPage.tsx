@@ -119,6 +119,8 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   function chooseSource(id: string) {
     markChanged()
     setChosenFrom(id)
+    // A warehouse does not send to itself.
+    if (id === to) setTo('')
     setFields({})
     list.setPage(0)
     // What was available was in the other one.
@@ -149,11 +151,11 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
   }
   const [submit, saving] = useSingleSubmit(send)
 
-  const toError = !checked ? undefined : to === '' ? t('chooseTo') : to === from ? t('sameWarehouse') : undefined
+  const toError = checked && to === '' ? t('chooseTo') : undefined
   const tooMany = entries.length > TRANSFER_MAX_LINES
   function save() {
     setChecked(true)
-    if (to === '' || to === from || entries.length === 0 || tooMany || entries.some((entry) => problemOf(entry) !== null)) return
+    if (to === '' || entries.length === 0 || tooMany || entries.some((entry) => problemOf(entry) !== null)) return
     void submit({
       fromWarehouseId: from, toWarehouseId: to, ...(notes.trim() && { notes: notes.trim() }),
       lines: entries.map((entry) => ({ productId: entry.id, quantity: normalizeQuantity(entry.text) as string, ...(lots[entry.id] && { lot: lots[entry.id] }),
@@ -215,7 +217,7 @@ function TransferForm({ transfer }: { transfer?: StockTransfer }) {
         <WarehouseField companyId={companyId} value={from} onChange={chooseSource} label={inventory('goodsFrom')} disabled={saving} required
           error={fields.fromWarehouseId} />
         <WarehouseField companyId={companyId} value={to} onChange={(id) => { markChanged(); setFields({}); setTo(id) }} label={inventory('goodsTo')}
-          emptyLabel={t('chooseWarehouse')} disabled={saving} required error={toError ?? fields.toWarehouseId} />
+          emptyLabel={t('chooseWarehouse')} excludedId={from} disabled={saving} required error={toError ?? fields.toWarehouseId} />
       </div>
       <ListPanel
         caption={t('inSource')}
