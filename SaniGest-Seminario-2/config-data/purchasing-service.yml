@@ -88,10 +88,11 @@ sanigest:
             - sanigest.purchasing.v1.PayableService/*
             - sanigest.purchasing.v1.ReceivedInvoiceService/*
             - sanigest.purchasing.v1.PurchaseTaxReportService/*
-        # An item's main supplier: only the record, with the delegated user's SUPPLIERS_READ permission.
+        # An item's main supplier (only the record, with the delegated user's SUPPLIERS_READ permission) and whether a purchase mentions it.
         - client-id: sanigest-catalog-service
           methods:
             - sanigest.purchasing.v1.SupplierService/GetSupplier
+            - sanigest.purchasing.v1.ProductUsageService/CheckProductUsage
     # This service's own client credentials (confidential Keycloak client, not shared).
     # The secret has no default value: without PURCHASING_SERVICE_CLIENT_SECRET the service does not start.
     service-client:

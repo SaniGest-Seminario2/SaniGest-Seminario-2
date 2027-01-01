@@ -62,6 +62,8 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
   const [cost, price, taxRate] = useWatch({ control, name: ['cost', 'price', 'taxRate'] })
   const pricing = calculatePricing({ cost, price, taxRate: taxRateOf(taxRate) })
   const isProduct = type === 'PRODUCT'
+  /** What its variants have and it does not: barcode, stock and availability. */
+  const isParent = product?.hasVariants === true
   const currentStock = formatQuantity(product?.currentStock ?? '0')
   const hasStock = currentStock !== '0'
 
@@ -106,7 +108,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
             <SelectField label={t('brand')} {...field} error={errors.brandId?.message}
               options={[{ value: '', label: t('noBrand') }, ...brandOptions(brands, product?.brandId ?? '')]} />
           )} />
-          {isProduct && (
+          {isProduct && !isParent && (
             <TextField label={t('barcode')} placeholder={t('barcodeExample')} autoComplete="off" {...register('barcode')} error={errors.barcode?.message} />
           )}
           <SelectField label={t('unitOfMeasure')} required options={options(unitsOf(type), PRODUCT_UNIT_LABELS)} {...register('unit')} value={unit}
@@ -139,7 +141,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
           {price !== '' && isBelowCost(price, cost) && t('belowCost')}
         </p>
 
-        {isProduct && (
+        {isProduct && !isParent && (
           <>
             <h3>{t('stockControl')}</h3>
             <div className={styles.check}>
@@ -189,12 +191,16 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
           <SelectField label={doc('status')} required options={options(PRODUCT_STATUSES, PRODUCT_STATUS_LABELS)} {...register('status')}
             error={errors.status?.message} />
         </div>
-        <div className={styles.check}>
-          <CheckboxField label={t('forSale')} {...register('availableForSale')} error={errors.availableForSale?.message} />
-        </div>
-        <div className={styles.check}>
-          <CheckboxField label={t('forPurchase')} {...register('availableForPurchase')} error={errors.availableForPurchase?.message} />
-        </div>
+        {isParent ? <p>{t('parentEditHint')}</p> : (
+          <>
+            <div className={styles.check}>
+              <CheckboxField label={t('forSale')} {...register('availableForSale')} error={errors.availableForSale?.message} />
+            </div>
+            <div className={styles.check}>
+              <CheckboxField label={t('forPurchase')} {...register('availableForPurchase')} error={errors.availableForPurchase?.message} />
+            </div>
+          </>
+        )}
 
         <div className={form.actions}>
           <Button variant="secondary" onClick={onCancel} disabled={saving}>{common('cancel')}</Button>

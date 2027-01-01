@@ -48,6 +48,7 @@ public record SaleReferenceResolver(CustomerLookupClient customers, CatalogProdu
             var item = products.find(companyId, productId, authorization);
             String problem = item.isEmpty() ? SaleReferenceErrors.PRODUCT_NOT_FOUND
                 : item.get().type() == null ? SaleReferenceErrors.PRODUCT_TYPE
+                : item.get().hasVariants() ? SaleReferenceErrors.PRODUCT_HAS_VARIANTS
                 : !item.get().active() ? SaleReferenceErrors.PRODUCT_INACTIVE
                 : null;
             if (problem == null) {

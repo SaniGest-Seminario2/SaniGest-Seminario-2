@@ -31,10 +31,10 @@ public record CreateProductCommand(
     ProductType type,
 
     @NotBlank(message = "required")
-    @Size(max = 200, message = "maxCharacters(max=200)")
+    @Size(max = MAX_NAME, message = "maxCharacters(max=" + MAX_NAME + ")")
     String name,
 
-    @Size(max = 50, message = "maxCharacters(max=50)")
+    @Size(max = MAX_SKU, message = "maxCharacters(max=" + MAX_SKU + ")")
     String sku,
 
     /** One of the company's: {@code ProductPolicy} requires it. */
@@ -91,6 +91,8 @@ public record CreateProductCommand(
     @Max(value = MAX_WARRANTY, message = "between(min=1|max=" + MAX_WARRANTY + ")")
     Integer warrantyMonths
 ) {
+    public static final int MAX_NAME = 200;
+    public static final int MAX_SKU = 50;
     public static final int MAX_WARRANTY = 120;
 
     /** No prices or costs: an accidental log must not reveal them. */

@@ -16,6 +16,7 @@ export default {
   stock: 'Stock',
   warehouses: 'Warehouses',
   transfers: 'Transfers',
+  newVariants: 'New variants',
   newTransfer: 'New transfer',
   movements: 'Income and expenses',
   reconciliation: 'Bank reconciliation',

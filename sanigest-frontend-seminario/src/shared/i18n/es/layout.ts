@@ -13,6 +13,7 @@ export default {
   stock: 'Existencias',
   warehouses: 'Almacenes',
   transfers: 'Transferencias',
+  newVariants: 'Nuevas variantes',
   newTransfer: 'Nueva transferencia',
   movements: 'Ingresos y egresos',
   reconciliation: 'Conciliación bancaria',

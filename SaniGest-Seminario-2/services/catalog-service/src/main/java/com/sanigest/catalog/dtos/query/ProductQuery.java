@@ -1,5 +1,6 @@
 package com.sanigest.catalog.dtos.query;
 
+import com.sanigest.catalog.enums.filter.VariantFilter;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
@@ -10,6 +11,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+
+import java.util.UUID;
 
 /** List query. Empty {@code text} and {@code code} ⇒ no search; a {@code null} filter ⇒ all. */
 public record ProductQuery(
@@ -42,10 +45,27 @@ public record ProductQuery(
     ProductSort sort,
 
     /** Only what has stock worth nothing. */
-    boolean withoutCost
+    boolean withoutCost,
+
+    /** Only the variants of this item. */
+    UUID parentId,
+
+    @NotNull
+    VariantFilter variants
 ) {
     public static final int DEFAULT_SIZE = 20;
     public static final int MAX_SIZE = 100;
     public static final int MAX_TEXT = 100;
     public static final int MAX_CODE = 50;
+
+    /** Whether they are variants or not. */
+    public ProductQuery(long companyId, int page, int size, String text, String code, ProductType type, StockStatus stockStatus,
+            ProductStatus status, ProductSort sort, boolean withoutCost) {
+        this(companyId, page, size, text, code, type, stockStatus, status, sort, withoutCost, null, VariantFilter.ALL);
+    }
+
+    /** By what only a variant has, the parent cannot stand for it. */
+    public boolean groupsVariants() {
+        return variants == VariantFilter.GROUPED && parentId == null && code.isEmpty() && stockStatus == null && !withoutCost;
+    }
 }

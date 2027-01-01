@@ -21,6 +21,7 @@ import com.sanigest.purchasing.enums.type.CostType;
 import com.sanigest.purchasing.enums.type.PaymentCondition;
 import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.repository.ProductUsageRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
@@ -54,6 +55,7 @@ class PurchaseServiceIntegrationTest {
 
     @Autowired private PurchaseService service;
     @Autowired private PurchaseRepository repository;
+    @Autowired private ProductUsageRepository usage;
     @Autowired private SupplierRepository suppliers;
     @Autowired private JdbcTemplate jdbc;
 
@@ -92,6 +94,14 @@ class PurchaseServiceIntegrationTest {
         assertEquals(new BigDecimal("1180.00"), second.getTotal());
         assertEquals(PaymentStatus.PAID, second.getPaymentStatus());
         assertEquals(new BigDecimal("0.00"), second.getBalance());
+    }
+
+    @Test
+    void aPurchaseUsesItsItemsOnlyInItsCompany() {
+        assertFalse(usage.isInUse(10, PRODUCT));
+        create(purchase(10, supplier, PurchaseStatus.DRAFT, PaymentCondition.CASH));
+        assertTrue(usage.isInUse(10, PRODUCT));
+        assertFalse(usage.isInUse(20, PRODUCT));
     }
 
     @Test

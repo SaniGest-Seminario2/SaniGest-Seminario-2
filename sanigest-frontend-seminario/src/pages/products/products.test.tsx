@@ -73,7 +73,7 @@ async function callApi(method: string, path: string, body?: Json): Promise<Json>
   return (await response.json() as { data: Json }).data
 }
 const READ_ONLY = ['id', 'companyId', 'finalPrice', 'grossProfit', 'grossMargin', 'currentStock', 'inTransit', 'stockStatus', 'stockValue',
-  'tracking', 'mainSupplierName', 'createdBy', 'createdAt', 'updatedAt']
+  'tracking', 'mainSupplierName', 'parentId', 'attributes', 'hasVariants', 'createdBy', 'createdAt', 'updatedAt']
 async function editElsewhere(path: string, changes: Json) {
   const detail = await callApi('GET', path)
   const editable = Object.fromEntries(Object.entries(detail).filter(([key, value]) => value !== null && !READ_ONLY.includes(key)))
@@ -523,7 +523,7 @@ describe('detail page', () => {
       description: null, cost: '1.00', price: '2.00', taxRate: '16.00', trackInventory: false, minStock: null, maxStock: null,
       location: null, mainSupplierId: null, mainSupplierName: null, status: 'INACTIVE', availableForSale: true,
       availableForPurchase: false, currentStock: null, stockStatus: null, stockValue: null, createdBy: 'u', createdAt: null,
-      updatedAt: null, ...detail,
+      updatedAt: null, parentId: null, attributes: [], hasVariants: false, ...detail,
     })))
     expect(await screen.findByRole('heading', { level: 2, name: 'Papel' })).toBeTruthy()
     expect(screen.getByText('PRO-1 · Sin categoría · Inactivo')).toBeTruthy()

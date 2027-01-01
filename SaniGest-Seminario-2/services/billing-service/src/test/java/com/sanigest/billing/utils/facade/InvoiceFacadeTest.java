@@ -32,6 +32,7 @@ import com.sanigest.billing.utils.time.BusinessCalendar;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -313,6 +314,14 @@ class InvoiceFacadeTest {
             exception.getMessage());
         assertTrue(exception.getMessage().contains("lines[1].productId: " + SaleReferenceErrors.PRODUCT_INACTIVE),
             exception.getMessage());
+    }
+
+    @Test
+    void anItemWithVariantsIsNotSold() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogItem("Camiseta", ProductType.PRODUCT, true, null,
+            new BigDecimal("100.00"), "UNIT", false, false, null, true)));
+        assertTrue(invalid(InvoiceReceiptType.CONSUMIDOR_FINAL).getMessage()
+            .contains("lines[0].productId: " + SaleReferenceErrors.PRODUCT_HAS_VARIANTS));
     }
 
     // === Stock when issuing ===

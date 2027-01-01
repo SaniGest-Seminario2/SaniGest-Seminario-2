@@ -164,10 +164,10 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     setLookups((current) => current + 1)
     try {
       const exact = value.length <= SCAN_MAX
-        ? (await searchProducts({ companyId, code: value, status: 'ACTIVE', size: 20 }).unwrap()).items : []
+        ? (await searchProducts({ companyId, code: value, status: 'ACTIVE', variants: 'SELLABLE', size: 20 }).unwrap()).items : []
       const unit = exact.length === 0 ? await findSerial(value) : undefined
       if (unit) return await addProduct(unit.productId, unit.serial)
-      const found = exact.length > 0 ? exact : (await searchProducts({ companyId, q: value, status: 'ACTIVE', size: 20 }).unwrap()).items
+      const found = exact.length > 0 ? exact : (await searchProducts({ companyId, q: value, status: 'ACTIVE', variants: 'SELLABLE', size: 20 }).unwrap()).items
       if (exact.length === 1) await addProduct(exact[0].id)
       else if (found.length === 0) setScanError(notFound(value))
       else setChoices(found)

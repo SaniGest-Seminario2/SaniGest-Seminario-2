@@ -23,8 +23,8 @@ export const QUANTITY_MESSAGE = t('invalidStock')
 export const MAX_BELOW_MIN = t('maxBelowMin')
 export const PRICE_POSITIVE = common('amountPositive')
 /** Codes without spaces, like `ProductPolicy`. */
-const SKU_PATTERN = /^[A-Za-z0-9._/-]+$/
-const BARCODE_PATTERN = /^[A-Za-z0-9-]+$/
+export const SKU_PATTERN = /^[A-Za-z0-9._/-]+$/
+export const BARCODE_PATTERN = /^[A-Za-z0-9-]+$/
 export const SKU_MESSAGE = t('invalidSku')
 export const BARCODE_MESSAGE = t('invalidBarcode')
 export const TYPE_MISMATCH = t('typeMismatch')

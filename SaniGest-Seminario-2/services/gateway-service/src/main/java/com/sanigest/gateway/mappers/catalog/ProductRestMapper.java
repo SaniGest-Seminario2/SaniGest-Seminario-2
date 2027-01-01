@@ -6,6 +6,7 @@ import com.sanigest.contract.catalog.v1.ListProductBrandsResponse;
 import com.sanigest.contract.catalog.v1.ListProductCategoriesResponse;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
+import com.sanigest.contract.catalog.v1.ProductAttribute;
 import com.sanigest.contract.catalog.v1.ProductBrandResponse;
 import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductListItem;
@@ -16,12 +17,14 @@ import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductVariantFilter;
 import com.sanigest.contract.catalog.v1.SerialStatus;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovement;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.gateway.dtos.catalog.ProductAttributeBody;
 import com.sanigest.gateway.dtos.catalog.ProductBrandBody;
 import com.sanigest.gateway.dtos.catalog.ProductCategoryBody;
 import com.sanigest.gateway.dtos.catalog.ProductDetailBody;
@@ -52,6 +55,7 @@ public final class ProductRestMapper {
     public static final String TRACKINGS = "NONE, LOT, SERIAL";
     public static final String STATUSES = "ACTIVE, INACTIVE";
     public static final String STOCK_STATUSES = "AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK";
+    public static final String VARIANT_FILTERS = "SELLABLE, GROUPED";
     public static final String SERIAL_STATUSES = "IN_STOCK, SOLD, RETURNED_TO_SUPPLIER, LOST";
     public static final String ADJUSTMENT_REASONS = "COUNT, DAMAGE, LOSS, CORRECTION, EXPIRED";
     public static final String MOVEMENT_KINDS = "INITIAL, OPENING, PURCHASE, SALE, CUSTOMER_RETURN, SUPPLIER_RETURN, ADJUSTMENT, "
@@ -63,6 +67,7 @@ public final class ProductRestMapper {
     private static final String UNIT = "PRODUCT_UNIT_";
     private static final String TRACKING = "PRODUCT_TRACKING_";
     private static final String STATUS = "PRODUCT_STATUS_";
+    private static final String VARIANT_FILTER = "PRODUCT_VARIANT_FILTER_";
     private static final String STOCK_STATUS = "STOCK_STATUS_";
     private static final String SERIAL_STATUS = "SERIAL_STATUS_";
     private static final String MOVEMENT_KIND = "STOCK_MOVEMENT_KIND_";
@@ -110,6 +115,10 @@ public final class ProductRestMapper {
         return parse(value, STATUS, ProductStatus.class);
     }
 
+    public static ProductVariantFilter parseVariantFilter(String value) {
+        return parse(value, VARIANT_FILTER, ProductVariantFilter.class);
+    }
+
     public static StockStatus parseStockStatus(String value) {
         return parse(value, STOCK_STATUS, StockStatus.class);
     }
@@ -152,7 +161,10 @@ public final class ProductRestMapper {
             emptyToNull(productListItem.getMinStock()),
             emptyToNull(productListItem.getCurrentStock()),
             optionalName(productListItem.getStockStatus(), STOCK_STATUS),
-            domainName(productListItem.getStatus(), STATUS));
+            domainName(productListItem.getStatus(), STATUS),
+            emptyToNull(productListItem.getParentId()),
+            toAttributes(productListItem.getAttributesList()),
+            productListItem.getVariantCount());
     }
 
     public static PageBody<StockMovementBody> toMovements(ListStockMovementsResponse response) {
@@ -243,7 +255,15 @@ public final class ProductRestMapper {
             response.getCreatedBy(),
             response.hasCreatedAt() ? toInstant(response.getCreatedAt()) : null,
             response.hasUpdatedAt() ? toInstant(response.getUpdatedAt()) : null,
-            response.getVersion());
+            response.getVersion(),
+            emptyToNull(response.getParentId()),
+            toAttributes(response.getAttributesList()),
+            response.getHasVariants());
+    }
+
+    private static List<ProductAttributeBody> toAttributes(List<ProductAttribute> attributes) {
+        return attributes.stream().map(attribute -> new ProductAttributeBody(attribute.getName(), List.copyOf(attribute.getValuesList())))
+            .toList();
     }
 
     public static <E extends Enum<E>> E parse(String value, String prefix, Class<E> type) {

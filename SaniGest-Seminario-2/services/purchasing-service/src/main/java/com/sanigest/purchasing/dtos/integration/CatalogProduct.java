@@ -8,9 +8,15 @@ import java.util.UUID;
  * @param byLot      what arrives must say its lot
  * @param serialized what arrives must say a serial number for each unit
  * @param categoryId {@code null} without a category
+ * @param hasVariants what is purchased is one of them, never the item itself
  */
 public record CatalogProduct(String name, boolean product, boolean active, boolean byLot, boolean serialized,
-        UUID categoryId) {
+        UUID categoryId, boolean hasVariants) {
+
+    /** One that can be purchased. */
+    public CatalogProduct(String name, boolean product, boolean active, boolean byLot, boolean serialized, UUID categoryId) {
+        this(name, product, active, byLot, serialized, categoryId, false);
+    }
 
     public CatalogProduct(String name, boolean product, boolean active, boolean byLot) {
         this(name, product, active, byLot, false, null);

@@ -5,6 +5,8 @@ import com.sanigest.catalog.dtos.view.ProductCategory;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.contract.audit.event.DocumentSnapshot;
 
+import java.util.stream.Collectors;
+
 /**
  * What the audit log compares of a product or service. The codes of the fields are part of what is stored: the screens
  * translate them, so they are not renamed.
@@ -24,6 +26,7 @@ public final class AuditSnapshotMapper {
             .with("name", product.getName())
             .with("sku", product.getSku())
             .with("type", product.getType())
+            .with("attributes", describe(product))
             .with("status", product.getStatus())
             .with("category", category == null ? null : category.nameOrCode())
             .with("brand", brand == null ? null : brand.name())
@@ -43,5 +46,11 @@ public final class AuditSnapshotMapper {
             .with("mainSupplierId", product.getMainSupplierId())
             .with("availableForSale", product.isAvailableForSale())
             .with("availableForPurchase", product.isAvailableForPurchase());
+    }
+
+    /** {@code Talla: S, M; Color: Rojo}. {@code null} if it is neither a parent nor a variant. */
+    private static String describe(Product product) {
+        return product.getAttributes().isEmpty() ? null : product.getAttributes().stream()
+            .map(attribute -> attribute.name() + ": " + String.join(", ", attribute.values())).collect(Collectors.joining("; "));
     }
 }

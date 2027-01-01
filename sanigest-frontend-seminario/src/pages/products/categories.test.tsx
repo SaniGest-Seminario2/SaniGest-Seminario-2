@@ -144,7 +144,7 @@ describe('importing from Excel', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Crear las que faltan' }))
     expect((await screen.findByRole('alert')).textContent).toBe('No vale')
     expect(await screen.findByText('Marcas: Lenovo.')).toBeTruthy()
-    expect(screen.queryByText(/^Subcategorías:/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText(/^Subcategorías:/)).toBeNull())
   })
 
   it('without the permission to create them, it says whom to ask', async () => {

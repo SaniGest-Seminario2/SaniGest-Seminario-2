@@ -178,6 +178,13 @@ SERIALS = {"laptop": ["LT14-24A001", "LT14-24A002", "LT14-24A003", "LT14-24A004"
 SERIALS_SOLD = {"laptop": ["LT14-24A001", "LT14-24A002"]}
 SERIALS_CUSTOMER = "hotel"
 WARRANTY_MONTHS = 12
+VARIANT_ITEMS = {
+    "camiseta": _goods("Camiseta con logo", "MERCHANDISE", "UNIT", 280, 550, 18, "sol", 0, (0, 0), (0, 0), 0, 5, ""),
+}
+"""Parents of variants, outside the daily plan too: they have neither stock nor sales of their own."""
+VARIANT_ATTRIBUTES = {"camiseta": {"Talla": ["S", "M", "L"], "Color": ["Blanco", "Azul"]}}
+VARIANT_STOCK = {"camiseta": {("S", "Blanco"): 8, ("S", "Azul"): 6, ("M", "Blanco"): 15, ("M", "Azul"): 12, ("L", "Blanco"): 10, ("L", "Azul"): 3}}
+"""Opening stock of each combination: the last one is below its minimum."""
 REVALUATION = ("desinfectante", "372.50", "El suplidor bajó el precio de lista")
 """Product, what each unit is worth from then on, and the reason: the Kardex shows it as a row that moves no units."""
 

@@ -65,6 +65,7 @@ class ProductGatewayControllerTest {
     private static final String BRAND_ID = "2d5b7f4c-6a0e-4f0e-9a53-1f7e1b7c9d21";
     private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
     private static final String WAREHOUSE_ID = "0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49";
+    private static final ProductAttribute SIZE = ProductAttribute.newBuilder().setName("Talla").addAllValues(List.of("S", "M")).build();
     private static final String COLLECTION = "/companies/10/products";
     private static final String DETAIL = COLLECTION + "/" + PRODUCT_ID;
 
@@ -94,6 +95,7 @@ class ProductGatewayControllerTest {
                 new ProductGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5)),
                     new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new ProductCategoryGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))),
+                new ProductVariantGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))),
                 new ProductBrandGatewayController(new ProductServiceClient(channel, Duration.ofSeconds(5))),
                 new WarehouseGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
                 new StockLevelGatewayController(new InventoryServiceClient(channel, Duration.ofSeconds(5))),
@@ -207,27 +209,31 @@ class ProductGatewayControllerTest {
     @Test
     void listsForwardingFilters() {
         webClient.get().uri(COLLECTION + "?page=1&size=5&q={q}&type=SERVICE&stockStatus=AT_MINIMUM&status=INACTIVE"
-                + "&sort=createdAt,desc&code={code}", " tin ", " 746001 ").header("Authorization", TOKEN).exchange()
+                + "&sort=createdAt,desc&code={code}&parentId={parent}&variants=GROUPED", " tin ", " 746001 ", PRODUCT_ID).header("Authorization", TOKEN).exchange()
             .expectStatus().isOk().expectBody()
             .jsonPath("$.message").isEqualTo("Items retrieved")
             .jsonPath("$.data.items[0].sku").isEqualTo("SER-001")
             .jsonPath("$.data.items[0].type").isEqualTo("SERVICE")
             .jsonPath("$.data.items[0].stockStatus").isEqualTo(null)
             .jsonPath("$.data.items[0].currentStock").isEqualTo(null)
+            .jsonPath("$.data.items[0].parentId").isEqualTo(null)
+            .jsonPath("$.data.items[0].attributes[0].values[1]").isEqualTo("M")
+            .jsonPath("$.data.items[0].variantCount").isEqualTo(5)
             .jsonPath("$.data.totalElements").isEqualTo(6)
             .jsonPath("$.data.totalPages").isEqualTo(2);
         assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin").setCode("746001")
             .setType(ProductType.PRODUCT_TYPE_SERVICE).setStockStatus(StockStatus.STOCK_STATUS_AT_MINIMUM)
-            .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).setSort(ProductSort.PRODUCT_SORT_CREATED_AT_DESC).build(),
+            .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).setSort(ProductSort.PRODUCT_SORT_CREATED_AT_DESC)
+            .setParentId(PRODUCT_ID).setVariants(ProductVariantFilter.PRODUCT_VARIANT_FILTER_GROUPED).build(),
             received.get(0));
     }
 
     @Test
     void listRejectsInvalidParams() {
-        webClient.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101")
+        webClient.get().uri(COLLECTION + "?type=product&stockStatus=X&sort=sku,asc&size=101&variants=ALL")
             .header("Authorization", TOKEN)
             .exchange().expectStatus().isBadRequest().expectBody().jsonPath("$.data")
-            .isEqualTo("size: Must be a whole number between 1 and 100; type: Value not allowed. Values: PRODUCT, SERVICE; stockStatus: Value not allowed. Values: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; sort: Value not allowed. Values: name,asc, createdAt,desc");
+            .isEqualTo("size: Must be a whole number between 1 and 100; type: Value not allowed. Values: PRODUCT, SERVICE; stockStatus: Value not allowed. Values: AVAILABLE, AT_MINIMUM, LOW, OUT_OF_STOCK; sort: Value not allowed. Values: name,asc, createdAt,desc; variants: Value not allowed. Values: SELLABLE, GROUPED");
         assertTrue(received.isEmpty());
     }
 
@@ -262,6 +268,33 @@ class ProductGatewayControllerTest {
         body.remove("version");
         send("PUT", DETAIL, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data")
             .isEqualTo("version: Required; initialStock: Field not allowed");
+    }
+
+    @Test
+    void createsTheChosenVariants() {
+        send("POST", DETAIL + "/variants", Map.of("version", 3, "trackInventory", true, "minStock", "2",
+            "attributes", List.of(Map.of("name", "Talla", "values", List.of("S", "M"))),
+            "variants", List.of(Map.of("values", List.of("M"), "sku", "CAM-M", "price", "1500.00", "initialStock", "5"),
+                Map.of("values", List.of("S"))))).expectStatus().isCreated().expectBody()
+            .jsonPath("$.message").isEqualTo("Variants created")
+            .jsonPath("$.data.hasVariants").isEqualTo(true)
+            .jsonPath("$.data.attributes[0].name").isEqualTo("Talla")
+            .jsonPath("$.data.parentId").isEqualTo(null);
+        assertEquals(CreateProductVariantsRequest.newBuilder().setCompanyId(10).setProductId(PRODUCT_ID).setVersion(3)
+            .setTrackInventory(true).setMinStock("2").addAttributes(SIZE)
+            .addVariants(NewProductVariant.newBuilder().addValues("M").setSku("CAM-M").setPrice("1500.00").setInitialStock("5"))
+            .addVariants(NewProductVariant.newBuilder().addValues("S")).build(), received.getFirst());
+    }
+
+    @Test
+    void rejectsMalformedVariantsWithoutCallingTheService() {
+        send("POST", DETAIL + "/variants", Map.of("trackInventory", true, "attributes", List.of(Map.of("values", List.of())),
+            "variants", List.of(Map.of("values", List.of("M"), "name", "X", "price", 5)))).expectStatus().isBadRequest()
+            .expectBody().jsonPath("$.data").isEqualTo("version: Required; attributes[0].name: Required; attributes[0].values: "
+                + "Must be a list of between 1 and 100 items; variants[0].name: Field not allowed; variants[0].price: Must be text");
+        webClient.post().uri(DETAIL + "/variants").contentType(MediaType.APPLICATION_JSON).bodyValue("{}").exchange()
+            .expectStatus().isUnauthorized();
+        assertTrue(received.isEmpty());
     }
 
     @Test
@@ -579,6 +612,14 @@ class ProductGatewayControllerTest {
         }
 
         @Override
+        public void createProductVariants(CreateProductVariantsRequest request, StreamObserver<ProductResponse> observer) {
+            respond(request, detail(CreateProductRequest.newBuilder().setCompanyId(request.getCompanyId())
+                .setType(ProductType.PRODUCT_TYPE_PRODUCT).setUnit(ProductUnit.PRODUCT_UNIT_BOX)
+                .setStatus(ProductStatus.PRODUCT_STATUS_ACTIVE).setTaxRate("18.00").build(), request.getVersion() + 1).toBuilder()
+                .addAllAttributes(request.getAttributesList()).setHasVariants(true).build(), observer);
+        }
+
+        @Override
         public void getProductSummary(GetProductSummaryRequest request, StreamObserver<ProductSummaryResponse> observer) {
             respond(request, ProductSummaryResponse.newBuilder().setTotal(6).setProducts(5).setServices(1)
                 .setLowOrOutOfStock(3).build(), observer);
@@ -589,7 +630,7 @@ class ProductGatewayControllerTest {
             respond(request, ListProductsResponse.newBuilder()
                 .addProducts(ProductListItem.newBuilder().setId(PRODUCT_ID).setSku("SER-001").setName("Consultoría")
                     .setType(ProductType.PRODUCT_TYPE_SERVICE).setCost("1.00").setPrice("2.00")
-                    .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE))
+                    .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).addAttributes(SIZE).setVariantCount(5))
                 .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2)).build(),
                 observer);
         }

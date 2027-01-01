@@ -18,6 +18,7 @@ import com.sanigest.billing.enums.type.RecurrenceFrequency;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.RecurringInvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
+import com.sanigest.billing.repository.ProductUsageRepository;
 import com.sanigest.billing.repository.RecurringInvoiceRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -53,6 +54,7 @@ class RecurringInvoiceServiceIntegrationTest {
 
     @Autowired private RecurringInvoiceService service;
     @Autowired private InvoiceService invoices;
+    @Autowired private ProductUsageRepository usage;
     @Autowired private RecurringInvoiceRepository repository;
     @Autowired private InvoiceRepository invoiceRepository;
     @Autowired private JdbcTemplate jdbc;
@@ -92,6 +94,17 @@ class RecurringInvoiceServiceIntegrationTest {
         var exception = assertThrows(ServiceException.class, call);
         assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(message, exception.getMessage());
+    }
+
+    /** And so do the drafts that it creates, without it. */
+    @Test
+    void aRecurringInvoiceUsesItsItems() {
+        var recurring = create(WITH_TAX_ID, JAN_31, null, 15);
+        assertTrue(usage.isInUse(10, PRODUCT));
+        assertFalse(usage.isInUse(11, PRODUCT));
+        createDrafts(recurring.getId(), JAN_31);
+        jdbc.update("DELETE FROM recurring_invoice_lines");
+        assertTrue(usage.isInUse(10, PRODUCT));
     }
 
     @Test

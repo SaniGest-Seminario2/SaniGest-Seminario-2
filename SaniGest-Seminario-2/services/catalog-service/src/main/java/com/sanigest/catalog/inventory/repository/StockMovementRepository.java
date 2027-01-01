@@ -95,6 +95,17 @@ public class StockMovementRepository {
             .query(BigDecimal.class).single();
     }
 
+    /** A movement, or a transfer that may not have moved anything yet. */
+    public boolean mentions(long companyId, UUID productId) {
+        return jdbc.sql("""
+                SELECT EXISTS (SELECT 1 FROM stock_movements WHERE company_id = :companyId AND product_id = :productId)
+                    OR EXISTS (SELECT 1 FROM stock_transfer_lines WHERE product_id = :productId)
+                """)
+            .param("companyId", companyId)
+            .param("productId", productId)
+            .query(Boolean.class).single();
+    }
+
     /** From most recent to oldest, in the order in which the stock changed. Without the lots. */
     public PageResult<StockMovement> findPage(StockMovementQuery query) {
         long total = jdbc.sql("SELECT count(*) FROM stock_movements WHERE company_id = :companyId AND product_id = :productId")

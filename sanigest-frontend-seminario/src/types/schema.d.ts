@@ -1492,6 +1492,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/products/{productId}/variants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ProductVariant.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/purchases": {
         parameters: {
             query?: never;
@@ -3980,6 +3996,10 @@ export interface components {
             /** Format: int32 */
             max: number;
         };
+        ProductAttributeBody: {
+            name: string;
+            values: string[];
+        };
         ProductBrandBody: {
             id: string;
             /** Format: int64 */
@@ -4051,6 +4071,9 @@ export interface components {
             updatedAt: string;
             /** Format: int64 */
             version: number;
+            parentId: string | null;
+            attributes: components["schemas"]["ProductAttributeBody"][];
+            hasVariants: boolean;
         };
         ProductListItemBody: {
             id: string;
@@ -4068,6 +4091,10 @@ export interface components {
             stockStatus: "AVAILABLE" | "AT_MINIMUM" | "LOW" | "OUT_OF_STOCK" | null;
             /** @enum {string} */
             status: "ACTIVE" | "INACTIVE";
+            parentId: string | null;
+            attributes: components["schemas"]["ProductAttributeBody"][];
+            /** Format: int32 */
+            variantCount: number;
         };
         ProductSummaryBody: {
             /** Format: int64 */
@@ -9226,6 +9253,8 @@ export interface operations {
                 stockStatus?: string;
                 status?: string;
                 withoutCost?: string;
+                parentId?: string;
+                variants?: string;
                 sort?: string;
             };
             header?: never;
@@ -9605,6 +9634,47 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["PageBody.StockMovementBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductVariant.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductDetailBody"];
                     };
                 };
             };

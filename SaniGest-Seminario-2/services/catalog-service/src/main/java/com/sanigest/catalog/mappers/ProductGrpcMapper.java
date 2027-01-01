@@ -12,12 +12,17 @@ import static com.sanigest.catalog.mappers.ContractValues.toDomain;
 import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.command.CreateVariantsCommand;
+import com.sanigest.catalog.dtos.command.NewVariant;
 import com.sanigest.catalog.dtos.command.UpdateProductCommand;
 import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.summary.ProductSummary;
+import com.sanigest.catalog.dtos.view.ProductAttribute;
 import com.sanigest.catalog.dtos.view.ProductDetail;
+import com.sanigest.catalog.dtos.view.ProductListRow;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.enums.filter.VariantFilter;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
@@ -31,6 +36,7 @@ import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.catalog.policy.ProductPolicy;
 import com.sanigest.catalog.utils.calculator.ProductPricing;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.CreateProductVariantsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
@@ -50,6 +56,7 @@ import com.sanigest.validation.ValidationErrors;
 import jakarta.validation.Validator;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -140,6 +147,47 @@ public class ProductGrpcMapper {
         return command;
     }
 
+    /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...}; NOT_FOUND if the id is not a UUID */
+    public CreateVariantsCommand toCommand(CreateProductVariantsRequest request) {
+        UUID parentId = toProductId(request.getProductId());
+        var errors = new ValidationErrors();
+        var variants = new ArrayList<NewVariant>();
+        for (int i = 0; i < request.getVariantsCount(); i++) {
+            var variant = request.getVariants(i);
+            String field = "variants[" + i + "].";
+            variants.add(new NewVariant(variant.getValuesList().stream().map(String::strip).toList(), blankToNull(variant.getSku()),
+                blankToNull(variant.getBarcode()), optionalMoney(variant.getCost(), field + "cost", errors),
+                optionalMoney(variant.getPrice(), field + "price", errors),
+                parseQuantity(variant.getInitialStock(), field + "initialStock", errors)));
+            checkLength(variant.getSku(), field + "sku", errors);
+            checkLength(variant.getBarcode(), field + "barcode", errors);
+        }
+        var command = new CreateVariantsCommand(request.getCompanyId(), parentId, request.getVersion(),
+            request.getAttributesList().stream().map(attribute -> new ProductAttribute(attribute.getName().strip(),
+                attribute.getValuesList().stream().map(String::strip).toList())).toList(),
+            variants, request.getTrackInventory(),
+            toDomain(ProductTracking.class, request.getTracking(), "PRODUCT_TRACKING_", null, "tracking", errors),
+            parseQuantity(request.getMinStock(), "minStock", errors));
+        validate(command, errors);
+        return command;
+    }
+
+    private static BigDecimal optionalMoney(String value, String field, ValidationErrors errors) {
+        return value.isBlank() ? null : parseMoney(value, field, errors);
+    }
+
+    /** SKU and barcode have the same maximum. */
+    private static void checkLength(String value, String field, ValidationErrors errors) {
+        if (value.strip().length() > CreateProductCommand.MAX_SKU) {
+            errors.reject(field, "maxCharacters(max=" + CreateProductCommand.MAX_SKU + ")");
+        }
+    }
+
+    private static List<com.sanigest.contract.catalog.v1.ProductAttribute> toAttributes(Product product) {
+        return product.getAttributes().stream().map(attribute -> com.sanigest.contract.catalog.v1.ProductAttribute.newBuilder()
+            .setName(attribute.name()).addAllValues(attribute.values()).build()).toList();
+    }
+
     /** An id that is not a UUID does not identify any item: NOT_FOUND, like any other nonexistent one. */
     public UUID toProductId(String value) {
         UUID id = parseUuid(value);
@@ -162,13 +210,16 @@ public class ProductGrpcMapper {
             toDomain(StockStatus.class, request.getStockStatus(), "STOCK_STATUS_", null, "stockStatus", errors),
             toDomain(ProductStatus.class, request.getStatus(), "PRODUCT_STATUS_", null, "status", errors),
             toDomain(ProductSort.class, request.getSort(), "PRODUCT_SORT_", ProductSort.NAME_ASC, "sort", errors),
-            request.getWithoutCost());
+            request.getWithoutCost(),
+            optionalUuid(request.getParentId(), "parentId", ProductErrors.NOT_FOUND, errors),
+            toDomain(VariantFilter.class, request.getVariants(), "PRODUCT_VARIANT_FILTER_", VariantFilter.ALL, "variants", errors));
         validate(query, errors);
         return query;
     }
 
-    /** @param costVisible without {@code PRODUCTS_COST_READ} the cost is empty */
-    public ProductListItem toListItem(Product product, boolean costVisible) {
+    /** Without {@code PRODUCTS_COST_READ} the cost is empty. */
+    public ProductListItem toListItem(ProductListRow row) {
+        var product = row.product();
         return ProductListItem.newBuilder()
             .setId(product.getId().toString())
             .setSku(product.getSku())
@@ -176,7 +227,10 @@ public class ProductGrpcMapper {
             .setType(toType(product))
             .setCategoryId(toText(product.getCategoryId()))
             .setBrandId(toText(product.getBrandId()))
-            .setCost(costVisible ? product.getCost().toPlainString() : "")
+            .setParentId(toText(product.getParentId()))
+            .setVariantCount(row.variantCount())
+            .addAllAttributes(toAttributes(product))
+            .setCost(row.costVisible() ? product.getCost().toPlainString() : "")
             .setPrice(product.getPrice().toPlainString())
             .setMinStock(formatQuantity(product.getMinStock()))
             .setCurrentStock(formatQuantity(product.getCurrentStock()))
@@ -213,6 +267,9 @@ public class ProductGrpcMapper {
             .setSku(product.getSku())
             .setCategoryId(toText(product.getCategoryId()))
             .setBrandId(toText(product.getBrandId()))
+            .setParentId(toText(product.getParentId()))
+            .addAllAttributes(toAttributes(product))
+            .setHasVariants(product.hasVariants())
             .setBarcode(orEmpty(product.getBarcode()))
             .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
             .setDescription(orEmpty(product.getDescription()))

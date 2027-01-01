@@ -113,6 +113,7 @@ export default {
   field_adjustmentReason: 'Tipo de ajuste',
   field_amount: 'Monto',
   field_assetCategory: 'Categoría del activo',
+  field_attributes: 'Características de las variantes',
   field_autoRenew: 'Renovación automática',
   field_availableForPurchase: 'Disponible para compras',
   field_availableForSale: 'Disponible para ventas',

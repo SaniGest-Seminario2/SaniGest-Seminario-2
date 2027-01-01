@@ -190,6 +190,7 @@ public class PurchaseFacade {
             var product = products.find(values.companyId(), productId, authorization);
             String problem = product.isEmpty() ? PurchaseErrors.PRODUCT_NOT_FOUND
                 : !product.get().product() ? PurchaseErrors.NOT_A_PRODUCT
+                : product.get().hasVariants() ? PurchaseErrors.PRODUCT_HAS_VARIANTS
                 : !product.get().active() ? PurchaseErrors.PRODUCT_INACTIVE
                 : null;
             if (problem == null) {

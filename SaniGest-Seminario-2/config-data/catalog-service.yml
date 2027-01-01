@@ -99,6 +99,12 @@ purchasing:
     target: ${PURCHASING_GRPC_TARGET:localhost:50054}
     timeout: ${CATALOG_PURCHASING_GRPC_TIMEOUT:3s}
 
+# Whether a sale mentions an item, before giving it variants.
+billing:
+  grpc:
+    target: ${BILLING_GRPC_TARGET:localhost:50056}
+    timeout: ${CATALOG_BILLING_GRPC_TIMEOUT:3s}
+
 # Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:

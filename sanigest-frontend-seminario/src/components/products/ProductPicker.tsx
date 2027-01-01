@@ -58,7 +58,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   // With a single type the server filters; with both, there is no need to filter.
   const type = types.length === 1 ? types[0] : undefined
   const list = useGetProductsQuery(canRead
-    ? { companyId, type, status: 'ACTIVE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
+    ? { companyId, type, status: 'ACTIVE', variants: 'SELLABLE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
     : skipToken)
   const found = (list.data?.items ?? []).filter((product) => types.includes(product.type))
   const isListed = (id: string) => found.some((product) => product.id === id)

@@ -5,9 +5,11 @@ import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
 import com.sanigest.catalog.utils.facade.CategoryFacade;
 import com.sanigest.catalog.utils.facade.ProductFacade;
+import com.sanigest.catalog.utils.facade.VariantFacade;
 import com.sanigest.contract.catalog.v1.CreateProductBrandRequest;
 import com.sanigest.contract.catalog.v1.CreateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
+import com.sanigest.contract.catalog.v1.CreateProductVariantsRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
@@ -53,6 +55,7 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String SUMMARY = "GetProductSummary";
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
+    private static final String CREATE_VARIANTS = "CreateProductVariants";
     private static final String LIST_CATEGORIES = "ListProductCategories";
     private static final String CREATE_CATEGORY = "CreateProductCategory";
     private static final String UPDATE_CATEGORY = "UpdateProductCategory";
@@ -62,14 +65,16 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
 
     private final ProductGrpcMapper mapper;
     private final ProductFacade products;
+    private final VariantFacade variants;
     private final CategoryGrpcMapper categoryMapper;
     private final CategoryFacade categories;
     private final CatalogOperationMetrics metrics;
 
-    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CategoryGrpcMapper categoryMapper,
+    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, VariantFacade variants, CategoryGrpcMapper categoryMapper,
             CategoryFacade categories, CatalogOperationMetrics metrics) {
         this.mapper = mapper;
         this.products = products;
+        this.variants = variants;
         this.categoryMapper = categoryMapper;
         this.categories = categories;
         this.metrics = metrics;
@@ -129,6 +134,15 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.update(mapper.toCommand(request), currentAuthorization())),
             metrics.metricsListener(UPDATE, response ->
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    /** The response is emitted after the commit. */
+    @Override
+    public void createProductVariants(CreateProductVariantsRequest request, StreamObserver<ProductResponse> observer) {
+        GrpcUnaryHandler.unary(log, CREATE_VARIANTS, observer,
+            () -> mapper.toResponse(variants.create(mapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(CREATE_VARIANTS, response -> log.info("CreateProductVariants: companyId={}, productId={}, new={}",
+                response.getCompanyId(), response.getId(), request.getVariantsCount())));
     }
 
     @Override

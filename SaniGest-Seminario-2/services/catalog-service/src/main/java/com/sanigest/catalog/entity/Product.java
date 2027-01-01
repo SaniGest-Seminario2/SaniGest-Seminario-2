@@ -1,6 +1,7 @@
 package com.sanigest.catalog.entity;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.view.ProductAttribute;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
@@ -21,8 +22,12 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A company's item (product or service). It always belongs to a single {@code companyId}: every query must filter by it.
@@ -40,6 +45,14 @@ public class Product {
 
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
+
+    /** Of a variant; {@code null} in the rest. */
+    @Column(name = "parent_id", updatable = false)
+    private UUID parentId;
+
+    /** {@code null} in an item that is neither a parent nor a variant. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ProductAttribute> attributes;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 20)
@@ -167,6 +180,33 @@ public class Product {
         assign(values, newSku);
     }
 
+    /** Call it before saving it for the first time. */
+    public void becomeVariantOf(UUID parent, List<ProductAttribute> combination) {
+        parentId = Objects.requireNonNull(parent, "parent");
+        attributes = List.copyOf(combination);
+    }
+
+    /** From now on it stands for its variants: it is not stocked, sold or bought. {@code VariantPolicy} already checked it. */
+    public void becomeParent(List<ProductAttribute> definition) {
+        if (parentId != null) throw new IllegalStateException("A variant cannot have variants");
+        attributes = List.copyOf(definition);
+        trackInventory = false;
+        tracking = ProductTracking.NONE;
+        warrantyMonths = null;
+        currentStock = null;
+        minStock = null;
+        maxStock = null;
+        location = null;
+        availableForSale = false;
+        availableForPurchase = false;
+    }
+
+    /** What a variant takes from its parent when that one is edited. */
+    public void followParent(String newName, boolean deactivated) {
+        name = Objects.requireNonNull(newName, "name");
+        if (deactivated) status = ProductStatus.INACTIVE;
+    }
+
     private void assign(CreateProductCommand values, String newSku) {
         name = values.name();
         sku = Objects.requireNonNull(newSku, "sku");
@@ -219,6 +259,10 @@ public class Product {
 
     public UUID getId() { return id; }
     public long getCompanyId() { return companyId; }
+    public UUID getParentId() { return parentId; }
+    /** Empty in an item that is neither a parent nor a variant. */
+    public List<ProductAttribute> getAttributes() { return attributes == null ? List.of() : attributes; }
+    public boolean hasVariants() { return parentId == null && attributes != null; }
     public ProductType getType() { return type; }
     public String getName() { return name; }
     public String getSku() { return sku; }

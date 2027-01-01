@@ -4,7 +4,7 @@ import type { Page } from '@/types/api'
 import { withValue } from '@/apis/client/fileRequest'
 import type { ImportResult } from '@/services/data-import/importFile'
 import type {
-  CreateProductRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, UpdateProductRequest,
+  CreateProductRequest, CreateVariantsRequest, ProductDetail, ProductListItem, ProductListParams, ProductSummary, UpdateProductRequest,
 } from '@/types/products'
 
 type ProductKey = { companyId: number; id: string }
@@ -39,6 +39,11 @@ export const productsApi = baseApi.injectEndpoints({
       query: productPath,
       providesTags: ['Product'],
     }),
+    /** Returns the parent. */
+    createProductVariants: build.mutation<ProductDetail, ProductKey & { body: CreateVariantsRequest }>({
+      query: ({ body, ...key }) => ({ url: `${productPath(key)}/variants`, method: 'POST', body }),
+      invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Product']),
+    }),
     updateProduct: build.mutation<ProductDetail, ProductKey & { body: UpdateProductRequest }>({
       query: ({ body, ...key }) => ({ url: productPath(key), method: 'PUT', body }),
       // A rejection changed nothing; after a 504 it may have changed.
@@ -57,6 +62,6 @@ export const productsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateProductMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery, 
+  useCreateProductMutation, useCreateProductVariantsMutation, useGetProductQuery, useGetProductsQuery, useGetProductsSummaryQuery,
   useImportProductsMutation, useLazyGetProductQuery, useLazyGetProductsQuery, useUpdateProductMutation,
 } = productsApi

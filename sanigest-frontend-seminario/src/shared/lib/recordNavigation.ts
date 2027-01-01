@@ -12,8 +12,8 @@ export function listPathFrom(state: unknown, listPath: string): string {
   return typeof from === 'string' && (from === listPath || from.startsWith(`${listPath}?`)) ? from : listPath
 }
 
-/** If the route belongs to a specific record (its page or edit, not the creation), its list; if not, null. */
+/** If the route belongs to a specific record (its page, its edit or its variants, not the creation), its list; if not, null. */
 export function recordListPath(pathname: string): string | null {
-  const match = /^(\/(?:customers|suppliers|products|purchases\/received|purchases))\/(?!(?:new|received)\/?$)[^/]+(?:\/edit)?\/?$/.exec(pathname)
+  const match = /^(\/(?:customers|suppliers|products|purchases\/received|purchases))\/(?!(?:new|received)\/?$)[^/]+(?:\/edit|\/variants\/new)?\/?$/.exec(pathname)
   return match ? match[1] : null
 }

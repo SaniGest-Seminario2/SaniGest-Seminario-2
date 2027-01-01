@@ -1,0 +1,20 @@
+syntax = "proto3";
+package sanigest.billing.v1;
+option java_package = "com.sanigest.contract.billing.v1";
+option java_multiple_files = true;
+
+// Whether the documents of this service mention an item of the catalog: invoices, credit notes, quotes and recurring invoices, drafts
+// included. For Catalog Service, before a change that they would not allow.
+service ProductUsageService {
+  // Requires PRODUCTS_UPDATE. Read-only.
+  rpc CheckProductUsage(CheckProductUsageRequest) returns (ProductUsageResponse);
+}
+
+message CheckProductUsageRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+}
+
+message ProductUsageResponse {
+  bool in_use = 1;
+}

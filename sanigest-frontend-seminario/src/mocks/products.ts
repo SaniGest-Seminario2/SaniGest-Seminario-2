@@ -4,9 +4,10 @@ import {
 } from '@/services/inventory/stockAdjustments'
 import { toCreateProductRequest } from '@/services/products/productMappers'
 import { calculatePricing, calculateStockValue } from '@/services/products/pricing'
+import { combinationKey, describeValues, valuesOf } from '@/services/products/variants'
 import { productSchema, type ProductFormInput } from '@/schemas/products'
 import {
-  PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest,
+  PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest, type CreateVariantsRequest, type ProductAttribute,
   type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus, type SystemCategoryCode,
 } from '@/types/products'
 import { TAX_RATES } from '@/types/documents'
@@ -61,7 +62,12 @@ type StoredProduct = Omit<CreateProductRequest, 'initialStock' | 'warehouseId' |
   version: number
   createdAt: string
   updatedAt: string
+  /** Of a variant. */
+  parentId?: string
+  /** Of a variant or of their parent. */
+  attributes?: ProductAttribute[]
 }
+const isParent = (product: Pick<StoredProduct, 'attributes' | 'parentId'>) => product.attributes !== undefined && product.parentId === undefined
 
 const store = new Map<number, StoredProduct[]>()
 /** Adjustments per company: the result by idempotency key and its movements, from oldest to most recent. */
@@ -408,16 +414,19 @@ function toDetail(companyId: number, product: StoredProduct): ProductDetail {
     currentStock: product.currentStock, inTransit: product.currentStock === null ? null : inTransitOf(companyId, product.id),
     stockStatus: product.currentStock === null ? null : stockStatusOf(product.currentStock, product.minStock),
     stockValue: product.currentStock === null ? null : calculateStockValue(product.currentStock, product.cost),
+    parentId: product.parentId ?? null, attributes: product.attributes ?? [], hasVariants: isParent(product),
     version: product.version, createdBy: MOCK_CREATED_BY, createdAt: product.createdAt, updatedAt: product.updatedAt,
   }
 }
 
-const toListItem = (productDetail: ProductDetail): ProductListItem => ({
+const toListItem = (productDetail: ProductDetail, variantCount: number): ProductListItem => ({
   id: productDetail.id, sku: productDetail.sku, name: productDetail.name, type: productDetail.type, categoryId: productDetail.categoryId, brandId: productDetail.brandId, cost: productDetail.cost, price: productDetail.price,
   minStock: productDetail.minStock, currentStock: productDetail.currentStock, stockStatus: productDetail.stockStatus, status: productDetail.status,
+  parentId: productDetail.parentId, attributes: productDetail.attributes, variantCount,
 })
 
-function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
+function summaryOf(all: readonly ProductDetail[]): ProductSummary {
+  const rows = all.filter((row) => !row.hasVariants)
   const products = rows.filter((row) => row.type === 'PRODUCT').length
   // Like the mockup's indicator (`stock <= minimo`): being at the minimum also counts.
   const lowOrOutOfStock = rows.filter((row) => row.stockStatus !== null && row.stockStatus !== 'AVAILABLE').length
@@ -427,6 +436,47 @@ function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
 function matchesSearch(productDetail: ProductDetail, searchText: string): boolean {
   const text = normalizeText(searchText)
   return [productDetail.name, productDetail.sku, productDetail.barcode, ...classificationTexts(productDetail.companyId, productDetail)].some((value) => value != null && normalizeText(value).includes(text))
+}
+
+/** Like `ProductSpecifications`: a variant only comes for what its parent does not have. */
+function isGrouped(product: ProductDetail, all: readonly ProductDetail[], searchText: string | undefined): boolean {
+  if (product.parentId === null) return true
+  const parent = all.find((row) => row.id === product.parentId)
+  return Boolean(searchText) && parent !== undefined && !matchesSearch(parent, searchText as string)
+}
+
+// === Variants ===
+
+/** The errors that only the server can find; the form already checks the rest. */
+function createVariants(companyId: number, parent: StoredProduct, body: CreateVariantsRequest): string[] {
+  const products = productsOf(companyId)
+  const existing = products.filter((product) => product.parentId === parent.id)
+  if (!isParent(parent) && movementsOf(companyId, parent).length > 0) return [`productId: ${server('variantParentInUse')}`]
+  const used = new Set(existing.map((variant) => combinationKey(valuesOf({ attributes: variant.attributes ?? [] }))))
+  const errors = body.variants.flatMap(({ values, sku }, index) => [
+    ...(used.has(combinationKey(values)) ? [`variants[${index}].values: ${server('variantExists')}`] : []),
+    ...(sku !== undefined && isTaken(products, sku) ? [`variants[${index}].sku: ${server('skuTaken')}`] : []),
+  ])
+  if (errors.length > 0) return errors
+  const now = new Date().toISOString()
+  let number = 0
+  const nextVariantSku = () => {
+    let sku
+    do sku = `${parent.sku}-${String(++number).padStart(2, '0')}`
+    while (isTaken(products, sku))
+    return sku
+  }
+  const created = body.variants.map(({ values, initialStock = '0', ...own }): StoredProduct => ({
+    ...parent, sku: nextVariantSku(), barcode: undefined, ...own, id: crypto.randomUUID(), name: `${parent.name} - ${describeValues(values)}`, parentId: parent.id,
+    attributes: body.attributes.map(({ name }, index) => ({ name, values: [values[index]] })), trackInventory: body.trackInventory, tracking: body.tracking,
+    minStock: body.minStock, maxStock: undefined, location: undefined, currentStock: body.trackInventory ? initialStock : null, status: 'ACTIVE',
+    availableForSale: true, availableForPurchase: true, version: 0, createdAt: now, updatedAt: now,
+  }))
+  store.set(companyId, [...products.map((product) => (product !== parent ? product : {
+    ...parent, attributes: body.attributes, trackInventory: false, tracking: undefined, minStock: undefined, maxStock: undefined, location: undefined,
+    currentStock: null, availableForSale: false, availableForPurchase: false, version: parent.version + 1, updatedAt: now,
+  })), ...created])
+  return []
 }
 
 // === Validation ===
@@ -637,11 +687,16 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const code = url.searchParams.get('code')?.trim().toLowerCase()
       const stockStatus = enumParam(url, 'stockStatus', STOCK_STATUSES, errors)
       if (errors.length > 0) return invalidResponse(errors)
-      const matching = detailsOf(companyId).filter((product) => (!query.status || product.status === query.status)
+      const all = detailsOf(companyId)
+      const parentId = url.searchParams.get('parentId')
+      const variants = enumParam(url, 'variants', ['SELLABLE', 'GROUPED'], errors)
+      const matching = all.filter((product) => (!parentId || product.parentId === parentId) && (variants !== 'SELLABLE' || !product.hasVariants)
+        && (variants !== 'GROUPED' || parentId !== null || Boolean(code) || stockStatus !== undefined || isGrouped(product, all, query.q)) && (!query.status || product.status === query.status)
         && (!type || product.type === type) && (!stockStatus || product.stockStatus === stockStatus) && (!query.q || matchesSearch(product, query.q))
         && (url.searchParams.get('withoutCost') !== 'true' || (product.currentStock !== null && compareQuantities(product.currentStock, '0') > 0 && product.stockValue === '0.00'))
         && (!code || [product.barcode, product.sku].some((value) => value?.toLowerCase() === code)))
-      return respondWith(200, true, 'Artículos obtenidos', pageOf(matching, query, (product) => product.name, toListItem))
+      return respondWith(200, true, 'Artículos obtenidos', pageOf(matching, query, (product) => product.name,
+        (product) => toListItem(product, all.filter((row) => row.parentId === product.id).length)))
     }),
     // Before `/:id`: "summary" is not an id.
     http.get(`${collection}/summary`, async ({ params, request }) => {
@@ -717,6 +772,18 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const outcome = adjustStock(companyId, key, await request.json() as AdjustStockRequest)
       return 'errors' in outcome ? invalidResponse(outcome.errors) : respondWith(201, true, 'Existencias ajustadas', outcome.result)
     }),
+    http.post(`${collection}/:id/variants`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const body = await request.json() as CreateVariantsRequest
+      const parent = productsOf(companyId).find((product) => product.id === params.id)
+      if (!parent) return respondWith(404, false, NOT_FOUND, null)
+      if (parent.version !== body.version) return maskedConflict()
+      const errors = createVariants(companyId, parent, body)
+      if (errors.length > 0) return invalidResponse(errors)
+      return respondWith(201, true, 'Variantes registradas', toDetail(companyId, productsOf(companyId).find((product) => product.id === parent.id) as StoredProduct))
+    }),
     // Without real purchases or invoices behind it: the movement the product was born with and its adjustments.
     http.get(`${collection}/:id/stock-movements`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -778,7 +845,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       if (version !== current.version || duplicated) return maskedConflict()
       // Full replacement: of what was there before only what is not editable stays.
       const updated: StoredProduct = {
-        ...input, sku: input.sku ?? nextSku(products, input.type), id: current.id,
+        ...input, sku: input.sku ?? nextSku(products, input.type), id: current.id, parentId: current.parentId, attributes: current.attributes,
         currentStock: input.trackInventory ? current.currentStock ?? '0' : null,
         version: current.version + 1, createdAt: current.createdAt, updatedAt: new Date().toISOString(),
       }

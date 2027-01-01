@@ -59,7 +59,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   const { allowNegativeStock } = useDocumentDefaults(companyId)
   const [fetchProduct] = useLazyGetProductQuery()
   const products = useProductsAccess()
-  const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', size: 1 } : skipToken)
+  const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', variants: 'SELLABLE', size: 1 } : skipToken)
 
   const onStock = useCallback((id: string, stock: string | null, catalogPrice: string) => {
     onStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))

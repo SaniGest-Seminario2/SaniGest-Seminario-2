@@ -15,6 +15,7 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductVariantFilter;
 import com.sanigest.contract.catalog.v1.StockAdjustmentLine;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
 import com.sanigest.contract.catalog.v1.StockStatus;
@@ -108,7 +109,9 @@ public class ProductGatewayController {
     /**
      * Paginated list; it requires {@code PRODUCTS_READ} (Catalog Service verifies it). {@code q} searches name, SKU
      * and category; {@code type}, {@code stockStatus} and {@code status} filter; {@code withoutCost}
-     * leaves what has stock worth nothing and also requires {@code PRODUCTS_COST_READ}; {@code sort} accepts {@code name,asc}
+     * leaves what has stock worth nothing and also requires {@code PRODUCTS_COST_READ}; {@code parentId} leaves the variants of an
+     * item; {@code variants=SELLABLE} leaves out their parents, which cannot be sold, bought or stocked, and {@code GROUPED} shows only the
+     * parent, unless the search matches just the variant, like its SKU; {@code sort} accepts {@code name,asc}
      * (default) or {@code createdAt,desc}. Read without effects: safe to retry.
      */
     @GetMapping
@@ -123,6 +126,8 @@ public class ProductGatewayController {
             @RequestParam(value = "stockStatus", required = false) String stockStatus,
             @RequestParam(value = "status", required = false) String status,
             @RequestParam(value = "withoutCost", required = false) String withoutCost,
+            @RequestParam(value = "parentId", required = false) String parentId,
+            @RequestParam(value = "variants", required = false) String variants,
             @RequestParam(value = "sort", required = false) String sort) {
         if (RequestValidator.isMissing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
@@ -153,6 +158,9 @@ public class ProductGatewayController {
             .setWithoutCost(validator.enumParam("withoutCost", withoutCost, ReceivableRestMapper::parseBoolean,
                 Boolean.FALSE,
                 ReceivableRestMapper.BOOLEANS))
+            .setParentId(parentId == null ? "" : parentId.strip())
+            .setVariants(validator.enumParam("variants", variants, ProductRestMapper::parseVariantFilter,
+                ProductVariantFilter.PRODUCT_VARIANT_FILTER_UNSPECIFIED, ProductRestMapper.VARIANT_FILTERS))
             .build();
         if (validator.hasProblems()) {
             return Mono.just(validator.badRequest());
