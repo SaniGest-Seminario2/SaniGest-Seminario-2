@@ -25,15 +25,15 @@ public class DocumentAuditOutbox {
         this.writer = writer;
     }
 
-    /** With the stock it starts with. */
-    public void appendCreated(Product product, UUID actorId) {
+    /** @param after {@link AuditSnapshotMapper}'s. The stock it starts with is added here */
+    public void appendCreated(Product product, DocumentSnapshot after, UUID actorId) {
         append(Action.CREATED, DocumentSnapshot.empty(), product,
-            AuditSnapshotMapper.of(product).withPositive("initialStock", product.getCurrentStock()), actorId);
+            after.withPositive("initialStock", product.getCurrentStock()), actorId);
     }
 
     /** @param before {@link AuditSnapshotMapper}'s, taken before changing the product */
-    public void appendUpdated(DocumentSnapshot before, Product product, UUID actorId) {
-        append(Action.UPDATED, before, product, AuditSnapshotMapper.of(product), actorId);
+    public void appendUpdated(DocumentSnapshot before, DocumentSnapshot after, Product product, UUID actorId) {
+        append(Action.UPDATED, before, product, after, actorId);
     }
 
     private void append(Action action, DocumentSnapshot before, Product product, DocumentSnapshot after, UUID actorId) {

@@ -16,6 +16,7 @@ import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdateSupplierCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
 import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
@@ -55,7 +56,7 @@ class DocumentAuditIntegrationTest {
 
     private static final UUID CREATOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final UUID EDITOR = UUID.fromString("5a0d3c1e-7b42-4f6a-9e18-2c4d6e8f0a1b");
-    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel");
+    private static final Map<UUID, CatalogProduct> PRODUCTS = Map.of(PRODUCT, new CatalogProduct("Papel", true, true));
     private static final Set<PurchaseType> ALL = EnumSet.allOf(PurchaseType.class);
     private static final LocalDate TODAY = DATE.plusDays(20);
     private static final JsonMapper JSON = JsonMapper.builder().build();
@@ -105,7 +106,7 @@ class DocumentAuditIntegrationTest {
     }
 
     private Purchase create(PurchaseCommand values) {
-        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, CREATOR);
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), PRODUCTS, CREATOR);
     }
 
     private Purchase credit() {
@@ -138,7 +139,7 @@ class DocumentAuditIntegrationTest {
         assertEquals("null -> Papel | 2 x 100.00 | -10% | +18%", changesOf(last()).get("lines." + PRODUCT));
 
         var edited = purchases.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
-            withLines(base, PurchaseStatus.DRAFT, line(PRODUCT, null, "90.00"))), NAMES, EDITOR);
+            withLines(base, PurchaseStatus.DRAFT, line(PRODUCT, null, "90.00"))), PRODUCTS, EDITOR);
         assertEquals(EDITOR, last().actorUserId());
         assertEquals(Map.of("subtotal", "200.00 -> 180.00", "discount", "20.00 -> 18.00", "itbis", "32.40 -> 29.16",
             "total", "212.40 -> 191.16",
@@ -146,11 +147,11 @@ class DocumentAuditIntegrationTest {
 
         int before = recorded().size();
         var same = purchases.update(new UpdatePurchaseCommand(draft.getId(), edited.getVersion(),
-            withLines(base, PurchaseStatus.DRAFT, line(PRODUCT, null, "90.00"))), NAMES, EDITOR);
+            withLines(base, PurchaseStatus.DRAFT, line(PRODUCT, null, "90.00"))), PRODUCTS, EDITOR);
         assertEquals(before, recorded().size(), "saving without changes");
 
         purchases.update(new UpdatePurchaseCommand(draft.getId(), same.getVersion(),
-            withLines(base, PurchaseStatus.REGISTERED, line(PRODUCT, null, "90.00"))), NAMES, EDITOR);
+            withLines(base, PurchaseStatus.REGISTERED, line(PRODUCT, null, "90.00"))), PRODUCTS, EDITOR);
         assertEquals("ISSUED PURCHASE " + draft.getNumber(), recordedActions().getLast());
         assertEquals("DRAFT -> REGISTERED", changesOf(last()).get("status"));
     }

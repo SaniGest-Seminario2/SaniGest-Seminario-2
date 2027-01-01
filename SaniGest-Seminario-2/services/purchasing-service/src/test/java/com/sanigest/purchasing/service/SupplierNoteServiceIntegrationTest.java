@@ -18,6 +18,7 @@ import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
 import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
@@ -103,7 +104,7 @@ class SupplierNoteServiceIntegrationTest {
     }
 
     private Purchase create(PurchaseCommand values) {
-        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"),
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)),
             ACTOR);
     }
 

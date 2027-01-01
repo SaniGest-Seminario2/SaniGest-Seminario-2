@@ -9,6 +9,7 @@ import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.query.PayableQuery;
 import com.sanigest.purchasing.dtos.query.SupplierQuery;
 import com.sanigest.purchasing.entity.Purchase;
@@ -50,7 +51,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class PayableServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
-    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final Map<UUID, CatalogProduct> PRODUCTS = Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true));
     /** Document of 2026-03-10, due on 2026-04-09: on 2026-04-15 it is 6 days overdue. */
     private static final LocalDate TODAY = LocalDate.parse("2026-04-15");
     private static final BigDecimal TOTAL = new BigDecimal("212.40");
@@ -84,7 +85,7 @@ class PayableServiceIntegrationTest {
     }
 
     private Purchase create(PurchaseCommand values) {
-        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
+        return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), PRODUCTS, ACTOR);
     }
 
     private Purchase credit(long companyId) {

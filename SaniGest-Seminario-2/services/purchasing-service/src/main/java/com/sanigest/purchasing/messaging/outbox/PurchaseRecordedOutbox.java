@@ -85,7 +85,7 @@ public class PurchaseRecordedOutbox {
             line.getQuantity().stripTrailingZeros().toPlainString(), line.getUnitCost().stripTrailingZeros()
                 .toPlainString(), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
                 formatAmount(line.getItbis()),
-            formatAmount(line.getTotal()));
+            formatAmount(line.getTotal()), line.getCategoryId());
     }
 
     private static String nameOf(Enum<?> value) {

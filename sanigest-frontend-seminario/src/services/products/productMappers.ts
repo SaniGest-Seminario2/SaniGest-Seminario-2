@@ -19,7 +19,8 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   }
   if (values.taxRate === EXEMPT) input.taxExempt = true
   if (values.sku) input.sku = values.sku
-  if (values.category) input.category = values.category
+  if (values.categoryId) input.categoryId = values.categoryId
+  if (values.brandId) input.brandId = values.brandId
   if (values.description) input.description = values.description
   if (values.mainSupplierId) input.mainSupplierId = values.mainSupplierId
   if (isProduct && values.barcode) input.barcode = values.barcode
@@ -50,7 +51,8 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     type: product.type,
     name: product.name,
     sku: product.sku,
-    category: product.category ?? '',
+    categoryId: product.categoryId ?? '',
+    brandId: product.brandId ?? '',
     barcode: product.barcode ?? '',
     unit: product.unit,
     description: product.description ?? '',

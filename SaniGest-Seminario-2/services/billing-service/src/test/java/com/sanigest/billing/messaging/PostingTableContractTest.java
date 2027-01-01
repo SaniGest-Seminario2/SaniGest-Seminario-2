@@ -45,9 +45,9 @@ class PostingTableContractTest {
 
     private static SaleRecordedEvent sale(PaymentMethod method) {
         var goods = new SaleRecordedEvent.Line(ID, "Papel", ItemType.PRODUCT, "1", "1100", "1100.00", "100.00", "180.00", "1180.00",
-            "18.00", false);
+            "18.00", false, null);
         var service = new SaleRecordedEvent.Line(ID, "Instalación", ItemType.SERVICE, "1", "500", "500.00", "0.00", "0.00",
-            "500.00", "0.00", true);
+            "500.00", "0.00", true, null);
         return SaleRecordedEvent.of(NOW, new SaleRecordedEvent.Data(ID, 7, "FAC-000001", DATE, method == null ? DATE : null,
             method == null ? SaleRecordedEvent.PaymentCondition.CREDIT : SaleRecordedEvent.PaymentCondition.CASH,
             SaleRecordedEvent.ReceiptType.CONSUMIDOR_FINAL, ID, ID, "1600.00", "100.00", "180.00", "1860.00",
@@ -201,7 +201,7 @@ class PostingTableContractTest {
 
     private static Entry stock(StockValuedEvent.Kind kind, String value) {
         var line = new StockValuedEvent.Line(1, ID, ID, new BigDecimal(value).signum() < 0 ? BigDecimal.ONE.negate() : BigDecimal.ONE,
-            new BigDecimal(value).abs(), new BigDecimal(value), BigDecimal.ZERO);
+            new BigDecimal(value).abs(), new BigDecimal(value), BigDecimal.ZERO, null);
         var data = read(StockValuedEvent.of(NOW, new StockValuedEvent.Data(7, kind, ID, "CMP-000001", null, null,
             LocalDate.parse(DATE), List.of(line))), StockValuedEvent.class).data();
         String counterpart = switch (data.kind()) {

@@ -13,6 +13,7 @@ import { initialCompanySettings } from '@/test/companySettingsBackend'
 import { CUSTOMER_COLUMNS, customerImport } from '@/services/customers/customerImport'
 import { normalizeForMatching, readContent, templateSheets, type ImportColumn } from '@/services/data-import/importColumns'
 import { FILE_LABEL } from '@/constants/dataImport'
+import type { ProductCatalog } from '@/services/products/categories'
 import { PRODUCT_COLUMNS, productImport } from '@/services/products/productImport'
 import { SUPPLIER_COLUMNS, supplierImport } from '@/services/suppliers/supplierImport'
 import { createCustomersHandlers, mockCustomers } from '@/mocks/customers'
@@ -130,6 +131,10 @@ const readImportRow = <F extends string>(columns: readonly ImportColumn<F>[], ce
   return row.values
 }
 
+const CATALOG: ProductCatalog = {
+  categories: [{ id: 't', companyId: 1, systemCode: 'TECHNOLOGY', name: null, parentId: null, kind: 'PRODUCT', active: true, version: 0 }], brands: [],
+}
+
 it('a file in Spanish or in English yields the same data', () => {
   const customers = ([
     { 'Nombre o razón social': 'Ana SRL', 'Tipo de cliente': 'Persona jurídica', RNC: '401-00755-1', Teléfono: '809-555-1234', País: 'República Dominicana', 'Comprobante habitual': 'Crédito fiscal', 'Condición de pago': 'Ambas', Categoría: 'Mayorista', Estado: 'Inactivo' },
@@ -148,8 +153,8 @@ it('a file in Spanish or in English yields the same data', () => {
   const products = ([
     { Artículo: 'Tinta', 'Código (SKU)': 'T-1', Tipo: 'Producto', Categoría: 'Tecnología', 'Precio sin ITBIS': '10', ITBIS: 'Exento', Unidad: 'Cajas', Existencias: '4', 'Stock mínimo': '1' },
     { Item: 'Tinta', 'Code (SKU)': 'T-1', Type: 'Product', Category: 'Technology', 'Price without ITBIS': '10', Tax: 'Exempt', Unit: 'Boxes', 'Opening stock': '4', 'Minimum stock': '1' },
-  ] as Record<string, string>[]).map((cells) => productImport(2).parse(readImportRow(PRODUCT_COLUMNS, cells)))
-  expect(products[0]).toMatchObject({ request: { type: 'PRODUCT', category: 'TECHNOLOGY', taxExempt: true, unit: 'BOX', initialStock: '4', minStock: '1' } })
+  ] as Record<string, string>[]).map((cells) => productImport(2, CATALOG).parse(readImportRow(PRODUCT_COLUMNS, cells)))
+  expect(products[0]).toMatchObject({ request: { type: 'PRODUCT', categoryId: 't', taxExempt: true, unit: 'BOX', initialStock: '4', minStock: '1' } })
   expect(products[1]).toEqual(products[0])
 })
 

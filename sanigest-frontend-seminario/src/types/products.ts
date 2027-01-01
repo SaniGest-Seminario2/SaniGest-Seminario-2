@@ -14,12 +14,15 @@ export type ProductStatus = ProductDetail['status']
 export const EXEMPT = 'EXEMPT'
 export type TaxOption = TaxRate | typeof EXEMPT
 
-/** Fixed list for now: the category administration is left for later. `OTHER` works for both types. */
-export const CATEGORIES_BY_TYPE = {
-  PRODUCT: ['OFFICE_SUPPLIES', 'TECHNOLOGY', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'OTHER'],
-  SERVICE: ['CONSULTING', 'MAINTENANCE', 'PROFESSIONAL_SERVICES', 'OTHER'],
-} as const
-export type ProductCategory = (typeof CATEGORIES_BY_TYPE)[ProductType][number]
+export type ProductCategory = Schemas['ProductCategoryBody']
+export type ProductBrand = Schemas['ProductBrandBody']
+/** What a category classifies. */
+export type CategoryKind = ProductCategory['kind']
+/** The ones every company starts with. */
+export type SystemCategoryCode = NonNullable<ProductCategory['systemCode']>
+/** `name` empty only in one of the system: it goes back to its name. `parentId` empty: a main category. */
+export type ProductCategoryInput = { name: string; parentId: string; kind: CategoryKind }
+export type ProductBrandInput = { name: string }
 
 export const UNITS_BY_TYPE = {
   PRODUCT: ['UNIT', 'BOX', 'PACKAGE', 'POUND', 'KILOGRAM', 'LITER', 'METER'],
@@ -32,7 +35,8 @@ export type ProductInput = {
   name: string
   /** If it is missing, the server generates it. */
   sku?: string
-  category?: ProductCategory
+  categoryId?: string
+  brandId?: string
   /** Only `PRODUCT`. */
   barcode?: string
   unit: ProductUnit
@@ -106,7 +110,7 @@ export const TAX_OPTION_LABELS: Readonly<Record<TaxOption, string>> = {
 export const taxOptionOf = (part: Pick<ProductDetail, 'taxRate' | 'taxExempt'>): TaxOption => (part.taxExempt ? EXEMPT : part.taxRate)
 /** Dropdown option → the rate used in the calculation. */
 export const taxRateOf = (option: TaxOption): TaxRate => (option === EXEMPT ? '0.00' : option)
-export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> = {
+export const SYSTEM_CATEGORY_LABELS: Readonly<Record<SystemCategoryCode, string>> = {
   OFFICE_SUPPLIES: t('category_OFFICE_SUPPLIES'),
   TECHNOLOGY: t('category_TECHNOLOGY'),
   MERCHANDISE: t('category_MERCHANDISE'),
@@ -116,11 +120,14 @@ export const PRODUCT_CATEGORY_LABELS: Readonly<Record<ProductCategory, string>> 
   PROFESSIONAL_SERVICES: t('category_PROFESSIONAL_SERVICES'),
   OTHER: t('category_OTHER'),
 }
+export const CATEGORY_KINDS = ['PRODUCT', 'SERVICE', 'BOTH'] as const satisfies readonly CategoryKind[]
+export const CATEGORY_KIND_LABELS: Readonly<Record<CategoryKind, string>> = {
+  PRODUCT: t('kind_PRODUCT'), SERVICE: t('kind_SERVICE'), BOTH: t('kind_BOTH'),
+}
 export const PRODUCT_UNIT_LABELS: Readonly<Record<ProductUnit, string>> = {
   UNIT: doc('unit_UNIT'), BOX: doc('unit_BOX'), PACKAGE: doc('unit_PACKAGE'), POUND: doc('unit_POUND'), KILOGRAM: doc('unit_KILOGRAM'),
   LITER: doc('unit_LITER'), METER: doc('unit_METER'), SERVICE: doc('unit_SERVICE'), HOUR: doc('unit_HOUR'), DAY: doc('unit_DAY'),
   MONTH: doc('unit_MONTH'), PROJECT: doc('unit_PROJECT'),
 }
 
-export const categoriesOf = (type: ProductType): readonly ProductCategory[] => CATEGORIES_BY_TYPE[type]
 export const unitsOf = (type: ProductType): readonly ProductUnit[] => UNITS_BY_TYPE[type]

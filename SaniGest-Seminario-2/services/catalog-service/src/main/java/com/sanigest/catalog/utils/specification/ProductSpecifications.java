@@ -2,7 +2,6 @@ package com.sanigest.catalog.utils.specification;
 
 import com.sanigest.catalog.dtos.query.ProductQuery;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.category.ProductCategory;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.validation.utils.text.TextNormalizer;
 
@@ -13,14 +12,16 @@ import jakarta.persistence.criteria.Root;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Locale;
+import java.util.UUID;
 
 import org.springframework.data.jpa.domain.Specification;
 
 /**
  * List filters. Always by {@code companyId}: authorizing does not replace the company filter.
  * <p>
- * The text searches, ignoring case and accents, the name, the SKU, the barcode and the category by its Spanish name. The user's
+ * The text searches, ignoring case and accents, the name, the SKU, the barcode, the category and the brand. The user's
  * {@code %} and {@code _} wildcards are escaped: they search for the literal character.
  */
 public final class ProductSpecifications {
@@ -32,7 +33,11 @@ public final class ProductSpecifications {
 
     private ProductSpecifications() {}
 
-    public static Specification<Product> matching(ProductQuery query) {
+    /**
+     * @param categoryIds categories whose name matches the text, and their subcategories
+     * @param brandIds    brands whose name matches the text
+     */
+    public static Specification<Product> matching(ProductQuery query, Collection<UUID> categoryIds, Collection<UUID> brandIds) {
         return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
             predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
@@ -61,10 +66,8 @@ public final class ProductSpecifications {
                 any.add(criteriaBuilder.like(foldedText(root.get("name"), criteriaBuilder), like, ESCAPE));
                 any.add(criteriaBuilder.like(foldedText(root.get("sku"), criteriaBuilder), like, ESCAPE));
                 any.add(criteriaBuilder.like(foldedText(root.get("barcode"), criteriaBuilder), like, ESCAPE));
-                var categories = ProductCategory.matching(text);
-                if (!categories.isEmpty()) {
-                    any.add(root.get("category").in(categories));
-                }
+                if (!categoryIds.isEmpty()) any.add(root.get("categoryId").in(categoryIds));
+                if (!brandIds.isEmpty()) any.add(root.get("brandId").in(brandIds));
                 predicates.add(criteriaBuilder.or(any.toArray(Predicate[]::new)));
             }
             return criteriaBuilder.and(predicates.toArray(Predicate[]::new));

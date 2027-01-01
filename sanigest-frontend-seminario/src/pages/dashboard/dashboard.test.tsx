@@ -155,7 +155,7 @@ describe('dashboard', () => {
 
   it('low stock: out-of-stock first, active products only', async () => {
     const createProduct = (stockStatus: string, index: number) => ({
-      id: `${stockStatus}-${index}`, sku: 's', name: `${stockStatus} ${index}`, type: 'PRODUCT', category: 'OTHER', cost: null, price: '1.00',
+      id: `${stockStatus}-${index}`, sku: 's', name: `${stockStatus} ${index}`, type: 'PRODUCT', categoryId: 'c', cost: null, price: '1.00',
       minStock: '5', currentStock: stockStatus === 'OUT_OF_STOCK' ? '0' : '2.5', stockStatus, status: 'ACTIVE',
     })
     const totals: Record<string, number> = { OUT_OF_STOCK: 2, LOW: 4, AT_MINIMUM: 1 }

@@ -29,6 +29,94 @@ service ProductService {
   // it registers none. It skips those that already exist (same SKU or, without a SKU, same name), so repeating it
   // does not duplicate. It does not accept main_supplier_id.
   rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
+  // All the company's categories, the inactive ones included: each one followed by its subcategories. Requires
+  // PRODUCTS_READ. Every company starts with those of SystemCategory.
+  rpc ListProductCategories(ListProductCategoriesRequest) returns (ListProductCategoriesResponse);
+  // Requires PRODUCTS_UPDATE, like the next one. INVALID_ARGUMENT in name if its parent already has one with that name,
+  // without accents or case. Never retried automatically.
+  rpc CreateProductCategory(CreateProductCategoryRequest) returns (ProductCategoryResponse);
+  // Replaces all the editable fields. A category is deactivated, never deleted, and its subcategories go with it.
+  // ALREADY_EXISTS if `version` is not the current one.
+  rpc UpdateProductCategory(UpdateProductCategoryRequest) returns (ProductCategoryResponse);
+  // The same, for brands.
+  rpc ListProductBrands(ListProductBrandsRequest) returns (ListProductBrandsResponse);
+  rpc CreateProductBrand(CreateProductBrandRequest) returns (ProductBrandResponse);
+  rpc UpdateProductBrand(UpdateProductBrandRequest) returns (ProductBrandResponse);
+}
+
+// What a category classifies. A subcategory fits in its parent's: any of them in BOTH, only the same one in the others.
+enum CategoryKind {
+  CATEGORY_KIND_UNSPECIFIED = 0;              // Invalid
+  CATEGORY_KIND_PRODUCT = 1;
+  CATEGORY_KIND_SERVICE = 2;
+  CATEGORY_KIND_BOTH = 3;
+}
+
+message ProductCategoryResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  // OFFICE_SUPPLIES, TECHNOLOGY, MERCHANDISE, FOOD_AND_BEVERAGES, CONSULTING, MAINTENANCE, PROFESSIONAL_SERVICES or
+  // OTHER in the ones every company starts with; empty in its own.
+  string system_code = 3;
+  string name = 4;                            // Empty: the system's name, which each user sees in their language
+  string parent_id = 5;                       // Empty in a main category. There are only two levels
+  CategoryKind kind = 6;
+  bool active = 7;
+  int64 version = 8;
+}
+
+message ListProductCategoriesRequest {
+  int64 company_id = 1;
+}
+
+message ListProductCategoriesResponse {
+  repeated ProductCategoryResponse categories = 1;
+}
+
+message CreateProductCategoryRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Maximum 100
+  string parent_id = 3;                       // Empty: a main category
+  CategoryKind kind = 4;
+}
+
+message UpdateProductCategoryRequest {
+  int64 company_id = 1;
+  string category_id = 2;                     // NOT_FOUND if it is not the company's
+  int64 version = 3;
+  string name = 4;                            // Empty only in one with system_code: it goes back to the system's name
+  string parent_id = 5;
+  CategoryKind kind = 6;                      // It cannot leave out the items or the subcategories it already has
+  bool active = 7;
+}
+
+message ProductBrandResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  string name = 3;
+  bool active = 4;
+  int64 version = 5;
+}
+
+message ListProductBrandsRequest {
+  int64 company_id = 1;
+}
+
+message ListProductBrandsResponse {
+  repeated ProductBrandResponse brands = 1;
+}
+
+message CreateProductBrandRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Maximum 100
+}
+
+message UpdateProductBrandRequest {
+  int64 company_id = 1;
+  string brand_id = 2;                        // NOT_FOUND if it is not the company's
+  int64 version = 3;
+  string name = 4;
+  bool active = 5;
 }
 
 enum ProductType {
@@ -37,8 +125,9 @@ enum ProductType {
   PRODUCT_TYPE_SERVICE = 2;
 }
 
-// Fixed list for now; managing categories per company is left for later.
+// Replaced by category_id: each company has its own categories. It is no longer read or filled in.
 enum ProductCategory {
+  option deprecated = true;
   PRODUCT_CATEGORY_UNSPECIFIED = 0;           // No category
   PRODUCT_CATEGORY_OFFICE_SUPPLIES = 1;       // Products
   PRODUCT_CATEGORY_TECHNOLOGY = 2;
@@ -101,7 +190,7 @@ message CreateProductRequest {
   ProductType type = 2;
   string name = 3;
   string sku = 4;                             // Empty: the service generates it (PRO-007, SER-008)
-  ProductCategory category = 5;               // Must match the type
+  ProductCategory category = 5 [deprecated = true];
   string barcode = 6;                         // Products only
   ProductUnit unit = 7;                       // Must match the type
   string description = 8;
@@ -121,6 +210,8 @@ message CreateProductRequest {
   ProductTracking tracking = 22;              // LOT and SERIAL only with track_inventory. It does not change while there is stock
   string warehouse_id = 23;                   // UUID. Where initial_stock enters; only on creation. Empty: the default one
   optional int32 warranty_months = 24;        // 1 to 120, from the date of the invoice. Only with SERIAL. Absent: none
+  string category_id = 25;                    // UUID. Required, active and for that type; one it already had may be inactive
+  string brand_id = 26;                       // UUID. Optional; the same about being active
 }
 
 message ImportProductsRequest {
@@ -162,7 +253,7 @@ message ProductResponse {
   ProductType type = 3;
   string name = 4;
   string sku = 5;
-  ProductCategory category = 6;               // UNSPECIFIED if it has none
+  ProductCategory category = 6 [deprecated = true];
   string barcode = 7;
   ProductUnit unit = 8;
   string description = 9;
@@ -192,13 +283,15 @@ message ProductResponse {
   string in_transit = 33;                     // Part of current_stock that is between two warehouses; empty like it
   ProductTracking tracking = 34;
   optional int32 warranty_months = 35;        // Absent: none
+  string category_id = 36;                    // Empty if it has none, like brand_id
+  string brand_id = 37;
 }
 
 message ListProductsRequest {
   int64 company_id = 1;
   int32 page = 2;                             // 0-based
   int32 size = 3;                             // 0 = 20; maximum 100
-  string query = 4;                           // Optional (max. 100): name, SKU, barcode or category in Spanish, accent-insensitive
+  string query = 4;                           // Optional (max. 100): name, SKU, barcode, brand or category (the system's, in any language), accent-insensitive
   ProductType type = 5;
   StockStatus stock_status = 6;               // When set, excludes what does not track stock
   ProductStatus status = 7;
@@ -215,13 +308,15 @@ message ProductListItem {
   string sku = 2;
   string name = 3;
   ProductType type = 4;
-  ProductCategory category = 5;               // UNSPECIFIED if it has none
+  ProductCategory category = 5 [deprecated = true];
   string cost = 6;                            // Empty without PRODUCTS_COST_READ
   string price = 7;
   string min_stock = 8;
   string current_stock = 9;                   // Empty if it does not track stock
   StockStatus stock_status = 10;
   ProductStatus status = 11;
+  string category_id = 12;                    // Empty if it has none, like brand_id
+  string brand_id = 13;
 }
 
 message PageInfo {

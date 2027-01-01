@@ -28,6 +28,7 @@ from decimal import Decimal
 from plan import (
     BRANCH,
     BRANCH_STOCK,
+    CLASSIFICATION,
     CUSTOMERS,
     ITEMS,
     LOT_ITEMS,
@@ -386,14 +387,37 @@ def ensure_records(api: Session, path: str, name_field: str, wanted: dict[str, d
     return out
 
 
-def product_bodies(items: dict[str, Item], suppliers: dict[str, dict], first: int = 1) -> dict[str, dict]:
+def ensure_classification(api: Session, base: str) -> dict[str, dict]:
+    """Category and brand of each item, by id. It creates the company's own subcategories and brands."""
+    everything = {**ITEMS, **LOT_ITEMS, **SERIAL_ITEMS}
+    categories = api.call_api("GET", f"{base}/product-categories")
+    main = {row["systemCode"]: row for row in categories if row["systemCode"]}
+    children = {(row["parentId"], row["name"]): row["id"] for row in categories if row["parentId"]}
+    brands = {row["name"]: row["id"] for row in api.call_api("GET", f"{base}/product-brands")}
+    out = {}
+    for key, item in everything.items():
+        parent = main[item.category]
+        out[key] = {"categoryId": parent["id"]}
+        if key not in CLASSIFICATION:
+            continue
+        name, brand = CLASSIFICATION[key]
+        if (parent["id"], name) not in children:
+            body = {"name": name, "parentId": parent["id"], "kind": item.type}
+            children[parent["id"], name] = api.call_api("POST", f"{base}/product-categories", body)["id"]
+        if brand not in brands:
+            brands[brand] = api.call_api("POST", f"{base}/product-brands", {"name": brand})["id"]
+        out[key] = {"categoryId": children[parent["id"], name], "brandId": brands[brand]}
+    return out
+
+
+def product_bodies(items: dict[str, Item], suppliers: dict[str, dict], classification: dict[str, dict], first: int = 1) -> dict[str, dict]:
     bodies = {}
     for index, (key, item) in enumerate(items.items(), start=first):
         goods = item.type == "PRODUCT"
         bodies[key] = {
             "type": item.type,
             "name": item.name,
-            "category": item.category,
+            **classification[key],
             "unit": item.unit,
             "cost": str(item.cost),
             "price": str(item.price),
@@ -760,7 +784,7 @@ def ensure_transfers(recorder: Recorder) -> None:
 
 def ensure_lots(recorder: Recorder, suppliers: dict[str, dict], today: date) -> None:
     """Products controlled by lot, with what was counted of each one. Only once: the dates are those of the first time."""
-    bodies = product_bodies(LOT_ITEMS, suppliers, first=len(ITEMS) + 1)
+    bodies = product_bodies(LOT_ITEMS, suppliers, ensure_classification(recorder.buyer, recorder.base), first=len(ITEMS) + 1)
     for name, body in bodies.items():
         body |= {"tracking": "LOT", "maxStock": str(2 * sum(units for _, _, units in LOTS[name]))}
     products = ensure_records(recorder.buyer, f"{recorder.base}/products", "name", bodies)
@@ -778,7 +802,7 @@ def ensure_serials(recorder: Recorder, suppliers: dict[str, dict], today: date) 
     """Products with serial numbers: the purchase that brought them and the sale of some. Each step is only done if it is missing."""
     base, key, iso = recorder.base, recorder.business.make_key, today.isoformat()
     due = (today + timedelta(days=30)).isoformat()
-    bodies = product_bodies(SERIAL_ITEMS, suppliers, first=len(ITEMS) + len(LOT_ITEMS) + 1)
+    bodies = product_bodies(SERIAL_ITEMS, suppliers, ensure_classification(recorder.buyer, base), first=len(ITEMS) + len(LOT_ITEMS) + 1)
     for name, body in bodies.items():
         body |= {"tracking": "SERIAL", "warrantyMonths": WARRANTY_MONTHS, "maxStock": str(2 * len(SERIALS[name]))}
     products = ensure_records(recorder.buyer, f"{base}/products", "name", bodies)
@@ -970,7 +994,7 @@ def main() -> None:
         ensure_team(owner, company)
     customers = ensure_records(owner, f"{base}/customers", "fullName", CUSTOMERS)
     suppliers = ensure_records(owner, f"{base}/suppliers", "name", SUPPLIERS)
-    products = ensure_records(owner, f"{base}/products", "name", product_bodies(ITEMS, suppliers))
+    products = ensure_records(owner, f"{base}/products", "name", product_bodies(ITEMS, suppliers, ensure_classification(owner, base)))
     accounts = ensure_accounts(owner, base, start)
     ensure_sequences(owner, base, start)
     if not HISTORY:

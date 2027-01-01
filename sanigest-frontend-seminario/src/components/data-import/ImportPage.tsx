@@ -34,15 +34,20 @@ type ImportPageProps<F extends string, T> = {
   /** What is recorded and what is needed beforehand. */
   note?: ReactNode
   send: SendRows<T>
+  /**
+   * What can be solved from here before importing, such as creating what the file names and is not registered. `recheck` reads
+   * the same file again with what there is now, and shows the problem that remained.
+   */
+  fix?: (rows: readonly Record<F, string>[], recheck: (spec: ImportSpec<F, T>, problem: string | null) => Promise<void>) => ReactNode
 }
 
 type ImportState<F extends string, T> =
   | { step: 'choose' }
   | { step: 'checking'; fileName: string }
-  | { step: 'review' | 'importing' | 'done'; fileName: string; file: CheckedFile<F, T> }
+  | { step: 'review' | 'importing' | 'done'; fileName: string; source: File; file: CheckedFile<F, T> }
 
 /** Import from Excel: choose the file, review what will be recorded and confirm. Nothing is saved before confirming. */
-export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, note, send }: ImportPageProps<F, T>) {
+export function ImportPage<F extends string, T>({ title, noun, listPath, spec, preview, note, send, fix }: ImportPageProps<F, T>) {
   const leave = useLeaveForm(listPath ?? '/')
   const [state, setState] = useState<ImportState<F, T>>({ step: 'choose' })
   const [problem, setProblem] = useState<string | null>(null)
@@ -55,25 +60,29 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
     // Empty, so that choosing the same file again, already corrected, reads it again.
     event.target.value = ''
     if (!chosen) return
-    setProblem(null)
-    setState({ step: 'checking', fileName: chosen.name })
+    await check(chosen, spec, null)
+  }
+
+  async function check(source: File, currentSpec: ImportSpec<F, T>, pendingProblem: string | null) {
+    setProblem(pendingProblem)
+    setState({ step: 'checking', fileName: source.name })
     try {
-      setState({ step: 'review', fileName: chosen.name, file: await checkFile(chosen, spec, send) })
+      setState({ step: 'review', fileName: source.name, source, file: await checkFile(source, currentSpec, send) })
     } catch (error) {
       setState({ step: 'choose' })
       setProblem(checkError(error))
     }
   }
 
-  async function confirm(fileName: string, file: CheckedFile<F, T>) {
+  async function confirm({ fileName, source, file }: Extract<ImportState<F, T>, { file: unknown }>) {
     setProblem(null)
     setSent(0)
-    setState({ step: 'importing', fileName, file })
+    setState({ step: 'importing', fileName, source, file })
     try {
       await importRows(file.rows, spec, send, setSent)
-      setState({ step: 'done', fileName, file })
+      setState({ step: 'done', fileName, source, file })
     } catch (error) {
-      setState({ step: 'review', fileName, file })
+      setState({ step: 'review', fileName, source, file })
       setProblem(`${getErrorMessage(error, { 403: FORBIDDEN })} ${INTERRUPTED}`)
     }
   }
@@ -103,6 +112,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
           </>
         )}
         {'file' in state && state.step !== 'done' && <ImportReview {...state} columns={spec.columns} preview={preview} noun={noun} />}
+        {state.step === 'review' && fix?.(state.file.rows.map((row) => row.values), (nextSpec, left) => check(state.source, nextSpec, left))}
         {'file' in state && state.step === 'done' && <ImportDone rows={state.file.rows} noun={noun} />}
         <FormNotice>{problem && <Alert variant="error">{problem}</Alert>}</FormNotice>
         {state.step === 'importing' && (
@@ -122,7 +132,7 @@ export function ImportPage<F extends string, T>({ title, noun, listPath, spec, p
                   {chooseButton('secondary', CHOOSE_ANOTHER)}
                   {countNewRows(state.file) > 0 && (
                     <Button loading={state.step === 'importing'} loadingText={t('importing')}
-                      onClick={() => void confirm(state.fileName, state.file)}>{t('importWhat', { what: formatNounCount(countNewRows(state.file), noun) })}</Button>
+                      onClick={() => void confirm(state)}>{t('importWhat', { what: formatNounCount(countNewRows(state.file), noun) })}</Button>
                   )}
                 </>
               ) : (

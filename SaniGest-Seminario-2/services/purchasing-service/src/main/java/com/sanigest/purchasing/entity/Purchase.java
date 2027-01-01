@@ -3,6 +3,7 @@ package com.sanigest.purchasing.entity;
 import com.sanigest.purchasing.dtos.command.OpeningPayable;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.embeddable.PurchaseLine;
 import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
 import com.sanigest.purchasing.entity.embeddable.Withholding;
@@ -239,10 +240,10 @@ public class Purchase {
      * Creates a draft or a registered document from a command already validated by
      * {@code PurchasePolicy}.
      *
-     * @param productNames name of each product of the lines (purchases), already checked in the catalog
+     * @param products each product of the lines (purchases), already checked in the catalog
      */
     public static Purchase create(PurchaseCommand command, String number, String supplierName,
-            Map<UUID, String> productNames, UUID idempotencyKey, UUID createdBy) {
+            Map<UUID, CatalogProduct> products, UUID idempotencyKey, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var purchase = new Purchase();
         purchase.id = UUID.randomUUID();
@@ -250,7 +251,7 @@ public class Purchase {
         purchase.number = Objects.requireNonNull(number, "number");
         purchase.idempotencyKey = idempotencyKey;
         purchase.createdBy = Objects.requireNonNull(createdBy, "createdBy");
-        purchase.assign(command, supplierName, productNames);
+        purchase.assign(command, supplierName, products);
         return purchase;
     }
 
@@ -258,14 +259,14 @@ public class Purchase {
      * Replaces everything editable in a draft, including the type. The company, the number, the author and the
      * creation date do not change. Hibernate raises the version only if some value is different.
      */
-    public void update(PurchaseCommand values, String supplierName, Map<UUID, String> productNames) {
+    public void update(PurchaseCommand values, String supplierName, Map<UUID, CatalogProduct> products) {
         if (values.companyId() != companyId) {
             throw new IllegalArgumentException("A record cannot change company");
         }
         if (status != PurchaseStatus.DRAFT) {
             throw new IllegalStateException("A registered record is immutable");
         }
-        assign(values, supplierName, productNames);
+        assign(values, supplierName, products);
     }
 
     /** What was already owed to a supplier ({@link PurchaseStatus#OPENING_BALANCE}), already validated by {@code OpeningPayablePolicy}. */
@@ -298,7 +299,7 @@ public class Purchase {
         return purchase;
     }
 
-    private void assign(PurchaseCommand command, String supplierName, Map<UUID, String> productNames) {
+    private void assign(PurchaseCommand command, String supplierName, Map<UUID, CatalogProduct> products) {
         type = Objects.requireNonNull(command.type(), "type");
         status = Objects.requireNonNull(command.status(), "status");
         supplierId = Objects.requireNonNull(command.supplierId(), "supplierId");
@@ -322,9 +323,9 @@ public class Purchase {
         for (PurchaseLineCommand line : command.lines()) {
             var amounts = PurchaseCalculator.calculateLine(line.quantity(), line.unitCost(), line.discountPercent(),
                 line.itbisRate());
-            String productName = line.productId() == null ? null
-                : Objects.requireNonNull(productNames.get(line.productId()), "productName");
-            newLines.add(new PurchaseLine(line.productId(), productName, line.description(), line.quantity(),
+            var product = line.productId() == null ? null : Objects.requireNonNull(products.get(line.productId()), "product");
+            newLines.add(new PurchaseLine(line.productId(), product == null ? null : product.name(),
+                product == null ? null : product.categoryId(), line.description(), line.quantity(),
                 PurchaseCalculator.roundToCents(line.unitCost()),
                 PurchaseCalculator.roundToCents(line.discountPercent()),
                 PurchaseCalculator.roundToCents(line.itbisRate()), amounts.subtotal(), amounts.discount(),

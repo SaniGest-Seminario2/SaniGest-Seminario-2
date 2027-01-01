@@ -1,7 +1,6 @@
 package com.sanigest.catalog.entity;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
-import com.sanigest.catalog.enums.category.ProductCategory;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
@@ -52,9 +51,12 @@ public class Product {
     @Column(nullable = false, length = 50)
     private String sku;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 40)
-    private ProductCategory category;
+    /** {@code null} only in items from before it was required. */
+    @Column(name = "category_id")
+    private UUID categoryId;
+
+    @Column(name = "brand_id")
+    private UUID brandId;
 
     @Column(length = 50)
     private String barcode;
@@ -168,7 +170,8 @@ public class Product {
     private void assign(CreateProductCommand values, String newSku) {
         name = values.name();
         sku = Objects.requireNonNull(newSku, "sku");
-        category = values.category();
+        categoryId = values.categoryId();
+        brandId = values.brandId();
         barcode = values.barcode();
         unit = Objects.requireNonNull(values.unit(), "unit");
         description = values.description();
@@ -219,7 +222,9 @@ public class Product {
     public ProductType getType() { return type; }
     public String getName() { return name; }
     public String getSku() { return sku; }
-    public ProductCategory getCategory() { return category; }
+    public UUID getCategoryId() { return categoryId; }
+    /** {@code null} without a brand. */
+    public UUID getBrandId() { return brandId; }
     public String getBarcode() { return barcode; }
     public ProductUnit getUnit() { return unit; }
     public String getDescription() { return description; }

@@ -21,6 +21,7 @@ const SCREENS: Readonly<Record<string, string>> = {
   '/invoices/recurring/new': t('newRecurring'),
   '/movements/reconciliation': t('reconciliation'),
   '/payables/by-supplier': t('agingBySupplier'),
+  '/products/categories': t('productCategories'),
   '/products/count': t('stockCount'),
   '/products/new': t('newProduct'),
   '/purchases/new': t('newPurchase'),

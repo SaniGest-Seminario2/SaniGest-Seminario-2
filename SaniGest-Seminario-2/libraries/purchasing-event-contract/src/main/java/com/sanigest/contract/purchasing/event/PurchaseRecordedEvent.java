@@ -111,6 +111,8 @@ public record PurchaseRecordedEvent(
      * @param productId   catalog product; {@code null} in descriptive lines (assets)
      * @param productName product name when recorded; {@code null} if there is no product
      * @param description free description of the line; {@code null} if it has none
+     * @param categoryId  category of the product when the line was saved; {@code null} if there is no product, if it had no
+     *                    category or if unknown, in the events from before it was added
      */
     public record Line(
         UUID productId,
@@ -121,7 +123,8 @@ public record PurchaseRecordedEvent(
         String subtotal,
         String discount,
         String itbis,
-        String total
+        String total,
+        UUID categoryId
     ) {
         public Line {
             Objects.requireNonNull(quantity, "quantity");

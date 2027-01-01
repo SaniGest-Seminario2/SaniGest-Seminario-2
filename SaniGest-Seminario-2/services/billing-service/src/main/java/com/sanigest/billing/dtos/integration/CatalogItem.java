@@ -3,6 +3,7 @@ package com.sanigest.billing.dtos.integration;
 import com.sanigest.billing.enums.type.ProductType;
 
 import java.math.BigDecimal;
+import java.util.UUID;
 
 /**
  * What an invoice line needs from a catalog item: name and type (they are stored), whether it is active, its stock and
@@ -11,13 +12,13 @@ import java.math.BigDecimal;
  * {@code price} is the price without ITBIS that the invoice uses; {@code null} only outside
  * {@code CatalogProductClient} (which always provides it or fails). {@code unit} is the catalog's unit of measure
  * ({@code UNIT}, {@code HOUR}...). {@code byLot}: a line can say its lot, and it cannot be sold without having it. {@code serialized}:
- * the same, with a serial number for each unit.
+ * the same, with a serial number for each unit. {@code categoryId}: {@code null} without a category.
  */
 public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price,
-        String unit, boolean byLot, boolean serialized) {
+        String unit, boolean byLot, boolean serialized, UUID categoryId) {
 
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit, boolean byLot) {
-        this(name, type, active, stock, price, unit, byLot, false);
+        this(name, type, active, stock, price, unit, byLot, false, null);
     }
 
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit) {

@@ -1300,6 +1300,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/product-brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProductBrand.list"];
+        put?: never;
+        post: operations["ProductBrand.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/product-brands/{brandId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ProductBrand.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/product-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ProductCategory.list"];
+        put?: never;
+        post: operations["ProductCategory.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/product-categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["ProductCategory.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/products": {
         parameters: {
             query?: never;
@@ -3916,6 +3980,29 @@ export interface components {
             /** Format: int32 */
             max: number;
         };
+        ProductBrandBody: {
+            id: string;
+            /** Format: int64 */
+            companyId: number;
+            name: string;
+            active: boolean;
+            /** Format: int64 */
+            version: number;
+        };
+        ProductCategoryBody: {
+            id: string;
+            /** Format: int64 */
+            companyId: number;
+            /** @enum {string|null} */
+            systemCode: "OFFICE_SUPPLIES" | "TECHNOLOGY" | "MERCHANDISE" | "FOOD_AND_BEVERAGES" | "CONSULTING" | "MAINTENANCE" | "PROFESSIONAL_SERVICES" | "OTHER" | null;
+            name: string | null;
+            parentId: string | null;
+            /** @enum {string} */
+            kind: "PRODUCT" | "SERVICE" | "BOTH";
+            active: boolean;
+            /** Format: int64 */
+            version: number;
+        };
         ProductDetailBody: {
             id: string;
             /** Format: int64 */
@@ -3924,8 +4011,8 @@ export interface components {
             type: "PRODUCT" | "SERVICE";
             name: string;
             sku: string;
-            /** @enum {string|null} */
-            category: "OFFICE_SUPPLIES" | "TECHNOLOGY" | "MERCHANDISE" | "FOOD_AND_BEVERAGES" | "CONSULTING" | "MAINTENANCE" | "PROFESSIONAL_SERVICES" | "OTHER" | null;
+            categoryId: string | null;
+            brandId: string | null;
             barcode: string | null;
             /** @enum {string} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
@@ -3971,8 +4058,8 @@ export interface components {
             name: string;
             /** @enum {string} */
             type: "PRODUCT" | "SERVICE";
-            /** @enum {string|null} */
-            category: "OFFICE_SUPPLIES" | "TECHNOLOGY" | "MERCHANDISE" | "FOOD_AND_BEVERAGES" | "CONSULTING" | "MAINTENANCE" | "PROFESSIONAL_SERVICES" | "OTHER" | null;
+            categoryId: string | null;
+            brandId: string | null;
             cost: string | null;
             price: string;
             minStock: string | null;
@@ -8880,6 +8967,240 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["EffectivePermissionsBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductBrand.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductBrandBody"][];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductBrand.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductBrandBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductBrand.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                brandId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductBrandBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductCategory.list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductCategoryBody"][];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductCategory.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductCategoryBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "ProductCategory.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ProductCategoryBody"];
                     };
                 };
             };

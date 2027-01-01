@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  *   <li>The category is required and the price, greater than 0: with a price of 0 the item would be invoiced for
  *   free.</li>
  *   <li>SKU and barcode only accept the characters of a code (no spaces).</li>
- *   <li>The category and the unit must correspond to the type.</li>
+ *   <li>The unit must correspond to the type. That of the category is checked by {@code CategoryService}, which reads it.</li>
  *   <li>A service has no barcode or inventory.</li>
  *   <li>Initial stock, minimum, maximum and location only with inventory tracking; the maximum is not lower than
  *   the
@@ -62,10 +62,8 @@ public final class ProductPolicy {
     /** @throws ServiceException INVALID_ARGUMENT if it breaks any rule */
     public static void check(CreateProductCommand command) {
         var errors = new ValidationErrors();
-        if (command.category() == null) {
-            errors.reject("category", REQUIRED);
-        } else if (!command.category().appliesTo(command.type())) {
-            errors.reject("category", TYPE_MISMATCH);
+        if (command.categoryId() == null) {
+            errors.reject("categoryId", REQUIRED);
         }
         if (command.price() != null && command.price().signum() == 0) {
             errors.reject("price", POSITIVE);

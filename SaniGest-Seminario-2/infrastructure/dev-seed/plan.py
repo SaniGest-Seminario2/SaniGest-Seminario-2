@@ -148,6 +148,13 @@ ITEMS = {
     "consultoria": _service("Consultoría (hora)", "CONSULTING", "HOUR", 900, 1800, 5, (1, 2), (2, 6)),
 }  # fmt: skip
 
+CLASSIFICATION = {
+    "resma": ("Papel", "Norma"), "folder": ("Archivo", "Pendaflex"), "toner": ("Impresión", "HP"), "hdmi": ("Accesorios", "Ugreen"),
+    "desinfectante": ("Limpieza", "Mistolín"), "cafe": ("Café", "Santo Domingo"), "yogur": ("Lácteos", "Rica"), "leche": ("Lácteos", "Rica"),
+    "laptop": ("Portátiles", "Dell"),
+}  # fmt: skip
+"""The company's own subcategory, inside the item's category, and its brand. The other items only have a category."""
+
 BRANCH = {"code": "ALM-02", "name": "Sucursal Naco", "address": "Av. Tiradentes 25, Santo Domingo"}
 """Second warehouse, with units of its own: the daily sales and purchases use the main one, and their plan counts on its stock."""
 BRANCH_STOCK = {"resma": 25, "folder": 8, "toner": 4, "silla": 1, "cafe": 10}

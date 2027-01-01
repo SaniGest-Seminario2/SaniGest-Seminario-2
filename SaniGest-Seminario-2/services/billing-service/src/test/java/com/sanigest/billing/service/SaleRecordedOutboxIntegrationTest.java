@@ -89,6 +89,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals(SaleRecordedEvent.ItemType.PRODUCT, product.itemType());
         assertEquals("2", product.quantity());
         assertEquals("Resma papel carta", product.productName());
+        assertEquals(Invoices.CATEGORY, product.categoryId());
         // What accounting needs: where the money came in and the rate of each line.
         assertEquals(SaleRecordedEvent.PaymentMethod.CASH, data.paymentMethod());
         assertEquals(Invoices.account(10), data.accountId());
@@ -96,6 +97,7 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals("18.00", product.itbisRate());
         assertFalse(product.itbisExempt());
         var service = data.lines().stream().filter(line -> line.productId().equals(SERVICE)).findFirst().orElseThrow();
+        assertNull(service.categoryId());
         assertEquals("0.00", service.itbisRate());
         assertTrue(service.itbisExempt());
     }

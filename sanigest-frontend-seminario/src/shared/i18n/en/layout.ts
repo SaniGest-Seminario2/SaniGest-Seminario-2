@@ -41,6 +41,7 @@ export default {
   agingBySupplier: 'Aging by supplier',
   agingByCustomer: 'Aging by customer',
   lots: 'Lots',
+  productCategories: 'Categories and brands',
   stockCount: 'Stock count',
   newProduct: 'New item',
   newPurchase: 'New purchase or expense',

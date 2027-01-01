@@ -1,9 +1,13 @@
 package com.sanigest.gateway.mappers.catalog;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.catalog.v1.CategoryKind;
+import com.sanigest.contract.catalog.v1.ListProductBrandsResponse;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesResponse;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
 import com.sanigest.contract.catalog.v1.ListStockMovementsResponse;
-import com.sanigest.contract.catalog.v1.ProductCategory;
+import com.sanigest.contract.catalog.v1.ProductBrandResponse;
+import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSort;
@@ -18,6 +22,8 @@ import com.sanigest.contract.catalog.v1.StockAdjustmentResponse;
 import com.sanigest.contract.catalog.v1.StockMovement;
 import com.sanigest.contract.catalog.v1.StockMovementKind;
 import com.sanigest.contract.catalog.v1.StockStatus;
+import com.sanigest.gateway.dtos.catalog.ProductBrandBody;
+import com.sanigest.gateway.dtos.catalog.ProductCategoryBody;
 import com.sanigest.gateway.dtos.catalog.ProductDetailBody;
 import com.sanigest.gateway.dtos.catalog.ProductListItemBody;
 import com.sanigest.gateway.dtos.catalog.ProductSummaryBody;
@@ -30,6 +36,7 @@ import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -39,8 +46,7 @@ import java.util.Locale;
 public final class ProductRestMapper {
 
     public static final String TYPES = "PRODUCT, SERVICE";
-    public static final String CATEGORIES = "OFFICE_SUPPLIES, TECHNOLOGY, MERCHANDISE, FOOD_AND_BEVERAGES, CONSULTING, "
-        + "MAINTENANCE, PROFESSIONAL_SERVICES, OTHER";
+    public static final String CATEGORY_KINDS = "PRODUCT, SERVICE, BOTH";
     public static final String UNITS = "UNIT, BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, SERVICE, HOUR, DAY, MONTH, "
         + "PROJECT";
     public static final String TRACKINGS = "NONE, LOT, SERIAL";
@@ -53,7 +59,7 @@ public final class ProductRestMapper {
     public static final String SORTS = "name,asc, createdAt,desc";
 
     private static final String TYPE = "PRODUCT_TYPE_";
-    private static final String CATEGORY = "PRODUCT_CATEGORY_";
+    private static final String CATEGORY_KIND = "CATEGORY_KIND_";
     private static final String UNIT = "PRODUCT_UNIT_";
     private static final String TRACKING = "PRODUCT_TRACKING_";
     private static final String STATUS = "PRODUCT_STATUS_";
@@ -69,8 +75,27 @@ public final class ProductRestMapper {
         return parse(value, TYPE, ProductType.class);
     }
 
-    public static ProductCategory parseCategory(String value) {
-        return parse(value, CATEGORY, ProductCategory.class);
+    public static CategoryKind parseCategoryKind(String value) {
+        return parse(value, CATEGORY_KIND, CategoryKind.class);
+    }
+
+    public static List<ProductCategoryBody> toCategories(ListProductCategoriesResponse response) {
+        return response.getCategoriesList().stream().map(ProductRestMapper::toCategory).toList();
+    }
+
+    public static ProductCategoryBody toCategory(ProductCategoryResponse category) {
+        return new ProductCategoryBody(category.getId(), category.getCompanyId(), emptyToNull(category.getSystemCode()),
+            emptyToNull(category.getName()), emptyToNull(category.getParentId()),
+            domainName(category.getKind(), CATEGORY_KIND), category.getActive(), category.getVersion());
+    }
+
+    public static List<ProductBrandBody> toBrands(ListProductBrandsResponse response) {
+        return response.getBrandsList().stream().map(ProductRestMapper::toBrand).toList();
+    }
+
+    public static ProductBrandBody toBrand(ProductBrandResponse brand) {
+        return new ProductBrandBody(brand.getId(), brand.getCompanyId(), brand.getName(), brand.getActive(),
+            brand.getVersion());
     }
 
     public static ProductUnit parseUnit(String value) {
@@ -120,7 +145,8 @@ public final class ProductRestMapper {
             productListItem.getSku(),
             productListItem.getName(),
             domainName(productListItem.getType(), TYPE),
-            optionalName(productListItem.getCategory(), CATEGORY),
+            emptyToNull(productListItem.getCategoryId()),
+            emptyToNull(productListItem.getBrandId()),
             emptyToNull(productListItem.getCost()),
             productListItem.getPrice(),
             emptyToNull(productListItem.getMinStock()),
@@ -187,7 +213,8 @@ public final class ProductRestMapper {
             domainName(response.getType(), TYPE),
             response.getName(),
             response.getSku(),
-            optionalName(response.getCategory(), CATEGORY),
+            emptyToNull(response.getCategoryId()),
+            emptyToNull(response.getBrandId()),
             emptyToNull(response.getBarcode()),
             domainName(response.getUnit(), UNIT),
             emptyToNull(response.getDescription()),

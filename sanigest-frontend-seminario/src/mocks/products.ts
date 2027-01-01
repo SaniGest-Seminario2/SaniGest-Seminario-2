@@ -6,8 +6,8 @@ import { toCreateProductRequest } from '@/services/products/productMappers'
 import { calculatePricing, calculateStockValue } from '@/services/products/pricing'
 import { productSchema, type ProductFormInput } from '@/schemas/products'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest,
-  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus,
+  PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest,
+  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus, type SystemCategoryCode,
 } from '@/types/products'
 import { TAX_RATES } from '@/types/documents'
 import type {
@@ -23,6 +23,7 @@ import { addQuantities, compareQuantities, normalizeQuantity, QUANTITY_MAX_DECIM
 import {
   companyOf, normalizeText, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respondWith, splitVersion,
 } from './mockSupport'
+import { classificationProblems, classificationTexts, createProductCategoriesHandlers, mockCategoryId, resetProductCategoriesMock } from './productCategories'
 import { isInStock, resetSerialsMock, saveSerials, serialsOf } from './serials'
 import { createStockTransferHandlers, inTransitOf, resetStockTransfersMock, type StockOfTransfers } from './stockTransfers'
 
@@ -46,7 +47,7 @@ const LOT_HAS_STOCK = 'No se puede cambiar mientras haya existencias'
 const server = translator('server')
 const LOT_INITIAL_STOCK = 'Con lotes, las existencias entran con una compra o un conteo, no aquí'
 
-const TEXT = ['type', 'name', 'sku', 'category', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
+const TEXT = ['type', 'name', 'sku', 'categoryId', 'brandId', 'barcode', 'unit', 'description', 'cost', 'price', 'taxRate',
   'initialStock', 'warehouseId', 'minStock', 'maxStock', 'location', 'mainSupplierId', 'status'] as const
 const OPTIONAL_BOOLEAN = 'taxExempt'
 const BOOLEANS = ['trackInventory', 'availableForSale', 'availableForPurchase'] as const
@@ -298,7 +299,12 @@ export const PRODUCTS_SEED_EXTRA = 25
 const SEED_BASE_TIME = Date.UTC(2026, 0, 5, 14)
 const DAY_MS = 86_400_000
 
-type SeedRow = Pick<StoredProduct, 'type' | 'name' | 'cost' | 'price'> & Partial<StoredProduct>
+type SeedRow = Pick<StoredProduct, 'type' | 'name' | 'cost' | 'price'> & Partial<StoredProduct> & { category?: SystemCategoryCode }
+
+const CATEGORIES_BY_TYPE = {
+  PRODUCT: ['OFFICE_SUPPLIES', 'TECHNOLOGY', 'MERCHANDISE', 'FOOD_AND_BEVERAGES', 'OTHER'],
+  SERVICE: ['CONSULTING', 'MAINTENANCE', 'PROFESSIONAL_SERVICES', 'OTHER'],
+} as const satisfies Readonly<Record<ProductType, readonly SystemCategoryCode[]>>
 
 /** Rows of `data/ejemplos.js` with the costs and stock of `pages/productos.js`. */
 const MOCKUP_ROWS: readonly SeedRow[] = [
@@ -325,13 +331,13 @@ function extraRow(count: number): SeedRow {
     const index = Math.floor(count / 4)
     return {
       ...common, type: 'SERVICE', name: `${SERVICE_NAMES[index % SERVICE_NAMES.length]} ${VARIANTS[index % VARIANTS.length]}`,
-      category: categoriesOf('SERVICE')[index % 4], unit: unitsOf('SERVICE')[index % 5],
+      category: CATEGORIES_BY_TYPE.SERVICE[index % 4], unit: unitsOf('SERVICE')[index % 5],
     }
   }
   const product: SeedRow = {
     ...common, type: 'PRODUCT',
     name: `${PRODUCT_NAMES[count % PRODUCT_NAMES.length]} ${VARIANTS[Math.floor(count / PRODUCT_NAMES.length) % VARIANTS.length]}`,
-    category: count % 10 === 9 ? undefined : categoriesOf('PRODUCT')[count % 5], unit: unitsOf('PRODUCT')[count % 7],
+    category: count % 10 === 9 ? undefined : CATEGORIES_BY_TYPE.PRODUCT[count % 5], unit: unitsOf('PRODUCT')[count % 7],
     barcode: count % 2 === 0 ? `746000000${1000 + count}` : undefined,
   }
   // Available, at the minimum, low, out of stock and untracked, in turns.
@@ -345,11 +351,11 @@ const skuOf = (type: ProductType, number: number) => `${type === 'PRODUCT' ? 'PR
 
 function seedStore(companyId: number): StoredProduct[] {
   const rows = [...MOCKUP_ROWS, ...Array.from({ length: PRODUCTS_SEED_EXTRA }, (_, count) => extraRow(count))]
-  return rows.map((row, index) => {
+  return rows.map(({ category, ...row }, index) => {
     const at = new Date(SEED_BASE_TIME + index * DAY_MS).toISOString()
     return {
       unit: unitsOf(row.type)[0], taxRate: '18.00', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
-      ...row,
+      ...row, categoryId: category && mockCategoryId(companyId, category),
       id: `00000000-0000-4000-a000-${String(companyId).padStart(4, '0')}${String(index).padStart(8, '0')}`,
       sku: skuOf(row.type, index + 1), trackInventory: row.currentStock !== undefined, currentStock: row.currentStock ?? null,
       version: 0, createdAt: at, updatedAt: at,
@@ -385,6 +391,7 @@ export function resetProductsMock(): void {
   levels.clear()
   lots.clear()
   resetSerialsMock()
+  resetProductCategoriesMock()
   resetStockTransfersMock()
 }
 
@@ -392,7 +399,7 @@ export function resetProductsMock(): void {
 
 function toDetail(companyId: number, product: StoredProduct): ProductDetail {
   return {
-    id: product.id, companyId, type: product.type, name: product.name, sku: product.sku, category: product.category ?? null, barcode: product.barcode ?? null,
+    id: product.id, companyId, type: product.type, name: product.name, sku: product.sku, categoryId: product.categoryId ?? null, brandId: product.brandId ?? null, barcode: product.barcode ?? null,
     unit: product.unit, description: product.description ?? null, cost: product.cost, price: product.price, taxRate: product.taxRate, taxExempt: product.taxExempt === true,
     trackInventory: product.trackInventory, tracking: product.tracking ?? 'NONE', warrantyMonths: product.warrantyMonths ?? null, minStock: product.minStock ?? null, maxStock: product.maxStock ?? null, location: product.location ?? null,
     mainSupplierId: product.mainSupplierId ?? null, mainSupplierName: null, status: product.status,
@@ -406,7 +413,7 @@ function toDetail(companyId: number, product: StoredProduct): ProductDetail {
 }
 
 const toListItem = (productDetail: ProductDetail): ProductListItem => ({
-  id: productDetail.id, sku: productDetail.sku, name: productDetail.name, type: productDetail.type, category: productDetail.category, cost: productDetail.cost, price: productDetail.price,
+  id: productDetail.id, sku: productDetail.sku, name: productDetail.name, type: productDetail.type, categoryId: productDetail.categoryId, brandId: productDetail.brandId, cost: productDetail.cost, price: productDetail.price,
   minStock: productDetail.minStock, currentStock: productDetail.currentStock, stockStatus: productDetail.stockStatus, status: productDetail.status,
 })
 
@@ -419,14 +426,14 @@ function summaryOf(rows: readonly ProductDetail[]): ProductSummary {
 
 function matchesSearch(productDetail: ProductDetail, searchText: string): boolean {
   const text = normalizeText(searchText)
-  return [productDetail.name, productDetail.sku, productDetail.barcode, productDetail.category && PRODUCT_CATEGORY_LABELS[productDetail.category]].some((value) => value != null && normalizeText(value).includes(text))
+  return [productDetail.name, productDetail.sku, productDetail.barcode, ...classificationTexts(productDetail.companyId, productDetail)].some((value) => value != null && normalizeText(value).includes(text))
 }
 
 // === Validation ===
 
 /** Errors `field: message` (one per field) or the normalized body. `current` is the item being edited. */
 export function validateProduct(
-  raw: unknown, current?: { type: ProductType; currentStock: string | null; tracking?: ProductDetail['tracking'] },
+  companyId: number, raw: unknown, current?: { categoryId?: string; brandId?: string; type: ProductType; currentStock: string | null; tracking?: ProductDetail['tracking'] },
 ): { errors: string[] } | { request: CreateProductRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
@@ -455,6 +462,7 @@ export function validateProduct(
   }
   const parsed = productSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
   for (const issue of parsed.error?.issues ?? []) addProblem(String(issue.path[0]), issue.message)
+  for (const [field, message] of classificationProblems(companyId, input.type, input, current)) addProblem(field, message)
 
   // What the form silently omits, the server rejects.
   if (input.type === 'SERVICE') {
@@ -507,6 +515,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
     ]
   }
   return [
+    ...createProductCategoriesHandlers(latencyMs),
     ...createStockTransferHandlers(stockOfTransfers, latencyMs),
     http.get(warehousePath, async ({ params, request }) => {
       await delay(latencyMs)
@@ -645,7 +654,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
-      const result = validateProduct(await request.json().catch(() => null))
+      const result = validateProduct(companyId, await request.json().catch(() => null))
       if ('errors' in result) return invalidResponse(result.errors)
       const products = productsOf(companyId)
       const { initialStock, warehouseId = WAREHOUSE_ID, ...input } = result.request
@@ -669,7 +678,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
       const { rows, validateOnly } = await request.json() as { rows: unknown[]; validateOnly?: boolean }
-      const results = rows.map((row) => validateProduct(row))
+      const results = rows.map((row) => validateProduct(companyId, row))
       const errors = results.flatMap((row, index) => ('errors' in row ? row.errors.map((error) => `rows[${index}].${error}`) : []))
       if (errors.length > 0) return invalidResponse(errors)
       const products = [...productsOf(companyId)]
@@ -760,7 +769,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const products = productsOf(companyId)
       const current = products.find((product) => product.id === params.id)
       if (!current) return respondWith(404, false, NOT_FOUND, null)
-      const result = validateProduct(rest, current)
+      const result = validateProduct(companyId, rest, current)
       if ('errors' in result) return invalidResponse([...result.errors, ...errors])
       if (errors.length > 0) return invalidResponse(errors)
 

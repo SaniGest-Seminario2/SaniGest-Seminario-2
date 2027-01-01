@@ -8,6 +8,8 @@ export type TemplateColumn = {
   text?: boolean
   /** Dropdown list. All together, up to 255 characters (Excel's limit) and without commas. */
   options?: readonly string[]
+  /** The list only proposes: another value can be typed. */
+  open?: boolean
 }
 export type TemplateSheet = { name: string; columns: readonly TemplateColumn[]; rows?: readonly (readonly string[])[] }
 
@@ -42,8 +44,8 @@ const rowXml = (number: number, values: readonly string[], style: number) =>
     : `<c r="${columnName(index)}${number}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`)).join('')}</row>`
 
 function sheetXml({ columns, rows = [] }: TemplateSheet): string {
-  const lists = columns.flatMap(({ options }, index) => (options
-    ? [`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${columnName(index)}2:${columnName(index)}${LAST_ROW}">`
+  const lists = columns.flatMap(({ options, open }, index) => (options
+    ? [`<dataValidation type="list" allowBlank="1" showErrorMessage="${open ? 0 : 1}" sqref="${columnName(index)}2:${columnName(index)}${LAST_ROW}">`
       + `<formula1>"${escapeXml(options.join(','))}"</formula1></dataValidation>`]
     : []))
   return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" `

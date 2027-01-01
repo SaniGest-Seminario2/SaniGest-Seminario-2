@@ -22,9 +22,10 @@ import { BackLink, Alert, Button, Icon, LinkButton, PageHeader, Panel } from '@/
 import { AdjustStockModal } from '@/components/inventory/AdjustStockModal'
 import { useGetProductQuery } from '@/apis/products/productsApi'
 import { formatMargin } from '@/services/products/pricing'
+import { useProductCatalog } from '@/hooks/products/useProductCatalog'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import {
-  PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, STOCK_STATUS_LABELS, TAX_OPTION_LABELS, taxOptionOf, TRACKING_LABELS,
+  PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, STOCK_STATUS_LABELS, TAX_OPTION_LABELS, taxOptionOf, TRACKING_LABELS,
   type ProductDetail,
 } from '@/types/products'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
@@ -83,7 +84,8 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
   }
   const tabs = TABS.filter(({ id }) => visible[id])
   const from: FromList = { from: listPath }
-  const category = product.category ? PRODUCT_CATEGORY_LABELS[product.category] : t('noCategory')
+  const { pathOf } = useProductCatalog(product.companyId)
+  const category = product.categoryId === null ? t('noCategory') : pathOf(product.categoryId)
   return (
     <Panel as="article" className={record.panel}>
       <BackLink to={listPath} />
@@ -92,7 +94,7 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
           <span className={record.initials}><Icon icon={isService ? faBriefcase : faBox} /></span>
           <div>
             <h2>{product.name}</h2>
-            <p>{product.sku} · {category} · {PRODUCT_STATUS_LABELS[product.status]}</p>
+            <p>{[product.sku, category, PRODUCT_STATUS_LABELS[product.status]].filter(Boolean).join(' · ')}</p>
           </div>
         </div>
         <div className={record.actions}>
@@ -146,6 +148,7 @@ function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: Produc
       return (
         <>
           <ProductDataField label={common('type')} value={PRODUCT_TYPE_LABELS[product.type]} />
+          <ProductClassification product={product} />
           {canSeeCosts && <ProductDataField label={t('cost')} value={product.cost && formatMoney(product.cost)} />}
           <ProductDataField label={t('priceBeforeTax')} value={formatMoney(product.price)} />
           <ProductDataField label="ITBIS" value={TAX_OPTION_LABELS[taxOptionOf(product)]} />
@@ -160,6 +163,16 @@ function TabContent({ tab, product, canSeeCosts }: { tab: TabId; product: Produc
         </>
       )
   }
+}
+
+function ProductClassification({ product }: { product: ProductDetail }) {
+  const { pathOf, brandNameOf } = useProductCatalog(product.companyId)
+  return (
+    <>
+      <ProductDataField label={common('category')} value={product.categoryId && pathOf(product.categoryId)} />
+      <ProductDataField label={t('brand')} value={product.brandId && brandNameOf(product.brandId)} />
+    </>
+  )
 }
 
 /** "Ajustar existencias", for whoever has `INVENTORY_MANAGE`. */

@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.entity.Product;
-import com.sanigest.catalog.enums.category.ProductCategory;
+import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
@@ -30,17 +30,17 @@ class ProductPolicyTest {
 
     @Test
     void serviceRejectsEverythingThatOnlyAppliesToProducts() {
-        var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.TECHNOLOGY, "746",
+        var command = new CreateProductCommand(10, ProductType.SERVICE, "X", null, SystemCategory.TECHNOLOGY.idFor(10), null, "746",
             ProductUnit.BOX, null, dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, null, null, null, null,
             ProductStatus.ACTIVE, true, true, null, null);
-        assertInvalid("barcode: onlyProducts; category: categoryTypeMismatch; trackInventory: onlyProducts; unit: categoryTypeMismatch",
+        assertInvalid("barcode: onlyProducts; trackInventory: onlyProducts; unit: categoryTypeMismatch",
             () -> ProductPolicy.check(command));
     }
 
     @Test
     void inventoryDataRequiresTrackingAndMaxMustNotBeBelowMin() {
         var base = untracked(10, "Caja", null);
-        var withData = new CreateProductCommand(10, base.type(), "X", null, base.category(), null, base.unit(), null, base.cost(),
+        var withData = new CreateProductCommand(10, base.type(), "X", null, base.categoryId(), null, null, base.unit(), null, base.cost(),
             base.price(), base.taxRate(), false, false, null, dec("0"), dec("1"), dec("2"), "A1", null, base.status(), true, true, null, null);
         assertInvalid("initialStock: onlyTracked; location: onlyTracked; maxStock: onlyTracked; minStock: onlyTracked", () -> ProductPolicy.check(withData));
 
@@ -50,10 +50,10 @@ class ProductPolicyTest {
 
     @Test
     void categoryPriceAndMinimumStockAreRequiredAndCodesHaveAFormat() {
-        var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, "746 001", ProductUnit.UNIT,
+        var command = new CreateProductCommand(10, ProductType.PRODUCT, "X", "SKU 1", null, null, "746 001", ProductUnit.UNIT,
             null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
             true, null, null);
-        assertInvalid("barcode: invalidBarcode; category: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
+        assertInvalid("barcode: invalidBarcode; categoryId: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
     }
 
     @Test
@@ -80,7 +80,7 @@ class ProductPolicyTest {
     }
 
     private static CreateProductCommand limits(String min, String max) {
-        return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, ProductCategory.OTHER, null, ProductUnit.UNIT, null,
+        return new CreateProductCommand(10, ProductType.PRODUCT, "X", null, SystemCategory.OTHER.idFor(10), null, null, ProductUnit.UNIT, null,
             dec("1.00"), dec("1.00"), dec("18.00"), false, true, null, null, dec(min), dec(max), null, null, ProductStatus.ACTIVE,
             true, true, null, null);
     }
@@ -103,7 +103,7 @@ class ProductPolicyTest {
     }
 
     private static CreateProductCommand taxed(String rate, boolean exempt) {
-        return new CreateProductCommand(10, ProductType.SERVICE, "X", null, ProductCategory.CONSULTING, null, ProductUnit.HOUR,
+        return new CreateProductCommand(10, ProductType.SERVICE, "X", null, SystemCategory.CONSULTING.idFor(10), null, null, ProductUnit.HOUR,
             null, dec("1.00"), dec("1.00"), dec(rate), exempt, false, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
             true, null, null);
     }

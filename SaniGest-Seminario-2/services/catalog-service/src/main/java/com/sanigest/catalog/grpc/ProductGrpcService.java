@@ -1,18 +1,30 @@
 package com.sanigest.catalog.grpc;
 
+import com.sanigest.catalog.mappers.CategoryGrpcMapper;
 import com.sanigest.catalog.mappers.ProductGrpcMapper;
 import com.sanigest.catalog.metrics.CatalogOperationMetrics;
+import com.sanigest.catalog.utils.facade.CategoryFacade;
 import com.sanigest.catalog.utils.facade.ProductFacade;
+import com.sanigest.contract.catalog.v1.CreateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.CreateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetProductSummaryRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
+import com.sanigest.contract.catalog.v1.ListProductBrandsRequest;
+import com.sanigest.contract.catalog.v1.ListProductBrandsResponse;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesRequest;
+import com.sanigest.contract.catalog.v1.ListProductCategoriesResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListProductsResponse;
+import com.sanigest.contract.catalog.v1.ProductBrandResponse;
+import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductServiceGrpc;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.UpdateProductBrandRequest;
+import com.sanigest.contract.catalog.v1.UpdateProductCategoryRequest;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.errors.grpc.GrpcUnaryHandler;
@@ -41,14 +53,25 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
     private static final String SUMMARY = "GetProductSummary";
     private static final String GET = "GetProduct";
     private static final String UPDATE = "UpdateProduct";
+    private static final String LIST_CATEGORIES = "ListProductCategories";
+    private static final String CREATE_CATEGORY = "CreateProductCategory";
+    private static final String UPDATE_CATEGORY = "UpdateProductCategory";
+    private static final String LIST_BRANDS = "ListProductBrands";
+    private static final String CREATE_BRAND = "CreateProductBrand";
+    private static final String UPDATE_BRAND = "UpdateProductBrand";
 
     private final ProductGrpcMapper mapper;
     private final ProductFacade products;
+    private final CategoryGrpcMapper categoryMapper;
+    private final CategoryFacade categories;
     private final CatalogOperationMetrics metrics;
 
-    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CatalogOperationMetrics metrics) {
+    public ProductGrpcService(ProductGrpcMapper mapper, ProductFacade products, CategoryGrpcMapper categoryMapper,
+            CategoryFacade categories, CatalogOperationMetrics metrics) {
         this.mapper = mapper;
         this.products = products;
+        this.categoryMapper = categoryMapper;
+        this.categories = categories;
         this.metrics = metrics;
     }
 
@@ -106,6 +129,62 @@ public class ProductGrpcService extends ProductServiceGrpc.ProductServiceImplBas
             () -> mapper.toResponse(products.update(mapper.toCommand(request), currentAuthorization())),
             metrics.metricsListener(UPDATE, response ->
                 log.info("UpdateProduct: companyId={}, productId={}", response.getCompanyId(), response.getId())));
+    }
+
+    @Override
+    public void listProductCategories(ListProductCategoriesRequest request,
+            StreamObserver<ListProductCategoriesResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST_CATEGORIES, observer,
+            () -> categoryMapper.toCategoriesResponse(
+                categories.listCategories(companyId(request.getCompanyId()), currentAuthorization())),
+            metrics.metricsListener(LIST_CATEGORIES, response -> {}));
+    }
+
+    /** The response is emitted after the commit, as in every write. */
+    @Override
+    public void createProductCategory(CreateProductCategoryRequest request,
+            StreamObserver<ProductCategoryResponse> observer) {
+        GrpcUnaryHandler.unary(log, CREATE_CATEGORY, observer,
+            () -> categoryMapper.toResponse(categories.createCategory(categoryMapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(CREATE_CATEGORY, response ->
+                log.info("CreateProductCategory: companyId={}, categoryId={}", response.getCompanyId(), response.getId())));
+    }
+
+    @Override
+    public void updateProductCategory(UpdateProductCategoryRequest request,
+            StreamObserver<ProductCategoryResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE_CATEGORY, observer,
+            () -> categoryMapper.toResponse(categories.updateCategory(categoryMapper.toCategoryId(request),
+                categoryMapper.toCommand(request), request.getVersion(), currentAuthorization())),
+            metrics.metricsListener(UPDATE_CATEGORY, response ->
+                log.info("UpdateProductCategory: companyId={}, categoryId={}, active={}", response.getCompanyId(),
+                    response.getId(), response.getActive())));
+    }
+
+    @Override
+    public void listProductBrands(ListProductBrandsRequest request, StreamObserver<ListProductBrandsResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST_BRANDS, observer,
+            () -> categoryMapper.toBrandsResponse(
+                categories.listBrands(companyId(request.getCompanyId()), currentAuthorization())),
+            metrics.metricsListener(LIST_BRANDS, response -> {}));
+    }
+
+    @Override
+    public void createProductBrand(CreateProductBrandRequest request, StreamObserver<ProductBrandResponse> observer) {
+        GrpcUnaryHandler.unary(log, CREATE_BRAND, observer,
+            () -> categoryMapper.toResponse(categories.createBrand(categoryMapper.toCommand(request), currentAuthorization())),
+            metrics.metricsListener(CREATE_BRAND, response ->
+                log.info("CreateProductBrand: companyId={}, brandId={}", response.getCompanyId(), response.getId())));
+    }
+
+    @Override
+    public void updateProductBrand(UpdateProductBrandRequest request, StreamObserver<ProductBrandResponse> observer) {
+        GrpcUnaryHandler.unary(log, UPDATE_BRAND, observer,
+            () -> categoryMapper.toResponse(categories.updateBrand(categoryMapper.toBrandId(request),
+                categoryMapper.toCommand(request), request.getVersion(), currentAuthorization())),
+            metrics.metricsListener(UPDATE_BRAND, response ->
+                log.info("UpdateProductBrand: companyId={}, brandId={}, active={}", response.getCompanyId(),
+                    response.getId(), response.getActive())));
     }
 
     private static String currentAuthorization() {

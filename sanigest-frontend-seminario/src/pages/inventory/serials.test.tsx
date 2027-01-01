@@ -12,6 +12,7 @@ import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
+import { mockCategoryId } from '@/mocks/productCategories'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
@@ -67,7 +68,7 @@ async function createBackend(serials: string[] = [], permissions = ALL) {
   ]
   server.use(...handlers)
   const laptop = await callApi<ProductDetail>('POST', '/products', {
-    type: 'PRODUCT', name: LAPTOP, category: 'TECHNOLOGY', unit: 'UNIT', cost: '40000.00', price: '60000.00', taxRate: '18.00',
+    type: 'PRODUCT', name: LAPTOP, categoryId: mockCategoryId(1, 'TECHNOLOGY'), unit: 'UNIT', cost: '40000.00', price: '60000.00', taxRate: '18.00',
     trackInventory: true, tracking: 'SERIAL', warrantyMonths: 12, minStock: '1', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
   })
   if (serials.length > 0) {
@@ -159,7 +160,7 @@ describe('product', () => {
     const { sent } = await createBackend()
     openScreen('/products/new')
     await userEvent.type(await screen.findByLabelText(/^Nombre/), 'Monitor')
-    await userEvent.selectOptions(screen.getByLabelText(/^Categoría/), 'TECHNOLOGY')
+    await userEvent.selectOptions(screen.getByLabelText(/^Categoría/), mockCategoryId(1, 'TECHNOLOGY'))
     await userEvent.type(screen.getByLabelText(/^Precio de venta/), '9000')
     expect(screen.queryByLabelText(/^Garantía/)).toBeNull()
     await userEvent.selectOptions(screen.getByLabelText('Seguimiento'), 'Por número de serie')

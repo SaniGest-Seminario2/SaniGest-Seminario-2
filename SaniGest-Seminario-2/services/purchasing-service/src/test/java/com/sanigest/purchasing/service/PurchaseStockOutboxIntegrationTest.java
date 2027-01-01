@@ -8,6 +8,7 @@ import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.enums.status.PurchaseStatus;
 import com.sanigest.purchasing.enums.status.ReceptionStatus;
 import com.sanigest.purchasing.enums.type.PaymentCondition;
@@ -38,7 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 class PurchaseStockOutboxIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
-    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final Map<UUID, CatalogProduct> PRODUCTS = Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true));
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     @Autowired private PurchaseService service;
@@ -66,9 +67,9 @@ class PurchaseStockOutboxIntegrationTest {
     void registeredAndFullyReceivedPurchaseRegistersOneInMovement() {
         var key = UUID.randomUUID();
         var purchase = service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED,
-            ReceptionStatus.COMPLETE), key), NAMES, ACTOR);
+            ReceptionStatus.COMPLETE), key), PRODUCTS, ACTOR);
         service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE), key),
-            NAMES, ACTOR);
+            PRODUCTS, ACTOR);
 
         var rows = outbox();
         assertEquals(1, rows.size());
@@ -87,15 +88,15 @@ class PurchaseStockOutboxIntegrationTest {
     @Test
     void pendingOrPartialReceptionDraftsExpensesAndAssetsRegisterNothing() {
         service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.PENDING),
-            UUID.randomUUID()), NAMES, ACTOR);
+            UUID.randomUUID()), PRODUCTS, ACTOR);
         service.create(new CreatePurchaseCommand(received(PurchaseStatus.REGISTERED, ReceptionStatus.PARTIAL),
-            UUID.randomUUID()), NAMES, ACTOR);
+            UUID.randomUUID()), PRODUCTS, ACTOR);
         service.create(new CreatePurchaseCommand(received(PurchaseStatus.DRAFT, ReceptionStatus.COMPLETE),
-            UUID.randomUUID()), NAMES, ACTOR);
+            UUID.randomUUID()), PRODUCTS, ACTOR);
         service.create(new CreatePurchaseCommand(expense(10, supplier, PurchaseStatus.REGISTERED), UUID.randomUUID()),
-            NAMES, ACTOR);
+            PRODUCTS, ACTOR);
         service.create(new CreatePurchaseCommand(asset(10, supplier, PurchaseStatus.REGISTERED), UUID.randomUUID()),
-            NAMES, ACTOR);
+            PRODUCTS, ACTOR);
 
         assertTrue(outbox().isEmpty());
     }
@@ -103,10 +104,10 @@ class PurchaseStockOutboxIntegrationTest {
     @Test
     void registeringADraftRegistersTheMovement() {
         var draft = service.create(new CreatePurchaseCommand(received(PurchaseStatus.DRAFT, ReceptionStatus.COMPLETE),
-            UUID.randomUUID()), NAMES, ACTOR);
+            UUID.randomUUID()), PRODUCTS, ACTOR);
 
         service.update(new UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
-            received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE)), NAMES, ACTOR);
+            received(PurchaseStatus.REGISTERED, ReceptionStatus.COMPLETE)), PRODUCTS, ACTOR);
 
         assertEquals(1, outbox().size());
     }

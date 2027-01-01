@@ -11,6 +11,7 @@ import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
 import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
 import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.enums.category.ExpenseCategory;
 import com.sanigest.purchasing.enums.category.WithholdingConcept;
 import com.sanigest.purchasing.enums.status.PaymentStatus;
@@ -217,7 +218,7 @@ class MoneyPropertiesTest {
             ReceptionStatus.PENDING, null, null, null, PurchaseCommands.PAID, null,
             null, null, new PurchaseTaxes(null, null, tip, null, null), null);
         return Purchase.create(command, "CMP-000001", "Papelera", products.stream().distinct()
-            .collect(Collectors.toMap(productId -> productId, productId -> "Producto")), UUID.randomUUID(),
+            .collect(Collectors.toMap(productId -> productId, productId -> new CatalogProduct("Producto", true, true))), UUID.randomUUID(),
             UUID.randomUUID());
     }
 

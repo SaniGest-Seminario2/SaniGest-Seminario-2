@@ -1,6 +1,5 @@
 package com.sanigest.catalog.dtos.command;
 
-import com.sanigest.catalog.enums.category.ProductCategory;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
 import com.sanigest.catalog.enums.type.ProductType;
@@ -38,7 +37,10 @@ public record CreateProductCommand(
     @Size(max = 50, message = "maxCharacters(max=50)")
     String sku,
 
-    ProductCategory category,
+    /** One of the company's: {@code ProductPolicy} requires it. */
+    UUID categoryId,
+    /** {@code null}: none. */
+    UUID brandId,
 
     @Size(max = 50, message = "maxCharacters(max=50)")
     String barcode,

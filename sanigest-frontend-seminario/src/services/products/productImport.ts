@@ -3,33 +3,34 @@ import type { ImportSpec } from '@/services/data-import/importFile'
 import { issuesByField } from '@/services/data-import/issuesByField'
 import { AMBIGUOUS_AMOUNT, amountOf, hasDecimalComma } from '@/services/data-import/cellValues'
 import { translator } from '@/shared/i18n'
+import { categoryName, sortBrands, sortCategories, type ProductCatalog } from './categories'
+import { classify, type ClassificationField } from './importClassification'
 import { toCreateProductRequest } from './productMappers'
 import { PRODUCT_FORM_DEFAULTS, productSchema, type ProductFormInput } from '@/schemas/products'
 import {
-  EXEMPT, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, TAX_OPTION_LABELS, unitsOf,
+  EXEMPT, PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, SYSTEM_CATEGORY_LABELS, TAX_OPTION_LABELS, unitsOf,
   type CreateProductRequest, type ProductType,
 } from '@/types/products'
 
 const t = translator('products')
 
-type Field = 'name' | 'sku' | 'type' | 'category' | 'barcode' | 'unit' | 'description' | 'cost' | 'price' | 'taxRate'
+export type ProductImportField = ClassificationField | 'name' | 'sku' | 'type' | 'barcode' | 'unit' | 'description' | 'cost' | 'price' | 'taxRate'
   | 'initialStock' | 'minStock' | 'maxStock' | 'location' | 'status'
 
 export const ONLY_PRODUCT = t('onlyProducts')
 
 const text = translator('imports')
 
-export const PRODUCT_COLUMNS: readonly ImportColumn<Field>[] = [
+export const PRODUCT_COLUMNS: readonly ImportColumn<ProductImportField>[] = [
   { field: 'name', ...columnTexts('itemName'), required: true, width: 34, example: text('example_item') },
   { field: 'sku', ...columnTexts('sku'), width: 16, text: true, example: 'TIN-001' },
   {
     field: 'type', ...columnTexts('itemType'), width: 12, example: PRODUCT_TYPE_LABELS.PRODUCT,
     options: optionsOf(PRODUCT_TYPE_LABELS, optionNames('products', 'type')),
   },
-  {
-    field: 'category', ...columnTexts('category', 'productCategory'), width: 24, example: PRODUCT_CATEGORY_LABELS.TECHNOLOGY,
-    options: optionsOf(PRODUCT_CATEGORY_LABELS, optionNames('products', 'category')),
-  },
+  { field: 'category', ...columnTexts('category', 'productCategory'), width: 24, example: SYSTEM_CATEGORY_LABELS.TECHNOLOGY },
+  { field: 'subcategory', ...columnTexts('subcategory'), width: 22, example: text('example_subcategory') },
+  { field: 'brand', ...columnTexts('brand'), width: 18, example: text('example_brand') },
   { field: 'price', ...columnTexts('price'), required: true, width: 16, example: '1250.00' },
   { field: 'cost', ...columnTexts('cost'), width: 16, example: '850.00' },
   {
@@ -57,22 +58,41 @@ export const PRODUCT_COLUMNS: readonly ImportColumn<Field>[] = [
   },
 ]
 
+/** The file's column is the name of the category, not its id. */
+function importIssues(error: Parameters<typeof issuesByField>[0]): Partial<Record<ProductImportField, string>> {
+  const { categoryId, ...issues } = issuesByField<ProductImportField | 'categoryId'>(error)
+  return categoryId === undefined ? issues : { ...issues, category: categoryId }
+}
+
 const STOCK_FIELDS = ['initialStock', 'minStock', 'maxStock', 'location'] as const
 const AMOUNT_FIELDS = ['price', 'cost'] as const
 const QUANTITY_FIELDS = ['initialStock', 'minStock', 'maxStock'] as const
 
-/** `quantityDecimals`: the ones the company settings accept. */
-export const productImport = (quantityDecimals: number): ImportSpec<Field, CreateProductRequest> => ({
-  columns: PRODUCT_COLUMNS,
+/** The company's own names, for the template's dropdowns. */
+function suggestionsOf({ categories, brands }: ProductCatalog): Partial<Record<ProductImportField, string[]>> {
+  return {
+    category: sortCategories(categories).filter(({ parentId, active }) => parentId === null && active).map(categoryName),
+    brand: sortBrands(brands).filter(({ active }) => active).map(({ name }) => name),
+  }
+}
+
+const withSuggestions = (suggestions: Partial<Record<ProductImportField, string[]>>) =>
+  PRODUCT_COLUMNS.map((column) => ({ ...column, suggestions: suggestions[column.field] }))
+
+/** `quantityDecimals`: the ones the company settings accept. `catalog`: the categories and brands the file can name. */
+export const productImport = (quantityDecimals: number, catalog: ProductCatalog): ImportSpec<ProductImportField, CreateProductRequest> => ({
+  columns: withSuggestions(suggestionsOf(catalog)),
   parse: (values) => {
     const type = (values.type || 'PRODUCT') as ProductType
-    const errors: Partial<Record<Field, string>> = {}
+    const { categoryId, brandId, errors: classificationErrors } = classify(values, type, catalog)
+    const errors: Partial<Record<ProductImportField, string>> = { ...classificationErrors }
     for (const field of [...AMOUNT_FIELDS, ...QUANTITY_FIELDS]) if (hasDecimalComma(values[field])) errors[field] = AMBIGUOUS_AMOUNT
     if (type === 'SERVICE') for (const field of [...STOCK_FIELDS, 'barcode'] as const) if (values[field]) errors[field] = ONLY_PRODUCT
     const trackInventory = type === 'PRODUCT' && STOCK_FIELDS.some((field) => values[field] !== '')
     const parsed = productSchema(quantityDecimals).safeParse({
       ...PRODUCT_FORM_DEFAULTS, ...values, type, trackInventory,
-      category: values.category || 'OTHER',
+      // Its problems are already in `errors`, by column.
+      categoryId: categoryId || (values.category || values.subcategory ? 'PENDING' : ''), brandId,
       unit: values.unit || unitsOf(type)[0],
       price: amountOf(values.price),
       cost: amountOf(values.cost) || '0.00',
@@ -82,7 +102,7 @@ export const productImport = (quantityDecimals: number): ImportSpec<Field, Creat
       status: values.status || 'ACTIVE',
     } as ProductFormInput)
     if (parsed.success && Object.keys(errors).length === 0) return { request: toCreateProductRequest(parsed.data) }
-    return { errors: { ...(parsed.error ? issuesByField<Field>(parsed.error) : {}), ...errors } }
+    return { errors: { ...(parsed.error ? importIssues(parsed.error) : {}), ...errors } }
   },
   identity: ({ sku, name }) => (sku
     ? { key: `sku:${sku.toLowerCase()}`, field: 'sku' }

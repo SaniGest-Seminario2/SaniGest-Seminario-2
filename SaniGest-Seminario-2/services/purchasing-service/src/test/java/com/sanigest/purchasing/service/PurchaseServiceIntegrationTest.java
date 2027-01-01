@@ -9,6 +9,7 @@ import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.query.PurchaseQuery;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.enums.category.ExpenseCategory;
@@ -49,7 +50,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class PurchaseServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
-    private static final Map<UUID, String> NAMES = Map.of(PRODUCT, "Papel bond carta");
+    private static final Map<UUID, CatalogProduct> PRODUCTS = Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true));
 
     @Autowired private PurchaseService service;
     @Autowired private PurchaseRepository repository;
@@ -68,7 +69,7 @@ class PurchaseServiceIntegrationTest {
     }
 
     private Purchase create(PurchaseCommand values) {
-        return service.create(new CreatePurchaseCommand(values, UUID.randomUUID()), NAMES, ACTOR);
+        return service.create(new CreatePurchaseCommand(values, UUID.randomUUID()), PRODUCTS, ACTOR);
     }
 
     private static PurchaseQuery query(PurchaseListStatus status, String text) {
@@ -163,8 +164,8 @@ class PurchaseServiceIntegrationTest {
     void sameIdempotencyKeyReturnsTheSameRecord() {
         var key = UUID.randomUUID();
         var command = new CreatePurchaseCommand(expense(10, supplier, PurchaseStatus.REGISTERED), key);
-        var first = service.create(command, NAMES, ACTOR);
-        var second = service.create(command, NAMES, ACTOR);
+        var first = service.create(command, PRODUCTS, ACTOR);
+        var second = service.create(command, PRODUCTS, ACTOR);
         assertEquals(first.getId(), second.getId());
         assertEquals(1, repository.count());
     }
@@ -182,7 +183,7 @@ class PurchaseServiceIntegrationTest {
 
         var draft = create(with(values, supplier, PurchaseStatus.DRAFT));
         assertThrows(ServiceException.class, () -> service.update(new UpdatePurchaseCommand(draft.getId(),
-            draft.getVersion(), values), NAMES, ACTOR));
+            draft.getVersion(), values), PRODUCTS, ACTOR));
         create(with(values, other, PurchaseStatus.REGISTERED));
         assertEquals(3, repository.count());
     }

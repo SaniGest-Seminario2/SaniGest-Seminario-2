@@ -7,7 +7,7 @@ tests and, with `VITE_MOCK_PRODUCTS=true` and `npm run dev`, in the browser. If 
 It follows the same conventions as [suppliers](suppliers.md): route under `/companies/{companyId}`, `ApiResponse` response, errors with a
 code per field, authorization in company-service and a `409` that does not say why.
 
-- [Endpoints](#endpoints) · [Types](#types) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
+- [Endpoints](#endpoints) · [Types](#types) · [Categories and brands](#categories-and-brands) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
   [Lots](#lots-and-expiry) · [Serial numbers](#serial-numbers) · [Transfers](#transfers-between-warehouses) · [Errors](#errors) ·
   [Mock](#mock-msw)
 
@@ -46,7 +46,8 @@ type ProductInput = {
   type: ProductType;
   name: string;                    // required, ≤ 200
   sku?: string;                    // ≤ 50, unique per company; if missing, the server generates it
-  category?: ProductCategory;      // must match the type
+  categoryId?: string;             // required; active and for this type of item
+  brandId?: string;                // active
   barcode?: string;                // ≤ 50, only PRODUCT
   unit: ProductUnit;               // must match the type
   description?: string;            // ≤ 1000
@@ -77,7 +78,7 @@ type ProductDetail = ProductInput & {
   createdBy: string; createdAt: string; updatedAt: string;
 };
 
-type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'category' | 'cost' | 'price'
+type ProductListItem = Pick<ProductDetail, 'id' | 'sku' | 'name' | 'type' | 'categoryId' | 'brandId' | 'cost' | 'price'
   | 'minStock' | 'currentStock' | 'stockStatus' | 'status'>;
 
 type ProductSummary = { total: number; products: number; services: number; lowOrOutOfStock: number };
@@ -86,12 +87,38 @@ type ProductSummary = { total: number; products: number; services: number; lowOr
 In the responses, an optional field without a value is `null`. So are `cost`, `grossProfit`, `grossMargin` and `stockValue` without
 `PRODUCTS_COST_READ`.
 
-### Categories and units (fixed lists)
+### Units (fixed lists)
 
-| Type | Categories | Units |
-|---|---|---|
-| `PRODUCT` | `OFFICE_SUPPLIES`, `TECHNOLOGY`, `MERCHANDISE`, `FOOD_AND_BEVERAGES`, `OTHER` | `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER` |
-| `SERVICE` | `CONSULTING`, `MAINTENANCE`, `PROFESSIONAL_SERVICES`, `OTHER` | `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
+| Type | Units |
+|---|---|
+| `PRODUCT` | `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER` |
+| `SERVICE` | `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
+
+## Categories and brands
+
+| Method | Path | Response | Permission |
+|---|---|---|---|
+| `GET` | `/product-categories`, `/product-brands` | 200 → all of them, the inactive ones included | `PRODUCTS_READ` |
+| `POST` | `/product-categories`, `/product-brands` | 201 → the new one, active | `PRODUCTS_UPDATE` |
+| `PUT` | `/product-categories/{id}`, `/product-brands/{id}` | 200 → the updated one; 409 if `version` is not the current one | `PRODUCTS_UPDATE` |
+
+```ts
+type ProductCategory = {
+  id: string; companyId: number; version: number; active: boolean;
+  systemCode: 'OFFICE_SUPPLIES' | 'TECHNOLOGY' | 'MERCHANDISE' | 'FOOD_AND_BEVERAGES' | 'CONSULTING' | 'MAINTENANCE'
+    | 'PROFESSIONAL_SERVICES' | 'OTHER' | null;   // null in the company's own
+  name: string | null;             // null: that of systemCode, in the user's language
+  parentId: string | null;         // null in a main category
+  kind: 'PRODUCT' | 'SERVICE' | 'BOTH';
+};
+type ProductBrand = { id: string; companyId: number; version: number; active: boolean; name: string };
+```
+
+- Every company starts with the eight of the system, and can rename or deactivate them. Two companies can have different trees.
+- There are two levels: a subcategory has no subcategories of its own, and fits in its category's `kind`.
+- A name is unique in its parent, without accents or case, and for the system's also in the other language. Maximum 100 characters.
+- None is deleted. Deactivating a category also deactivates its subcategories; activating it again does not bring them back.
+- An item that already has an inactive category or brand keeps it. No other item can take it.
 
 ## List and summary
 
@@ -99,7 +126,7 @@ In the responses, an optional field without a value is `null`. So are `cost`, `g
 |---|---|---|
 | `page` | 0–10000, starting at 0 | 0 |
 | `size` | 1–100 | 20 |
-| `q` | ≤ 100 characters. Name, SKU or category label, ignoring uppercase and accents | none |
+| `q` | ≤ 100 characters. Name, SKU, category, main category or brand, ignoring uppercase and accents | none |
 | `type` | `PRODUCT`, `SERVICE` | all |
 | `stockStatus` | `AVAILABLE`, `AT_MINIMUM`, `LOW`, `OUT_OF_STOCK`. Leaves out what has no stock control | all |
 | `status` | `ACTIVE`, `INACTIVE` | all |

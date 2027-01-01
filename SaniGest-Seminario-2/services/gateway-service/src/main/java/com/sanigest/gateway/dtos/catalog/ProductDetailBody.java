@@ -1,6 +1,5 @@
 package com.sanigest.gateway.dtos.catalog;
 
-import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
@@ -25,7 +24,8 @@ public record ProductDetailBody(
     @AllowedValues(of = ProductType.class) String type,
     String name,
     String sku,
-    @AllowedValues(of = ProductCategory.class) @Nullable String category,
+    @Nullable String categoryId,
+    @Nullable String brandId,
     @Nullable String barcode,
     @AllowedValues(of = ProductUnit.class) String unit,
     @Nullable String description,

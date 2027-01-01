@@ -115,7 +115,7 @@ class ReceptionFacadeTest {
     void aSerializedProductSaysOneForEachUnitThatIsNotInStock() {
         when(users.resolve(TOKEN)).thenReturn(new CurrentUserIdentity(ID, "Ana"));
         closedThrough(null);
-        when(products.find(10, ID, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Laptop", true, true, false, true)));
+        when(products.find(10, ID, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Laptop", true, true, false, true, null)));
         when(products.find(10, WAREHOUSE, TOKEN)).thenReturn(java.util.Optional.of(new CatalogProduct("Papel", true, true)));
         when(products.stockedSerials(10, ID, List.of("S1", "S2"), TOKEN))
             .thenReturn(java.util.Map.of("S2", java.util.Optional.empty()));

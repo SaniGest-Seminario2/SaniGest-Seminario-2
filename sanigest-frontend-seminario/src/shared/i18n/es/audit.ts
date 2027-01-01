@@ -119,6 +119,7 @@ export default {
   field_averageCost: 'Costo promedio',
   field_balance: 'Saldo pendiente',
   field_barcode: 'Código de barras',
+  field_brand: 'Marca',
   field_category: 'Categoría',
   field_closedThrough: 'Cerrado hasta',
   field_code: 'Código',

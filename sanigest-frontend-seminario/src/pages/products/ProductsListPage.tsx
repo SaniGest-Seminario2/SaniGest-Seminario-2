@@ -95,8 +95,9 @@ function ProductsListPage() {
   return (
     <>
       <PageHeader title={t('title')} description={t('listDescription')}
-        actions={(canCreate || canAdjustStock) && (
+        actions={(
           <>
+            <LinkButton to="/products/categories">{t('categoriesAndBrands')}</LinkButton>
             {canAdjustStock && <LinkButton to="/products/count">{t('stockCount')}</LinkButton>}
             {canCreate && <LinkButton to="/products/import" state={from}>{common('importExcel')}</LinkButton>}
             {canCreate && <LinkButton variant="primary" to="/products/new" state={from}>{t('addNew')}</LinkButton>}

@@ -89,7 +89,7 @@ class SchemaMigrationTest {
         return dump.getStdout().lines().filter(line -> !line.startsWith("\\")).collect(Collectors.joining("\n"));
     }
 
-    /** Without the columns V2 and V3 add, but only while they are empty: a value in them would show up as a difference. */
+    /** Without the columns V2 to V5 add, but only while they are empty: a value in them would show up as a difference. */
     private static List<String> rows(String database) {
         var source = new DriverManagerDataSource(url(database), POSTGRES.getUsername(), POSTGRES.getPassword());
         var jdbc = new JdbcTemplate(source);
@@ -100,7 +100,7 @@ class SchemaMigrationTest {
                 String.class));
         }
         return rows.stream().map(row -> row.replace("\"warehouse_id\": null, ", "").replace("\"lot\": null, ", "")
-            .replace("\"expires_on\": null, ", "").replace("\"serials\": [], ", "")).toList();
+            .replace("\"expires_on\": null, ", "").replace("\"serials\": [], ", "").replace("\"category_id\": null, ", "")).toList();
     }
 
     private static void execute(String database, String sql) throws Exception {

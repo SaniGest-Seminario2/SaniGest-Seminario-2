@@ -12,6 +12,7 @@ import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
+import { mockCategoryId } from '@/mocks/productCategories'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
@@ -69,7 +70,7 @@ async function createBackend({ permissions = ALL, empty = false }: { permissions
   ]
   server.use(...handlers)
   const milk = await callApi<ProductDetail>('POST', '/products', {
-    type: 'PRODUCT', name: MILK, category: 'FOOD_AND_BEVERAGES', unit: 'UNIT', cost: '50.00', price: '80.00', taxRate: '0.00', taxExempt: true,
+    type: 'PRODUCT', name: MILK, categoryId: mockCategoryId(1, 'FOOD_AND_BEVERAGES'), unit: 'UNIT', cost: '50.00', price: '80.00', taxRate: '0.00', taxExempt: true,
     trackInventory: true, tracking: 'LOT', minStock: '5', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
   })
   if (!empty) {
@@ -164,7 +165,7 @@ describe('product', () => {
     const { sent } = await createBackend({ empty: true })
     openScreen('/products/new')
     await userEvent.type(await screen.findByLabelText(/^Nombre/), 'Yogur')
-    await userEvent.selectOptions(screen.getByLabelText(/^Categoría/), 'FOOD_AND_BEVERAGES')
+    await userEvent.selectOptions(screen.getByLabelText(/^Categoría/), mockCategoryId(1, 'FOOD_AND_BEVERAGES'))
     await userEvent.type(screen.getByLabelText(/^Precio de venta/), '60')
     await retypeText(screen.getByLabelText('Existencia inicial'), '8')
     await userEvent.selectOptions(screen.getByLabelText('Seguimiento'), 'Por lote y vencimiento')

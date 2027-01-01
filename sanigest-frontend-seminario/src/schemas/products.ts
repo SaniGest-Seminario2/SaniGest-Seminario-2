@@ -5,8 +5,7 @@ import { translator } from '@/shared/i18n'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { compareQuantities, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import {
-  categoriesOf, PRODUCT_CATEGORY_LABELS, PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, TRACKINGS, unitsOf,
-  type ProductCategory, type ProductUnit,
+  PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, TRACKINGS, unitsOf, type ProductUnit,
 } from '@/types/products'
 
 const t = translator('products')
@@ -40,7 +39,9 @@ const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
   name: z.string().trim().min(1, REQUIRED).max(NAME_MAX, maxLengthMessage(NAME_MAX)),
   sku: optionalText(SKU_MAX).refine((value) => value === '' || SKU_PATTERN.test(value), SKU_MESSAGE),
-  category: z.union([z.literal(''), z.enum(keysOf<ProductCategory>(PRODUCT_CATEGORY_LABELS))], { error: common('invalidCategory') }),
+  categoryId: z.string().min(1, REQUIRED),
+  /** Empty: no brand. */
+  brandId: z.string(),
   barcode: z.string().trim(),
   unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: t('invalidUnit') }),
   description: optionalText(DESCRIPTION_MAX),
@@ -69,8 +70,6 @@ const fieldsSchema = z.object({
 export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((values, context) => {
   const addProblem = (field: keyof typeof values, message: string) => context.addIssue({ code: 'custom', path: [field], message })
 
-  if (values.category === '') addProblem('category', REQUIRED)
-  else if (!categoriesOf(values.type).includes(values.category)) addProblem('category', TYPE_MISMATCH)
   if (!unitsOf(values.type).includes(values.unit)) addProblem('unit', TYPE_MISMATCH)
   if (values.type !== 'PRODUCT') return
   if (values.barcode.length > BARCODE_MAX) addProblem('barcode', maxLengthMessage(BARCODE_MAX))
@@ -106,7 +105,7 @@ export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'trac
   { trackInventory: true, tracking: 'NONE', warrantyMonths: '', initialStock: '0', warehouseId: '', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
-  type: 'PRODUCT', name: '', sku: '', category: '', barcode: '', unit: 'UNIT', description: '',
+  type: 'PRODUCT', name: '', sku: '', categoryId: '', brandId: '', barcode: '', unit: 'UNIT', description: '',
   // The price starts empty: it is required and greater than 0.
   cost: '0.00', price: '', taxRate: '18.00',
   ...INVENTORY_DEFAULTS,

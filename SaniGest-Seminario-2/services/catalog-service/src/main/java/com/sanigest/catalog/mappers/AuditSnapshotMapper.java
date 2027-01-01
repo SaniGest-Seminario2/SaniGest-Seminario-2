@@ -1,5 +1,7 @@
 package com.sanigest.catalog.mappers;
 
+import com.sanigest.catalog.dtos.view.ProductBrand;
+import com.sanigest.catalog.dtos.view.ProductCategory;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.contract.audit.event.DocumentSnapshot;
 
@@ -11,14 +13,20 @@ public final class AuditSnapshotMapper {
 
     private AuditSnapshotMapper() {}
 
-    /** Without its stock, which only the documents move. */
-    public static DocumentSnapshot of(Product product) {
+    /**
+     * Without its stock, which only the documents move.
+     *
+     * @param category {@code null} without one. By its name, which is what whoever reads the log recognizes, or by its system code
+     * @param brand    {@code null} without one
+     */
+    public static DocumentSnapshot of(Product product, ProductCategory category, ProductBrand brand) {
         return new DocumentSnapshot()
             .with("name", product.getName())
             .with("sku", product.getSku())
             .with("type", product.getType())
             .with("status", product.getStatus())
-            .with("category", product.getCategory())
+            .with("category", category == null ? null : category.nameOrCode())
+            .with("brand", brand == null ? null : brand.name())
             .with("cost", product.getCost())
             .with("price", product.getPrice())
             .with("taxExempt", product.isTaxExempt())

@@ -10,7 +10,6 @@ import com.sanigest.contract.catalog.v1.ImportProductsRequest;
 import com.sanigest.contract.catalog.v1.ImportProductsResponse;
 import com.sanigest.contract.catalog.v1.ListProductsRequest;
 import com.sanigest.contract.catalog.v1.ListStockMovementsRequest;
-import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductSort;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
@@ -89,7 +88,7 @@ public class ProductGatewayController {
     static final Set<String> ADJUSTMENT_LINE_PROPERTIES = Set.of("productId", "lot", "expiresOn", "expectedStock", "countedStock");
     static final int MAX_QUERY_LENGTH = 100;
     static final int MAX_CODE_LENGTH = 50;
-    private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "category", "barcode", "unit",
+    private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "categoryId", "brandId", "barcode", "unit",
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock",
         "location", "mainSupplierId", "status", "availableForSale", "availableForPurchase");
     /** The initial stock is only set on creation. */
@@ -393,9 +392,8 @@ public class ProductGatewayController {
                 ProductType.PRODUCT_TYPE_UNSPECIFIED, ProductRestMapper.TYPES))
             .setName(orEmpty(validator.requiredText(json, "name")))
             .setSku(validator.optionalText(json, "sku"))
-            .setCategory(validator.enumParam("category", validator.optionalText(json, "category"),
-                ProductRestMapper::parseCategory, ProductCategory.PRODUCT_CATEGORY_UNSPECIFIED,
-                ProductRestMapper.CATEGORIES))
+            .setCategoryId(validator.optionalText(json, "categoryId"))
+            .setBrandId(validator.optionalText(json, "brandId"))
             .setBarcode(validator.optionalText(json, "barcode"))
             .setUnit(validator.enumParam("unit", validator.requiredText(json, "unit"), ProductRestMapper::parseUnit,
                 ProductUnit.PRODUCT_UNIT_UNSPECIFIED, ProductRestMapper.UNITS))
