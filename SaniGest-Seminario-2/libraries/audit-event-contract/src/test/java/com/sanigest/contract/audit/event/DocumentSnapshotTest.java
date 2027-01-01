@@ -51,6 +51,22 @@ class DocumentSnapshotTest {
     }
 
     @Test
+    void anOptionalAmountIsNotToldAsZero() {
+        var snapshot = new DocumentSnapshot().withPositive("discount", new BigDecimal("0.00")).withPositive("legalTip", null)
+            .withPositive("otherTaxes", new BigDecimal("12.50"));
+        assertEquals(List.of(new Change("otherTaxes", null, "12.50")), DocumentSnapshot.empty().changesTo(snapshot));
+    }
+
+    @Test
+    void removingALineDoesNotChangeTheOthers() {
+        var before = new DocumentSnapshot().withLine("lines", "p1", new LineDescription("Silla"))
+            .withLine("lines", "p2", new LineDescription("Mesa")).withLine("lines", "p2", new LineDescription("Mesa rota"));
+        var after = new DocumentSnapshot().withLine("lines", "p2", new LineDescription("Mesa"));
+        assertEquals(List.of(new Change("lines.p1", "Silla", null), new Change("lines.p2.2", "Mesa rota", null)),
+            before.changesTo(after));
+    }
+
+    @Test
     void aFieldIsAddedOnce() {
         var snapshot = new DocumentSnapshot().with("total", 1);
         assertThrows(IllegalArgumentException.class, () -> snapshot.with("total", 2));

@@ -33,6 +33,24 @@ public final class DocumentSnapshot {
         return put(field, value, Privacy.VISIBLE);
     }
 
+    /** An amount that the document may not have: 0.00 is not told. */
+    public DocumentSnapshot withPositive(String field, BigDecimal amount) {
+        return with(field, amount == null || amount.signum() == 0 ? null : amount);
+    }
+
+    /**
+     * One field per line, by what it is about ({@code lines.<productId>}) and not by its position: removing the first line
+     * does not change the others. The second one of the same {@code key} is {@code lines.<productId>.2}.
+     *
+     * @param group which lines of the document they are
+     */
+    public DocumentSnapshot withLine(String group, Object key, LineDescription line) {
+        String first = group + "." + key;
+        String field = first;
+        for (int occurrence = 2; fields.containsKey(field); occurrence++) field = first + "." + occurrence;
+        return with(field, line.toString());
+    }
+
     /** Bank accounts and the like: only the last {@value #VISIBLE_DIGITS} characters travel. */
     public DocumentSnapshot withMasked(String field, String value) {
         return put(field, value, Privacy.MASKED);

@@ -12,13 +12,11 @@ import com.sanigest.billing.entity.embeddable.CreditNoteLine;
 import com.sanigest.billing.entity.embeddable.InvoiceLine;
 import com.sanigest.billing.entity.embeddable.SaleTaxes;
 import com.sanigest.contract.audit.event.DocumentSnapshot;
+import com.sanigest.contract.audit.event.LineDescription;
 
 import java.math.BigDecimal;
 import java.nio.ByteBuffer;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * What the audit log compares of each document. The codes of the fields are part of what is stored: the screens translate them,
@@ -54,7 +52,7 @@ public final class AuditSnapshotMapper {
     public static DocumentSnapshot ofBalance(Invoice invoice) {
         return new DocumentSnapshot()
             .with("balance", invoice.getBalance())
-            .with("credited", positiveOrNull(invoice.getCredited()))
+            .withPositive("credited", invoice.getCredited())
             .with("paymentStatus", invoice.getPaymentStatus());
     }
 
@@ -95,7 +93,7 @@ public final class AuditSnapshotMapper {
             .with("customerTaxId", note.getCustomerTaxId())
             .with("issueDate", note.getIssueDate())
             .with("restocked", note.isRestocked())
-            .with("refunded", positiveOrNull(note.getRefunded()))
+            .withPositive("refunded", note.getRefunded())
             .with("refundMethod", note.getRefundMethod())
             .with("refundAccountId", note.getRefundAccountId())
             .with("refundReference", note.getRefundReference());
@@ -109,8 +107,8 @@ public final class AuditSnapshotMapper {
             .with("customerName", invoice.getCustomerName())
             .with("paymentDate", payment.getPaymentDate())
             .with("amount", payment.getAmount())
-            .with("isrWithheld", positiveOrNull(payment.getIsrWithheld()))
-            .with("itbisWithheld", positiveOrNull(payment.getItbisWithheld()))
+            .withPositive("isrWithheld", payment.getIsrWithheld())
+            .withPositive("itbisWithheld", payment.getItbisWithheld())
             .with("paymentMethod", payment.getMethod())
             .with("accountId", payment.getAccountId())
             .with("reference", payment.getReference())
@@ -152,50 +150,22 @@ public final class AuditSnapshotMapper {
     private static void addAmounts(DocumentSnapshot snapshot, BigDecimal subtotal, BigDecimal discount, BigDecimal itbis,
             SaleTaxes taxes, BigDecimal total) {
         snapshot.with("subtotal", subtotal)
-            .with("discount", positiveOrNull(discount))
+            .withPositive("discount", discount)
             .with("itbis", itbis)
-            .with("selectiveTax", positiveOrNull(taxes.selectiveTax()))
-            .with("otherTaxes", positiveOrNull(taxes.otherTaxes()))
-            .with("legalTip", positiveOrNull(taxes.legalTip()))
+            .withPositive("selectiveTax", taxes.selectiveTax())
+            .withPositive("otherTaxes", taxes.otherTaxes())
+            .withPositive("legalTip", taxes.legalTip())
             .with("total", total);
     }
 
-    /**
-     * One field per line, by its product and not by its position: removing the first line does not change the others. The
-     * second line of the same product is {@code lines.<productId>.2}.
-     */
     private static DocumentSnapshot addLines(DocumentSnapshot snapshot, List<InvoiceLine> lines) {
-        Map<UUID, Integer> repeated = new HashMap<>();
-        for (var line : lines) {
-            int occurrence = repeated.merge(line.getProductId(), 1, Integer::sum);
-            snapshot.with("lines." + line.getProductId() + (occurrence == 1 ? "" : "." + occurrence), describe(line));
-        }
+        lines.forEach(line -> snapshot.withLine("lines", line.getProductId(), describe(line)));
         return snapshot;
     }
 
-    /**
-     * {@code Office chair | 10 x 5000.00 | -5% | +18% | L-204}: product, quantity and price, discount, ITBIS, and lot and
-     * serials, without words to translate. What the line does not have is left out.
-     */
-    private static String describe(InvoiceLine line) {
-        var text = new StringBuilder(line.getProductName()).append(" | ").append(toPlainText(line.getQuantity()))
-            .append(" x ").append(line.getUnitPrice().toPlainString());
-        if (line.getDiscountPercent().signum() != 0) {
-            text.append(" | -").append(toPlainText(line.getDiscountPercent())).append('%');
-        }
-        if (!line.isItbisExempt()) text.append(" | +").append(toPlainText(line.getItbisRate())).append('%');
-        if (line.getLot() != null) text.append(" | ").append(line.getLot());
-        if (!line.getSerials().isEmpty()) text.append(" | ").append(String.join(", ", line.getSerials()));
-        return text.toString();
-    }
-
-    /** The same before saving it and after reading it, when the database adds decimals. */
-    private static String toPlainText(BigDecimal number) {
-        return number.stripTrailingZeros().toPlainString();
-    }
-
-    /** An amount that a document does not have is not told as 0.00. */
-    private static BigDecimal positiveOrNull(BigDecimal amount) {
-        return amount == null || amount.signum() == 0 ? null : amount;
+    private static LineDescription describe(InvoiceLine line) {
+        return new LineDescription(line.getProductName()).quantity(line.getQuantity(), line.getUnitPrice())
+            .discount(line.getDiscountPercent()).itbis(line.isItbisExempt() ? null : line.getItbisRate()).lot(line.getLot())
+            .serials(line.getSerials());
     }
 }
