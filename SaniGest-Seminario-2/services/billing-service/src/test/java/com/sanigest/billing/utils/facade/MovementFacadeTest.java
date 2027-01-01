@@ -12,6 +12,9 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.authorization.client.CompanyPermissionClient;
 import com.sanigest.authorization.client.CurrentUserResolver;
+import com.sanigest.authorization.dtos.CurrentUserIdentity;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.enums.type.MoneyAccountType;
 import com.sanigest.billing.service.MoneyAccountService;
 import com.sanigest.billing.service.MovementService;
 import com.sanigest.billing.utils.time.BusinessCalendar;
@@ -23,16 +26,18 @@ import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.company.CompanyServiceClient;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 
 /** Who queries the money accounts: also whoever only invoices, collects, purchases or pays. */
 class MovementFacadeTest {
 
+    private final CurrentUserResolver users = mock(CurrentUserResolver.class);
     private final CompanyServiceClient company = mock(CompanyServiceClient.class);
     private final MoneyAccountService accounts = mock(MoneyAccountService.class);
     private final MovementService service = mock(MovementService.class);
-    private final MovementFacade facade = new MovementFacade(mock(CurrentUserResolver.class),
+    private final MovementFacade facade = new MovementFacade(users,
         new CompanyPermissionClient(company), service, mock(BusinessCalendar.class), accounts);
 
     private String closedThrough = "";
@@ -78,6 +83,19 @@ class MovementFacadeTest {
     }
 
     @Test
+    void theAuditLogKnowsWhoChangesAnAccount() {
+        grant("FINANCE_MANAGE");
+        var actor = UUID.randomUUID();
+        when(users.resolve("Bearer t")).thenReturn(new CurrentUserIdentity(actor, "Ana"));
+        var added = new SaveMoneyAccountCommand(10, null, "Banco", MoneyAccountType.BANK, true);
+        facade.saveAccount(added, "Bearer t");
+        verify(accounts).create(added, actor);
+        var edited = new SaveMoneyAccountCommand(10, UUID.randomUUID(), "Banco", MoneyAccountType.BANK, false);
+        facade.saveAccount(edited, "Bearer t");
+        verify(accounts).update(edited, actor);
+    }
+
+    @Test
     void aClosedMonthDoesNotAcceptStartingBalancesNorVoidedMovements() {
         grant("FINANCE_MANAGE");
         closedThrough = "2026-11-30";
@@ -88,7 +106,7 @@ class MovementFacadeTest {
         when(accounts.startingDate(10, id)).thenReturn(java.util.Optional.of(closedDay));
         var exception = assertThrows(ServiceException.class, () -> facade.startWith(command, "Bearer t"));
         assertEquals("date: monthClosed(date=30/11/2026)", exception.getMessage());
-        verify(accounts, never()).startWith(any(), any());
+        verify(accounts, never()).startWith(any(), any(), any());
 
         var movement = mock(com.sanigest.billing.entity.Movement.class);
         when(movement.getDate()).thenReturn(closedDay);

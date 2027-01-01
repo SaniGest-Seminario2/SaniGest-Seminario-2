@@ -13,7 +13,9 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.ReceivableErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
 import com.sanigest.billing.messaging.outbox.CustomerPaymentOutbox;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.CreditNoteRepository;
@@ -61,10 +63,12 @@ public class ReceivableService {
     private final CollectionReminderRepository reminders;
     private final CashSessionService cash;
     private final CustomerPaymentOutbox paymentOutbox;
+    private final DocumentAuditOutbox auditOutbox;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
             ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes,
-            CollectionReminderRepository reminders, CashSessionService cash, CustomerPaymentOutbox paymentOutbox) {
+            CollectionReminderRepository reminders, CashSessionService cash, CustomerPaymentOutbox paymentOutbox,
+            DocumentAuditOutbox auditOutbox) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
@@ -74,6 +78,7 @@ public class ReceivableService {
         this.reminders = reminders;
         this.cash = cash;
         this.paymentOutbox = paymentOutbox;
+        this.auditOutbox = auditOutbox;
     }
 
     /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
@@ -171,10 +176,12 @@ public class ReceivableService {
         if (!command.onlyWithheld()) accounts.requireActive(command.companyId(), command.accountId(), "account");
 
         var payment = Payment.create(invoice, numbers.next(command.companyId(), receiptPrefix), command, actorId, actorName);
+        var before = AuditSnapshotMapper.ofBalance(invoice);
         invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);
             paymentOutbox.appendPayment(payment, invoice);
+            auditOutbox.appendPaid(before, invoice, payment, actorId);
             session.ifPresent(cashSession -> cash.cashPayment(cashSession, invoice, payment,
                 command.amount().subtract(command.withheld()),
                 command.idempotencyKey()));

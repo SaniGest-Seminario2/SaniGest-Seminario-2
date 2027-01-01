@@ -4,6 +4,7 @@ import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.outbox.config.properties.OutboxProperties;
 import com.sanigest.outbox.policy.OutboxRetryPolicy;
 import com.sanigest.outbox.repository.OutboxRepository;
+import com.sanigest.outbox.service.DocumentAuditWriter;
 import com.sanigest.outbox.service.OutboxWriter;
 import com.sanigest.outbox.worker.OutboxRelay;
 
@@ -26,7 +27,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Registers {@link OutboxWriter} and, with {@code sanigest.outbox.enabled=true} (the default), {@link OutboxRelay}.
+ * Registers {@link OutboxWriter}, {@link DocumentAuditWriter} and, with {@code sanigest.outbox.enabled=true} (the default), {@link OutboxRelay}.
  * The service only has to copy {@code db/sanigest-outbox.sql} into one of its Flyway migrations and call
  * {@link OutboxWriter#append} within its transaction.
  */
@@ -50,6 +51,12 @@ public class OutboxAutoConfiguration {
     @ConditionalOnMissingBean
     OutboxWriter outboxWriter(OutboxRepository repository, ObjectProvider<Clock> clock) {
         return new OutboxWriter(repository, JsonMapper.builder().build(), clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    DocumentAuditWriter documentAuditWriter(OutboxWriter outbox, OutboxProperties properties, ObjectProvider<Clock> clock) {
+        return new DocumentAuditWriter(outbox, clock.getIfAvailable(Clock::systemUTC), properties.auditTopic());
     }
 
     @Bean

@@ -61,8 +61,9 @@ public class OpeningReceivableFacade {
     }
 
     public void delete(long companyId, UUID invoiceId, String authorization) {
+        var actor = currentUser.resolve(authorization);
         permissions.requirePermission(companyId, MANAGE, authorization);
-        service.delete(companyId, invoiceId);
+        service.delete(companyId, invoiceId, actor.userId());
     }
 
     private static InvoiceCustomer customerOf(OpeningReceivable row, List<InvoiceCustomer> found) {

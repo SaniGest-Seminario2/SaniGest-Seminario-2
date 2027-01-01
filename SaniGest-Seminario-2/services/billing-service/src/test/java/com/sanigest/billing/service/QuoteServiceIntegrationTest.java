@@ -116,7 +116,7 @@ class QuoteServiceIntegrationTest {
         create(10, WITH_TAX_ID, VALID_UNTIL);
         create(10, WITHOUT_TAX_ID, TODAY);
         var rejected = create(10, WITH_TAX_ID, TODAY);
-        service.changeStatus(10, rejected.getId(), rejected.getVersion(), true);
+        service.changeStatus(10, rejected.getId(), rejected.getVersion(), true, ACTOR);
         create(11, WITH_TAX_ID, VALID_UNTIL);
         var tomorrow = TODAY.plusDays(1);
 
@@ -148,9 +148,9 @@ class QuoteServiceIntegrationTest {
         // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());
         assertEquals(1, invoiceRepository.count());
-        assertConflict(QuoteErrors.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true));
+        assertConflict(QuoteErrors.INVOICED, () -> service.changeStatus(10, quote.getId(), converted.getVersion(), true, ACTOR));
         assertConflict(QuoteErrors.INVOICED, () -> service.update(quote.getId(), converted.getVersion(),
-            values(10, VALID_UNTIL), TODAY, WITH_TAX_ID, ITEMS));
+            values(10, VALID_UNTIL), TODAY, WITH_TAX_ID, ITEMS, ACTOR));
     }
 
     @Test
@@ -183,7 +183,7 @@ class QuoteServiceIntegrationTest {
         assertEquals(0, invoiceRepository.count());
 
         var extended = service.update(quote.getId(), quote.getVersion(), values(10, VALID_UNTIL), tomorrow, WITH_TAX_ID,
-            Map.of(PRODUCT, new CatalogItem("Resma A4", ProductType.PRODUCT, true), SERVICE, ITEMS.get(SERVICE)));
+            Map.of(PRODUCT, new CatalogItem("Resma A4", ProductType.PRODUCT, true), SERVICE, ITEMS.get(SERVICE)), ACTOR);
         assertEquals(tomorrow, extended.getIssueDate());
         assertEquals("Resma A4", extended.getLines().getFirst().getProductName());
         assertNotNull(service.convert(10, quote.getId(), extended.getVersion(), tomorrow, ACTOR).getInvoiceId());
@@ -192,13 +192,13 @@ class QuoteServiceIntegrationTest {
     @Test
     void aRejectedQuoteMustBeReopened() {
         var quote = create(10, WITH_TAX_ID, VALID_UNTIL);
-        assertConflict(QuoteErrors.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
-        var rejected = service.changeStatus(10, quote.getId(), quote.getVersion(), true);
+        assertConflict(QuoteErrors.NOT_REJECTED, () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false, ACTOR));
+        var rejected = service.changeStatus(10, quote.getId(), quote.getVersion(), true, ACTOR);
         assertConflict(QuoteErrors.VERSION_CONFLICT,
-            () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false));
+            () -> service.changeStatus(10, quote.getId(), quote.getVersion(), false, ACTOR));
         assertConflict(QuoteErrors.REJECTED,
             () -> service.convert(10, quote.getId(), rejected.getVersion(), TODAY, ACTOR));
-        assertEquals(QuoteStatus.OPEN, service.changeStatus(10, quote.getId(), rejected.getVersion(), false).getStatus());
+        assertEquals(QuoteStatus.OPEN, service.changeStatus(10, quote.getId(), rejected.getVersion(), false, ACTOR).getStatus());
     }
 
     @Test

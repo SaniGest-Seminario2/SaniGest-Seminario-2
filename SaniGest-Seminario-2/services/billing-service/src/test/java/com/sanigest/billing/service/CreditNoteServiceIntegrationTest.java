@@ -435,13 +435,13 @@ class CreditNoteServiceIntegrationTest {
         assertEquals(ElectronicStatus.REJECTED, electronic.find(List.of(note.getId())).get(note.getId()).getStatus());
 
         simulation.set(10, SimulatedResult.ACCEPTED);
-        assertEquals("E340000000008", service.resend(10, note.getId(), TODAY).getNcf());
+        assertEquals("E340000000008", service.resend(10, note.getId(), TODAY, ACTOR).getNcf());
         sender.sendDue();
         var sent = electronic.find(List.of(note.getId())).get(note.getId());
         assertEquals(ElectronicStatus.ACCEPTED, sent.getStatus());
         assertTrue(sent.getQrUrl().contains("ENCF=E340000000008"));
         assertMoney("2624.00", reload(invoice).getCredited());
-        assertThrows(ServiceException.class, () -> service.resend(10, note.getId(), TODAY));
+        assertThrows(ServiceException.class, () -> service.resend(10, note.getId(), TODAY, ACTOR));
         assertThrows(ServiceException.class, () -> sequences.setRange(10, "E34", 8, 50, null), "already issued");
     }
 }

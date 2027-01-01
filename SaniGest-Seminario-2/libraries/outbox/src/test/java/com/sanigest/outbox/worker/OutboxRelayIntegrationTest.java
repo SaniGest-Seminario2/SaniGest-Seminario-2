@@ -358,7 +358,7 @@ class OutboxRelayIntegrationTest {
     private static OutboxProperties properties(Duration publishTimeout) {
         return new OutboxProperties(true, Duration.ofMillis(50), 50, LEASE, publishTimeout, 3, Duration.ofSeconds(5),
             Duration.ofMinutes(30), Duration.ofMillis(100), new OutboxProperties.Kafka("localhost:9092", "",
-                Duration.ofMillis(10), Duration.ofMillis(50), Duration.ofMillis(10), Duration.ofSeconds(1), null));
+                Duration.ofMillis(10), Duration.ofMillis(50), Duration.ofMillis(10), Duration.ofSeconds(1), null), "audit.events.v1");
     }
 
     private static CompletableFuture<Void> done() {

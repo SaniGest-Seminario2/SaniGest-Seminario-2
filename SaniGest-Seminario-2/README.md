@@ -36,7 +36,7 @@ libraries/
   grpc-communication     gRPC server and clients
   http-response          ApiResponse, the format of every response, and the error codes
   kafka-messaging        publishing to and reading from Kafka
-  outbox                 events saved in the same transaction as the change
+  outbox                 events saved in the same transaction as the change, and the audit of business documents
   paging                 pages of a list
   security               JWT validation in HTTP and gRPC
   validation             emails, currencies, RNC and cédula, languages

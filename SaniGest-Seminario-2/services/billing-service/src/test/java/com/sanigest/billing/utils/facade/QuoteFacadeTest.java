@@ -13,6 +13,8 @@ import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.command.QuoteCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.entity.Quote;
+import com.sanigest.billing.enums.status.QuoteStatus;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.exceptions.QuoteErrors;
 import com.sanigest.billing.exceptions.SaleReferenceErrors;
@@ -85,6 +87,17 @@ class QuoteFacadeTest {
             assertTrue(exception.getMessage().contains(expected), exception.getMessage());
         }
         verify(service, never()).create(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void theAuditLogKnowsWhoEditsOrRejects() {
+        var open = mock(Quote.class);
+        when(open.getStatus()).thenReturn(QuoteStatus.OPEN);
+        when(service.get(10, KEY)).thenReturn(open);
+        facade.update(KEY, 3, values(ISSUE_DATE), TOKEN);
+        verify(service).update(eq(KEY), eq(3L), any(), eq(ISSUE_DATE), eq(WITH_TAX_ID), any(), eq(ACTOR));
+        facade.changeStatus(10, KEY, 4, true, TOKEN);
+        verify(service).changeStatus(10, KEY, 4, true, ACTOR);
     }
 
     @Test

@@ -158,11 +158,16 @@ public class ManualMovement {
     public LocalDate getDate() { return date; }
     public MovementCategory getCategory() { return category; }
     public MovementTaxType getTaxType() { return taxType; }
+    public String getConcept() { return concept; }
     public PaymentMethod getMethod() { return method; }
     public UUID getAccountId() { return accountId; }
     public UUID getDestinationAccountId() { return destinationAccountId; }
+    public String getParty() { return party; }
+    public String getReference() { return reference; }
     public BigDecimal getAmount() { return amount; }
+    public String getNotes() { return notes; }
     public UUID getCreatedBy() { return createdBy; }
+    public String getVoidReason() { return voidReason; }
 
     /** No amount, concept, third parties or notes. */
     @Override

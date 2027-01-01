@@ -87,6 +87,14 @@ class RecurringInvoiceFacadeTest {
     }
 
     @Test
+    void theAuditLogKnowsWhoEditsOrPauses() {
+        facade.update(KEY, 3, values(ISSUE_DATE), TOKEN);
+        verify(service).update(eq(KEY), eq(3L), any(), eq(WITH_TAX_ID), any(), eq(ACTOR));
+        facade.changeStatus(10, KEY, 4, true, TOKEN);
+        verify(service).changeStatus(10, KEY, 4, true, ISSUE_DATE, ACTOR);
+    }
+
+    @Test
     void withoutPermissionNothingIsReadOrWritten() {
         doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions)
             .requirePermission(10, "INVOICES_CREATE", TOKEN);

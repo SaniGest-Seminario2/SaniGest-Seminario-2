@@ -10,6 +10,8 @@ import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.exceptions.CreditNoteErrors;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.messaging.outbox.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.outbox.SaleRecordedOutbox;
 import com.sanigest.billing.policy.TaxRules;
@@ -54,14 +56,15 @@ public class CreditNoteService {
     private final ElectronicInvoiceService electronicInvoices;
     private final InvoiceStockOutbox stockOutbox;
     private final SaleRecordedOutbox saleOutbox;
+    private final DocumentAuditOutbox auditOutbox;
     private final MoneyAccountService accounts;
     private final CashSessionService cash;
     private final Clock clock;
 
     public CreditNoteService(CreditNoteRepository repository, InvoiceRepository invoices, CreditNoteNumberSequence numbers,
             NcfSequence ncfs, ElectronicInvoiceRepository electronicRepository, ElectronicInvoiceService electronicInvoices,
-            InvoiceStockOutbox stockOutbox, SaleRecordedOutbox saleOutbox, MoneyAccountService accounts,
-            CashSessionService cash, Clock clock) {
+            InvoiceStockOutbox stockOutbox, SaleRecordedOutbox saleOutbox, DocumentAuditOutbox auditOutbox,
+            MoneyAccountService accounts, CashSessionService cash, Clock clock) {
         this.repository = repository;
         this.invoices = invoices;
         this.numbers = numbers;
@@ -70,6 +73,7 @@ public class CreditNoteService {
         this.electronicInvoices = electronicInvoices;
         this.stockOutbox = stockOutbox;
         this.saleOutbox = saleOutbox;
+        this.auditOutbox = auditOutbox;
         this.accounts = accounts;
         this.cash = cash;
         this.clock = clock;
@@ -121,6 +125,7 @@ public class CreditNoteService {
         var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, before, actorId, actorName);
         if (note.getTotal().signum() == 0) throw invalidArgument(CreditNoteErrors.NO_AMOUNT);
 
+        var invoiceBefore = AuditSnapshotMapper.ofBalance(invoice);
         BigDecimal balanceBefore = invoice.getBalance();
         BigDecimal refund = invoice.applyCredit(note.getTotal());
         requireRefundData(command, refund);
@@ -145,21 +150,25 @@ public class CreditNoteService {
         invoices.saveAndFlush(invoice);
         stockOutbox.appendReturn(saved, invoice.getWarehouseId());
         saleOutbox.appendCredit(saved, balanceBefore.subtract(invoice.getBalance()));
+        auditOutbox.appendCredited(invoiceBefore, invoice, saved, actorId);
         if (electronic) electronicInvoices.registerIssued(saved, issuer.taxId());
         return withLinesLoaded(saved);
     }
 
     /** Resends a rejected note to the DGII, with another e-NCF. It does not repeat its effects. */
     @Transactional
-    public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today) {
+    public CreditNote resend(long companyId, UUID creditNoteId, LocalDate today, UUID actorId) {
         var note = repository.findForUpdate(companyId, creditNoteId).orElseThrow(CreditNoteErrors::notFound);
         var electronic = electronicRepository.findForUpdate(creditNoteId)
             .filter(electronicInvoice -> electronicInvoice.getStatus() == ElectronicStatus.REJECTED)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, CreditNoteErrors.NOT_REJECTED));
+        var before = AuditSnapshotMapper.of(note);
         String rejected = note.getNcf();
         note.replaceRejectedNcf(ncfs.nextCreditNote(companyId, true, today));
         electronic.resend(rejected, clock.instant());
-        return withLinesLoaded(repository.saveAndFlush(note));
+        var saved = repository.saveAndFlush(note);
+        auditOutbox.appendIssued(before, saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     /** The requested lines, with what is left to credit of each one checked. */

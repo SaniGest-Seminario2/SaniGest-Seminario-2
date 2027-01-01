@@ -166,6 +166,8 @@ sanigest.current-user-cache:
 # kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
   batch-size: ${OUTBOX_BATCH_SIZE:50}
   lease-duration: ${OUTBOX_LEASE_DURATION:2m}

@@ -1,5 +1,7 @@
 package com.sanigest.outbox.config.properties;
 
+import com.sanigest.contract.audit.event.DocumentAuditedEvent;
+
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
@@ -25,6 +27,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxBackoff      maximum wait between retries
  * @param shutdownTimeout maximum wait for the round in progress when shutting down
  * @param kafka           Kafka producer
+ * @param auditTopic      where the audit of the business documents is published
  */
 @ConfigurationProperties("sanigest.outbox")
 public record OutboxProperties(
@@ -37,7 +40,8 @@ public record OutboxProperties(
     @DefaultValue("5s") Duration initialBackoff,
     @DefaultValue("30m") Duration maxBackoff,
     @DefaultValue("5s") Duration shutdownTimeout,
-    @DefaultValue Kafka kafka
+    @DefaultValue Kafka kafka,
+    @DefaultValue(DocumentAuditedEvent.DEFAULT_TOPIC) String auditTopic
 ) {
 
     public OutboxProperties {
@@ -48,6 +52,7 @@ public record OutboxProperties(
         requirePositive(maxBackoff, "max-backoff");
         requirePositive(shutdownTimeout, "shutdown-timeout");
         Objects.requireNonNull(kafka, "kafka");
+        Objects.requireNonNull(auditTopic, "auditTopic");
         if (batchSize < 1 || batchSize > 500) throw invalidProperty("batch-size must be between 1 and 500");
         if (maxAttempts < 1 || maxAttempts > 100) throw invalidProperty("max-attempts must be between 1 and 100");
         if (maxBackoff.compareTo(initialBackoff) < 0) throw invalidProperty("max-backoff must be >= initial-backoff");

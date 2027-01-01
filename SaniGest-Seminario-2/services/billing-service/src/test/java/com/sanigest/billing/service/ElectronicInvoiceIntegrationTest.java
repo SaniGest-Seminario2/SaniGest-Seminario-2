@@ -149,7 +149,7 @@ class ElectronicInvoiceIntegrationTest {
 
         simulation.set(10, SimulatedResult.ACCEPTED);
         var fixed = new InvoiceCustomer(CUSTOMER, "Duarte Comercial SRL", "131000002", true);
-        var resent = service.resend(10, invoice.getId(), fixed);
+        var resent = service.resend(10, invoice.getId(), fixed, ACTOR);
         assertEquals("E310000000002", resent.getNcf());
         assertEquals("131000002", resent.getCustomerTaxId());
         assertEquals(invoice.getNumber(), resent.getNumber());
@@ -159,9 +159,9 @@ class ElectronicInvoiceIntegrationTest {
         assertEquals("E310000000001", state(invoice).getRejectedNcfs());
         assertEquals(1, mails());
         assertEquals(1, service.issuedThisMonth(10));
-        var again = assertThrows(ServiceException.class, () -> service.resend(10, invoice.getId(), fixed));
+        var again = assertThrows(ServiceException.class, () -> service.resend(10, invoice.getId(), fixed, ACTOR));
         assertEquals(ErrorCode.ALREADY_EXISTS, again.getCode());
-        assertThrows(ServiceException.class, () -> service.resend(11, invoice.getId(), fixed));
+        assertThrows(ServiceException.class, () -> service.resend(11, invoice.getId(), fixed, ACTOR));
     }
 
     @Test

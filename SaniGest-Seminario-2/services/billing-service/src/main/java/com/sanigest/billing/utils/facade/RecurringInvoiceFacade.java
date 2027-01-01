@@ -73,15 +73,18 @@ public class RecurringInvoiceFacade {
     }
 
     public RecurringInvoice update(UUID id, long expectedVersion, RecurringInvoiceCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
         requireCreate(command.companyId(), authorization);
         var references = resolveReferences(command, authorization);
-        return service.update(id, expectedVersion, references.values(), references.customer(), references.items());
+        return service.update(id, expectedVersion, references.values(), references.customer(), references.items(),
+            actor.userId());
     }
 
     public RecurringInvoice changeStatus(long companyId, UUID id, long expectedVersion, boolean paused,
             String authorization) {
+        var actor = currentUser.resolve(authorization);
         requireCreate(companyId, authorization);
-        return service.changeStatus(companyId, id, expectedVersion, paused, calendar.today());
+        return service.changeStatus(companyId, id, expectedVersion, paused, calendar.today(), actor.userId());
     }
 
     public RecurringInvoice get(long companyId, UUID id, String authorization) {

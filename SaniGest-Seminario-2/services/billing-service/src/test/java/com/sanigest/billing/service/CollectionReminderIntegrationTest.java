@@ -181,7 +181,7 @@ class CollectionReminderIntegrationTest {
     void aRemindedOpeningBalanceCanStillBeDeleted() {
         var id = account(WITH_TAX_ID, "A-1", "2027-01-10", "100.00");
         send(id, false, TODAY);
-        openings.delete(10, id);
+        openings.delete(10, id, ACTOR);
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM collection_reminders", Integer.class));
     }
 }

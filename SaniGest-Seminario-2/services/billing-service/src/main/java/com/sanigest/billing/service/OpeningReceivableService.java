@@ -6,6 +6,7 @@ import com.sanigest.billing.dtos.result.ImportResult;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.exceptions.OpeningReceivableErrors;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -22,15 +23,17 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Opening balances: what customers already owed when starting to use SaniGest. They are stored with the invoices
  * ({@link InvoiceStatus#OPENING_BALANCE}) so that they are collected the same way, but they are not sales: they use
- * neither an NCF nor the plan's limit, and publish no events.
+ * neither an NCF nor the plan's limit, and publish no events other than their audit.
  */
 @Service
 public class OpeningReceivableService {
 
     private final InvoiceRepository invoices;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public OpeningReceivableService(InvoiceRepository invoices) {
+    public OpeningReceivableService(InvoiceRepository invoices, DocumentAuditOutbox auditOutbox) {
         this.invoices = invoices;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -58,16 +61,20 @@ public class OpeningReceivableService {
                 existing.add(i);
             }
         }
-        if (!validateOnly) invoices.saveAllAndFlush(added);
+        if (!validateOnly) {
+            invoices.saveAllAndFlush(added);
+            added.forEach(invoice -> auditOutbox.appendCreated(invoice, actorId));
+        }
         return new ImportResult(added.size(), existing);
     }
 
     /** With the row locked: a simultaneous collection prevents it or, if it arrives later, no longer finds it. */
     @Transactional
-    public void delete(long companyId, UUID invoiceId) {
+    public void delete(long companyId, UUID invoiceId, UUID actorId) {
         var invoice = invoices.findByCompanyIdAndIdForUpdate(companyId, invoiceId).filter(Invoice::isOpeningBalance)
             .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, OpeningReceivableErrors.NOT_FOUND));
         if (invoice.getCollected().signum() != 0) throw new ServiceException(ErrorCode.ALREADY_EXISTS, OpeningReceivableErrors.HAS_PAYMENTS);
+        auditOutbox.appendDeleted(invoice, actorId);
         invoices.delete(invoice);
     }
 

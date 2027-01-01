@@ -9,9 +9,13 @@ import com.sanigest.billing.entity.embeddable.InvoiceLine;
 import com.sanigest.billing.enums.status.QuoteStatus;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.QuoteErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.repository.QuoteRepository;
 import com.sanigest.billing.repository.sequence.QuoteNumberSequence;
 import com.sanigest.billing.utils.facade.QuoteFacade;
+import com.sanigest.contract.audit.event.DocumentAuditedEvent.Action;
+import com.sanigest.contract.audit.event.DocumentSnapshot;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
@@ -39,11 +43,14 @@ public class QuoteService {
     private final QuoteRepository repository;
     private final QuoteNumberSequence numbers;
     private final InvoiceService invoices;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public QuoteService(QuoteRepository repository, QuoteNumberSequence numbers, InvoiceService invoices) {
+    public QuoteService(QuoteRepository repository, QuoteNumberSequence numbers, InvoiceService invoices,
+            DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.numbers = numbers;
         this.invoices = invoices;
+        this.auditOutbox = auditOutbox;
     }
 
     /** @throws DuplicateIdempotencyKeyException if another simultaneous submission with the same key won */
@@ -53,10 +60,12 @@ public class QuoteService {
         var quote = Quote.create(values, numbers.next(values.companyId(), prefix), today, customer, products,
             idempotencyKey, actorId);
         try {
-            return repository.saveAndFlush(quote);
+            repository.saveAndFlush(quote);
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateIdempotencyKeyException(exception);
         }
+        auditOutbox.append(Action.CREATED, DocumentSnapshot.empty(), quote, actorId);
+        return quote;
     }
 
     @Transactional(readOnly = true)
@@ -87,17 +96,20 @@ public class QuoteService {
     /** An expired one too: saving with another validity reopens it, with today's prices. */
     @Transactional
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand values, LocalDate today, InvoiceCustomer customer,
-            Map<UUID, CatalogItem> products) {
+            Map<UUID, CatalogItem> products, UUID actorId) {
         var quote = lockQuote(values.companyId(), quoteId, expectedVersion);
         requireOpen(quote);
+        var before = AuditSnapshotMapper.of(quote);
         quote.update(values, today, customer, products);
-        return withLinesLoaded(repository.saveAndFlush(quote));
+        return saveAudited(Action.UPDATED, before, quote, actorId);
     }
 
     /** @param rejected {@code true} if the customer rejected it; {@code false} to reopen it */
     @Transactional
-    public Quote changeStatus(long companyId, UUID quoteId, long expectedVersion, boolean rejected) {
+    public Quote changeStatus(long companyId, UUID quoteId, long expectedVersion, boolean rejected,
+            UUID actorId) {
         var quote = lockQuote(companyId, quoteId, expectedVersion);
+        var before = AuditSnapshotMapper.of(quote);
         if (rejected) {
             requireOpen(quote);
             quote.reject();
@@ -108,7 +120,7 @@ public class QuoteService {
             }
             quote.reopen();
         }
-        return withLinesLoaded(repository.saveAndFlush(quote));
+        return saveAudited(rejected ? Action.REJECTED : Action.UPDATED, before, quote, actorId);
     }
 
     /**
@@ -126,8 +138,15 @@ public class QuoteService {
         if (quote.statusOn(today) == QuoteStatus.EXPIRED) {
             throw versionConflict(QuoteErrors.EXPIRED);
         }
+        var before = AuditSnapshotMapper.of(quote);
         quote.invoicedAs(invoices.createDraft(quote, today, actorId));
-        return withLinesLoaded(repository.saveAndFlush(quote));
+        return saveAudited(Action.UPDATED, before, quote, actorId);
+    }
+
+    private Quote saveAudited(Action action, DocumentSnapshot before, Quote quote, UUID actorId) {
+        var saved = repository.saveAndFlush(quote);
+        auditOutbox.append(action, before, saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     private Quote lockQuote(long companyId, UUID quoteId, long expectedVersion) {

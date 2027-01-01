@@ -24,6 +24,8 @@ import com.sanigest.billing.enums.type.InvoiceReceiptType;
 import com.sanigest.billing.enums.type.PaymentCondition;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.InvoiceErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.messaging.outbox.InvoiceMailOutbox;
 import com.sanigest.billing.messaging.outbox.InvoiceStockOutbox;
 import com.sanigest.billing.messaging.outbox.SaleRecordedOutbox;
@@ -64,7 +66,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>
  * Issuing an invoice (when creating it or from a draft) records in the outbox, in the same transaction, the stock
  * going out for its products ({@link InvoiceStockOutbox}), the sale for analytics ({@link SaleRecordedOutbox}) and,
- * if requested, the email to the customer ({@link InvoiceMailOutbox}).
+ * if requested, the email to the customer ({@link InvoiceMailOutbox}). Every change is also recorded for the audit log
+ * ({@link DocumentAuditOutbox}).
  */
 @Service
 public class InvoiceService {
@@ -78,6 +81,7 @@ public class InvoiceService {
     private final InvoiceStockOutbox stockOutbox;
     private final InvoiceMailOutbox mailOutbox;
     private final SaleRecordedOutbox saleOutbox;
+    private final DocumentAuditOutbox auditOutbox;
     private final ElectronicInvoiceService electronicInvoices;
     private final ElectronicInvoiceRepository electronicRepository;
     private final Clock clock;
@@ -86,7 +90,7 @@ public class InvoiceService {
 
     public InvoiceService(InvoiceRepository repository, InvoiceNumberSequence numbers, NcfSequence ncfs,
             InvoiceQuotaRepository quota, InvoiceStockOutbox stockOutbox, InvoiceMailOutbox mailOutbox,
-            SaleRecordedOutbox saleOutbox,
+            SaleRecordedOutbox saleOutbox, DocumentAuditOutbox auditOutbox,
             ElectronicInvoiceService electronicInvoices, ElectronicInvoiceRepository electronicRepository, Clock clock,
             MoneyAccountService accounts, CashSessionService cash) {
         this.repository = repository;
@@ -96,6 +100,7 @@ public class InvoiceService {
         this.stockOutbox = stockOutbox;
         this.mailOutbox = mailOutbox;
         this.saleOutbox = saleOutbox;
+        this.auditOutbox = auditOutbox;
         this.electronicInvoices = electronicInvoices;
         this.electronicRepository = electronicRepository;
         this.clock = clock;
@@ -148,6 +153,7 @@ public class InvoiceService {
         } catch (DataIntegrityViolationException exception) {
             throw new DuplicateIdempotencyKeyException(exception);
         }
+        auditOutbox.appendCreated(saved, actorId);
         publishIssued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
         return withLinesLoaded(saved);
     }
@@ -162,7 +168,9 @@ public class InvoiceService {
         var invoice = createDraft(quote.getCompanyId(), customer, today, 0, quote.getNotes(), quote.getLines(),
             IncomeType.OPERATIONS, actorId);
         invoice.fromQuote(quote);
-        return repository.saveAndFlush(invoice);
+        var saved = repository.saveAndFlush(invoice);
+        auditOutbox.appendCreated(saved, actorId);
+        return saved;
     }
 
     /** Draft for a recurring invoice's next date, in the transaction that moves it forward. */
@@ -174,7 +182,10 @@ public class InvoiceService {
             recurring.getCreditDays(),
             recurring.getNotes(), recurring.getLines(), recurring.getIncomeType(), recurring.getCreatedBy());
         invoice.fromRecurring(recurring);
-        return repository.saveAndFlush(invoice);
+        var saved = repository.saveAndFlush(invoice);
+        // The system creates it, not whoever scheduled the recurring invoice.
+        auditOutbox.appendCreated(saved, null);
+        return saved;
     }
 
     /** Not saved. Receipt type according to the customer's document; {@code creditDays} 0 is cash. */
@@ -235,12 +246,14 @@ public class InvoiceService {
         requireActiveAccount(values);
         useQuotaIfIssued(values, command.invoicesPerMonth());
         var ncf = ncfIfIssued(values, command.electronicIssuer());
+        var before = AuditSnapshotMapper.of(invoice);
         invoice.update(values, ncf.value(), customer, products);
         invoice.ncfExpiresOn(ncf.expiresOn());
         setIssuerIfIssued(invoice, command.issuer());
         requireBuyerIfLarge(invoice);
         session.ifPresent(cashSession -> cash.cashSale(cashSession, invoice));
         var saved = repository.saveAndFlush(invoice);
+        auditOutbox.appendUpdated(before, saved, actorId);
         publishIssued(saved, mailing, command.electronicIssuer(), command.allowNegativeStock());
         return withLinesLoaded(saved);
     }
@@ -250,18 +263,21 @@ public class InvoiceService {
      * for the plan or move stock.
      */
     @Transactional
-    public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer) {
+    public Invoice resend(long companyId, UUID invoiceId, InvoiceCustomer customer, UUID actorId) {
         var invoice = repository.findByCompanyIdAndIdForUpdate(companyId, invoiceId).orElseThrow(InvoiceErrors::notFound);
         var electronic = electronicRepository.findForUpdate(invoiceId)
             .filter(electronicInvoice -> electronicInvoice.getStatus() == ElectronicStatus.REJECTED)
             .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvoiceErrors.NOT_REJECTED));
+        var before = AuditSnapshotMapper.of(invoice);
         String rejected = invoice.getNcf();
         var ncf = ncfs.next(companyId, invoice.getReceiptType(), true, invoice.getIssueDate());
         invoice.replaceRejectedNcf(ncf.value(), customer);
         invoice.ncfExpiresOn(ncf.expiresOn());
         requireBuyerIfLarge(invoice);
         electronic.resend(rejected, clock.instant());
-        return withLinesLoaded(repository.saveAndFlush(invoice));
+        var saved = repository.saveAndFlush(invoice);
+        auditOutbox.appendUpdated(before, saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     /**

@@ -76,16 +76,18 @@ public class QuoteFacade {
 
     /** A quote that can no longer be edited is rejected before querying the customer and the catalog. */
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
         requireCreate(command.companyId(), authorization);
         QuoteService.requireOpen(service.get(command.companyId(), quoteId));
         var references = resolveReferences(command, authorization);
         return service.update(quoteId, expectedVersion, references.values(), calendar.today(), references.customer(),
-            references.items());
+            references.items(), actor.userId());
     }
 
     public Quote changeStatus(long companyId, UUID quoteId, long expectedVersion, boolean rejected, String authorization) {
+        var actor = currentUser.resolve(authorization);
         requireCreate(companyId, authorization);
-        return service.changeStatus(companyId, quoteId, expectedVersion, rejected);
+        return service.changeStatus(companyId, quoteId, expectedVersion, rejected, actor.userId());
     }
 
     /**

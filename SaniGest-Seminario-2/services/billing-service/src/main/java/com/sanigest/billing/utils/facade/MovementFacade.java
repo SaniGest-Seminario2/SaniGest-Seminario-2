@@ -74,8 +74,10 @@ public class MovementFacade {
 
     /** Creation without {@code accountId}; edit with it. */
     public MoneyAccount saveAccount(SaveMoneyAccountCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
         permissions.requirePermission(command.companyId(), MANAGE, authorization);
-        return command.accountId() == null ? accounts.create(command) : accounts.update(command);
+        return command.accountId() == null ? accounts.create(command, actor.userId())
+            : accounts.update(command, actor.userId());
     }
 
     /** It requires {@code FINANCE_READ}: whoever only chooses an account to collect or pay does not see how much it has. */
@@ -85,12 +87,13 @@ public class MovementFacade {
     }
 
     public AccountBalance startWith(StartingBalanceCommand command, String authorization) {
+        var actor = currentUser.resolve(authorization);
         var closedMonths = permissions.requirePermission(command.companyId(), MANAGE, authorization);
         // The balances are calculated from that date: neither the new one nor the one it replaces can fall in a closed month.
         closedMonths.requireOpen("date", command.date());
         accounts.startingDate(command.companyId(), command.accountId())
             .ifPresent(current -> closedMonths.requireOpen("date", current));
-        return accounts.startWith(command, calendar.today());
+        return accounts.startWith(command, calendar.today(), actor.userId());
     }
 
     public <T> MovementPage<T> list(MovementQuery query, String authorization, Function<Movement, T> mapper) {
