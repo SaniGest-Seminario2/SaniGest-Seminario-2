@@ -80,6 +80,10 @@ services:
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
           --topic ${INVENTORY_VALUED_MOVEMENTS_TOPIC:-inventory.valued-movements.v1} \
           --partitions 3 --replication-factor 1 --config retention.ms=2592000000
+        # Collections of receivables (Billing -> accounting). Key = companyId. No personal data.
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
+          --topic ${BILLING_CUSTOMER_PAYMENTS_TOPIC:-billing.customer-payments.v1} \
+          --partitions 3 --replication-factor 1 --config retention.ms=2592000000
         # Supplier payments for income and expenses (Purchasing -> Billing). Key = companyId; 7 days of retention
         # because they carry names, bank references and notes.
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092 --create --if-not-exists \
@@ -529,6 +533,7 @@ services:
       BILLING_INVOICE_NOTIFICATIONS_TOPIC: ${BILLING_INVOICE_NOTIFICATIONS_TOPIC:-billing.invoice-notifications.v1}
       BILLING_COLLECTION_REMINDERS_TOPIC: ${BILLING_COLLECTION_REMINDERS_TOPIC:-billing.collection-reminders.v1}
       BILLING_SALES_TOPIC: ${BILLING_SALES_TOPIC:-billing.sales.v1}
+      BILLING_CUSTOMER_PAYMENTS_TOPIC: ${BILLING_CUSTOMER_PAYMENTS_TOPIC:-billing.customer-payments.v1}
       # Supplier payments it receives from Purchasing.
       PURCHASING_SUPPLIER_PAYMENTS_TOPIC: ${PURCHASING_SUPPLIER_PAYMENTS_TOPIC:-purchasing.supplier-payments.v1}
       BILLING_DB_PASSWORD: ${BILLING_DB_PASSWORD:?Define BILLING_DB_PASSWORD in .env}

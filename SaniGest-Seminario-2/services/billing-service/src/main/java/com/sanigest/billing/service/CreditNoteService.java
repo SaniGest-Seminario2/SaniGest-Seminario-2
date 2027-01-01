@@ -121,6 +121,7 @@ public class CreditNoteService {
         var note = CreditNote.create(values, invoice, lines, issuer, today, withoutItbis, before, actorId, actorName);
         if (note.getTotal().signum() == 0) throw invalidArgument(CreditNoteErrors.NO_AMOUNT);
 
+        BigDecimal balanceBefore = invoice.getBalance();
         BigDecimal refund = invoice.applyCredit(note.getTotal());
         requireRefundData(command, refund);
         if (refund.signum() > 0) {
@@ -143,7 +144,7 @@ public class CreditNoteService {
         }
         invoices.saveAndFlush(invoice);
         stockOutbox.appendReturn(saved, invoice.getWarehouseId());
-        saleOutbox.appendCredit(saved);
+        saleOutbox.appendCredit(saved, balanceBefore.subtract(invoice.getBalance()));
         if (electronic) electronicInvoices.registerIssued(saved, issuer.taxId());
         return withLinesLoaded(saved);
     }

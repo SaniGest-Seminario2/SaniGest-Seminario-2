@@ -4,8 +4,9 @@ import pytest
 from pydantic import ValidationError
 
 from app.contracts.purchase_recorded import parse_purchase
+from app.contracts.sale_credited import parse_credit
 from app.contracts.sale_recorded import parse_sale
-from tests.fixtures import encode, purchase, sale
+from tests.fixtures import credit, encode, purchase, sale
 
 
 def test_sale_amounts_are_decimals_not_floats():
@@ -20,6 +21,18 @@ def test_unknown_fields_are_ignored():
     payload["data"]["somethingNew"] = 1
     payload["data"]["lines"][0]["color"] = "azul"
     assert parse_sale(encode(payload)).data.company_id == 10
+
+
+def test_sales_and_credits_with_the_accounting_fields_are_read():
+    payload = sale()
+    payload["data"].update(paymentMethod="CASH", accountId="7c9e6679-7425-40de-944b-e07fc1f90ae7", legalTip="0.00")
+    payload["data"]["lines"][0].update(itbisRate="18.00", itbisExempt=False)
+    assert parse_sale(encode(payload)).data.total == Decimal("2624.00")
+
+    note = credit(payload["data"]["saleId"])
+    note["data"].update(balanceReduced="0.00", refunded=note["data"]["total"], restocked=True, itbisExcluded=False)
+    note["data"]["lines"][0].update(itemType="PRODUCT")
+    assert parse_credit(encode(note)).data.total == Decimal(note["data"]["total"])
 
 
 @pytest.mark.parametrize("mutate", [

@@ -13,6 +13,7 @@ import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.ReceivableErrors;
+import com.sanigest.billing.messaging.outbox.CustomerPaymentOutbox;
 import com.sanigest.billing.policy.PaymentPolicy;
 import com.sanigest.billing.repository.CollectionReminderRepository;
 import com.sanigest.billing.repository.CreditNoteRepository;
@@ -59,10 +60,11 @@ public class ReceivableService {
     private final CreditNoteRepository creditNotes;
     private final CollectionReminderRepository reminders;
     private final CashSessionService cash;
+    private final CustomerPaymentOutbox paymentOutbox;
 
     public ReceivableService(InvoiceRepository invoices, PaymentRepository payments, PaymentNumberSequence numbers,
             ReceivableTotalsQuery totals, MoneyAccountService accounts, CreditNoteRepository creditNotes,
-            CollectionReminderRepository reminders, CashSessionService cash) {
+            CollectionReminderRepository reminders, CashSessionService cash, CustomerPaymentOutbox paymentOutbox) {
         this.invoices = invoices;
         this.payments = payments;
         this.numbers = numbers;
@@ -71,6 +73,7 @@ public class ReceivableService {
         this.creditNotes = creditNotes;
         this.reminders = reminders;
         this.cash = cash;
+        this.paymentOutbox = paymentOutbox;
     }
 
     /** Page already converted within the transaction, plus the totals of the full filter. Stable order. */
@@ -171,6 +174,7 @@ public class ReceivableService {
         invoice.applyPayment(payment);
         try {
             payments.saveAndFlush(payment);
+            paymentOutbox.appendPayment(payment, invoice);
             session.ifPresent(cashSession -> cash.cashPayment(cashSession, invoice, payment,
                 command.amount().subtract(command.withheld()),
                 command.idempotencyKey()));

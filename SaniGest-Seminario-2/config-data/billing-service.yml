@@ -184,3 +184,5 @@ billing.events:
   collection-reminders-topic: ${BILLING_COLLECTION_REMINDERS_TOPIC:billing.collection-reminders.v1}
   # Recorded sales (issued invoices) for analytics. Key = companyId.
   sales-topic: ${BILLING_SALES_TOPIC:billing.sales.v1}
+  # Collections of receivables, for accounting. Key = companyId.
+  customer-payments-topic: ${BILLING_CUSTOMER_PAYMENTS_TOPIC:billing.customer-payments.v1}

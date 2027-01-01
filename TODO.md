@@ -125,7 +125,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Topic | Producer | Consumers | State |
 |---|---|---|---|
 | `billing.sales.v1` (`billing.sale.recorded`, `billing.sale.credited`) | billing | analytics, **accounting** | Exists; extended in `FND-02` |
-| `billing.customer-payments.v1` (`billing.customer-payment.registered`) | billing | accounting | New, `FND-02` |
+| `billing.customer-payments.v1` (`billing.customer-payment.registered`) | billing | accounting | Published since `FND-02`; no consumer yet |
 | `billing.money-movements.v1` (`billing.money-movement.recorded`, `.voided`) | billing | accounting | New, `FND-02` |
 | `purchasing.purchases.v1` (`purchasing.purchase.recorded`, `purchasing.supplier-note.recorded`) | purchasing | analytics, **accounting** | Exists; extended in `FND-02` |
 | `purchasing.supplier-payments.v1` (`purchasing.supplier-payment.registered`, `purchasing.supplier-note.settled`) | purchasing | billing, **accounting** | Exists; extended in `FND-02` |
@@ -473,8 +473,9 @@ Copied to each company, which can then adapt it. Only accounts without children 
 - [ ] **FND-02 · Events with everything accounting needs** · L · billing-service, purchasing-service, analytics-service · Needs: LNG-02
   - **Today** (checked in the code on 2026-12-30): the envelope is `eventId`, `eventType`, `eventVersion`, `occurredAt`, `aggregateType`, `aggregateId`, `data`. Amounts are decimal text with 2 decimals and dates are `yyyy-MM-dd`.
   - `billing.sale.recorded`: add `paymentMethod`, `accountId` (both null on credit), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itbisRate`, `itbisExempt`.
-  - `billing.sale.credited`: add `balanceReduced`, `refunded`, `refundMethod`, `refundAccountId`, `restocked`, `itbisExcluded` (note issued after 30 days), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itemType`. `balanceReduced + refunded = total`.
-  - New `billing.customer-payment.registered` on `billing.customer-payments.v1`: `paymentId`, `companyId`, `number`, `invoiceId`, `invoiceNumber`, `customerId`, `paymentDate`, `amount` (what the balance goes down), `isrWithheld`, `itbisWithheld`, `received` (= amount − withheld), `method`, `accountId`, `createdBy`. When everything was withheld, `method` and `accountId` are null and `received` is `0.00`.
+  - `billing.sale.credited`: add `balanceReduced`, `refunded`, `refundMethod`, `refundAccountId`, `restocked`, `itbisExcluded` (note issued after 30 days), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itemType`. `balanceReduced + refunded` is the total, except on an invoice where the customer withheld taxes: that money never came in, so it is not refunded, and the rest up to the total is the withheld part.
+  - New `billing.customer-payment.registered`, also for what the cash register collects, on `billing.customer-payments.v1`: `paymentId`, `companyId`, `number`, `invoiceId`, `invoiceNumber`, `customerId`, `paymentDate`, `amount` (what the balance goes down), `isrWithheld`, `itbisWithheld`, `received` (= amount − withheld), `method`, `accountId`, `createdBy`. When everything was withheld, `method` and `accountId` are null and `received` is `0.00`.
+    - Done, 1 of 3 (sales, credit notes and customer payments): the three bullets above. Missing: purchases, and the manual movements with `taxType`.
   - New `billing.money-movement.recorded` and `billing.money-movement.voided` on `billing.money-movements.v1`: `movementId`, `companyId`, `number`, `type`, `category` (code, from `LNG-02`), `date`, `amount`, `accountId`, `destinationAccountId`, `method`, `createdBy`, and `taxType` when the category is `TAX_PAYMENT` (`ITBIS`, `IR17`, `IR3`, `TSS`, `ISR`, `OTHER`; the form asks for it). No concept, party or notes: they are free text. Only manual movements; collections, cash sales and refunds already travel in their own events.
   - `purchasing.purchase.recorded`: add `itbisDeductible` (= itbis − itbisToCost), `itbisProportional` (part of the deductible one that is decided when filing), `itbisToCost`, `selectiveTax`, `otherTaxes`, `legalTip`. Keep `extraCost` for analytics.
   - `purchasing.supplier-note.recorded`: add `itbisDeductible`, `goodsReturned`, `assetCategory`.
@@ -727,6 +728,7 @@ All its routes hang from `/companies/{companyId}/accounting`, and its screens fr
   - **Amounts:** one line per account, adding up the document's lines. If rounding leaves a difference of up to 0.05 it goes to the largest line; a larger one is an error and goes to pending.
   - **Events and rules:** consume the 6 topics of the posting table. Unique key `(company_id, origin_type, origin_id, rule)` besides the `eventId`. The order between topics is not guaranteed: every rule must work without having seen another event.
   - **Pending:** reasons `ACCOUNT_NOT_MAPPED`, `MISSING_DATA` (old event), `MONTH_CLOSED`, `UNBALANCED`. It never stops the topic, is never dropped and never goes to a random account. Changing a rule retries on its own; there is also a button.
+  - **To decide:** the account for the part of a credit note that the customer had withheld (`total − balanceReduced − refunded`): it was debited to 1.1.08 or 1.1.09 on collection, and the event does not say how it splits between them.
   - Voiding a manual movement creates its reversal with the date of the movement (a movement of a closed month cannot be voided).
   - Ignore events dated before the company's `start_date`, and all of them while it has not started; count them so that the user sees how many.
   - **API:** `GET …/entries?from&to&accountId&originType&originId&kind&query&page&size`, `GET …/entries/{id}`, `GET …/pending`, `POST …/pending/{id}/retry`, `POST …/pending/retry-all`.

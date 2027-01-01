@@ -17,6 +17,7 @@ import com.sanigest.billing.enums.type.PaymentMethod;
 import com.sanigest.billing.exceptions.CashSessionErrors;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.ReceivableErrors;
+import com.sanigest.billing.messaging.outbox.CustomerPaymentOutbox;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
 import com.sanigest.billing.repository.CashSessionRepository;
@@ -69,12 +70,13 @@ public class CashSessionService {
     private final PaymentNumberSequence paymentNumbers;
     private final CreditNoteRepository creditNotes;
     private final MoneyAccountService accounts;
+    private final CustomerPaymentOutbox paymentOutbox;
     private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
             PaymentNumberSequence paymentNumbers, CreditNoteRepository creditNotes, MoneyAccountService accounts,
-            Clock clock) {
+            CustomerPaymentOutbox paymentOutbox, Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
@@ -83,6 +85,7 @@ public class CashSessionService {
         this.paymentNumbers = paymentNumbers;
         this.creditNotes = creditNotes;
         this.accounts = accounts;
+        this.paymentOutbox = paymentOutbox;
         this.clock = clock;
     }
 
@@ -275,6 +278,7 @@ public class CashSessionService {
                     paymentKey(command.idempotencyKey(), i), actorId, actorName);
                 invoice.applyPayment(applied);
                 payments.save(payment);
+                paymentOutbox.appendPayment(payment, invoice);
                 paymentId = payment.getId();
             }
             tenders.add(new CashCollection.Tender(tender.method(), tender.amount(), tender.reference(), paymentId));

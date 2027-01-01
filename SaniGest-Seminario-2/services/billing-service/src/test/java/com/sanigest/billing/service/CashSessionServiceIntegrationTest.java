@@ -31,6 +31,8 @@ import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.contract.billing.event.CustomerPaymentRegisteredEvent;
+import com.sanigest.contract.billing.event.SaleRecordedEvent;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -44,6 +46,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import tools.jackson.databind.json.JsonMapper;
 
 /** Cash register shifts, collections and count on a real PostgreSQL, with the schema of the Flyway migrations. */
 @SpringBootTest(properties = {
@@ -84,6 +88,13 @@ class CashSessionServiceIntegrationTest {
         NcfRanges.load(jdbc);
         jdbc.update("DELETE FROM payment_sequences");
         jdbc.update("DELETE FROM credit_note_sequences");
+        jdbc.update("TRUNCATE outbox_events");
+    }
+
+    private List<CustomerPaymentRegisteredEvent.Data> publishedPayments() {
+        return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY payload -> 'data' ->> 'number'",
+            String.class, CustomerPaymentRegisteredEvent.DEFAULT_TOPIC).stream()
+            .map(json -> JsonMapper.builder().build().readValue(json, CustomerPaymentRegisteredEvent.class).data()).toList();
     }
 
     private Invoice credit() {
@@ -122,6 +133,9 @@ class CashSessionServiceIntegrationTest {
         assertEquals(new BigDecimal("376.00"), result.collection().getChange());
         assertEquals(PaymentStatus.PAID, result.invoice().getPaymentStatus());
         assertEquals(2, paymentRepository.count());
+        // One event for each method, without the change that was given back.
+        assertEquals(List.of("CARD 1000.00", "CASH 1624.00"), publishedPayments().stream()
+            .map(payment -> payment.method() + " " + payment.received()).toList());
         var after = result.session();
         assertEquals(new BigDecimal("2000.00"), after.getCashReceived());
         assertEquals(new BigDecimal("376.00"), after.getCashChange());
