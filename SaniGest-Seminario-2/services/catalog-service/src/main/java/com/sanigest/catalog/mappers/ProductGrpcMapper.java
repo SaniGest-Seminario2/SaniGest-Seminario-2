@@ -270,6 +270,7 @@ public class ProductGrpcMapper {
             .setParentId(toText(product.getParentId()))
             .addAllAttributes(toAttributes(product))
             .setHasVariants(product.hasVariants())
+            .setParentName(orEmpty(detail.parentName()))
             .setBarcode(orEmpty(product.getBarcode()))
             .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
             .setDescription(orEmpty(product.getDescription()))

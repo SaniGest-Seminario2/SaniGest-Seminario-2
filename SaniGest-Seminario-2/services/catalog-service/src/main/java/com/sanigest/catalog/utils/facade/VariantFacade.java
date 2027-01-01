@@ -50,6 +50,6 @@ public class VariantFacade {
         if (!parent.hasVariants() && usage.isInUse(command.companyId(), command.parentId(), authorization)) {
             throw VariantPolicy.parentInUse();
         }
-        return new ProductDetail(variants.create(command, actor.userId()), null, true);
+        return new ProductDetail(variants.create(command, actor.userId()), null, null, true);
     }
 }

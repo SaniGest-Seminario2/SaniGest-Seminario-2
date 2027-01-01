@@ -114,13 +114,14 @@ function DashboardContent() {
   const { from, to, error, range } = params
   const [showTable, setShowTable] = useState(false)
   const [showAllProducts, setShowAllProducts] = useState(false)
+  const [groupVariants, setGroupVariants] = useState(false)
   const skip = !companyId || range === null
   const args = { companyId, from, to }
 
   const summaryQuery = useGetAnalyticsSummaryQuery(args, { skip })
   const previousQuery = useGetAnalyticsSummaryQuery({ companyId, ...(range ? previousRange(range) : {}) }, { skip })
   const dailyQuery = useGetDailySalesQuery(args, { skip })
-  const topQuery = useGetTopProductsQuery({ ...args, limit: TOP_LIMIT }, { skip })
+  const topQuery = useGetTopProductsQuery({ ...args, limit: TOP_LIMIT, ...(groupVariants && { groupVariants }) }, { skip })
   const summary = summaryQuery.data
   const loadError = summaryQuery.error ?? dailyQuery.error ?? topQuery.error
 
@@ -208,10 +209,19 @@ function DashboardContent() {
       {!error && (
         <div className={styles.columns}>
           <Card title={t('topProducts')} subtitle={t('topSubtitle')}
-            actions={products.length > TOP_COLLAPSED && (
-              <Button variant="link" onClick={() => setShowAllProducts((previous) => !previous)}>
-                {showAllProducts ? t('showLess') : t('showTop', { n: products.length })}
-              </Button>
+            actions={(
+              <div className={styles.cardActions}>
+                {topQuery.data?.hasVariants && (
+                  <Button variant="link" aria-pressed={groupVariants} onClick={() => setGroupVariants((previous) => !previous)}>
+                    {t('groupVariants')}
+                  </Button>
+                )}
+                {products.length > TOP_COLLAPSED && (
+                  <Button variant="link" onClick={() => setShowAllProducts((previous) => !previous)}>
+                    {showAllProducts ? t('showLess') : t('showTop', { n: products.length })}
+                  </Button>
+                )}
+              </div>
             )}>
             {!topQuery.data && <div className={styles.listSkeleton} aria-label={t('loadingProducts')} />}
             {topQuery.data && products.length === 0 && <p className={styles.empty}>{t('noSales')}</p>}

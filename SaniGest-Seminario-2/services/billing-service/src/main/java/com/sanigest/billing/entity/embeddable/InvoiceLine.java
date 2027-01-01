@@ -46,6 +46,13 @@ public class InvoiceLine {
     @Column(name = "category_id")
     private UUID categoryId;
 
+    /** The item it was a variant of when saving; {@code null} if it was not one and in lines from before it was stored. */
+    @Column(name = "parent_id")
+    private UUID parentId;
+
+    @Column(name = "parent_name", length = 200)
+    private String parentName;
+
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal quantity;
 
@@ -83,13 +90,15 @@ public class InvoiceLine {
     protected InvoiceLine() {}
 
     InvoiceLine(UUID productId, String productName, ProductType productType, String unit, UUID categoryId,
-            BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
+            UUID parentId, String parentName, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
             BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, String lot, List<String> serials) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
         this.unit = unit;
         this.categoryId = categoryId;
+        this.parentId = parentId;
+        this.parentName = parentName;
         this.quantity = quantity;
         this.unitPrice = unitPrice;
         this.discountPercent = discountPercent;
@@ -108,7 +117,8 @@ public class InvoiceLine {
         Objects.requireNonNull(item, "product");
         var amounts = InvoiceCalculator.calculateLine(line.quantity(), line.unitPrice(), line.discountPercent(),
             line.itbisRate());
-        return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), item.categoryId(), line.quantity(),
+        return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), item.categoryId(),
+            item.parentId(), item.parentName(), line.quantity(),
             InvoiceCalculator.roundToCents(line.unitPrice()), InvoiceCalculator.roundToCents(line.discountPercent()),
             InvoiceCalculator.roundToCents(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
             amounts.discount(),
@@ -140,7 +150,7 @@ public class InvoiceLine {
         var already = InvoiceCalculator.calculateLine(before, unitPrice, discountPercent, itbisRate);
         var creditedItbis = until.itbis().subtract(already.itbis());
         var creditedTotal = until.total().subtract(already.total());
-        return new InvoiceLine(productId, productName, productType, unit, categoryId, credited, unitPrice, discountPercent,
+        return new InvoiceLine(productId, productName, productType, unit, categoryId, parentId, parentName, credited, unitPrice, discountPercent,
             itbisRate, itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
             withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, lot, chosen);
@@ -151,6 +161,8 @@ public class InvoiceLine {
     public ProductType getProductType() { return productType; }
     public String getUnit() { return unit; }
     public UUID getCategoryId() { return categoryId; }
+    public UUID getParentId() { return parentId; }
+    public String getParentName() { return parentName; }
     public BigDecimal getQuantity() { return quantity; }
     public BigDecimal getUnitPrice() { return unitPrice; }
     public BigDecimal getDiscountPercent() { return discountPercent; }

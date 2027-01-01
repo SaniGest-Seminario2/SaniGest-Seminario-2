@@ -12,16 +12,16 @@ import java.util.UUID;
  * {@code price} is the price without ITBIS that the invoice uses; {@code null} only outside
  * {@code CatalogProductClient} (which always provides it or fails). {@code unit} is the catalog's unit of measure
  * ({@code UNIT}, {@code HOUR}...). {@code byLot}: a line can say its lot, and it cannot be sold without having it. {@code serialized}:
- * the same, with a serial number for each unit. {@code categoryId}: {@code null} without a category. {@code hasVariants}: what
- * is sold is one of them, never the item itself.
+ * the same, with a serial number for each unit. {@code categoryId}: {@code null} without a category. {@code parentId} and {@code parentName}:
+ * the item it is a variant of; {@code null} if it is not one. {@code hasVariants}: what is sold is one of them, never the item itself.
  */
 public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price,
-        String unit, boolean byLot, boolean serialized, UUID categoryId, boolean hasVariants) {
+        String unit, boolean byLot, boolean serialized, UUID categoryId, UUID parentId, String parentName, boolean hasVariants) {
 
     /** One that can be sold. */
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit, boolean byLot,
             boolean serialized, UUID categoryId) {
-        this(name, type, active, stock, price, unit, byLot, serialized, categoryId, false);
+        this(name, type, active, stock, price, unit, byLot, serialized, categoryId, null, null, false);
     }
 
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit, boolean byLot) {

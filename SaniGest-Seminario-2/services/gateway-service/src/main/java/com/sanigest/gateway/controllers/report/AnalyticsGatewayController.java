@@ -9,6 +9,7 @@ import com.sanigest.contract.analytics.v1.SalesProjectionRequest;
 import com.sanigest.contract.analytics.v1.TopProductsRequest;
 import com.sanigest.gateway.dtos.report.AnalyticsBodies;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
+import com.sanigest.gateway.mappers.receivable.ReceivableRestMapper;
 import com.sanigest.gateway.mappers.report.AnalyticsRestMapper;
 import com.sanigest.gateway.openapi.ResponseBodyType;
 import com.sanigest.gateway.utils.validator.RequestValidator;
@@ -141,6 +142,7 @@ public class AnalyticsGatewayController {
     }
 
     /** {@code limit} 1–50 (10 by default); {@code itemType} PRODUCT or SERVICE (both if omitted). */
+    /** {@code groupVariants}: adds up the variants of an item under it; {@code false} if it is missing. */
     @GetMapping("/products/top")
     @ResponseBodyType(AnalyticsBodies.TopProducts.class)
     public Mono<ResponseEntity<ApiResponse<?>>> topProducts(@PathVariable("companyId") String companyId,
@@ -148,7 +150,8 @@ public class AnalyticsGatewayController {
             @RequestParam(value = "from", required = false) String from,
             @RequestParam(value = "to", required = false) String to,
             @RequestParam(value = "limit", required = false) String limit,
-            @RequestParam(value = "itemType", required = false) String itemType) {
+            @RequestParam(value = "itemType", required = false) String itemType,
+            @RequestParam(value = "groupVariants", required = false) String groupVariants) {
         if (RequestValidator.isMissing(authorization)) {
             return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
         }
@@ -160,6 +163,8 @@ public class AnalyticsGatewayController {
             .setLimit(validator.intParam("limit", limit, 1, MAX_LIMIT, 0))
             .setItemType(validator.enumParam("itemType", itemType, AnalyticsRestMapper::parseItemType,
                 ItemType.ITEM_TYPE_UNSPECIFIED, AnalyticsRestMapper.ITEM_TYPES))
+            .setGroupVariants(validator.enumParam("groupVariants", groupVariants, ReceivableRestMapper::parseBoolean, Boolean.FALSE,
+                ReceivableRestMapper.BOOLEANS))
             .build();
         if (validator.hasProblems()) {
             return Mono.just(validator.badRequest());

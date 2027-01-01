@@ -114,6 +114,7 @@ message TopProductsRequest {
   string to = 3;
   int32 limit = 4;                            // 0 = 10; maximum 50
   ItemType item_type = 5;
+  bool group_variants = 6;                    // Adds up the variants of an item under it
 }
 
 message TopProduct {
@@ -126,7 +127,8 @@ message TopProduct {
 
 message TopProductsResponse {
   DateRange range = 1;
-  repeated TopProduct products = 2;           // Descending order by total
+  repeated TopProduct products = 2;           // Descending order by total. With group_variants, a parent comes with its own id and name
+  bool has_variants = 3;                      // Some variant was sold in the range: grouping changes something
 }
 
 message ExpenseTotal {

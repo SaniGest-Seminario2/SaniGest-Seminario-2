@@ -195,7 +195,8 @@ public class InvoiceService {
         var items = new HashMap<UUID, CatalogItem>();
         source.forEach(invoiceLine -> items.put(invoiceLine.getProductId(),
             new CatalogItem(invoiceLine.getProductName(), invoiceLine.getProductType(), true, null,
-                invoiceLine.getUnitPrice(), invoiceLine.getUnit(), false, false, invoiceLine.getCategoryId())));
+                invoiceLine.getUnitPrice(), invoiceLine.getUnit(), false, false, invoiceLine.getCategoryId(),
+                invoiceLine.getParentId(), invoiceLine.getParentName(), false)));
         var lines = source.stream().map(invoiceLine -> new InvoiceLineCommand(invoiceLine.getProductId(),
             invoiceLine.getQuantity(),
             invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(), invoiceLine.getItbisRate(),

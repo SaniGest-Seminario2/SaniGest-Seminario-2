@@ -28,4 +28,4 @@ export const ITEM_TYPES = ['PRODUCT', 'SERVICE'] as const
 export type ItemType = (typeof ITEM_TYPES)[number]
 export type TopProduct = Schemas['AnalyticsBodies.TopProduct']
 export type TopProducts = Schemas['AnalyticsBodies.TopProducts']
-export type TopProductsParams = AnalyticsRangeParams & { limit?: number; itemType?: ItemType }
+export type TopProductsParams = AnalyticsRangeParams & { limit?: number; itemType?: ItemType; groupVariants?: boolean }

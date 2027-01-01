@@ -100,6 +100,19 @@ describe('dashboard', () => {
     expect(within(list).getAllByRole('listitem').length).toBeGreaterThan(visible)
   })
 
+  it('the ranking adds up the variants of an item when asked', async () => {
+    const { user } = setup()
+    const names = () => within(screen.getByRole('list', { name: 'Productos más vendidos' })).getAllByRole('listitem').map((item) => item.textContent)
+    await user.click(await screen.findByRole('button', { name: /Ver top/ }))
+    expect(names().filter((name) => name?.startsWith('Camiseta - '))).toHaveLength(2)
+
+    const group = screen.getByRole('button', { name: 'Agrupar variantes' })
+    await user.click(group)
+    await waitFor(() => expect(names().filter((name) => name?.startsWith('Camiseta'))).toHaveLength(1))
+    expect(names().some((name) => name?.startsWith('Camiseta - '))).toBe(false)
+    expect(group.getAttribute('aria-pressed')).toBe('true')
+  })
+
   it('changing the period queries again with the new range', async () => {
     const { urls, user } = setup()
     await waitFor(() => expect(urls.length).toBeGreaterThan(0))

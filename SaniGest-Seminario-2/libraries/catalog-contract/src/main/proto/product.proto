@@ -331,6 +331,7 @@ message ProductResponse {
   string parent_id = 38;                      // Of a variant; empty in the rest
   repeated ProductAttribute attributes = 39;  // Of a parent or a variant; empty in the rest
   bool has_variants = 40;                     // It is a parent: it cannot be sold, bought or stocked
+  string parent_name = 41;                    // Empty like parent_id
 }
 
 message ListProductsRequest {

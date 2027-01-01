@@ -42,8 +42,9 @@ async def apply_sale(connection: AsyncConnection, event: SaleRecordedEvent) -> b
                 await lines.executemany(
                     """
                     INSERT INTO sale_lines (sale_id, line_no, company_id, issue_date, product_id, product_name,
-                                            item_type, quantity, unit_price, subtotal, discount, itbis, total)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                            item_type, quantity, unit_price, subtotal, discount, itbis, total,
+                                            parent_id, parent_name)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     [
                         (
@@ -60,6 +61,8 @@ async def apply_sale(connection: AsyncConnection, event: SaleRecordedEvent) -> b
                             line.discount,
                             line.itbis,
                             line.total,
+                            line.parent_id,
+                            line.parent_name,
                         )
                         for index, line in enumerate(data.lines, start=1)
                     ],

@@ -20,6 +20,9 @@ class SaleLine(EventModel):
     discount: Decimal
     itbis: Decimal
     total: Decimal
+    # Missing in the events from before they were added.
+    parent_id: UUID | None = Field(default=None, alias="parentId")
+    parent_name: str | None = Field(default=None, alias="parentName")
 
 
 class SaleData(EventModel):

@@ -8,9 +8,11 @@ import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.command.InvoiceCommand;
 import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.enums.type.InvoiceReceiptType;
 import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.contract.billing.event.SaleRecordedEvent;
@@ -133,6 +135,20 @@ class SaleRecordedOutboxIntegrationTest {
         assertEquals(List.of(SaleRecordedEvent.ItemType.SERVICE), data.lines().stream()
             .map(SaleRecordedEvent.Line::itemType).toList());
         assertEquals("590.00", data.total());
+    }
+
+    /** The reports add up the variants by it, even if the catalog renames it later. */
+    @Test
+    void aVariantCarriesItsParent() {
+        var parentId = UUID.randomUUID();
+        var variant = new CatalogItem("Camiseta - M / Rojo", ProductType.PRODUCT, true, null, new BigDecimal("500.00"), "UNIT", false,
+            false, null, parentId, "Camiseta", false);
+        service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID()), WITH_TAX_ID,
+            Map.of(PRODUCT, variant, SERVICE, ITEMS.get(SERVICE)), ACTOR);
+
+        var lines = JSON.readValue((String) sales().getFirst().get("payload"), SaleRecordedEvent.class).data().lines();
+        assertEquals(List.of(parentId + " Camiseta", "null null"), lines.stream()
+            .map(line -> line.parentId() + " " + line.parentName()).toList());
     }
 
     private SaleRecordedEvent.Data sold(InvoiceLineCommand... lines) {

@@ -2779,6 +2779,7 @@ export interface components {
         "AnalyticsBodies.TopProducts": {
             range: components["schemas"]["AnalyticsBodies.Range"];
             products: components["schemas"]["AnalyticsBodies.TopProduct"][];
+            hasVariants: boolean;
         };
         "AssistantBodies.Answer": {
             answer: string;
@@ -5345,6 +5346,7 @@ export interface operations {
                 to?: string;
                 limit?: string;
                 itemType?: string;
+                groupVariants?: string;
             };
             header?: never;
             path: {

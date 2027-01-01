@@ -205,9 +205,12 @@ class AnalyticsServicer(analytics_pb2_grpc.AnalyticsServiceServicer):
         limit = request.limit or DEFAULT_TOP_LIMIT
         item_type = _ITEM_TYPES.get(request.item_type)
         async with self._pool.connection() as connection:
-            products = await dashboard.top_products(connection, request.company_id, date_range, limit, item_type)
+            products = await dashboard.top_products(connection, request.company_id, date_range, limit, item_type,
+                                                    request.group_variants)
+            has_variants = await dashboard.has_variants_sold(connection, request.company_id, date_range)
         return pb.TopProductsResponse(
             range=self._range(date_range),
+            has_variants=has_variants,
             products=[
                 pb.TopProduct(
                     product_id=product.product_id,

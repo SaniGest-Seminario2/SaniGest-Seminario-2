@@ -126,6 +126,7 @@
 .card { display: flex; flex-direction: column; padding: 20px 22px; min-width: 0; }
 .cardHead { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); margin-bottom: var(--space-4); }
 .cardHead h2 { margin: 0; font-size: var(--font-size-subtitle); color: var(--color-text); }
+.cardActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .subtitle { margin: 4px 0 0; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .columns { display: grid; gap: var(--space-5); grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); }
 /* Cards that share a column. Empty when there is nothing to warn about. */

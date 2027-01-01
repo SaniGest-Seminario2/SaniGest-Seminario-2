@@ -59,5 +59,6 @@ public final class AnalyticsBodies {
         String total
     ) {}
 
-    public record TopProducts(Range range, List<TopProduct> products) {}
+    /** @param hasVariants some variant was sold in the range: grouping them changes something */
+    public record TopProducts(Range range, List<TopProduct> products, boolean hasVariants) {}
 }

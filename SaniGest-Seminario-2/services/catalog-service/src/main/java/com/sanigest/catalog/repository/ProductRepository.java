@@ -53,6 +53,9 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Query("SELECT p FROM Product p WHERE p.companyId = :companyId AND p.id = :id")
     Optional<Product> findByCompanyIdAndIdForUpdate(@Param("companyId") long companyId, @Param("id") UUID id);
 
+    @Query("SELECT p.name FROM Product p WHERE p.companyId = :companyId AND p.id = :id")
+    Optional<String> findName(@Param("companyId") long companyId, @Param("id") UUID id);
+
     /** In the order in which they were created. */
     @Query("SELECT p FROM Product p WHERE p.companyId = :companyId AND p.parentId = :parentId ORDER BY p.createdAt, p.sku")
     List<Product> findVariants(@Param("companyId") long companyId, @Param("parentId") UUID parentId);

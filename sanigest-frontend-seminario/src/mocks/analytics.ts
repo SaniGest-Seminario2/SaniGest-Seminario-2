@@ -90,7 +90,9 @@ function alertsOf(companyId: number, today: string): DashboardAlerts {
   }
 }
 
-const PRODUCTS: readonly Omit<TopProduct, 'quantity' | 'total'>[] = [
+type SoldItem = Omit<TopProduct, 'quantity' | 'total'>
+const SHIRT: SoldItem = { productId: '00000000-0000-4000-8000-0000000000b0', productName: 'Camiseta', itemType: 'PRODUCT' }
+const PRODUCTS: readonly (SoldItem & { parent?: SoldItem })[] = [
   { productId: '00000000-0000-4000-8000-0000000000a1', productName: 'Guantes de nitrilo', itemType: 'PRODUCT' },
   { productId: '00000000-0000-4000-8000-0000000000a2', productName: 'Desinfectante 1 gal', itemType: 'PRODUCT' },
   { productId: '00000000-0000-4000-8000-0000000000a3', productName: 'Limpieza profunda', itemType: 'SERVICE' },
@@ -99,8 +101,10 @@ const PRODUCTS: readonly Omit<TopProduct, 'quantity' | 'total'>[] = [
   { productId: '00000000-0000-4000-8000-0000000000a6', productName: 'Fumigación', itemType: 'SERVICE' },
   { productId: '00000000-0000-4000-8000-0000000000a7', productName: 'Jabón líquido 1 gal', itemType: 'PRODUCT' },
   { productId: '00000000-0000-4000-8000-0000000000a8', productName: 'Bolsas de basura', itemType: 'PRODUCT' },
+  { productId: '00000000-0000-4000-8000-0000000000b1', productName: 'Camiseta - M / Rojo', itemType: 'PRODUCT', parent: SHIRT },
+  { productId: '00000000-0000-4000-8000-0000000000b2', productName: 'Camiseta - S / Azul', itemType: 'PRODUCT', parent: SHIRT },
 ]
-/** Weight of each product in the sales: 8, 7, …, 1 out of 36 parts. */
+/** Weight of each product in the sales: 10, 9, …, 1 out of 55 parts. */
 const WEIGHT_TOTAL = BigInt((PRODUCTS.length * (PRODUCTS.length + 1)) / 2)
 
 const sumAmounts = (list: readonly string[]) => addMoney('0.00', ...list)
@@ -157,13 +161,20 @@ export function createAnalyticsHandlers({ latencyMs = MOCK_LATENCY_MS, now = () 
       const errors: string[] = []
       const limit = queryInt(url, 'limit', 0, 50, 10, errors) || 10
       const itemType = enumParam(url, 'itemType', ITEM_TYPES, errors)
+      const grouped = enumParam(url, 'groupVariants', ['true', 'false'], errors) === 'true'
       if (errors.length > 0) return respondWith(400, false, 'Error de validación', errors.join('; '))
       const salesCents = salesOf(range).reduce((total, sale) => total + toCents(sale.total), 0n)
-      const products = PRODUCTS.filter((line) => !itemType || line.itemType === itemType).map((line, index) => ({
-        ...line, quantity: String(salesOf(range).length * (PRODUCTS.length - index)),
-        total: fromCents((salesCents * BigInt(PRODUCTS.length - index)) / WEIGHT_TOTAL),
-      })).filter((line) => line.quantity !== '0').slice(0, limit)
-      return respondWith(200, true, 'OK', { range, products })
+      const days = salesOf(range).length
+      const sold = new Map<string, SoldItem & { weight: number }>()
+      PRODUCTS.forEach(({ parent, ...line }, index) => {
+        const item = (grouped && parent) || line
+        const weight = (sold.get(item.productId)?.weight ?? 0) + PRODUCTS.length - index
+        if (days > 0 && (!itemType || item.itemType === itemType)) sold.set(item.productId, { ...item, weight })
+      })
+      const products = [...sold.values()].sort((first, second) => second.weight - first.weight).slice(0, limit).map(({ weight, ...item }) => ({
+        ...item, quantity: String(days * weight), total: fromCents((salesCents * BigInt(weight)) / WEIGHT_TOTAL),
+      }))
+      return respondWith(200, true, 'OK', { range, products, hasVariants: days > 0 })
     })),
   ]
 }
