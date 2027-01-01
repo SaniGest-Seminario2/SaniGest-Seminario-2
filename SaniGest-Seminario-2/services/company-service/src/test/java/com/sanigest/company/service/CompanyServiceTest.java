@@ -14,6 +14,7 @@ import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -27,7 +28,8 @@ class CompanyServiceTest {
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
     private final AuditService audit = mock(AuditService.class);
-    private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class));
+    private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class),
+        mock(CompanyModuleService.class));
 
     @org.junit.jupiter.api.BeforeEach
     void membershipSaveReturnsTheEntity() {
@@ -94,6 +96,6 @@ class CompanyServiceTest {
     static CreateCompanyCommand request() {
         return new CreateCompanyCommand("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
-            "Calle principal 1");
+            "Calle principal 1", Map.of());
     }
 }

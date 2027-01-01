@@ -76,6 +76,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
     com.sanigest.company.repository.CompanyActivityRepository.class, SubscriptionConfig.class,
     SubscriptionService.class, SubscriptionBillingService.class, SubscriptionAccessService.class,
     SimulatedPaymentGateway.class,
+    com.sanigest.company.service.CompanyModuleService.class,
     CompanyService.class, CompanyAuthorizationService.class, AuditService.class, SubscriptionNoticeOutbox.class,
     PlatformGrpcIntegrationTest.Beans.class})
 @DirtiesContext
@@ -570,7 +571,7 @@ class PlatformGrpcIntegrationTest {
         return companies.create(new com.sanigest.company.dtos.command.CreateCompanyCommand(name, name + " SRL",
             String.valueOf(nextTaxId++), com.sanigest.company.enums.type.CompanyType.PERSONA_JURIDICA,
             com.sanigest.company.enums.category.EconomicActivity.COMERCIO, "contacto@uno.test", "DO", "Santo Domingo", "Santo Domingo Este",
-            "DOP", "Calle 1"), OWNER).getId();
+            "DOP", "Calle 1", java.util.Map.of()), OWNER).getId();
     }
 
     private void pay(long id, String plan, String result) {

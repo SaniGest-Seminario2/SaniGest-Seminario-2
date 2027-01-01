@@ -20,18 +20,20 @@ public class CompanyService {
     private final CompanyMembershipRepository memberships;
     private final AuditService audit;
     private final SubscriptionService subscriptions;
+    private final CompanyModuleService modules;
 
     public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships, AuditService audit,
-            SubscriptionService subscriptions) {
+            SubscriptionService subscriptions, CompanyModuleService modules) {
         this.subscriptions = subscriptions;
         this.repository = repository;
         this.memberships = memberships;
         this.audit = audit;
+        this.modules = modules;
     }
 
     /**
-     * Creates the company, its creator's OWNER membership (ACTIVE) and its free trial in a single local
-     * transaction. {@code ownerId} is the internal UUID resolved by User Service before invoking this method:
+     * Creates the company, its creator's OWNER membership (ACTIVE), its free trial and the modules chosen in a single
+     * local transaction. {@code ownerId} is the internal UUID resolved by User Service before invoking this method:
      * no remote calls are made here.
      */
     @Transactional
@@ -44,6 +46,7 @@ public class CompanyService {
         audit.record(AuditAction.COMPANY_CREATED, ownerId, company.getId(), ownerId, "MEMBERSHIP", owner.getId(),
             "role=OWNER");
         subscriptions.startTrial(company);
+        modules.choose(company.getId(), ownerId, command.modules());
         return company;
     }
 }

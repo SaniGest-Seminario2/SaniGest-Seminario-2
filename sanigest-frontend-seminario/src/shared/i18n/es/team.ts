@@ -3,6 +3,7 @@ export default {
   description: 'Administra tu organización y sus accesos.',
   myCompany: 'Mi empresa',
   settings: 'Configuración',
+  modules: 'Módulos',
   receipts: 'Comprobantes',
   subscription: 'Suscripción',
   users: 'Usuarios',

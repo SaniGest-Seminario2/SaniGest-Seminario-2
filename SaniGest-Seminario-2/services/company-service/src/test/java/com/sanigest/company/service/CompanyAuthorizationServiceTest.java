@@ -5,16 +5,18 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.view.CompanyAccess;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
 import com.sanigest.company.enums.permission.CompanyPermission;
 import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyModule;
 import com.sanigest.company.repository.CompanyMembershipRepository;
+import com.sanigest.company.repository.CompanyModuleSwitchRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -33,8 +35,9 @@ class CompanyAuthorizationServiceTest {
     private static final long COMPANY = 1L;
 
     private final CompanyMembershipRepository repository = mock(CompanyMembershipRepository.class);
+    private final CompanyModuleSwitchRepository modules = mock(CompanyModuleSwitchRepository.class);
     private final CompanyAuthorizationService service =
-        new CompanyAuthorizationService(repository, mock(SubscriptionAccessService.class));
+        new CompanyAuthorizationService(repository, mock(SubscriptionAccessService.class), modules);
 
     @ParameterizedTest(name = "{0} + {1} → {2}")
     @CsvSource({
@@ -53,7 +56,7 @@ class CompanyAuthorizationServiceTest {
         assertEquals(granted, service.hasPermission(COMPANY, USER, permission));
         if (granted) {
             var access = service.requirePermission(COMPANY, USER, permission);
-            assertEquals(new CompanyAccess(access.membershipId(), COMPANY, USER, role), access);
+            assertEquals(List.of(access.companyId(), access.userId(), access.role()), List.of(COMPANY, USER, role));
         } else {
             assertDenied(() -> service.requirePermission(COMPANY, USER, permission));
         }
@@ -93,6 +96,18 @@ class CompanyAuthorizationServiceTest {
         assertTrue(service.hasPermission(2L, USER, PAYMENTS_CREATE));
         assertFalse(service.hasPermission(3L, USER, PAYMENTS_CREATE));
         assertEquals(CompanyRole.VIEWER, service.requireActiveMembership(3L, USER).role());
+    }
+
+    @ParameterizedTest
+    @EnumSource(CompanyRole.class)
+    void noRoleHasThePermissionsOfAModuleTurnedOff(CompanyRole role) {
+        givenMembership(COMPANY, role, MembershipStatus.ACTIVE);
+        givenMembership(2L, role, MembershipStatus.ACTIVE);
+        when(modules.findChoices(COMPANY)).thenReturn(Map.of(CompanyModule.ASSISTANT, false));
+
+        assertDenied(() -> service.requirePermission(COMPANY, USER, ASSISTANT_USE));
+        assertTrue(service.hasPermission(COMPANY, USER, COMPANY_READ));
+        assertTrue(service.hasPermission(2L, USER, ASSISTANT_USE), "The other company keeps it");
     }
 
     @Test

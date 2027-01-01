@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { lotWithDate } from '@/services/inventory/lots'
 import { useWarehouses } from '@/hooks/warehouses/useWarehouses'
+import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
 import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
 import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
 import { translator } from '@/shared/i18n'
@@ -70,11 +71,12 @@ function MovementCell({ movement, serialized }: { movement: StockMovement; seria
 export function DocumentLink({ movement: month }: { movement: Pick<StockMovement, 'kind' | 'documentId' | 'documentNumber'> }) {
   const { readableTypes } = usePurchasesAccess()
   const { canRead: canReadInvoices } = useInvoicesAccess()
+  const hasWarehouses = useModuleEnabled('WAREHOUSES')
   if (month.documentId === null) return <>—</>
   const label = month.documentNumber ?? t('viewDocument')
   if ((month.kind === 'PURCHASE' || month.kind === 'SUPPLIER_RETURN') && readableTypes.includes('PURCHASE')) return <Link to={`/purchases/${month.documentId}`}>{label}</Link>
   if ((month.kind === 'SALE' || month.kind === 'CUSTOMER_RETURN') && canReadInvoices) return <Link to={`/invoices/${month.documentId}`}>{label}</Link>
-  // Whoever sees the history sees the transfers.
-  if (month.kind === 'TRANSFER_OUT' || month.kind === 'TRANSFER_IN') return <Link to={`/inventory/transfers/${month.documentId}`}>{label}</Link>
+  // Whoever sees the history sees the transfers, if the company uses the module.
+  if ((month.kind === 'TRANSFER_OUT' || month.kind === 'TRANSFER_IN') && hasWarehouses) return <Link to={`/inventory/transfers/${month.documentId}`}>{label}</Link>
   return <>{month.documentNumber ?? '—'}</>
 }

@@ -38,7 +38,7 @@ const NOW = new Date('2026-12-23T15:00:00Z')
 const SOON = '2026-12-28T15:00:00Z'
 const INVITATION_ID = '3f1c2a4e-8b7d-4c6a-9e5f-1a2b3c4d5e6f'
 const PERMISSIONS = [
-  'COMPANY_READ', 'COMPANY_SETTINGS_READ', 'DGII_MODULES', 'COMPANY_SETTINGS_UPDATE', 'COMPANY_OWNERSHIP_TRANSFER', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE',
+  'ASSISTANT_USE', 'COMPANY_READ', 'COMPANY_SETTINGS_READ', 'DGII_MODULES', 'COMPANY_SETTINGS_UPDATE', 'COMPANY_OWNERSHIP_TRANSFER', 'SUBSCRIPTION_READ', 'SUBSCRIPTION_MANAGE',
   'MEMBERS_READ', 'MEMBERS_INVITE', 'MEMBERS_UPDATE_ROLE', 'MEMBERS_UPDATE_STATUS', 'MEMBERS_REMOVE',
   'INVITATIONS_READ', 'INVITATIONS_REVOKE', 'INVITATIONS_RESEND',
 ]
@@ -105,6 +105,10 @@ function openScreen(path: string, { accessToken = 't', subscription, readOnly = 
     http.get(apiUrl('/companies/1'), () => ok(COMPANY)),
     http.post(apiUrl('/companies'), async ({ request }) => { await captureBody(request); return ok(COMPANY, 201) }),
     http.get(apiUrl('/companies/1/settings'), () => ok(initialCompanySettings(1))),
+    http.get(apiUrl('/companies/1/modules'), () => ok([
+      ...['CUSTOMERS', 'PRODUCTS', 'SALES', 'PURCHASES', 'CASH_AND_BANKS', 'TAXES', 'REPORTS'].map((module) => ({ module, enabled: true, locked: true, plan: 'BASIC', requirements: [] })),
+      ...['POS', 'WAREHOUSES', 'ASSISTANT'].map((module) => ({ module, enabled: true, locked: false, plan: 'PRO', requirements: [] })),
+    ])),
     http.get(apiUrl('/companies/1/members'), () => ok(createPage([MEMBER]))),
     http.get(apiUrl('/companies/1/members/u2'), () => ok(MEMBER)),
     http.get(apiUrl('/companies/1/invitations'), () => ok(createPage([INVITATION]))),
@@ -159,6 +163,7 @@ it.each<[string, string | RegExp, Options?]>([
   ['/team/company', 'General information'],
   ['/team/company', 'Transfer ownership'],
   ['/team/settings', 'Company settings'],
+  ['/team/modules', 'Modules'],
   ['/team/receipts', 'Electronic invoicing test environment'],
   ['/team/members', 'Company users'],
   ['/team/invitations', 'Invitations'],

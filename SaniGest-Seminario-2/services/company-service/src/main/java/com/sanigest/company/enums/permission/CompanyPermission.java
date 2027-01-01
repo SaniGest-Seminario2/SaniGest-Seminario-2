@@ -109,6 +109,9 @@ public enum CompanyPermission {
     INSIGHTS_READ,
     REPORTS_EXPORT,
 
+    /** Asking the assistant. Every role has it: what it answers depends on the permissions of whoever asks. */
+    ASSISTANT_USE,
+
     /**
      * Modules of the Dominican tax authority: formats 606, 607 and 608, IT-1, filed returns, receipt ranges and electronic
      * invoices received. It is required besides each module's own permission, and only Dominican companies have it

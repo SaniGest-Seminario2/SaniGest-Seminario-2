@@ -9,6 +9,7 @@ import com.sanigest.company.dtos.integration.MemberProfile;
 import com.sanigest.company.dtos.query.InvitationQuery;
 import com.sanigest.company.dtos.query.MemberQuery;
 import com.sanigest.company.dtos.result.CheckoutResult;
+import com.sanigest.company.dtos.view.CompanyModuleView;
 import com.sanigest.company.dtos.view.CompanySettingsView;
 import com.sanigest.company.dtos.view.DeclinedInvitation;
 import com.sanigest.company.dtos.view.EffectivePermissions;
@@ -26,11 +27,13 @@ import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.SubscriptionCheckout;
 import com.sanigest.company.enums.permission.CompanyPermission;
 import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyModule;
 import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.company.enums.type.TaxForm;
 import com.sanigest.company.exceptions.CompanyErrors;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.company.service.CompanyActivityService;
+import com.sanigest.company.service.CompanyModuleService;
 import com.sanigest.company.service.CompanyQueryService;
 import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.InvitationManagementService;
@@ -85,12 +88,14 @@ public class CompanyManagementFacade {
     private final CompanyActivityService activity;
     private final MonthClosingService monthClosing;
     private final TaxFilingService taxFilings;
+    private final CompanyModuleService modules;
 
     public CompanyManagementFacade(CurrentUserResolver currentUser, CompanyQueryService queries,
             InvitationManagementService invitations, MembershipManagementService members,
             CompanyOperationMetrics metrics, MemberProfileClient profiles, CompanySettingsService settings,
             SubscriptionBillingService subscriptions, CompanyActivityService activity, MonthClosingService monthClosing,
-            TaxFilingService taxFilings) {
+            TaxFilingService taxFilings, CompanyModuleService modules) {
+        this.modules = modules;
         this.subscriptions = subscriptions;
         this.activity = activity;
         this.monthClosing = monthClosing;
@@ -237,6 +242,14 @@ public class CompanyManagementFacade {
 
     public CompanySettingsView updateSettings(Long companyId, UpdateCompanySettingsCommand command) {
         return run("update_company_settings", actor -> settings.update(companyId, actor.userId(), command));
+    }
+
+    public List<CompanyModuleView> listModules(Long companyId) {
+        return run("list_company_modules", actor -> modules.list(companyId, actor.userId()));
+    }
+
+    public List<CompanyModuleView> updateModule(Long companyId, CompanyModule module, boolean enabled) {
+        return run("update_company_module", actor -> modules.update(companyId, actor.userId(), module, enabled));
     }
 
     public MonthClosing getMonthClosing(Long companyId) {

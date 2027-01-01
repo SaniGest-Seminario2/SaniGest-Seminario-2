@@ -35,6 +35,11 @@ public enum SubscriptionPlan {
     /** Importing bank statements and reconciling them. */
     public boolean includesBankReconciliation() { return advanced; }
 
+    /** Whether a company with this plan has what the other one includes. */
+    public boolean includes(SubscriptionPlan other) {
+        return compareTo(other) >= 0;
+    }
+
     /** Permissions that depend on the plan as well as the role. Everything else is in both plans. */
     public boolean includes(CompanyPermission permission) {
         return advanced || permission != CompanyPermission.INSIGHTS_READ;

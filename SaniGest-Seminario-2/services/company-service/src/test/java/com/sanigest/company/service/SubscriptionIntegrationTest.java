@@ -60,7 +60,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
-@Import({CompanyService.class, SubscriptionService.class, SubscriptionBillingService.class,
+@Import({CompanyService.class, CompanyModuleService.class, SubscriptionService.class, SubscriptionBillingService.class,
     SubscriptionAccessService.class,
     SubscriptionConfig.class, SimulatedPaymentGateway.class, CompanyAuthorizationService.class, CompanyQueryService.class,
     CompanySettingsService.class,
@@ -608,7 +608,7 @@ class SubscriptionIntegrationTest {
     private long company(String taxId) {
         return companyService.create(new CreateCompanyCommand("Acme", "Acme SRL", taxId, CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
-            "Calle principal 1"), OWNER).getId();
+            "Calle principal 1", java.util.Map.of()), OWNER).getId();
     }
 
     private void pay(long id, SubscriptionPlan plan) {

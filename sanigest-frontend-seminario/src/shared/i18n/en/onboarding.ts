@@ -15,6 +15,8 @@ export default {
   companyEmail: 'Company email',
   emailExample: 'info@yourcompany.com.do',
   currency: 'Currency: DOP — Dominican peso.',
+  modulesTitle: 'What will you use?',
+  modulesHint: 'We suggest these modules based on your business activity. You can change them later in Company and team.',
   registering: 'Registering…',
   registerCompany: 'Register company',
   welcome: 'Welcome to SaniGest!',

@@ -4,7 +4,7 @@ import { AppLayout } from '@/layouts/AppLayout'
 import { NotFoundPage } from '@/components/common/StatusPages'
 import { NavigationProgress } from '@/layouts/NavigationProgress'
 import { LoadingScreen } from '@/components/ui'
-import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RootRedirect } from './routeGuards'
+import { CompanyAccountOnly, RequireAnyPermission, RequireCompany, RequireModule, RootRedirect } from './routeGuards'
 import { lazyPage } from './lazyPage'
 import { AppError, PageError } from './RouteError'
 
@@ -73,6 +73,7 @@ export const routes: RouteObject[] = [
                       { path: 'company', lazy: lazyPage(() => import('@/components/team/CompanyTab'), 'CompanyTab', 'COMPANY_READ') },
                       // Behind VITE_FEATURE_COMPANY_SETTINGS: with the flag off it answers "Página no encontrada".
                       { path: 'settings', lazy: lazyPage(() => import('@/components/company-settings/CompanySettingsTab'), 'CompanySettingsRoute') },
+                      { path: 'modules', lazy: lazyPage(() => import('@/components/team/ModulesTab'), 'ModulesTab', 'COMPANY_SETTINGS_READ') },
                       { path: 'receipts', lazy: lazyPage(() => import('@/components/fiscal-sequences/FiscalSequencesTab'), 'FiscalSequencesTab', ['COMPANY_SETTINGS_READ', 'DGII_MODULES']) },
                       { path: 'subscription', lazy: lazyPage(() => import('@/components/subscription/SubscriptionTab'), 'SubscriptionTab', 'SUBSCRIPTION_READ') },
                       { path: 'members', lazy: lazyPage(() => import('@/components/team/MembersTab'), 'MembersTab', 'MEMBERS_READ') },
@@ -96,12 +97,17 @@ export const routes: RouteObject[] = [
                 { path: 'inventory', lazy: lazyPage(() => import('@/pages/inventory/StockLevelsPage'), 'StockLevelsRoute') },
                 { path: 'inventory/lots', lazy: lazyPage(() => import('@/pages/inventory/LotsPage'), 'LotsRoute') },
                 { path: 'inventory/serials', lazy: lazyPage(() => import('@/pages/inventory/SerialsPage'), 'SerialsRoute') },
-                { path: 'inventory/warehouses', lazy: lazyPage(() => import('@/pages/inventory/WarehousesPage'), 'WarehousesRoute') },
-                { path: 'inventory/warehouses/:warehouseId', lazy: lazyPage(() => import('@/pages/inventory/WarehousePage'), 'WarehouseRoute') },
-                { path: 'inventory/transfers', lazy: lazyPage(() => import('@/pages/inventory/TransfersPage'), 'TransfersRoute') },
-                { path: 'inventory/transfers/new', lazy: lazyPage(() => import('@/pages/inventory/TransferFormPage'), 'NewTransferRoute') },
-                { path: 'inventory/transfers/:transferId', lazy: lazyPage(() => import('@/pages/inventory/TransferDetailPage'), 'TransferDetailRoute') },
-                { path: 'inventory/transfers/:transferId/edit', lazy: lazyPage(() => import('@/pages/inventory/TransferFormPage'), 'EditTransferRoute') },
+                {
+                  element: <RequireModule module="WAREHOUSES" />,
+                  children: [
+                    { path: 'inventory/warehouses', lazy: lazyPage(() => import('@/pages/inventory/WarehousesPage'), 'WarehousesRoute') },
+                    { path: 'inventory/warehouses/:warehouseId', lazy: lazyPage(() => import('@/pages/inventory/WarehousePage'), 'WarehouseRoute') },
+                    { path: 'inventory/transfers', lazy: lazyPage(() => import('@/pages/inventory/TransfersPage'), 'TransfersRoute') },
+                    { path: 'inventory/transfers/new', lazy: lazyPage(() => import('@/pages/inventory/TransferFormPage'), 'NewTransferRoute') },
+                    { path: 'inventory/transfers/:transferId', lazy: lazyPage(() => import('@/pages/inventory/TransferDetailPage'), 'TransferDetailRoute') },
+                    { path: 'inventory/transfers/:transferId/edit', lazy: lazyPage(() => import('@/pages/inventory/TransferFormPage'), 'EditTransferRoute') },
+                  ],
+                },
                 { path: 'products', lazy: lazyPage(() => import('@/pages/products/ProductsListPage'), 'ProductsListRoute') },
                 { path: 'products/new', lazy: lazyPage(() => import('@/pages/products/NewProductPage'), 'NewProductRoute') },
                 { path: 'products/count', lazy: lazyPage(() => import('@/pages/inventory/StockCountPage'), 'StockCountRoute') },
@@ -121,7 +127,10 @@ export const routes: RouteObject[] = [
                 { path: 'sales', lazy: lazyPage(() => import('@/pages/sales/SalesListPage'), 'SalesListRoute') },
                 { path: 'sales/:invoiceId', lazy: lazyPage(() => import('@/pages/sales/SaleDetailPage'), 'SaleDetailRoute') },
                 // Behind VITE_FEATURE_INVOICES: with the flag off it answers "Página no encontrada".
-                { path: 'pos', lazy: lazyPage(() => import('@/pages/pos/PointOfSalePage'), 'PointOfSaleRoute') },
+                {
+                  element: <RequireModule module="POS" />,
+                  children: [{ path: 'pos', lazy: lazyPage(() => import('@/pages/pos/PointOfSalePage'), 'PointOfSaleRoute') }],
+                },
                 { path: 'invoices', lazy: lazyPage(() => import('@/pages/invoices/InvoicesListPage'), 'InvoicesListRoute') },
                 { path: 'invoices/new', lazy: lazyPage(() => import('@/pages/invoices/NewInvoicePage'), 'NewInvoiceRoute') },
                 { path: 'invoices/quotes', lazy: lazyPage(() => import('@/pages/quotes/QuotesListPage'), 'QuotesListRoute') },

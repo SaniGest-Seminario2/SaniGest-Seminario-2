@@ -72,6 +72,8 @@ export default {
 
   noAccess: 'Sin acceso',
   noAccessText: 'Tu rol en esta empresa no permite ver esta página.',
+  moduleOff: 'Módulo desactivado',
+  moduleOffText: 'Tu empresa no usa este módulo. El propietario o un administrador puede activarlo en Empresa y equipo, Módulos.',
   notFound: 'Página no encontrada',
   notFoundText: 'La dirección no existe.',
   pageFailed: 'Algo salió mal',

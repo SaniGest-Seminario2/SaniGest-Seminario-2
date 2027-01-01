@@ -83,7 +83,7 @@ describe('CompanySettingsTab', () => {
     renderSettings()
     await openLoadedForm()
     const teamTabs = within(screen.getByRole('tablist', { name: 'Empresa y equipo' })).getAllByRole('tab')
-    expect(teamTabs.map((teamTab) => teamTab.textContent)).toEqual(['Mi empresa', 'Configuración', 'Comprobantes', 'Usuarios', 'Invitaciones'])
+    expect(teamTabs.map((teamTab) => teamTab.textContent)).toEqual(['Mi empresa', 'Configuración', 'Módulos', 'Comprobantes', 'Usuarios', 'Invitaciones'])
     expect(screen.getByRole('heading', { name: 'Configuración de empresa' })).toBeTruthy()
     const subtabs = within(screen.getByRole('tablist', { name: 'Configuración' })).getAllByRole('tab')
     expect(subtabs.map((tab) => tab.textContent)).toEqual(['General', 'Fiscal', 'Finanzas', 'Inventario', 'Documentos'])

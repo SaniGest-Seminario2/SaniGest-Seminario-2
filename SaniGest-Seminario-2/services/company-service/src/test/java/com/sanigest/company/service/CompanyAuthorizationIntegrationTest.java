@@ -46,7 +46,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
-    CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    CompanyService.class, CompanyModuleService.class, com.sanigest.company.service.SubscriptionService.class,
     com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
     com.sanigest.company.service.AuditService.class, com.sanigest.company.config.ClockConfig.class})
 @DirtiesContext
@@ -165,6 +165,6 @@ class CompanyAuthorizationIntegrationTest {
     private static CreateCompanyCommand request(String name) {
         return new CreateCompanyCommand(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
             EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
-            "Calle principal 1");
+            "Calle principal 1", java.util.Map.of());
     }
 }

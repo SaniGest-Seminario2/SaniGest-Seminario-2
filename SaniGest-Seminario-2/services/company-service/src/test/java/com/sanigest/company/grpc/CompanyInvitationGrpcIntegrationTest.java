@@ -101,6 +101,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class,
     ConfiguredInvitationEncryptionKeyProvider.class, InvitationTokenEncryptionService.class, CompanyService.class,
+    com.sanigest.company.service.CompanyModuleService.class,
     com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class,
     com.sanigest.company.config.SubscriptionConfig.class
 })

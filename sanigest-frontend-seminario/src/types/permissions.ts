@@ -49,6 +49,8 @@ export const PERMISSIONS = [
   'INSIGHTS_READ',
   // Downloading data (sales CSV): OWNER, ADMIN and ACCOUNTANT.
   'REPORTS_EXPORT',
+  // Asking the assistant: every role, unless the company turned it off.
+  'ASSISTANT_USE',
   // Invoicing: Company Service does not define INVOICES_UPDATE; editing a draft requires
   // INVOICES_CREATE.
   'INVOICES_READ',

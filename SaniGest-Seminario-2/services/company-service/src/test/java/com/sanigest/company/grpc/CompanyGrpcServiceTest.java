@@ -72,6 +72,15 @@ class CompanyGrpcServiceTest {
     }
 
     @Test
+    void unknownModulesAreRejected() {
+        var error = call(validRequest().toBuilder().putModules("POS", true).putModules("CASINO", true).build());
+
+        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
+        assertTrue(error.getStatus().getDescription().startsWith("module: invalidValueList("), error.getStatus().getDescription());
+        verifyNoInteractions(resolver, service);
+    }
+
+    @Test
     void unexpectedPersistenceErrorsAreInternalWithoutDetails() {
         when(resolver.resolve()).thenReturn(new com.sanigest.company.dtos.integration.CurrentUserIdentity(
             java.util.UUID.randomUUID(), "carlos@example.com", true));

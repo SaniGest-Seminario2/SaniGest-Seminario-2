@@ -84,7 +84,8 @@ class CompanyInvitationServiceTest {
 
     private final CompanyInvitationService service = new CompanyInvitationService(
         companies, invitations, new CompanyAuthorizationService(memberships,
-            org.mockito.Mockito.mock(SubscriptionAccessService.class)),
+            org.mockito.Mockito.mock(SubscriptionAccessService.class),
+            org.mockito.Mockito.mock(com.sanigest.company.repository.CompanyModuleSwitchRepository.class)),
         org.mockito.Mockito.mock(SubscriptionAccessService.class), new CompanyRoleDelegationPolicy(),
         tokens, new InvitationProperties(Duration.ofHours(48)),
         new InvitationDeliveryOutbox(encryption, outbox,

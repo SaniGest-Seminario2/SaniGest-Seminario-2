@@ -98,6 +98,8 @@ export default {
   endBeforeNextInvoice: 'Debe ser igual o posterior a la próxima factura',
   onlyFinishedMonthClose: 'Solo se puede cerrar un mes ya terminado',
   onlyFinishedMonthFile: 'Solo se declara un mes ya terminado',
+  moduleAlwaysOn: 'Este módulo está siempre activo',
+  moduleNotInPlan: 'Tu plan no incluye este módulo',
   filingDateInvalid: 'Debe ser posterior al mes declarado y no puede ser futura',
 
   // Amounts, lines and taxes

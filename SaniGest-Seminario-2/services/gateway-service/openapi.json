@@ -4059,6 +4059,126 @@
         }
       }
     },
+    "/companies/{companyId}/modules" : {
+      "get" : {
+        "operationId" : "CompanyModule.list",
+        "tags" : [ "CompanyModule" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/CompanyModuleBody"
+                      }
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/modules/{module}" : {
+      "put" : {
+        "operationId" : "CompanyModule.update",
+        "tags" : [ "CompanyModule" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "module",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/CompanyModuleBody"
+                      }
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/money-accounts" : {
       "get" : {
         "operationId" : "MoneyAccount.list",
@@ -12591,6 +12711,32 @@
         },
         "required" : [ "id", "companyId", "email", "role", "status", "invitedBy", "createdAt", "expiresAt" ]
       },
+      "CompanyModuleBody" : {
+        "type" : "object",
+        "properties" : {
+          "module" : {
+            "type" : "string",
+            "enum" : [ "CUSTOMERS", "PRODUCTS", "SALES", "PURCHASES", "CASH_AND_BANKS", "TAXES", "REPORTS", "POS", "WAREHOUSES", "ACCOUNTING", "FIXED_ASSETS", "BUDGETS", "APPROVALS", "PAYROLL", "ASSISTANT" ]
+          },
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "locked" : {
+            "type" : "boolean"
+          },
+          "plan" : {
+            "type" : "string",
+            "enum" : [ "BASIC", "PRO" ]
+          },
+          "requirements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "module", "enabled", "locked", "plan", "requirements" ]
+      },
       "CompanySettingsBody" : {
         "type" : "object",
         "properties" : {
@@ -13085,9 +13231,15 @@
           },
           "readOnly" : {
             "type" : "boolean"
+          },
+          "disabledModules" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "companyId", "membershipId", "role", "permissions", "readOnly" ]
+        "required" : [ "companyId", "membershipId", "role", "permissions", "readOnly", "disabledModules" ]
       },
       "ElectronicInvoiceBody" : {
         "type" : "object",
