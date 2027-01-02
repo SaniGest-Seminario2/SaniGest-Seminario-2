@@ -11,6 +11,7 @@ import org.jspecify.annotations.Nullable;
 /**
  * Line of an invoice: product or service with its name, type and unit when saved ({@code unit} is {@code null} in old ones).
  * {@code lot} is the one chosen when invoicing; {@code null}: what expired first, or a product without lots.
+ * {@code priceListName} is the customer's price list that gave the price; {@code null}: it is the item's own one.
  * {@code serials}: one for each unit, if the product has serial numbers.
  */
 public record InvoiceLineBody(
@@ -28,5 +29,7 @@ public record InvoiceLineBody(
     String total,
     @AllowedValues(of = ProductUnit.class) @Nullable String unit,
     @Nullable String lot,
+    @Nullable String priceListId,
+    @Nullable String priceListName,
     List<String> serials
 ) {}

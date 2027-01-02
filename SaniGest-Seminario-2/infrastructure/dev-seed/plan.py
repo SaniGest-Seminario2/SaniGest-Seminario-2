@@ -185,6 +185,11 @@ VARIANT_ITEMS = {
 VARIANT_ATTRIBUTES = {"camiseta": {"Talla": ["S", "M", "L"], "Color": ["Blanco", "Azul"]}}
 VARIANT_STOCK = {"camiseta": {("S", "Blanco"): 8, ("S", "Azul"): 6, ("M", "Blanco"): 15, ("M", "Azul"): 12, ("L", "Blanco"): 10, ("L", "Azul"): 3}}
 """Opening stock of each combination: the last one is below its minimum."""
+PRICE_LISTS = {
+    "Mayoristas": {"customerCategories": ["WHOLESALE"], "items": {"camiseta": [("-10.00", "1"), ("-15.00", "50")], "laptop": [("-5.00", "5")]}},
+    "Corporativos": {"customerCategories": ["CORPORATE"], "items": {"laptop": [("-10.00", "10")]}},
+}
+"""Prices by category of customer: percentage and from what quantity. Only of items outside the daily plan, whose sales have the catalog's price."""
 REVALUATION = ("desinfectante", "372.50", "El suplidor bajó el precio de lista")
 """Product, what each unit is worth from then on, and the reason: the Kardex shows it as a row that moves no units."""
 

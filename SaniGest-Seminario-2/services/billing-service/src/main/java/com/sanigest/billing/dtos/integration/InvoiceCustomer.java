@@ -8,8 +8,13 @@ import java.util.UUID;
  * is logged.
  *
  * @param email {@code null} if the customer has no email address
+ * @param category how customer-service classifies them ({@code WHOLESALE}...), which decides their prices; {@code null} if it was not read
  */
-public record InvoiceCustomer(UUID id, String name, String taxId, boolean active, String email) {
+public record InvoiceCustomer(UUID id, String name, String taxId, boolean active, String email, String category) {
+
+    public InvoiceCustomer(UUID id, String name, String taxId, boolean active, String email) {
+        this(id, name, taxId, active, email, null);
+    }
 
     public InvoiceCustomer(UUID id, String name, String taxId, boolean active) {
         this(id, name, taxId, active, null);

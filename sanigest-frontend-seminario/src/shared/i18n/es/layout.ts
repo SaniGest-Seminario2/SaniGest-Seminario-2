@@ -40,6 +40,8 @@ export default {
   agingByCustomer: 'Antigüedad por cliente',
   lots: 'Lotes',
   productCategories: 'Categorías y marcas',
+  priceLists: 'Listas de precios',
+  newPriceList: 'Nueva lista',
   stockCount: 'Conteo físico',
   newProduct: 'Nuevo artículo',
   newPurchase: 'Nueva compra o gasto',

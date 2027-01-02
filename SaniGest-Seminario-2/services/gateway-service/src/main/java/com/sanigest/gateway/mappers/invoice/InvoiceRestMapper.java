@@ -4,6 +4,7 @@ import com.google.protobuf.Timestamp;
 import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.ElectronicInvoice;
 import com.sanigest.contract.billing.v1.ElectronicInvoiceStatus;
+import com.sanigest.contract.billing.v1.FindListPricesResponse;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.IncomeType;
 import com.sanigest.contract.billing.v1.InvoiceLine;
@@ -22,6 +23,7 @@ import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.gateway.dtos.common.DocumentRefBody;
 import com.sanigest.gateway.dtos.invoice.CreditNoteBody;
+import com.sanigest.gateway.dtos.invoice.CustomerPriceBody;
 import com.sanigest.gateway.dtos.invoice.ElectronicInvoiceBody;
 import com.sanigest.gateway.dtos.invoice.FiscalSequencesBody;
 import com.sanigest.gateway.dtos.invoice.InvoiceAmountsBody;
@@ -249,7 +251,13 @@ public final class InvoiceRestMapper {
             invoiceLine.getItbisRate(), invoiceLine.getItbisExempt(),
             invoiceLine.getSubtotal(), invoiceLine.getDiscount(), invoiceLine.getItbis(), invoiceLine.getTotal(),
             emptyToNull(invoiceLine.getUnit()), emptyToNull(invoiceLine.getLot()),
+            emptyToNull(invoiceLine.getPriceListId()), emptyToNull(invoiceLine.getPriceListName()),
             invoiceLine.getSerialsList());
+    }
+
+    public static List<CustomerPriceBody> toCustomerPrices(FindListPricesResponse response) {
+        return response.getPricesList().stream().map(price -> new CustomerPriceBody(price.getProductId(), price.getUnitPrice(),
+            price.getPriceListId(), price.getPriceListName())).toList();
     }
 
     /** Drafts have no collection status. */

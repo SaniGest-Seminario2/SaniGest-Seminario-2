@@ -13,6 +13,7 @@ import { listPathFrom, type FromList } from '@/shared/lib/recordNavigation'
 import { BackLink, Alert, LinkButton, PageHeader, Panel } from '@/components/ui'
 import { useGetCustomerQuery } from '@/apis/customers/customersApi'
 import { CustomerBalanceField } from '@/components/customers/CustomerBalanceField'
+import { CustomerPriceList } from '@/components/products/CustomerPriceList'
 import { CustomerInvoices } from '@/components/sales/CustomerInvoices'
 import { CustomerPayments } from '@/components/receivables/CustomerPayments'
 import { CustomerStatement } from '@/components/receivables/CustomerStatement'
@@ -116,6 +117,7 @@ function TabContent({ tab, customer }: { tab: TabId; customer: CustomerDetail })
           <Field label={t('country')} value={customer.country && countryName(customer.country)} />
           <Field label={t('usualReceipt')} value={FISCAL_RECEIPT_LABELS[customer.fiscalReceiptType]} />
           <Field label={common('category')} value={CATEGORY_LABELS[customer.category]} />
+          <CustomerPriceList {...account} category={customer.category} />
           <Field label={doc('remarks')} value={customer.notes} />
         </>
       )

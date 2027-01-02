@@ -85,7 +85,8 @@ export function RecurringForm({ companyId, recurring, onSubmit, onCancel, notice
               error={errors.incomeType?.message} />
           </div>
 
-          <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={recurring?.lines} amounts={lines.map(previewLine)}
+          <SaleLinesFields companyId={companyId} customerId={customerId} date={nextDate} itbisRate={itbisRate} savedLines={recurring?.lines}
+            amounts={lines.map(previewLine)}
             stocks={stocks} onStocks={setStocks} />
 
           <div className={styles.notes}>

@@ -5,6 +5,7 @@ import static com.sanigest.gateway.grpc.GatewayGrpcCalls.unary;
 import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNoteLineInput;
+import com.sanigest.contract.billing.v1.FindListPricesRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.InvoiceInput;
@@ -15,12 +16,14 @@ import com.sanigest.contract.billing.v1.InvoiceSort;
 import com.sanigest.contract.billing.v1.InvoiceStatus;
 import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
+import com.sanigest.contract.billing.v1.ListPriceLine;
 import com.sanigest.contract.billing.v1.PaymentMethod;
 import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
 import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
 import com.sanigest.contract.billing.v1.SaleTaxes;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
 import com.sanigest.gateway.dtos.invoice.CreditNoteBody;
+import com.sanigest.gateway.dtos.invoice.CustomerPriceBody;
 import com.sanigest.gateway.dtos.invoice.InvoiceBody;
 import com.sanigest.gateway.dtos.invoice.InvoicePageBody;
 import com.sanigest.gateway.dtos.invoice.InvoiceUsageBody;
@@ -80,6 +83,10 @@ public class InvoiceGatewayController {
         "dueDate", "notes", "status", "lines", "paymentMethod", "paymentAccount", "paymentReference",
         "incomeType", "taxes", "warehouseId");
     static final Set<String> TAX_PROPERTIES = Set.of("selectiveTax", "otherTaxes", "legalTip");
+
+    static final Set<String> PRICE_PROPERTIES = Set.of("customerId", "date", "lines");
+    static final Set<String> PRICE_LINE_PROPERTIES = Set.of("productId", "quantity");
+    private static final int MAX_PRICE_LINES = 200;
 
     static final Set<String> CREDIT_NOTE_PROPERTIES = Set.of("invoiceVersion", "reason", "restock", "lines",
         "refundMethod", "refundAccount", "refundReference");
@@ -170,6 +177,39 @@ public class InvoiceGatewayController {
             }
             return unary("CreateInvoice", observer -> client.createInvoice(request, authorization, observer),
                 HttpStatus.CREATED, CREATED_MESSAGE, InvoiceRestMapper::toDetail);
+        });
+    }
+
+    /**
+     * What the customer's price lists say on {@code date}, to show it before saving an invoice, a quote or a recurring invoice: an item
+     * that does not come has its own price. It requires {@code INVOICES_CREATE}. Read without effects: safe to retry.
+     */
+    @PostMapping("/prices")
+    @ResponseBodyType(value = CustomerPriceBody.class, in = List.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> findPrices(@PathVariable("companyId") String companyId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        }
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            validator.onlyAllowed(json, PRICE_PROPERTIES);
+            var request = FindListPricesRequest.newBuilder().setCompanyId(validator.companyId(companyId))
+                .setCustomerId(validator.requiredUuid(json, "customerId")).setDate(validator.optionalText(json, "date"));
+            var lines = validator.objectList(json, "lines", MAX_PRICE_LINES);
+            for (int i = 0; i < lines.size(); i++) {
+                if (lines.get(i) == null) continue;
+                var line = validator.atPath("lines[" + i + "]");
+                line.onlyAllowed(lines.get(i), PRICE_LINE_PROPERTIES);
+                request.addLines(ListPriceLine.newBuilder().setProductId(line.requiredUuid(lines.get(i), "productId"))
+                    .setQuantity(line.optionalText(lines.get(i), "quantity")));
+            }
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
+            }
+            return unary("FindListPrices", observer -> client.findListPrices(request.build(), authorization, observer),
+                HttpStatus.OK, "Prices retrieved", InvoiceRestMapper::toCustomerPrices);
         });
     }
 

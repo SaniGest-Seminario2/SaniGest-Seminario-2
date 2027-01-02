@@ -3,6 +3,7 @@ package com.sanigest.billing.service;
 import com.sanigest.billing.dtos.command.QuoteCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
 import com.sanigest.billing.entity.embeddable.InvoiceLine;
@@ -20,7 +21,6 @@ import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
@@ -81,7 +81,7 @@ public class QuoteService {
 
     /** What was quoted for each product: the invoice that comes out of the quote honors it. */
     @Transactional(readOnly = true)
-    public Map<UUID, BigDecimal> getQuotedPrices(long companyId, UUID quoteId) {
+    public Map<UUID, SalePrice> getQuotedPrices(long companyId, UUID quoteId) {
         return InvoiceLine.prices(get(companyId, quoteId).getLines());
     }
 

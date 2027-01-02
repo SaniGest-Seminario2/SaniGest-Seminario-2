@@ -17,6 +17,7 @@ import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
 import com.sanigest.billing.dtos.integration.InvoiceMailing;
 import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.view.StockShortage;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.enums.status.InvoiceStatus;
@@ -104,7 +105,7 @@ class InvoiceFacadeTest {
         when(draft.getStatus()).thenReturn(InvoiceStatus.DRAFT);
         when(draft.getQuoteId()).thenReturn(KEY);
         when(service.get(10, ID)).thenReturn(draft);
-        when(quotes.getQuotedPrices(10, KEY)).thenReturn(java.util.Map.of(PRODUCT, new java.math.BigDecimal("900.00")));
+        when(quotes.getQuotedPrices(10, KEY)).thenReturn(java.util.Map.of(PRODUCT, SalePrice.own(new java.math.BigDecimal("900.00"))));
 
         facade.update(new UpdateInvoiceCommand(ID, 0, invoice(10, InvoiceStatus.DRAFT, InvoiceReceiptType.CREDITO_FISCAL,
             PaymentCondition.CASH)), TOKEN);
@@ -215,7 +216,7 @@ class InvoiceFacadeTest {
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(
             new CatalogItem("Resma papel carta", ProductType.PRODUCT, true, null, new java.math.BigDecimal("1250.00"))));
         var tampered = create(InvoiceReceiptType.CREDITO_FISCAL).values().withUnitPrices(
-            java.util.Map.of(PRODUCT, new java.math.BigDecimal("1.00"), SERVICE, new java.math.BigDecimal("1.00")));
+            java.util.Map.of(PRODUCT, SalePrice.own(new java.math.BigDecimal("1.00")), SERVICE, SalePrice.own(new java.math.BigDecimal("1.00"))));
 
         facade.create(new CreateInvoiceCommand(tampered, KEY), TOKEN);
 
@@ -226,6 +227,35 @@ class InvoiceFacadeTest {
         assertEquals(0, lines.get(1).unitPrice().compareTo(new java.math.BigDecimal("500")));
         // The rest of the line (discount included) is the user's.
         assertEquals(0, lines.get(0).discountPercent().compareTo(new java.math.BigDecimal("10")));
+    }
+
+    @Test
+    void thePriceListOfTheCustomerDecidesThePriceOfItsItemsAndTheLineKeepsWhichOne() {
+        var wholesale = new SalePrice(new java.math.BigDecimal("900.00"), ID, "Mayoristas");
+        when(products.findListPrices(eq(10L), eq(WITH_TAX_ID), eq(ISSUE_DATE), any(), eq(TOKEN)))
+            .thenReturn(java.util.Map.of(PRODUCT, wholesale));
+
+        facade.create(create(InvoiceReceiptType.CREDITO_FISCAL), TOKEN);
+
+        var captor = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+        verify(service).create(captor.capture(), any(), any(), any(), any());
+        var lines = captor.getValue().values().lines();
+        assertEquals(wholesale, new SalePrice(lines.get(0).unitPrice(), lines.get(0).priceListId(), lines.get(0).priceListName()));
+        assertEquals(new SalePrice(lines.get(1).unitPrice(), null, null),
+            new SalePrice(lines.get(1).unitPrice(), lines.get(1).priceListId(), lines.get(1).priceListName()));
+    }
+
+    @Test
+    void askingForThePricesOfACustomerRequiresInvoicing() {
+        var prices = java.util.Map.of(PRODUCT, new SalePrice(new java.math.BigDecimal("900.00"), ID, "Mayoristas"));
+        var quantities = java.util.Map.of(PRODUCT, java.math.BigDecimal.TEN);
+        when(products.findListPrices(10, WITH_TAX_ID, ISSUE_DATE, quantities, TOKEN)).thenReturn(prices);
+
+        assertEquals(prices, facade.findListPrices(10, CUSTOMER, ISSUE_DATE, quantities, TOKEN));
+
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "x"))
+            .when(permissions).requirePermission(10, "INVOICES_CREATE", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.findListPrices(10, CUSTOMER, ISSUE_DATE, quantities, TOKEN));
     }
 
     @Test

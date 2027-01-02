@@ -4,11 +4,14 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.command.QuoteCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
 import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.enums.status.QuoteStatus;
 import com.sanigest.billing.enums.type.InvoiceReceiptType;
@@ -139,6 +142,19 @@ class QuoteServiceIntegrationTest {
     }
 
     @Test
+    void theDraftKeepsWhichPriceListGaveThePrice() {
+        var command = values(10, VALID_UNTIL);
+        var wholesale = new SalePrice(new BigDecimal("900.00"), UUID.randomUUID(), "Mayoristas");
+        var quote = service.create(command.withLines(InvoiceLineCommand.withUnitPrices(command.lines(), Map.of(PRODUCT, wholesale))),
+            "COT-", TODAY, WITH_TAX_ID, ITEMS, UUID.randomUUID(), ACTOR);
+
+        var draft = invoices.get(10, service.convert(10, quote.getId(), quote.getVersion(), VALID_UNTIL, ACTOR).getInvoiceId());
+
+        assertEquals(wholesale, service.getQuotedPrices(10, quote.getId()).get(PRODUCT));
+        assertEquals(wholesale, InvoiceLine.prices(draft.getLines()).get(PRODUCT));
+    }
+
+    @Test
     void convertsOnceIntoADraftWithTheQuotedPrices() {
         var quote = create(10, WITH_TAX_ID, VALID_UNTIL);
         var converted = service.convert(10, quote.getId(), quote.getVersion(), VALID_UNTIL, ACTOR);
@@ -153,7 +169,7 @@ class QuoteServiceIntegrationTest {
         assertEquals(quote.getTotal(), draft.getTotal());
         assertEquals(quote.getId(), draft.getQuoteId());
         assertEquals("COT-000001", draft.getQuoteNumber());
-        assertEquals(new BigDecimal("1000.00"), service.getQuotedPrices(10, quote.getId()).get(PRODUCT));
+        assertEquals(new BigDecimal("1000.00"), service.getQuotedPrices(10, quote.getId()).get(PRODUCT).unitPrice());
 
         // Repeating it with the previous version (after a 504) returns the same invoice.
         assertEquals(draft.getId(), service.convert(10, quote.getId(), 0, VALID_UNTIL, ACTOR).getInvoiceId());

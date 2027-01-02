@@ -114,7 +114,7 @@ public class QuoteFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
     }
 
-    /** @param values the quote with the catalog's price on each line */
+    /** @param values the quote with the customer's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, QuoteCommand values) {}
 
     private References resolveReferences(QuoteCommand values, String authorization) {
@@ -126,7 +126,7 @@ public class QuoteFacade {
 
         // As in the invoice: whoever quotes does not decide the price; the discount is there to lower it.
         var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(),
-            SaleReferenceResolver.catalogPrices(items)));
+            referenceResolver.findPrices(values.companyId(), customer.orElseThrow(), calendar.today(), values.lines(), items, authorization)));
         QuotePolicy.validate(priced, errors);
         SaleReferenceResolver.throwIfInvalid(errors);
         return new References(customer.orElseThrow(), items, priced);

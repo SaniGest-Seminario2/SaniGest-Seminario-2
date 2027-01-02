@@ -101,7 +101,7 @@ public class RecurringInvoiceFacade {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
     }
 
-    /** @param values the fields with the catalog's price on each line */
+    /** @param values the fields with the customer's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, RecurringInvoiceCommand values) {}
 
     private References resolveReferences(RecurringInvoiceCommand values, String authorization) {
@@ -113,7 +113,7 @@ public class RecurringInvoiceFacade {
 
         // As in the invoice: whoever invoices does not decide the price; the discount is there to lower it.
         var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(),
-            SaleReferenceResolver.catalogPrices(items)));
+            referenceResolver.findPrices(values.companyId(), customer.orElseThrow(), values.nextDate(), values.lines(), items, authorization)));
         RecurringInvoicePolicy.validate(priced, errors);
         SaleReferenceResolver.throwIfInvalid(errors);
         return new References(customer.orElseThrow(), items, priced);

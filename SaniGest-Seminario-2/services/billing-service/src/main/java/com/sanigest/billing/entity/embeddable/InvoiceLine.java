@@ -5,6 +5,7 @@ import org.hibernate.type.SqlTypes;
 
 import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
@@ -80,6 +81,13 @@ public class InvoiceLine {
     @Column(nullable = false, precision = 18, scale = 2)
     private BigDecimal total;
 
+    /** The customer's price list that gave the unit price; {@code null}: the item's own price, or a line from before it was stored. */
+    @Column(name = "price_list_id")
+    private UUID priceListId;
+
+    @Column(name = "price_list_name", length = 100)
+    private String priceListName;
+
     @Column(length = 60)
     private String lot;
 
@@ -91,7 +99,8 @@ public class InvoiceLine {
 
     InvoiceLine(UUID productId, String productName, ProductType productType, String unit, UUID categoryId,
             UUID parentId, String parentName, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
-            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, String lot, List<String> serials) {
+            BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, UUID priceListId, String priceListName,
+            String lot, List<String> serials) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
@@ -108,6 +117,8 @@ public class InvoiceLine {
         this.discount = discount;
         this.itbis = itbis;
         this.total = total;
+        this.priceListId = priceListId;
+        this.priceListName = priceListName;
         this.lot = lot;
         this.serials = serials.toArray(String[]::new);
     }
@@ -122,13 +133,13 @@ public class InvoiceLine {
             InvoiceCalculator.roundToCents(line.unitPrice()), InvoiceCalculator.roundToCents(line.discountPercent()),
             InvoiceCalculator.roundToCents(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
             amounts.discount(),
-            amounts.itbis(), amounts.total(), line.lot(), line.serials());
+            amounts.itbis(), amounts.total(), line.priceListId(), line.priceListName(), line.lot(), line.serials());
     }
 
     /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
-    public static Map<UUID, BigDecimal> prices(List<InvoiceLine> lines) {
+    public static Map<UUID, SalePrice> prices(List<InvoiceLine> lines) {
         return lines.stream().collect(Collectors.toMap(invoiceLine -> invoiceLine.productId,
-            invoiceLine -> invoiceLine.unitPrice, (first, same) -> first));
+            invoiceLine -> new SalePrice(invoiceLine.unitPrice, invoiceLine.priceListId, invoiceLine.priceListName), (first, same) -> first));
     }
 
     public static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
@@ -153,7 +164,7 @@ public class InvoiceLine {
         return new InvoiceLine(productId, productName, productType, unit, categoryId, parentId, parentName, credited, unitPrice, discountPercent,
             itbisRate, itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
-            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, lot, chosen);
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, priceListId, priceListName, lot, chosen);
     }
 
     public UUID getProductId() { return productId; }
@@ -172,6 +183,8 @@ public class InvoiceLine {
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
     public BigDecimal getTotal() { return total; }
+    public UUID getPriceListId() { return priceListId; }
+    public String getPriceListName() { return priceListName; }
     /** The one chosen when invoicing; {@code null}: what expired first. */
     public String getLot() { return lot; }
     /** One for each unit; empty without them. */

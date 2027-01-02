@@ -2,6 +2,7 @@ package com.sanigest.gateway.config;
 
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
+import com.sanigest.grpc.catalog.PriceListServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
@@ -48,5 +49,13 @@ public class CatalogGrpcClientConfig {
         @Value("${catalog.grpc.timeout:10s}") Duration timeout
     ) {
         return new InventoryServiceClient(client, timeout);
+    }
+
+    @Bean
+    PriceListServiceClient priceListServiceClient(
+        @Qualifier("catalogGrpcClient") GrpcClient client,
+        @Value("${catalog.grpc.timeout:10s}") Duration timeout
+    ) {
+        return new PriceListServiceClient(client, timeout);
     }
 }

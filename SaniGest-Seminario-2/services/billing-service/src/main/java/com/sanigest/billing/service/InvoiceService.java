@@ -8,6 +8,7 @@ import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
 import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.page.InvoicePage;
 import com.sanigest.billing.dtos.query.InvoiceQuery;
 import com.sanigest.billing.dtos.view.AssignedNcf;
@@ -200,7 +201,8 @@ public class InvoiceService {
         var lines = source.stream().map(invoiceLine -> new InvoiceLineCommand(invoiceLine.getProductId(),
             invoiceLine.getQuantity(),
             invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(), invoiceLine.getItbisRate(),
-            invoiceLine.isItbisExempt())).toList();
+            invoiceLine.isItbisExempt()).withPrice(new SalePrice(invoiceLine.getUnitPrice(), invoiceLine.getPriceListId(),
+                invoiceLine.getPriceListName()))).toList();
         var values = new InvoiceCommand(companyId, customer.id(),
             customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
             creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,

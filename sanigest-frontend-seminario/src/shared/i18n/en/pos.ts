@@ -10,7 +10,7 @@ export default {
   noSession: 'You have no open register shift: the cash from this sale will not be part of any cash count.',
   expiredSession: 'Your register shift has expired: the cash from this sale will be added to it until you do the cash count.',
   uncertain: 'We do not know whether the sale was recorded: the connection took too long. Press “Try again”: it will not be recorded twice.',
-  priceChanged: 'The total changed when the sale was recorded because a catalog price was updated. Charge the total on this screen.',
+  priceChanged: 'The total changed when the sale was recorded because a price in the catalog or in the customer’s list was updated. Charge the total on this screen.',
   otherReceipts: 'Special regime and government receipts are issued in Invoicing.',
   notForSale: '“{{name}}” is not available for sale.',
   recorded: 'Sale {{number}} recorded',

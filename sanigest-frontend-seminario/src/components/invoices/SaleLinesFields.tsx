@@ -9,6 +9,7 @@ import { StockReader } from '@/components/inventory/StockReader'
 import { StockSerialsField } from '@/components/inventory/StockSerialsField'
 import { useGetProductsQuery, useLazyGetProductQuery } from '@/apis/products/productsApi'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
+import { useCustomerPrices } from '@/hooks/invoices/useCustomerPrices'
 import { ProductPicker } from '@/components/products/ProductPicker'
 import { translator } from '@/shared/i18n'
 import { trimPercent } from '@/shared/lib/businessDate'
@@ -32,6 +33,9 @@ const CATALOG_PRICE_HINT = t('catalogPrice')
 
 type Props = {
   companyId: number
+  /** With the date of the document, what decides the prices of their lists. */
+  customerId: string
+  date: string
   /** ITBIS rate from the settings, for the new lines. */
   itbisRate: string
   /** Special regimes receipt: what is taxed is sold at 0 %. */
@@ -52,7 +56,10 @@ type Props = {
 }
 
 /** Items of an invoice or quote. It goes inside a `FormProvider` whose form has `lines`. */
-export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, chooseLots = false, stocks, onStocks, fixedPrices, fixedPriceHint }: Props) {
+export function SaleLinesFields({
+  companyId, customerId, date, itbisRate, withoutItbis = false, savedLines, amounts, warehouseId, chooseLots = false, stocks, onStocks,
+  fixedPrices, fixedPriceHint,
+}: Props) {
   const { control, register, setValue, getValues, clearErrors, formState: { errors } } = useFormContext<{ lines: InvoiceLineFormValues[] }>()
   const lines = useFieldArray({ control, name: 'lines' })
   const watchedLines = useWatch({ control, name: 'lines' })
@@ -61,16 +68,21 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   const products = useProductsAccess()
   const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', variants: 'SELLABLE', size: 1 } : skipToken)
 
+  const { prices: listPrices } = useCustomerPrices(companyId, customerId, date, watchedLines)
+  const priceOf = useCallback((id: string) => fixedPrices?.[id] ?? listPrices[id]?.unitPrice, [fixedPrices, listPrices])
+  const priceHint = (id: string) =>
+    (fixedPrices?.[id] ? fixedPriceHint : listPrices[id] ? t('listPrice', { name: listPrices[id].priceListName }) : CATALOG_PRICE_HINT)
+
   const onStock = useCallback((id: string, stock: string | null, catalogPrice: string) => {
     onStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
     // The form does not decide the price (Billing takes it again when saving): an old document is updated.
-    const price = fixedPrices?.[id] ?? catalogPrice
+    const price = priceOf(id) ?? catalogPrice
     getValues('lines').forEach((line, index) => {
       if (line.productId === id && line.unitPrice !== price) {
         setValue(`lines.${index}.unitPrice`, price, { shouldDirty: false })
       }
     })
-  }, [fixedPrices, getValues, onStocks, setValue])
+  }, [priceOf, getValues, onStocks, setValue])
   const productIds = [...new Set(watchedLines.map((watchedLine) => watchedLine.productId).filter(Boolean))]
   const overStock = new Map(linesOverStock(watchedLines, stocks, allowNegativeStock).map((option) => [option.index, option.available]))
 
@@ -82,7 +94,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
   const defaultItbis = withoutItbis ? NO_ITBIS : itbisRate
 
   async function pickProduct(index: number, id: string, price: string | null) {
-    setValue(`lines.${index}.unitPrice`, fixedPrices?.[id] ?? price ?? '0.00', { shouldDirty: true })
+    setValue(`lines.${index}.unitPrice`, priceOf(id) ?? price ?? '0.00', { shouldDirty: true })
     setValue(`lines.${index}.itbis`, defaultItbis, { shouldDirty: true })
     setValue(`lines.${index}.lot`, '', { shouldDirty: true })
     setValue(`lines.${index}.serials`, [], { shouldDirty: true })
@@ -166,7 +178,7 @@ export function SaleLinesFields({ companyId, itbisRate, withoutItbis = false, sa
                 hint={stockHint(index)} error={lineErrors?.quantity?.message} />
               <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
                 <MoneyInput label={t('unitPriceField')} showPrefix={false} {...field} disabled
-                  hint={fixedPrices?.[productId] ? fixedPriceHint : CATALOG_PRICE_HINT} error={lineErrors?.unitPrice?.message} />
+                  hint={priceHint(productId)} error={lineErrors?.unitPrice?.message} />
               )} />
               <TextField label={t('discountField')} placeholder={t('discountPlaceholder')} inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                 error={lineErrors?.discountPercent?.message} />

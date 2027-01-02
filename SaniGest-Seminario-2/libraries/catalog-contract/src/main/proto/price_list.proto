@@ -1,0 +1,122 @@
+syntax = "proto3";
+
+package sanigest.catalog.v1;
+
+option java_multiple_files = true;
+option java_package = "com.sanigest.contract.catalog.v1";
+option java_outer_classname = "PriceListProto";
+
+// Prices other than the item's own, for some customers. Of the lists that reach a customer, the one assigned to them goes before
+// the one of their category, and two lists never add up. Amounts and quantities travel as text, as in ProductService.
+service PriceListService {
+  // PRODUCTS_READ. By name, without their items.
+  rpc ListPriceLists(ListPriceListsRequest) returns (ListPriceListsResponse);
+  // PRODUCTS_READ. NOT_FOUND if it does not exist in the company.
+  rpc GetPriceList(GetPriceListRequest) returns (PriceListResponse);
+  // Requires PRODUCTS_UPDATE, like the next two. Never retried automatically.
+  rpc CreatePriceList(CreatePriceListRequest) returns (PriceListResponse);
+  // Replaces all the editable fields, the items included. ALREADY_EXISTS if `version` is not the current one.
+  rpc UpdatePriceList(UpdatePriceListRequest) returns (PriceListResponse);
+  // The list of a customer, instead of the one they had. Safe to retry.
+  rpc AssignPriceList(AssignPriceListRequest) returns (AssignPriceListResponse);
+  // PRODUCTS_READ. What the lists say on a date. An item without a price in any of them does not come: its own one applies.
+  rpc ResolvePrices(ResolvePricesRequest) returns (ResolvePricesResponse);
+}
+
+message PriceListInput {
+  string name = 1;                            // Maximum 100, unique in the company without accents or case
+  bool active = 2;
+  string valid_from = 3;                      // YYYY-MM-DD, included, like valid_to. Empty: no limit
+  string valid_to = 4;
+  repeated string customer_categories = 5;    // REGULAR, FREQUENT, WHOLESALE, CORPORATE. Each one has one list at most
+  repeated PriceListItem items = 6;           // Maximum 1000
+}
+
+message PriceListItem {
+  // Exactly one. A product that has variants stands for all of them; a main category, for its subcategories.
+  string product_id = 1;
+  string category_id = 2;
+  // Exactly one: the price without ITBIS, or what is added to the item's own one ("-10" is 10 % less).
+  string fixed_price = 3;
+  string percent = 4;                         // Between -100 and 1000, 2 decimals
+  string min_quantity = 5;                    // From how many units of the item in the document. Empty: any quantity
+  string product_name = 6;                    // Only in the responses, like product_sku. Empty in one of a category
+  string product_sku = 7;
+}
+
+message ListPriceListsRequest {
+  int64 company_id = 1;
+  string customer_id = 2;                     // Only the one assigned to this customer
+}
+
+message ListPriceListsResponse {
+  repeated PriceListSummary price_lists = 1;
+}
+
+message PriceListSummary {
+  string id = 1;
+  string name = 2;
+  bool active = 3;
+  string valid_from = 4;
+  string valid_to = 5;
+  repeated string customer_categories = 6;
+  int32 item_count = 7;
+  int32 customer_count = 8;                   // Those who have it assigned
+}
+
+message GetPriceListRequest {
+  int64 company_id = 1;
+  string price_list_id = 2;
+}
+
+message CreatePriceListRequest {
+  int64 company_id = 1;
+  PriceListInput values = 2;
+}
+
+message UpdatePriceListRequest {
+  int64 company_id = 1;
+  string price_list_id = 2;
+  int64 version = 3;
+  PriceListInput values = 4;
+}
+
+message PriceListResponse {
+  string id = 1;
+  int64 company_id = 2;
+  int64 version = 3;
+  PriceListInput values = 4;
+  int32 customer_count = 5;
+}
+
+message AssignPriceListRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+  string price_list_id = 3;                   // Empty: none
+}
+
+message AssignPriceListResponse {}
+
+message ResolvePricesRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+  string customer_category = 3;               // As in PriceListInput. Empty: none
+  string date = 4;                            // Of the document
+  repeated PricedLine lines = 5;              // One per item, with the units of all its lines. Maximum 200
+}
+
+message PricedLine {
+  string product_id = 1;
+  string quantity = 2;
+}
+
+message ResolvePricesResponse {
+  repeated ListPrice prices = 1;
+}
+
+message ListPrice {
+  string product_id = 1;
+  string unit_price = 2;                      // Without ITBIS, 2 decimals
+  string price_list_id = 3;
+  string price_list_name = 4;
+}

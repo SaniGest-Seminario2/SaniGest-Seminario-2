@@ -1,6 +1,7 @@
 package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.contract.customer.v1.CustomerCategory;
 import com.sanigest.contract.customer.v1.CustomerStatus;
 import com.sanigest.contract.customer.v1.FindCustomersRequest;
 import com.sanigest.contract.customer.v1.GetCustomerRequest;
@@ -43,13 +44,21 @@ public class CustomerLookupClient {
             String taxId = customer.getTaxId().isBlank() ? null : customer.getTaxId();
             String email = customer.getEmail().isBlank() ? null : customer.getEmail().strip();
             return Optional.of(new InvoiceCustomer(customerId, customer.getFullName(), taxId,
-                customer.getStatus() == CustomerStatus.CUSTOMER_STATUS_ACTIVE, email));
+                customer.getStatus() == CustomerStatus.CUSTOMER_STATUS_ACTIVE, email, category(customer.getCategory())));
         } catch (StatusRuntimeException exception) {
             if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
             throw RemoteErrors.translate(exception.getStatus(), "customers");
         }
+    }
+
+    /** An unknown one does not prevent invoicing: the customer has no prices for their category. */
+    private static String category(CustomerCategory category) {
+        return switch (category) {
+            case CUSTOMER_CATEGORY_UNSPECIFIED, UNRECOGNIZED -> null;
+            default -> category.name().substring("CUSTOMER_CATEGORY_".length());
+        };
     }
 
     /**

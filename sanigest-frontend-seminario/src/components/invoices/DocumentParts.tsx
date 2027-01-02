@@ -36,13 +36,14 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
 /** Of an invoice or a credit note: it is printed in the language of the tax authority. */
 type PrintedProps = { taxDocument?: boolean }
 
-type DocumentLine = Omit<InvoiceLine, 'productId'>
+/** A credit note does not say which price list its prices came from. */
+type DocumentLine = Omit<InvoiceLine, 'productId' | 'priceListId' | 'priceListName'> & Partial<Pick<InvoiceLine, 'priceListName'>>
 
 const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] => [
   { key: 'item', header: doc('item'), render: (documentLine) => <>{documentLine.productName}{documentLine.lot && <><br /><small>{doc('lotNumber', { lot: documentLine.lot })}</small></>}{documentLine.serials.length > 0 && <><br /><small>{doc('serialNumbers', { serials: documentLine.serials.join(', ') })}</small></>}</> },
   { key: 'quantity', header: doc('quantity'), align: 'end', render: (documentLine) => formatQuantity(documentLine.quantity) },
   { key: 'unit', header: doc('unit'), render: (documentLine) => (documentLine.unit ? doc(`unit_${documentLine.unit}`) : '—') },
-  { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (documentLine) => formatMoney(documentLine.unitPrice) },
+  { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (documentLine) => <>{formatMoney(documentLine.unitPrice)}{documentLine.priceListName && <small className={`${styles.screenOnly} ${styles.priceList}`}>{documentLine.priceListName}</small>}</> },
   { key: 'discount', header: doc('discount'), align: 'end', render: (documentLine) => `${trimPercent(documentLine.discountPercent)}%` },
   { key: 'rate', header: 'ITBIS', align: 'end', render: (documentLine) => `${itbisLabel(documentLine, doc)} · ${formatMoney(documentLine.itbis)}` },
   { key: 'total', header: doc('total'), align: 'end', render: (documentLine) => formatMoney(documentLine.total) },

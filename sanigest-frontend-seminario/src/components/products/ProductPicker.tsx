@@ -37,6 +37,8 @@ type ProductPickerProps = {
   emptyLabel?: string
   /** Marks the products without stock (invoices: they cannot be issued). It does not disable them: a draft does accept them. */
   markOutOfStock?: boolean
+  /** Also offers the items with variants, which are not sold themselves: to speak of all their variants. */
+  withParents?: boolean
 }
 
 /**
@@ -44,7 +46,7 @@ type ProductPickerProps = {
  * offers a search on the server. The one the line already had is always an option.
  */
 export function ProductPicker({ companyId, types, value, onChange, onBlur, name, ref, currentName, error,
-  label = t('catalogItem'), emptyLabel = t('selectItem'), markOutOfStock = false }: ProductPickerProps) {
+  label = t('catalogItem'), emptyLabel = t('selectItem'), markOutOfStock = false, withParents = false }: ProductPickerProps) {
   const { canRead } = useProductsAccess()
   const [initial] = useState(value ? { id: value, name: currentName ?? t('currentItem') } : null)
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(null)
@@ -58,7 +60,7 @@ export function ProductPicker({ companyId, types, value, onChange, onBlur, name,
   // With a single type the server filters; with both, there is no need to filter.
   const type = types.length === 1 ? types[0] : undefined
   const list = useGetProductsQuery(canRead
-    ? { companyId, type, status: 'ACTIVE', variants: 'SELLABLE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
+    ? { companyId, type, status: 'ACTIVE', variants: withParents ? undefined : 'SELLABLE', size: PAGE_SIZE, q: searchQuery || undefined, sort: 'name,asc' }
     : skipToken)
   const found = (list.data?.items ?? []).filter((product) => types.includes(product.type))
   const isListed = (id: string) => found.some((product) => product.id === id)

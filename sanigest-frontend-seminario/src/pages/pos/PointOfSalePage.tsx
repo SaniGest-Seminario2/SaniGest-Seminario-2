@@ -26,6 +26,7 @@ import type { CashGiven } from '@/components/invoices/PrintedReceipt'
 import { ReceiptPrinter } from '@/components/invoices/ReceiptModal'
 import { useLazyGetProductQuery, useLazyGetProductsQuery } from '@/apis/products/productsApi'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
+import { useCustomerPrices } from '@/hooks/invoices/useCustomerPrices'
 import type { ProductListItem } from '@/types/products'
 import { CashPaymentFields } from '@/components/shared-ledger/CashPaymentFields'
 import { cashPaymentIssues, cashPaymentValues, toCashPayment, type CashPaymentValues } from '@/services/shared-ledger/cashPayment'
@@ -40,13 +41,13 @@ import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, DataTable, MoneyInput, PageHeader, Panel, SelectField, TextField, type Column } from '@/components/ui'
 import { CreditSaleDialog } from '@/components/pos/CreditSaleDialog'
-import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, withSerials, type CartLine } from '@/services/pos/cart'
+import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, withListPrices, withSerials, type CartLine } from '@/services/pos/cart'
 import { readLastAccounts, saveLastAccount } from '@/services/pos/lastAccounts'
 import { readLastWarehouse, saveLastWarehouse } from '@/services/pos/lastWarehouse'
 import {
   notFound, POS_TITLE, SCAN_LABEL, EMPTY_CART, NOT_ENOUGH, NO_SESSION, EXPIRED_SESSION, UNCERTAIN, PRICE_CHANGED, OTHER_RECEIPTS_HINT,
 } from '@/constants/pos'
-import { useWalkInCustomer, WALK_IN_INACTIVE, WALK_IN_NAME } from '@/hooks/pos/useWalkInCustomer'
+import { useWalkInCustomer, useWalkInRecord, WALK_IN_INACTIVE, WALK_IN_NAME } from '@/hooks/pos/useWalkInCustomer'
 import styles from '@/components/pos/PointOfSale.module.css'
 const t = translator('pos')
 const common = translator('common')
@@ -114,7 +115,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const walkIn = useWalkInCustomer(companyId)
   const idempotency = useIdempotencyKey()
 
-  const [cart, setCart] = useState<CartLine[]>([])
+  /** As it was scanned, with the catalog's prices: what is sold is `cart`. */
+  const [scanned, setCart] = useState<CartLine[]>([])
   const [text, setText] = useState('')
   const [lookups, setLookups] = useState(0)
   const [scanError, setScanError] = useState<string | null>(null)
@@ -212,12 +214,16 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     if (next) setReceiptType(await usualReceipt(next))
   }
 
+  const walkInRecord = useWalkInRecord(companyId, customer === null && scanned.length > 0)
+  const { prices, isFetching: pricing } = useCustomerPrices(companyId, customer?.id ?? walkInRecord.id ?? '', todayIso(),
+    scanned.map(({ product, quantity }) => ({ productId: product.id, quantity })))
+  const cart = withListPrices(scanned, prices)
   const problems = lineProblems(cart, quantityDecimals, allowNegativeStock, stocks.warehouseId === warehouseId ? stocks.byProduct : {})
   const totals = cartTotals(cart)
   const isCash = method === 'CASH'
   const change = isCash ? changeOf(received, totals.total) : '0.00'
   const tooMany = cart.length > MAX_LINES
-  const notReady = cart.length === 0 || tooMany || lookups > 0 || problems.some((problem) => problem !== null)
+  const notReady = cart.length === 0 || tooMany || lookups > 0 || walkInRecord.isFetching || pricing || problems.some((problem) => problem !== null)
 
   async function send(body: CreateInvoiceRequest) {
     setNotice(null)
@@ -291,6 +297,7 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       render: (cartLine) => {
         const problem = problems[cart.indexOf(cartLine)]
         return <>{cartLine.product.name}<span className={styles.sku}>{t('itemDetail', { sku: cartLine.product.sku, price: formatMoney(cartLine.product.finalPrice) })}</span>
+          {prices[cartLine.product.id] && <span className={styles.sku}>{prices[cartLine.product.id].priceListName}</span>}
           {problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
     },

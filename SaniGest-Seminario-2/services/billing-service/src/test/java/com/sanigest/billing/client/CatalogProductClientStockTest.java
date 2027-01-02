@@ -38,7 +38,8 @@ class CatalogProductClientStockTest {
     void onlyTheProblemOfTheWarehouseIsPassedOn() {
         var inventory = org.mockito.Mockito.mock(com.sanigest.grpc.catalog.InventoryServiceClient.class);
         var client = new CatalogProductClient(
-            org.mockito.Mockito.mock(com.sanigest.grpc.catalog.ProductServiceClient.class), inventory);
+            org.mockito.Mockito.mock(com.sanigest.grpc.catalog.ProductServiceClient.class), inventory,
+            org.mockito.Mockito.mock(com.sanigest.grpc.catalog.PriceListServiceClient.class));
         var id = java.util.UUID.randomUUID();
         org.mockito.Mockito.when(inventory.getWarehouse(org.mockito.ArgumentMatchers.any(),
                 org.mockito.ArgumentMatchers.any()))

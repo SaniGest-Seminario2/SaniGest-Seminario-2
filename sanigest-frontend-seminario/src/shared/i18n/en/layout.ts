@@ -43,6 +43,8 @@ export default {
   agingByCustomer: 'Aging by customer',
   lots: 'Lots',
   productCategories: 'Categories and brands',
+  priceLists: 'Price lists',
+  newPriceList: 'New list',
   stockCount: 'Stock count',
   newProduct: 'New item',
   newPurchase: 'New purchase or expense',

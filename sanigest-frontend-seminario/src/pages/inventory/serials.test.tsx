@@ -78,7 +78,9 @@ async function createBackend(serials: string[] = [], permissions = ALL) {
   }
   const sent: { path: string; body: Json }[] = []
   const captureRequest = async ({ request }: { request: Request }) => {
-    sent.push({ path: new URL(request.url).pathname.replace(/^.*\/companies\/1/, ''), body: await request.clone().json() as Json })
+    const path = new URL(request.url).pathname.replace(/^.*\/companies\/1/, '')
+    // It asks for the customer's prices with a POST, which saves nothing.
+    if (path !== '/invoices/prices') sent.push({ path, body: await request.clone().json() as Json })
   }
   server.use(
     permissionsHandler({ 1: permissions }),

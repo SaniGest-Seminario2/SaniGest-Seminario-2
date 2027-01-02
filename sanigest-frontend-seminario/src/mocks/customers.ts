@@ -85,9 +85,9 @@ function customersOf(companyId: number): CustomerDetail[] {
 }
 
 /** For other mocks (invoices): the customer of the simulated data with that id, if it exists. */
-export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status' | 'email'> | null {
+export function findMockCustomer(companyId: number, id: string): Pick<CustomerDetail, 'fullName' | 'taxId' | 'status' | 'email' | 'category'> | null {
   const customer = customersOf(companyId).find((customer) => customer.id === id)
-  return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status, email: customer.email } : null
+  return customer ? { fullName: customer.fullName, taxId: customer.taxId, status: customer.status, email: customer.email, category: customer.category } : null
 }
 
 /** To import balances: the customers the rows are compared with. */

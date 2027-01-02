@@ -2,7 +2,9 @@ import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
 import { toFormFieldErrors } from '@/errors/fieldPaths'
 import type { CreateCreditNoteRequest, CreditNote } from '@/services/invoices/creditNotes'
-import type { CreateInvoiceRequest, InvoiceDetail, InvoiceListParams, InvoicesPage, UpdateInvoiceRequest } from '@/types/invoices'
+import type {
+  CreateInvoiceRequest, CustomerPrice, CustomerPricesQuery, InvoiceDetail, InvoiceListParams, InvoicesPage, UpdateInvoiceRequest,
+} from '@/types/invoices'
 
 type InvoiceKey = { companyId: number; id: string }
 
@@ -22,6 +24,11 @@ export const invoicesApi = baseApi.injectEndpoints({
         params: Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined && value !== '' && value !== 0)),
       }),
       providesTags: ['Invoice'],
+    }),
+    /** An item that does not come has its own price. The server decides it again when saving. */
+    getCustomerPrices: build.query<CustomerPrice[], CustomerPricesQuery>({
+      query: ({ companyId, ...body }) => ({ url: companyPath(companyId, '/invoices/prices'), method: 'POST', body }),
+      providesTags: ['PriceList', 'Customer', 'Product'],
     }),
     getInvoice: build.query<InvoiceDetail, InvoiceKey>({
       query: invoicePath,
@@ -79,6 +86,6 @@ export const invoicesApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useCreateCreditNoteMutation, useCreateInvoiceMutation, useGetCreditNotesQuery, useGetInvoiceQuery, useGetInvoicesQuery, useLazyGetInvoiceQuery,
+  useCreateCreditNoteMutation, useCreateInvoiceMutation, useGetCreditNotesQuery, useGetCustomerPricesQuery, useGetInvoiceQuery, useGetInvoicesQuery, useLazyGetInvoiceQuery,
   useResendCreditNoteMutation, useResendElectronicInvoiceMutation, useUpdateInvoiceMutation,
 } = invoicesApi

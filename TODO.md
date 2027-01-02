@@ -708,6 +708,9 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Changing a price by hand requires the new permission `PRICES_OVERRIDE` (OWNER, ADMIN, BILLER) and leaves an audit entry with both prices. Warn when selling below cost, only to those with `PRODUCTS_COST_READ`.
   - **Screens:** Productos → Listas de precios, with Excel import, and the list in the customer record.
   - Done when: a customer with −10 % from 10 units pays 45,000 for 9 laptops and 40,500 each for 10, the POS and the invoice give the same price, and a SELLER cannot change it.
+  - Done: the lists, their screen `/products/price-lists`, the list in the customer record, and one resolution (`SalePricePolicy`) for invoices, quotes, recurring invoices and POS. The line stores the price and the list. Today nobody can change a price by hand, so a SELLER cannot either.
+  - Missing to check the box: `PRICES_OVERRIDE` with its audit entry, the below-cost warning and the Excel import.
+  - A price for an item with variants applies to all of them, and a price for a category to its subcategories. The quantity of each item adds up in the whole document.
 - [ ] **PRD-04 · Unit conversions** · S · Needs: INV-02
   - **Data:** `product_units (product_id, unit, factor numeric(16,6), barcode, for_purchase, for_sale)`; the base unit has factor 1. Several barcodes per product, each with its unit; a barcode belongs to one product of the company.
   - Stock, Kardex and reservations are always in the base unit. Documents store the unit, its quantity and the factor used; changing a factor does not alter the past. Cost per base unit = cost of the box / factor.

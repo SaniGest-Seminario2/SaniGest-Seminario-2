@@ -58,6 +58,7 @@ function ProductsListPage() {
         actions={(
           <>
             <LinkButton to="/products/categories">{t('categoriesAndBrands')}</LinkButton>
+            <LinkButton to="/products/price-lists">{t('priceLists')}</LinkButton>
             {canAdjustStock && <LinkButton to="/products/count">{t('stockCount')}</LinkButton>}
             {canCreate && <LinkButton to="/products/import" state={from}>{common('importExcel')}</LinkButton>}
             {canCreate && <LinkButton variant="primary" to="/products/new" state={from}>{t('addNew')}</LinkButton>}

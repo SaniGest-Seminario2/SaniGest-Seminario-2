@@ -2,6 +2,7 @@ package com.sanigest.billing.config;
 
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
+import com.sanigest.grpc.catalog.PriceListServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 import com.sanigest.grpc.company.CompanyAutomationClient;
 import com.sanigest.grpc.company.CompanyServiceClient;
@@ -104,6 +105,14 @@ public class GrpcClientsConfig {
         @Value("${catalog.grpc.timeout:3s}") Duration timeout
     ) {
         return new InventoryServiceClient(client, timeout);
+    }
+
+    @Bean
+    PriceListServiceClient priceListServiceClient(
+        @Qualifier("catalogGrpcClient") GrpcClient client,
+        @Value("${catalog.grpc.timeout:3s}") Duration timeout
+    ) {
+        return new PriceListServiceClient(client, timeout);
     }
 
     @Bean(destroyMethod = "close")

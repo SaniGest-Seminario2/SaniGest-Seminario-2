@@ -399,7 +399,9 @@ public class InvoiceGrpcMapper {
             .setItbis(formatMoney(line.getItbis()))
             .setTotal(formatMoney(line.getTotal()))
             .setUnit(orEmpty(line.getUnit()))
-            .setLot(orEmpty(line.getLot())).addAllSerials(line.getSerials()).build();
+            .setLot(orEmpty(line.getLot())).addAllSerials(line.getSerials())
+            .setPriceListId(line.getPriceListId() == null ? "" : line.getPriceListId().toString())
+            .setPriceListName(orEmpty(line.getPriceListName())).build();
     }
 
     public InvoiceSummary toSummary(Invoice invoice) {

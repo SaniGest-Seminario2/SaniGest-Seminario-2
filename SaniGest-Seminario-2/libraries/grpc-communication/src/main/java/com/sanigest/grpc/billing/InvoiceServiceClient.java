@@ -5,6 +5,8 @@ import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
+import com.sanigest.contract.billing.v1.FindListPricesRequest;
+import com.sanigest.contract.billing.v1.FindListPricesResponse;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
@@ -66,6 +68,11 @@ public class InvoiceServiceClient {
     public void getInvoice(GetInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).getInvoice(request, observer);
+    }
+
+    /** What the customer's price lists say. */
+    public void findListPrices(FindListPricesRequest request, String authorization, StreamObserver<FindListPricesResponse> observer) {
+        authenticatedStub(authorization).findListPrices(request, observer);
     }
 
     /** Reads the plan usage. */

@@ -34,6 +34,9 @@ function categoriesOf(companyId: number): ProductCategory[] {
 }
 const brandsOf = (companyId: number) => brands.get(companyId) ?? []
 
+/** The main category of a subcategory. */
+export const findMockMainCategory = (companyId: number, id: string): string | null => categoriesOf(companyId).find((category) => category.id === id)?.parentId ?? null
+
 /** Empties the memory (between tests). */
 export function resetProductCategoriesMock(): void {
   categories.clear()

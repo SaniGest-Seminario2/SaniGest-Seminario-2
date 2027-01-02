@@ -34,6 +34,7 @@ from plan import (
     LOT_ITEMS,
     LOTS,
     OWNER,
+    PRICE_LISTS,
     REVALUATION,
     SERIAL_ITEMS,
     SERIALS,
@@ -858,6 +859,25 @@ def ensure_variants(recorder: Recorder, suppliers: dict[str, dict]) -> None:
         log(f"{product['name']}: {len(variants)} variants")
 
 
+def ensure_price_lists(recorder: Recorder) -> None:
+    """After the items they give a price to. A list that is already there is left as it is."""
+    path = f"{recorder.base}/price-lists"
+    existing = {row["name"] for row in recorder.buyer.call_api("GET", path)}
+    missing = {name: plan for name, plan in PRICE_LISTS.items() if name not in existing}
+    if not missing:
+        return
+    ids = {row["name"]: row["id"] for row in recorder.buyer.fetch_all(f"{recorder.base}/products")}
+    everything = {**SERIAL_ITEMS, **VARIANT_ITEMS}
+    for name, plan in missing.items():
+        items = [
+            {"productId": ids[everything[key].name], "percent": percent, "minQuantity": minimum}
+            for key, prices in plan["items"].items()
+            for percent, minimum in prices
+        ]
+        recorder.buyer.call_api("POST", path, {"name": name, "active": True, "customerCategories": plan["customerCategories"], "items": items})
+        log(f"Price list {name}: {len(items)} prices")
+
+
 def ensure_revaluation(recorder: Recorder) -> None:
     """One change of the unit cost. The key makes a second run return the one already recorded."""
     name, cost, reason = REVALUATION
@@ -1046,6 +1066,7 @@ def main() -> None:
     ensure_lots(recorder, suppliers, today)
     ensure_serials(recorder, suppliers, today)
     ensure_variants(recorder, suppliers)
+    ensure_price_lists(recorder)
     ensure_revaluation(recorder)
     seed_extras(recorder, [day_plan for day_plan in plans if day_plan.date <= today], today)
     log(
