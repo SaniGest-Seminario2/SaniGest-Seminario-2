@@ -1,8 +1,8 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.policy.InvoiceCalculator;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -69,7 +69,7 @@ public class Payment {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Record key; unique per company (index in db/receivables.sql). */
+    /** Record key; unique per company ({@code uk_invoice_payments_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
@@ -105,8 +105,8 @@ public class Payment {
             payment.method = Objects.requireNonNull(command.method(), "method");
             payment.accountId = Objects.requireNonNull(command.accountId(), "accountId");
         }
-        payment.isrWithheld = positive(command.isrWithheld());
-        payment.itbisWithheld = positive(command.itbisWithheld());
+        payment.isrWithheld = requirePositive(command.isrWithheld());
+        payment.itbisWithheld = requirePositive(command.itbisWithheld());
         return payment;
     }
 
@@ -125,8 +125,8 @@ public class Payment {
         this.createdByName = Objects.requireNonNull(createdByName, "createdByName");
     }
 
-    private static BigDecimal positive(BigDecimal value) {
-        return value.signum() > 0 ? InvoiceCalculator.round2(value) : null;
+    private static BigDecimal requirePositive(BigDecimal value) {
+        return value.signum() > 0 ? InvoiceCalculator.roundToCents(value) : null;
     }
 
     @PrePersist

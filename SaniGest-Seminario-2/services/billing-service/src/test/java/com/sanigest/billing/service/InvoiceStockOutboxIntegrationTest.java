@@ -4,12 +4,12 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.contract.inventory.event.StockMovementEvent;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.inventory.event.StockMovementEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -72,11 +72,39 @@ class InvoiceStockOutboxIntegrationTest {
         assertEquals(10, event.companyId());
         assertEquals(StockMovementEvent.SourceType.SALES_INVOICE, event.source().type());
         assertEquals(invoice.getNumber(), event.source().documentNumber());
+        assertEquals(ISSUE_DATE, event.documentDate());
+        assertNull(event.partId());
+        assertNull(event.lines().getFirst().cost());
         // The service (Instalación) does not move stock.
         assertEquals(1, event.lines().size());
         assertEquals(PRODUCT, event.lines().getFirst().productId());
         assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("2")));
         assertEquals(row.get("id").toString(), event.id());
+    }
+
+    @Test
+    void aBoxTakesOutTheUnitsItHolds() {
+        var line = lines().getFirst().withUnit("BOX", new java.math.BigDecimal("12"));
+        var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED).withLines(List.of(line)), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, ACTOR);
+
+        var event = JSON.readValue((String) outbox().getFirst().get("payload"), StockMovementEvent.class);
+        assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("24")));
+        var saved = service.get(10, invoice.getId()).getLines().getFirst();
+        assertEquals("BOX", saved.getUnit());
+        assertEquals(new java.math.BigDecimal("12.000000"), saved.getUnitFactor());
+        assertEquals(0, saved.getQuantity().compareTo(new java.math.BigDecimal("2")));
+    }
+
+    @Test
+    void theMovementLeavesFromTheWarehouseOfTheInvoice() {
+        UUID warehouse = UUID.randomUUID();
+        var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED).withWarehouse(warehouse),
+            UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
+
+        assertEquals(warehouse, service.get(10, invoice.getId()).getWarehouseId());
+        var event = JSON.readValue((String) outbox().getFirst().get("payload"), StockMovementEvent.class);
+        assertEquals(warehouse, event.lines().getFirst().warehouseId());
     }
 
     @Test
@@ -93,10 +121,10 @@ class InvoiceStockOutboxIntegrationTest {
 
     @Test
     void invoiceWithOnlyServicesRegistersNothing() {
-        var onlyService = new com.sanigest.billing.dtos.InvoiceCommand(10, CUSTOMER,
-            com.sanigest.billing.enums.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.PaymentCondition.CASH,
+        var onlyService = new com.sanigest.billing.dtos.command.InvoiceCommand(10, CUSTOMER,
+            com.sanigest.billing.enums.type.InvoiceReceiptType.CONSUMIDOR_FINAL, com.sanigest.billing.enums.type.PaymentCondition.CASH,
             ISSUE_DATE, null, null, InvoiceStatus.ISSUED, List.of(lines().get(1)), Invoices.paid(10),
-            null, null);
+            null, null, null);
         service.create(new CreateInvoiceCommand(onlyService, UUID.randomUUID()), WITH_TAX_ID, ITEMS, ACTOR);
 
         assertTrue(outbox().isEmpty());

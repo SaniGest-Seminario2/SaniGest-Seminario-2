@@ -1,0 +1,37 @@
+.form,
+.review {
+  display: grid;
+  gap: 16px;
+}
+.form > p,
+.review > p {
+  margin: 0;
+}
+.review {
+  margin-top: 20px;
+  padding: 20px;
+}
+.review h2 {
+  margin: 0;
+  font-size: 18px;
+}
+.counted {
+  width: 120px;
+  text-align: right;
+}
+.error {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+}
+.lots {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+.newLot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 12px;
+  align-items: start;
+}

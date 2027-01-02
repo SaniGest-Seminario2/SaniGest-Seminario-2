@@ -3,6 +3,7 @@ import type { Translation } from '../translation'
 
 export default {
   pageDescription: 'Summary of the company’s sales and purchases.',
+  cardFailed: 'This card could not be shown.',
   goods: 'Goods',
   expenses: 'Expenses',
   assets: 'Assets',
@@ -34,6 +35,7 @@ export default {
   topProducts: 'Best sellers',
   topSubtitle: 'By amount sold, ITBIS included',
   showLess: 'Show less',
+  groupVariants: 'Group variants',
   showTop: 'Show top {{n}}',
   loadingProducts: 'Loading products',
   soldServices: '{{quantity}} services',
@@ -70,6 +72,12 @@ export default {
   noLowStock: 'All products are above their minimum.',
   lowStockList: 'Products with low stock',
   stockLeft: '{{stock}} left · minimum {{minimum}}',
+  expiring: 'Expiring lots',
+  expiringSummary_one: '{{count}} lot expired or expiring in {{days}} days or less',
+  expiringSummary_other: '{{count}} lots expired or expiring in {{days}} days or less',
+  viewLots: 'View lots',
+  expiringFailed: 'Could not load the expiring lots.',
+  expiringLot: '{{lot}} · {{quantity}} in stock',
   monthly: 'Sales and expenses by month',
   monthlySubtitle: 'Last 6 months; the current one, up to today. Asset purchases are not included',
   monthlyChart: 'View monthly chart',

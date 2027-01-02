@@ -1,0 +1,20 @@
+.categories,
+.prices {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.prices > * {
+  max-width: 100%;
+}
+.prices > div {
+  width: 100%;
+}
+.prices p {
+  margin: 0;
+}
+.error {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+}

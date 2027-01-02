@@ -1,13 +1,19 @@
 package com.sanigest.company.service;
 
+import com.sanigest.company.dtos.view.CompanyAccess;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.exceptions.CompanyAuthorizationErrors;
+import com.sanigest.company.policy.CompanyModulePermissions;
+import com.sanigest.company.policy.CompanyModulePolicy;
 import com.sanigest.company.policy.CompanyRolePermissions;
+import com.sanigest.company.policy.CountryPermissions;
 import com.sanigest.company.repository.CompanyMembershipRepository;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.repository.CompanyModuleSwitchRepository;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.Optional;
@@ -15,7 +21,6 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.company.dtos.CompanyAccess;
 
 /**
  * Evaluates an actor's company authorization (RBAC) within a specific company.
@@ -25,7 +30,7 @@ import com.sanigest.company.dtos.CompanyAccess;
  *   <li>Always in the context of {@code companyId}: a role in one company never authorizes in another.</li>
  *   <li>{@code userId} is the already resolved actor's internal UUID (CurrentUserResolver), never Keycloak's
  *       {@code sub} or a value sent by the client. This service does not call User Service.</li>
- *   <li>A single query per evaluation and no cache: a suspension applies on the next query.</li>
+ *   <li>No cache: a suspension or a module turned off applies on the next query.</li>
  *   <li>Database errors are propagated; they are never turned into a grant.</li>
  * </ul>
  * An isolated check is not atomic with the later modification: sensitive operations must authorize and modify
@@ -34,17 +39,14 @@ import com.sanigest.company.dtos.CompanyAccess;
 @Service
 public class CompanyAuthorizationService {
 
-    /** Single message for any denial: it does not reveal whether the company or the membership exist. */
-    static final String ACCESS_DENIED = "No tienes permisos para realizar esta operación en la empresa";
-
-    /** It is only shown to a member whose role does have the permission: it reveals nothing to third parties. */
-    static final String READ_ONLY = "La empresa está en solo lectura: puede consultar sus datos, pero no modificarlos";
-
     private final CompanyMembershipRepository memberships;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
+    private final CompanyModuleSwitchRepository modules;
 
-    public CompanyAuthorizationService(CompanyMembershipRepository memberships, SubscriptionAccess subscriptions) {
+    public CompanyAuthorizationService(CompanyMembershipRepository memberships,
+        SubscriptionAccessService subscriptions, CompanyModuleSwitchRepository modules) {
         this.memberships = memberships;
+        this.modules = modules;
         this.subscriptions = subscriptions;
     }
 
@@ -73,29 +75,34 @@ public class CompanyAuthorizationService {
         validate(companyId, userId);
         requireDefined(permission);
         return require(memberships.findByCompanyIdAndUserIdForShare(companyId, userId)
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> access(m, companyId, userId)), permission);
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE && membership.getRole() != null
+                && membership.getId() != null)
+            .map(membership -> toAccess(membership, companyId, userId)), permission);
     }
 
     /** Authorizes an ACTIVE membership that the use case already locked in its transaction. */
     CompanyAccess requirePermission(CompanyMembership locked, Long companyId, UUID userId, CompanyPermission permission) {
-        return require(Optional.of(access(locked, companyId, userId)), permission);
+        return require(Optional.of(toAccess(locked, companyId, userId)), permission);
     }
 
     private static CompanyAccess require(Optional<CompanyAccess> found, CompanyPermission permission) {
-        CompanyAccess access = found.orElseThrow(CompanyAuthorizationService::denied);
+        CompanyAccess access = found.orElseThrow(CompanyAuthorizationErrors::denied);
         if (access.can(permission)) {
             return access;
         }
-        if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)) {
-            throw new ServiceException(ErrorCode.PERMISSION_DENIED, READ_ONLY);
+        if (access.readOnly() && CompanyRolePermissions.hasPermission(access.role(), permission)
+                && CountryPermissions.includes(access.country(), permission)
+                && CompanyModulePermissions.includes(access.disabledModules(), permission)) {
+            throw new ServiceException(ErrorCode.PERMISSION_DENIED, CompanyAuthorizationErrors.READ_ONLY);
         }
-        throw denied();
+        throw CompanyAuthorizationErrors.denied();
     }
 
-    private CompanyAccess access(CompanyMembership m, Long companyId, UUID userId) {
-        return new CompanyAccess(m.getId(), companyId, userId, m.getRole(), subscriptions.isReadOnly(companyId),
-            subscriptions.planOf(companyId));
+    private CompanyAccess toAccess(CompanyMembership membership, Long companyId, UUID userId) {
+        var plan = subscriptions.planOf(companyId);
+        return new CompanyAccess(membership.getId(), companyId, userId, membership.getRole(),
+            subscriptions.isReadOnly(companyId), plan, membership.getCompany().getCountry(),
+            CompanyModulePolicy.disabledModules(modules.findChoices(companyId), plan));
     }
 
     /** ACTIVE access, if it exists, without throwing: for informative decisions (CheckPermissions). */
@@ -108,14 +115,15 @@ public class CompanyAuthorizationService {
     @Transactional(readOnly = true)
     public CompanyAccess requireActiveMembership(Long companyId, UUID userId) {
         validate(companyId, userId);
-        return findActiveAccess(companyId, userId).orElseThrow(CompanyAuthorizationService::denied);
+        return findActiveAccess(companyId, userId).orElseThrow(CompanyAuthorizationErrors::denied);
     }
 
     private Optional<CompanyAccess> findActiveAccess(Long companyId, UUID userId) {
         return memberships.findActiveByCompanyIdAndUserId(companyId, userId)
             // Defense in depth: what the query already filters is checked again.
-            .filter(m -> m.getStatus() == MembershipStatus.ACTIVE && m.getRole() != null && m.getId() != null)
-            .map(m -> access(m, companyId, userId));
+            .filter(membership -> membership.getStatus() == MembershipStatus.ACTIVE && membership.getRole() != null
+                && membership.getId() != null)
+            .map(membership -> toAccess(membership, companyId, userId));
     }
 
     private static void validate(Long companyId, UUID userId) {
@@ -130,10 +138,5 @@ public class CompanyAuthorizationService {
     private static void requireDefined(CompanyPermission permission) {
         // A missing permission is a programming error: it is rejected instead of evaluated.
         Objects.requireNonNull(permission, "permission");
-    }
-
-    /** The same generic denial for any use case that evaluates memberships directly. */
-    public static ServiceException denied() {
-        return new ServiceException(ErrorCode.PERMISSION_DENIED, ACCESS_DENIED);
     }
 }

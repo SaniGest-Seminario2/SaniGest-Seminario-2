@@ -1,8 +1,10 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.RegisterMovementCommand;
-import com.sanigest.billing.enums.MovementType;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.RegisterMovementCommand;
+import com.sanigest.billing.enums.category.MovementCategory;
+import com.sanigest.billing.enums.type.MovementTaxType;
+import com.sanigest.billing.enums.type.MovementType;
+import com.sanigest.billing.enums.type.PaymentMethod;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -45,8 +47,14 @@ public class ManualMovement {
     @Column(name = "movement_date", nullable = false, updatable = false)
     private LocalDate date;
 
+    @Enumerated(EnumType.STRING)
     @Column(updatable = false, length = 100)
-    private String category;
+    private MovementCategory category;
+
+    /** Only in a tax payment; {@code null} also in those recorded before it was requested. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tax_type", updatable = false, length = 10)
+    private MovementTaxType taxType;
 
     @Column(nullable = false, updatable = false, length = 200)
     private String concept;
@@ -55,8 +63,8 @@ public class ManualMovement {
     @Column(updatable = false, length = 20)
     private PaymentMethod method;
 
-    /** {@link MoneyAccount}. Its NOT NULL is in db/movements.sql, after migrating the old rows. */
-    @Column(name = "account_id", updatable = false)
+    /** {@link MoneyAccount}. */
+    @Column(name = "account_id", nullable = false, updatable = false)
     private UUID accountId;
 
     @Column(name = "destination_account_id", updatable = false)
@@ -74,7 +82,7 @@ public class ManualMovement {
     @Column(updatable = false, length = 500)
     private String notes;
 
-    /** Record key; unique per company (index in db/movements.sql). */
+    /** Record key; unique per company ({@code uk_manual_movements_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
@@ -104,23 +112,25 @@ public class ManualMovement {
     protected ManualMovement() {}
 
     /** From a command already validated by {@code MovementPolicy}. */
-    public static ManualMovement create(RegisterMovementCommand c, String number, UUID createdBy, String createdByName) {
+    public static ManualMovement create(RegisterMovementCommand command, String number, UUID createdBy,
+        String createdByName) {
         var movement = new ManualMovement();
         movement.id = UUID.randomUUID();
-        movement.companyId = c.companyId();
+        movement.companyId = command.companyId();
         movement.number = Objects.requireNonNull(number, "number");
-        movement.type = Objects.requireNonNull(c.type(), "type");
-        movement.date = Objects.requireNonNull(c.date(), "date");
-        movement.category = c.category();
-        movement.concept = Objects.requireNonNull(c.concept(), "concept");
-        movement.method = c.method();
-        movement.accountId = Objects.requireNonNull(c.accountId(), "accountId");
-        movement.destinationAccountId = c.destinationAccountId();
-        movement.party = c.party();
-        movement.reference = c.reference();
-        movement.amount = Objects.requireNonNull(c.amount(), "amount");
-        movement.notes = c.notes();
-        movement.idempotencyKey = Objects.requireNonNull(c.idempotencyKey(), "idempotencyKey");
+        movement.type = Objects.requireNonNull(command.type(), "type");
+        movement.date = Objects.requireNonNull(command.date(), "date");
+        movement.category = command.category();
+        movement.taxType = command.taxType();
+        movement.concept = Objects.requireNonNull(command.concept(), "concept");
+        movement.method = command.method();
+        movement.accountId = Objects.requireNonNull(command.accountId(), "accountId");
+        movement.destinationAccountId = command.destinationAccountId();
+        movement.party = command.party();
+        movement.reference = command.reference();
+        movement.amount = Objects.requireNonNull(command.amount(), "amount");
+        movement.notes = command.notes();
+        movement.idempotencyKey = Objects.requireNonNull(command.idempotencyKey(), "idempotencyKey");
         movement.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         movement.createdByName = Objects.requireNonNull(createdByName, "createdByName");
         return movement;
@@ -144,6 +154,20 @@ public class ManualMovement {
     public UUID getId() { return id; }
     public long getCompanyId() { return companyId; }
     public String getNumber() { return number; }
+    public MovementType getType() { return type; }
+    public LocalDate getDate() { return date; }
+    public MovementCategory getCategory() { return category; }
+    public MovementTaxType getTaxType() { return taxType; }
+    public String getConcept() { return concept; }
+    public PaymentMethod getMethod() { return method; }
+    public UUID getAccountId() { return accountId; }
+    public UUID getDestinationAccountId() { return destinationAccountId; }
+    public String getParty() { return party; }
+    public String getReference() { return reference; }
+    public BigDecimal getAmount() { return amount; }
+    public String getNotes() { return notes; }
+    public UUID getCreatedBy() { return createdBy; }
+    public String getVoidReason() { return voidReason; }
 
     /** No amount, concept, third parties or notes. */
     @Override

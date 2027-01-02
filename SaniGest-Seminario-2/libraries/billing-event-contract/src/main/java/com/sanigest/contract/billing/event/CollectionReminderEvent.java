@@ -50,6 +50,7 @@ public record CollectionReminderEvent(
      * @param companyTaxId the company's RNC or national ID; {@code null} if unknown
      * @param documents    between 1 and {@value #MAX_DOCUMENTS}, by due date
      * @param total        sum of the balances in {@code documents}
+     * @param language     the one to write to the customer in ({@code en-US}); {@code null} in the events from before it: Spanish
      */
     public record Data(
         UUID invoiceId,
@@ -61,7 +62,8 @@ public record CollectionReminderEvent(
         String companyEmail,
         String companyTaxId,
         List<Document> documents,
-        String total
+        String total,
+        String language
     ) {
         public Data {
             Objects.requireNonNull(invoiceId, "invoiceId");

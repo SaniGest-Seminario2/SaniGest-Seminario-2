@@ -6,8 +6,8 @@ import com.sanigest.grpc.purchasing.SupplierServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceClientCredentialsConfig;
-import com.sanigest.security.service.ServiceCredentialsInterceptor;
+import com.sanigest.security.identity.ServiceClientCredentialsConfig;
+import com.sanigest.security.identity.ServiceCredentialsInterceptor;
 
 import java.time.Duration;
 
@@ -20,7 +20,8 @@ import org.springframework.core.env.Environment;
 
 /**
  * Outgoing gRPC channels: User Service (actor identity), Company Service (authorization with
- * {@code CheckPermissions}) and Purchasing Service (main supplier). One per target, closed on shutdown. Each call
+ * {@code CheckPermissions}), Purchasing Service (main supplier, and purchases that mention an item) and Billing Service (sales that
+ * mention it). One per target, closed on shutdown. Each call
  * carries Catalog Service's client credentials ({@code x-service-authorization}) and the user's JWT. Mandatory
  * deadline; no retries.
  */
@@ -36,7 +37,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean
@@ -55,7 +56,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     @Bean
@@ -74,7 +75,7 @@ public class GrpcClientsConfig {
         ServiceCredentialsInterceptor serviceCredentials
     ) {
         GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
-        return new GrpcClient(target, GrpcTransportCredentials.channel(tls), serviceCredentials);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
     }
 
     /** Short deadline: the supplier's name is supplementary and must not use up the gateway's. */
@@ -84,5 +85,32 @@ public class GrpcClientsConfig {
         @Value("${purchasing.grpc.timeout:3s}") Duration timeout
     ) {
         return new SupplierServiceClient(client, timeout);
+    }
+
+    @Bean
+    com.sanigest.grpc.purchasing.ProductUsageServiceClient purchaseUsageServiceClient(
+        @Qualifier("purchasingGrpcClient") GrpcClient client,
+        @Value("${purchasing.grpc.timeout:3s}") Duration timeout
+    ) {
+        return new com.sanigest.grpc.purchasing.ProductUsageServiceClient(client, timeout);
+    }
+
+    @Bean(destroyMethod = "close")
+    GrpcClient billingGrpcClient(
+        @Value("${billing.grpc.target:localhost:50056}") String target,
+        GrpcTlsProperties tls,
+        Environment environment,
+        ServiceCredentialsInterceptor serviceCredentials
+    ) {
+        GrpcTransportCredentials.requireSecureOutsideDevelopment(tls, environment);
+        return new GrpcClient(target, GrpcTransportCredentials.channelCredentials(tls), serviceCredentials);
+    }
+
+    @Bean
+    com.sanigest.grpc.billing.ProductUsageServiceClient saleUsageServiceClient(
+        @Qualifier("billingGrpcClient") GrpcClient client,
+        @Value("${billing.grpc.timeout:3s}") Duration timeout
+    ) {
+        return new com.sanigest.grpc.billing.ProductUsageServiceClient(client, timeout);
     }
 }

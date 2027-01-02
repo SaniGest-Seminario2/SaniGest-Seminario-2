@@ -7,7 +7,7 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 
 /**
  * Metrics of email preparation. Bounded labels: {@code notificationType}, {@code templateKey},
@@ -30,23 +30,23 @@ public class RenderingMetrics {
         this.registry = registry;
     }
 
-    public void success(String notificationType, String templateKey, int templateVersion, Duration duration) {
+    public void recordSuccess(String notificationType, String templateKey, int templateVersion, Duration duration) {
         Counter.builder("sanigest.notification.template.render.success")
             .description("Correos preparados (renderizados, no enviados)")
             .tag("notificationType", notificationType)
             .tag("templateKey", templateKey)
             .tag("templateVersion", Integer.toString(templateVersion))
             .register(registry).increment();
-        timer(notificationType, "SUCCESS").record(duration);
+        timerFor(notificationType, "SUCCESS").record(duration);
     }
 
-    public void failure(String notificationType, RenderingFailure failure, Duration duration) {
+    public void recordFailure(String notificationType, RenderingFailure failure, Duration duration) {
         Counter.builder("sanigest.notification.template.render.failure")
             .description("Emails that could not be prepared")
             .tag("notificationType", notificationType)
             .tag("errorCategory", failure.name())
             .register(registry).increment();
-        timer(notificationType, "FAILURE").record(duration);
+        timerFor(notificationType, "FAILURE").record(duration);
     }
 
     public void templateNotFound(String templateKey) {
@@ -63,7 +63,7 @@ public class RenderingMetrics {
             .register(registry).increment();
     }
 
-    private Timer timer(String notificationType, String result) {
+    private Timer timerFor(String notificationType, String result) {
         return Timer.builder("sanigest.notification.template.render.duration")
             .tag("notificationType", notificationType)
             .tag("result", result)

@@ -14,6 +14,7 @@ export default {
   items: 'Productos y servicios',
   quantity: 'Cantidad',
   unit: 'Unidad',
+  originalPrice: 'Cambiado a mano; era {{price}}',
   unitPrice: 'Precio unitario',
   customerWithTaxId: '{{name}} · RNC/Cédula {{taxId}}',
   issueDate: 'Fecha de emisión',
@@ -95,6 +96,7 @@ export default {
   income_RENTAL: 'Ingresos por arrendamientos',
   income_ASSET_SALE: 'Venta de activo depreciable',
   income_OTHER: 'Otros ingresos',
+  unitHolding: '{{unit}} de {{factor}}',
   unit_UNIT: 'Unidad',
   unit_BOX: 'Caja',
   unit_PACKAGE: 'Paquete',
@@ -153,4 +155,7 @@ export default {
   debitNote: 'Nota de débito',
   creditNotes: 'Notas de crédito',
   debitNotes: 'Notas de débito',
+  lot: 'Lote',
+  lotNumber: 'Lote: {{lot}}',
+  serialNumbers: 'Números de serie: {{serials}}',
 } as const

@@ -24,7 +24,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -112,3 +112,9 @@ assistant:
   grpc:
     target: ${ASSISTANT_GRPC_TARGET:localhost:50058}
     timeout: ${ASSISTANT_GRPC_TIMEOUT:65s}
+
+# Above the 30 seconds that Document Service gives a file: it is the one that answers that the time ran out.
+document:
+  grpc:
+    target: ${DOCUMENT_GRPC_TARGET:localhost:50061}
+    timeout: ${DOCUMENT_GRPC_TIMEOUT:35s}

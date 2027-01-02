@@ -1,9 +1,9 @@
 package com.sanigest.notification.exceptions;
 
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 
 import java.util.Objects;
-import com.sanigest.notification.enums.RenderingFailure;
 
 /**
  * A notification's content could not be prepared. Internal use: it is never exposed over HTTP or gRPC.

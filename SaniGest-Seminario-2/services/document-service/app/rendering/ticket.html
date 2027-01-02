@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head><meta charset="utf-8"><title>{{ document.file_name }}</title><style>{{ css }}
+@page { size: 80mm {{ height }}mm; margin: 0; }</style></head>
+<body>
+<header>
+  {% if document.issuer.logo %}<img class="logo" src="{{ document.issuer.logo }}" alt="">{% endif %}
+  <strong>{{ document.issuer.name }}</strong>
+  {% for line in issuer_lines %}<span>{{ line }}</span>{% endfor %}
+  <strong>{{ document.title }}</strong>
+  {% if document.subtitle %}<span>{{ document.subtitle }}</span>{% endif %}
+</header>
+{% for notice in document.notices %}<p class="notice">{{ notice }}</p>{% endfor %}
+<dl>
+  {% for field in document.facts %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+  {% for field in document.party %}<div><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}
+</dl>
+<ul>
+  {% for item in document.items %}<li><span>{{ item.name }}</span><div><span>{{ item.detail }}</span><span>{{ item.amount }}</span></div>{% if item.serials %}<span>{{ item.serials }}</span>{% endif %}</li>
+  {% endfor %}
+</ul>
+<dl>{% for field in document.summary %}<div{% if field.strong %} class="total"{% endif %}><dt>{{ field.label }}</dt><dd>{{ field.value }}</dd></div>{% endfor %}</dl>
+{% if document.seal %}<footer><img src="{{ qr }}" alt="QR">{% for field in document.seal.details %}<span>{{ field.label }}: {{ field.value }}</span>{% endfor %}</footer>{% endif %}
+</body>
+</html>

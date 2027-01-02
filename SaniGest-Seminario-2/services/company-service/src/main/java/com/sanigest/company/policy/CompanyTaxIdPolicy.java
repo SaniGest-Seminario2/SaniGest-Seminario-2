@@ -1,7 +1,7 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import java.util.Optional;
 
@@ -12,13 +12,13 @@ import java.util.Optional;
  */
 public final class CompanyTaxIdPolicy {
 
-    static final String INVALID_RNC = "Debe ser un RNC válido (9 dígitos)";
-    static final String INVALID_TAX_ID = "Debe ser una cédula (11 dígitos) o un RNC (9 dígitos) válido";
+    static final String INVALID_RNC = "invalidRnc";
+    static final String INVALID_TAX_ID = "invalidTaxId";
 
     private CompanyTaxIdPolicy() {}
 
     /** The error's message, or empty if it is valid. Without a document it says nothing: the DTO validates that it is required. */
-    public static Optional<String> violation(CompanyType type, String taxId) {
+    public static Optional<String> findViolation(CompanyType type, String taxId) {
         if (DominicanTaxId.normalize(taxId) == null) return Optional.empty();
         if (type == CompanyType.PERSONA_JURIDICA) {
             return DominicanTaxId.isValidRnc(taxId) ? Optional.empty() : Optional.of(INVALID_RNC);

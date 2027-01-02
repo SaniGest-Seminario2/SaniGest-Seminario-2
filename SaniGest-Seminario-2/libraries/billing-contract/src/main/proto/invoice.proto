@@ -8,7 +8,7 @@ import "google/protobuf/timestamp.proto";
 // A company's sales invoices. Every operation is delegated: the actor comes from the forwarded JWT and authorization
 // is evaluated in Company Service (CheckPermissions) for company_id. Reading: INVOICES_READ; creating and editing
 // drafts:
-// INVOICES_CREATE. See docs/invoice-api.md.
+// INVOICES_CREATE.
 //
 // Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
 // service calculates the amounts (HALF_UP to 2 decimals per line). The service assigns the NCF when
@@ -24,17 +24,20 @@ service InvoiceService {
   // Edits a draft (also to issue it). Requires INVOICES_CREATE. ALREADY_EXISTS if version is not the current one or
   // if it is already issued (an issued invoice is immutable). Do not retry.
   rpc UpdateInvoice(UpdateInvoiceRequest) returns (InvoiceResponse);
+  // What the customer's price lists say on a date, to show it before saving: saving decides it again. An item without a price in any of
+  // them does not come. Requires INVOICES_CREATE. Read-only.
+  rpc FindListPrices(FindListPricesRequest) returns (FindListPricesResponse);
   // Invoices issued in the current month and those the company's plan includes. Requires SALES_READ. Issuing above
   // the limit (CreateInvoice, UpdateInvoice) answers RESOURCE_EXHAUSTED; drafts do not count.
   rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
 
-  // ---- Electronic invoicing (docs/electronic-invoicing.md). ----
+  // ---- Electronic invoicing. ----
 
   // Resends a rejected electronic invoice, with another e-NCF and the customer's current data. Requires
   // INVOICES_CREATE. ALREADY_EXISTS if it is not rejected.
   rpc ResendElectronicInvoice(ResendElectronicInvoiceRequest) returns (InvoiceResponse);
 
-  // ---- Credit notes (docs/credit-note-api.md). ----
+  // ---- Credit notes. ----
 
   // Issues a credit note on an issued invoice. Requires INVOICES_CANCEL. Idempotent by idempotency_key.
   // ALREADY_EXISTS if invoice_version is not the current one. Do not retry on its own: it spends an NCF.
@@ -195,6 +198,14 @@ message InvoiceLineInput {
   string discount_percent = 4;                // 0-100, up to 2 decimals; empty = 0
   string itbis_rate = 5;                      // "18.00", "16.00" o "0.00"
   bool itbis_exempt = 6;                      // Only with itbis_rate 0
+  string lot = 7;                             // Only in invoices, of a product controlled by lot: all the quantity leaves from it (max. 60). Empty = what expires first. Ignored in quotes and recurring invoices
+  // Only in invoices, of a product with serial numbers: one for each unit when issuing (max. 500). A draft can lack them.
+  repeated string serials = 8;
+  // unit_price was set by hand: it is used as it is, and requires PRICES_OVERRIDE unless the saved document already had it. Without it,
+  // unit_price is ignored: the customer's price lists or the catalog decide.
+  bool manual_price = 9;
+  // Of quantity and unit_price: one of those the item is sold in (UNIT, BOX...). Empty = the item's own
+  string unit = 10;
 }
 
 enum PaymentMethod {
@@ -241,6 +252,9 @@ message InvoiceInput {
   string payment_reference = 12;              // Required when issuing with TRANSFER and CHECK (max. 50)
   IncomeType income_type = 13;
   SaleTaxes taxes = 14;
+  // UUID of the warehouse the goods leave from. Empty: the company's default one when issuing. INVALID_ARGUMENT in
+  // warehouseId if it is not the company's or is inactive.
+  string warehouse_id = 15;
 }
 
 message CreateInvoiceRequest {
@@ -291,7 +305,36 @@ message InvoiceLine {
   string discount = 10;
   string itbis = 11;
   string total = 12;
-  string unit = 13;                           // Catalog unit when saved (UNIT, HOUR...); empty in those from before it was stored
+  string unit = 13;                           // Of quantity and unit_price (UNIT, HOUR...); empty in those from before it was stored
+  string lot = 14;                            // The one chosen when invoicing; empty = what expired first
+  repeated string serials = 15;               // One for each unit; empty without them
+  string price_list_id = 16;                  // The customer's price list that gave the price; empty = the item's own one
+  string price_list_name = 17;                // Its name when saved
+  string original_price = 18;                 // Only if unit_price was set by hand: the one it would have had
+  string unit_factor = 19;                    // How many of the item's own unit, in which its stock is counted, unit held when saved: "12"
+}
+
+message FindListPricesRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+  string date = 3;                            // Of the document, YYYY-MM-DD
+  repeated ListPriceLine lines = 4;           // Up to 200. The lines of the same item add up
+}
+
+message ListPriceLine {
+  string product_id = 1;
+  string quantity = 2;                        // In the item's own unit
+}
+
+message FindListPricesResponse {
+  repeated CustomerListPrice prices = 1;
+}
+
+message CustomerListPrice {
+  string product_id = 1;
+  string unit_price = 2;                      // Without ITBIS, for the item's own unit
+  string price_list_id = 3;
+  string price_list_name = 4;
 }
 
 // SENSITIVE: fiscal data (NCF, customer's document, amounts).
@@ -337,6 +380,9 @@ message InvoiceResponse {
   string recurring_invoice_id = 38;           // Recurring invoice that created it (its prices are honored); empty if none
   IncomeType income_type = 39;
   SaleTaxes taxes = 40;                       // Included in total
+  // Warehouse the goods left from, and to which a credit note returns them. Empty in drafts that do not say it, in
+  // invoices without goods and in those from before warehouses.
+  string warehouse_id = 41;
 }
 
 // Company data at issue time that the DGII requires on the printed document, besides the name and the RNC. Empty without a value.
@@ -351,6 +397,7 @@ message IssuerDetails {
 message CreditNoteLineInput {
   int32 line = 1;                             // Position of the line on the invoice, from 0
   string quantity = 2;                        // > 0 and not greater than what is left to credit
+  repeated string serials = 3;                // Those that come back, if the line has them. Empty: all that are left, when all that is left is credited
 }
 
 message CreateCreditNoteRequest {

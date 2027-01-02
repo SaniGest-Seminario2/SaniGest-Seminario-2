@@ -5,9 +5,9 @@ import com.sanigest.grpc.GrpcServer;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 import com.sanigest.security.grpc.tls.GrpcTlsProperties;
 import com.sanigest.security.grpc.tls.GrpcTransportCredentials;
-import com.sanigest.security.service.ServiceAuthenticationInterceptor;
-import com.sanigest.security.service.ServiceAuthenticationProperties;
-import com.sanigest.security.service.ServiceJwtDecoders;
+import com.sanigest.security.identity.ServiceAuthenticationInterceptor;
+import com.sanigest.security.identity.ServiceAuthenticationProperties;
+import com.sanigest.security.identity.ServiceJwtDecoders;
 
 import io.grpc.ServerInterceptors;
 
@@ -54,6 +54,7 @@ public class GrpcServerConfig {
         PayableGrpcService payables,
         ReceivedInvoiceGrpcService receivedInvoices,
         TaxReportGrpcService taxReports,
+        ProductUsageGrpcService productUsage,
         GrpcAuthenticationInterceptor auth,
         ServiceAuthenticationInterceptor serviceAuth,
         GrpcTlsProperties tls,
@@ -63,22 +64,23 @@ public class GrpcServerConfig {
 
         GrpcServer server = new GrpcServer(
             port,
-            GrpcTransportCredentials.server(tls),
+            GrpcTransportCredentials.serverCredentials(tls),
             // The last interceptor runs first: correlation, then calling service, then user.
             ServerInterceptors.intercept(suppliers, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(purchases, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(payables, auth, serviceAuth, CorrelationId.serverInterceptor()),
             ServerInterceptors.intercept(receivedInvoices, auth, serviceAuth, CorrelationId.serverInterceptor()),
-            ServerInterceptors.intercept(taxReports, auth, serviceAuth, CorrelationId.serverInterceptor())
+            ServerInterceptors.intercept(taxReports, auth, serviceAuth, CorrelationId.serverInterceptor()),
+            ServerInterceptors.intercept(productUsage, auth, serviceAuth, CorrelationId.serverInterceptor())
         );
 
         try {
             server.start();
             return server;
 
-        } catch (IOException | RuntimeException | Error e) {
+        } catch (IOException | RuntimeException | Error throwable) {
             server.close();
-            throw e;
+            throw throwable;
         }
     }
 }

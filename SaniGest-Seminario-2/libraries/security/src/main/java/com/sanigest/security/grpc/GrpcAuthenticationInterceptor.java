@@ -50,7 +50,7 @@ public final class GrpcAuthenticationInterceptor
                 return reject(call);
             }
 
-        } catch (JwtException | IllegalArgumentException e) {
+        } catch (JwtException | IllegalArgumentException exception) {
             return reject(call);
         }
 
@@ -70,7 +70,7 @@ public final class GrpcAuthenticationInterceptor
     ) {
         call.close(
             Status.UNAUTHENTICATED.withDescription(
-                "Se requiere autenticación"
+                "Authentication required"
             ),
             new Metadata()
         );

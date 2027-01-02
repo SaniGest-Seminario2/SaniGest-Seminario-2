@@ -6,8 +6,8 @@ import static org.mockito.Mockito.*;
 
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 
 import io.grpc.Status;
@@ -95,8 +95,8 @@ class CurrentUserResolverTest {
     @Test
     void preservesRemoteErrorCodes() {
         assertRemoteError(Status.UNAUTHENTICATED, ErrorCode.UNAUTHENTICATED);
-        assertRemoteError(Status.NOT_FOUND.withDescription("Usuario no encontrado"), ErrorCode.NOT_FOUND);
-        assertRemoteError(Status.PERMISSION_DENIED.withDescription("La cuenta no se encuentra activa"),
+        assertRemoteError(Status.NOT_FOUND.withDescription("User not found"), ErrorCode.NOT_FOUND);
+        assertRemoteError(Status.PERMISSION_DENIED.withDescription("The account is not active"),
             ErrorCode.PERMISSION_DENIED);
         assertRemoteError(Status.UNAVAILABLE, ErrorCode.UNAVAILABLE);
         assertRemoteError(Status.DEADLINE_EXCEEDED, ErrorCode.DEADLINE_EXCEEDED);
@@ -107,8 +107,8 @@ class CurrentUserResolverTest {
     @Test
     void keepsSafeUserServiceMessagesAndHidesInfrastructureDetails() {
         when(client.getCurrentUser(anyString())).thenThrow(
-            Status.PERMISSION_DENIED.withDescription("Debes verificar tu correo electrónico").asRuntimeException());
-        assertEquals("Debes verificar tu correo electrónico",
+            Status.PERMISSION_DENIED.withDescription("The email address is not verified").asRuntimeException());
+        assertEquals("The email address is not verified",
             assertThrows(ServiceException.class, resolver::resolve).getMessage());
 
         doThrow(Status.UNAVAILABLE.withDescription("io exception: user-service/172.18.0.5:50052").asRuntimeException())

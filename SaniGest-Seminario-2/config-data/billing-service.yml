@@ -9,17 +9,14 @@ spring:
 
   jpa:
     open-in-view: false
-    # The db/ scripts depend on the tables Hibernate creates.
-    defer-datasource-initialization: true
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${BILLING_DDL_AUTO:update}
+      ddl-auto: validate
 
-  # Partial unique indexes, CHECKs, the per-company sequence number and the NCF sequences that Hibernate does not express. Idempotent
-  # scripts.
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/invoices.sql,classpath:db/receivables.sql,classpath:db/cash.sql,classpath:db/movements.sql,classpath:db/reconciliation.sql,classpath:db/credit-notes.sql,classpath:db/quotes.sql,classpath:db/recurring-invoices.sql,classpath:db/sanigest-outbox.sql
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
   security:
     oauth2:
@@ -51,16 +48,16 @@ management:
 billing:
   grpc:
     port: ${BILLING_GRPC_PORT:50056}
-  # Drafts of the recurring invoices (docs/recurring-invoice-api.md).
+  # Drafts of the recurring invoices.
   recurring:
     enabled: ${RECURRING_INVOICES_ENABLED:true}
     check-interval: ${RECURRING_INVOICES_CHECK_INTERVAL:1m}
-  # Automatic payment reminders (docs/collection-reminder-email.md). send-from: Dominican time.
+  # Automatic payment reminders. send-from: Dominican time.
   reminders:
     enabled: ${COLLECTION_REMINDERS_ENABLED:true}
     check-interval: ${COLLECTION_REMINDERS_CHECK_INTERVAL:5m}
     send-from: "${COLLECTION_REMINDERS_SEND_FROM:08:00}"
-  # Electronic invoicing (docs/electronic-invoicing.md). Provider: none (everything with a traditional NCF) or simulated
+  # Electronic invoicing. Provider: none (everything with a traditional NCF) or simulated
   # (development only, no fiscal validity). An unknown value prevents startup.
   electronic:
     provider: ${ECF_PROVIDER:none}
@@ -69,7 +66,7 @@ billing:
     check-interval: ${ECF_CHECK_INTERVAL:10s}
     initial-backoff: ${ECF_INITIAL_BACKOFF:15s}
     max-backoff: ${ECF_MAX_BACKOFF:30m}
-  # Supplier payments from Purchasing Service, for income and expenses (docs/movement-api.md). Kafka is not part of
+  # Supplier payments from Purchasing Service, for income and expenses. Kafka is not part of
   # readiness: the consumer retries on its own thread and supplier_payment_movements deduplicates.
   kafka:
     enabled: ${BILLING_KAFKA_ENABLED:true}
@@ -105,7 +102,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${BILLING_SERVICE_AUDIENCE:sanigest-billing-service}
@@ -123,6 +120,10 @@ sanigest:
             - sanigest.billing.v1.ReconciliationService/*
             - sanigest.billing.v1.PlatformUsageService/*
             - sanigest.billing.v1.SalesTaxReportService/*
+        # Whether a sale mentions an item.
+        - client-id: sanigest-catalog-service
+          methods:
+            - sanigest.billing.v1.ProductUsageService/CheckProductUsage
         # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:
@@ -139,7 +140,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -161,7 +162,7 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-billing.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${BILLING_CURRENT_USER_CACHE_TTL:60s}
 
 # Transactional Outbox (libraries/outbox): stock movements to Catalog Service. Kafka is not part of
@@ -169,6 +170,8 @@ billing.current-user-cache:
 # kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
   batch-size: ${OUTBOX_BATCH_SIZE:50}
   lease-duration: ${OUTBOX_LEASE_DURATION:2m}
@@ -187,3 +190,7 @@ billing.events:
   collection-reminders-topic: ${BILLING_COLLECTION_REMINDERS_TOPIC:billing.collection-reminders.v1}
   # Recorded sales (issued invoices) for analytics. Key = companyId.
   sales-topic: ${BILLING_SALES_TOPIC:billing.sales.v1}
+  # Collections of receivables, for accounting. Key = companyId.
+  customer-payments-topic: ${BILLING_CUSTOMER_PAYMENTS_TOPIC:billing.customer-payments.v1}
+  # Manual money movements and their voidings, for accounting. Key = companyId.
+  money-movements-topic: ${BILLING_MONEY_MOVEMENTS_TOPIC:billing.money-movements.v1}

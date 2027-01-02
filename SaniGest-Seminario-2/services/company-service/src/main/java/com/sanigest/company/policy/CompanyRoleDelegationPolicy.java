@@ -1,16 +1,14 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyRole.*;
+import static com.sanigest.company.enums.permission.CompanyRole.*;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Set;
-
-import org.springframework.stereotype.Component;
 
 /**
  * Which roles each company role can assign. It is independent of {@link CompanyRolePermissions}: having
@@ -27,10 +25,9 @@ import org.springframework.stereotype.Component;
  * It is reusable for other role assignments, but it does not replace each use case's specific rules
  * (self-elevation, last OWNER, etc.). Stateless and without database access.
  */
-@Component
 public class CompanyRoleDelegationPolicy {
 
-    static final String DELEGATION_DENIED = "No tienes permisos para asignar el rol solicitado";
+    static final String DELEGATION_DENIED = "No permission to assign the requested role";
 
     private static final Set<CompanyRole> OPERATIONAL_ROLES = Set.of(BILLER, CASHIER, SELLER, PURCHASING_MANAGER, ACCOUNTANT, VIEWER);
 
@@ -64,10 +61,10 @@ public class CompanyRoleDelegationPolicy {
      */
     public void requireDelegableRole(CompanyRole actorRole, CompanyRole targetRole) {
         if (targetRole == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol es obligatorio");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "roleRequired");
         }
         if (targetRole == OWNER) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol OWNER no puede asignarse por delegación");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "ownerByDelegation");
         }
         if (!canDelegate(actorRole, targetRole)) {
             throw new ServiceException(ErrorCode.PERMISSION_DENIED, DELEGATION_DENIED);

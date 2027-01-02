@@ -10,24 +10,24 @@ import com.sanigest.contract.purchasing.v1.PageInfo;
 import com.sanigest.contract.purchasing.v1.SupplierResponse;
 import com.sanigest.contract.purchasing.v1.SupplierSummary;
 import com.sanigest.contract.purchasing.v1.UpdateSupplierRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ImportRows;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.CreateSupplierCommand;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.PageResult;
-import com.sanigest.purchasing.dtos.SupplierDetail;
-import com.sanigest.purchasing.dtos.SupplierQuery;
-import com.sanigest.purchasing.dtos.UpdateSupplierCommand;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
+import com.sanigest.paging.PageResult;
+import com.sanigest.purchasing.dtos.command.CreateSupplierCommand;
+import com.sanigest.purchasing.dtos.command.UpdateSupplierCommand;
+import com.sanigest.purchasing.dtos.query.SupplierQuery;
+import com.sanigest.purchasing.dtos.result.ImportResult;
+import com.sanigest.purchasing.dtos.view.SupplierDetail;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.SupplierCategory;
-import com.sanigest.purchasing.enums.SupplierPaymentTerm;
-import com.sanigest.purchasing.enums.SupplierSort;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.enums.SupplyType;
-import com.sanigest.purchasing.service.SupplierService;
-import com.sanigest.purchasing.utils.EmailNormalizer;
+import com.sanigest.purchasing.enums.category.SupplierCategory;
+import com.sanigest.purchasing.enums.sort.SupplierSort;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.enums.type.SupplierPaymentTerm;
+import com.sanigest.purchasing.enums.type.SupplyType;
+import com.sanigest.purchasing.exceptions.SupplierErrors;
+import com.sanigest.purchasing.utils.text.EmailNormalizer;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
@@ -40,7 +40,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.purchasing.utils.Texts.blankToNull;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
@@ -65,7 +65,7 @@ public class SupplierGrpcMapper {
             blankToNull(request.getTaxId()),
             blankToNull(request.getContactName()),
             blankToNull(request.getPhone()),
-            EmailNormalizer.canonical(blankToNull(request.getEmail())),
+            EmailNormalizer.toCanonical(blankToNull(request.getEmail())),
             blankToNull(request.getAddress()),
             toDomain(SupplyType.class, request.getSupplyType(), "SUPPLY_TYPE_", SupplyType.BOTH, "supplyType", errors),
             toDomain(SupplierCategory.class, request.getCategory(), "SUPPLIER_CATEGORY_", null, "category", errors),
@@ -116,7 +116,7 @@ public class SupplierGrpcMapper {
         } catch (IllegalArgumentException ignored) {
             // reported below
         }
-        throw new ServiceException(ErrorCode.NOT_FOUND, SupplierService.NOT_FOUND);
+        throw new ServiceException(ErrorCode.NOT_FOUND, SupplierErrors.NOT_FOUND);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
@@ -144,7 +144,7 @@ public class SupplierGrpcMapper {
             .setTaxId(orEmpty(supplier.getTaxId()))
             .setContactName(orEmpty(supplier.getContactName()))
             .setPhone(orEmpty(supplier.getPhone()))
-            .setCategory(category(supplier))
+            .setCategory(toCategory(supplier))
             .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setStatus(com.sanigest.contract.purchasing.v1.SupplierStatus.valueOf(
@@ -161,7 +161,7 @@ public class SupplierGrpcMapper {
             .build();
     }
 
-    private static com.sanigest.contract.purchasing.v1.SupplierCategory category(Supplier supplier) {
+    private static com.sanigest.contract.purchasing.v1.SupplierCategory toCategory(Supplier supplier) {
         return supplier.getCategory() == null
             ? com.sanigest.contract.purchasing.v1.SupplierCategory.SUPPLIER_CATEGORY_UNSPECIFIED
             : com.sanigest.contract.purchasing.v1.SupplierCategory.valueOf(
@@ -186,7 +186,7 @@ public class SupplierGrpcMapper {
             .setAddress(orEmpty(supplier.getAddress()))
             .setSupplyType(com.sanigest.contract.purchasing.v1.SupplyType.valueOf(
                 "SUPPLY_TYPE_" + supplier.getSupplyType().name()))
-            .setCategory(category(supplier))
+            .setCategory(toCategory(supplier))
             .setPaymentTerm(com.sanigest.contract.purchasing.v1.SupplierPaymentTerm.valueOf(
                 "SUPPLIER_PAYMENT_TERM_" + supplier.getPaymentTerm().name()))
             .setCreditTermDays(supplier.getCreditTermDays() == null ? 0 : supplier.getCreditTermDays())
@@ -195,8 +195,8 @@ public class SupplierGrpcMapper {
             .setNotes(orEmpty(supplier.getNotes()))
             .setCreatedBy(supplier.getCreatedBy().toString())
             .setVersion(supplier.getVersion());
-        if (supplier.getCreatedAt() != null) builder.setCreatedAt(timestamp(supplier.getCreatedAt()));
-        if (supplier.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(supplier.getUpdatedAt()));
+        if (supplier.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(supplier.getCreatedAt()));
+        if (supplier.getUpdatedAt() != null) builder.setUpdatedAt(toTimestamp(supplier.getUpdatedAt()));
         return builder.build();
     }
 
@@ -213,7 +213,7 @@ public class SupplierGrpcMapper {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    private static Timestamp toTimestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

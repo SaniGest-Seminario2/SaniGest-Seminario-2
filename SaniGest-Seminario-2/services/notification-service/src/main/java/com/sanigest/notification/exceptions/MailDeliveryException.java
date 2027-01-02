@@ -2,7 +2,7 @@ package com.sanigest.notification.exceptions;
 
 import java.util.Objects;
 import java.util.OptionalInt;
-import com.sanigest.notification.enums.MailDeliveryFailure;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
 
 /**
  * The email was not accepted by the SMTP server, or the result is unknown. Internal use: it is never exposed over

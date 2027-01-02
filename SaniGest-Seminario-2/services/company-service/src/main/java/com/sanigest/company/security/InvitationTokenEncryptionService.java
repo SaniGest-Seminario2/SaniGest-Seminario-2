@@ -4,15 +4,14 @@ import com.sanigest.contract.company.event.EncryptedInvitationToken;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenCryptoException;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.security.SecureRandom;
 import java.util.Objects;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
  * Encrypts the invitation token with the active key (AES-256-GCM, random nonce per operation and AAD
@@ -42,8 +41,8 @@ public class InvitationTokenEncryptionService {
         try {
             InvitationEncryptionKey key = keys.activeKey();
             return InvitationTokenCipher.encrypt(key.keyId(), key.key(), rawToken, context, random);
-        } catch (InvitationTokenCryptoException | IllegalStateException e) {
-            throw new ServiceException(ErrorCode.INTERNAL, "No se pudo proteger el token de invitación");
+        } catch (InvitationTokenCryptoException | IllegalStateException exception) {
+            throw new ServiceException(ErrorCode.INTERNAL, "The invitation token could not be protected");
         }
     }
 }

@@ -2,13 +2,13 @@ package com.sanigest.company.mappers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Instant;
 import java.util.Arrays;
@@ -65,7 +65,7 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void rejectsUnspecifiedRole() {
         var error = invalid(CreateInvitationRequest.newBuilder().setCompanyId(1).setEmail("a@example.com").build());
-        assertTrue(error.getMessage().contains("role: Es obligatorio"), error.getMessage());
+        assertTrue(error.getMessage().contains("role: required"), error.getMessage());
     }
 
     @Test
@@ -74,7 +74,7 @@ class CompanyInvitationGrpcMapperTest {
         assertEquals(com.sanigest.contract.company.v1.CompanyRole.UNRECOGNIZED, request.getRole());
 
         var error = invalid(request);
-        assertTrue(error.getMessage().contains("role: valor inválido"), error.getMessage());
+        assertTrue(error.getMessage().contains("role: invalidValue"), error.getMessage());
         assertThrows(IllegalArgumentException.class,
             () -> CompanyInvitationGrpcMapper.toDomain(com.sanigest.contract.company.v1.CompanyRole.UNRECOGNIZED));
     }
@@ -104,7 +104,7 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void reportsAllProblemsAtOnce() {
         var error = invalid(CreateInvitationRequest.getDefaultInstance());
-        assertEquals("companyId: Debe ser un identificador positivo; email: Es obligatorio; role: Es obligatorio",
+        assertEquals("companyId: positiveId; email: required; role: required",
             error.getMessage());
     }
 
@@ -139,15 +139,16 @@ class CompanyInvitationGrpcMapperTest {
     @Test
     void responseContractHasNoSecretFields() {
         var fields = CompanyInvitationResponse.getDescriptor().getFields().stream()
-            .map(f -> f.getName().toLowerCase()).toList();
+            .map(fieldDescriptor -> fieldDescriptor.getName().toLowerCase()).toList();
         // 8 original fields + 9 life cycle ones (updated_at, resend_count, last_sent_at, accepted_*, revoked_*,
         // declined_*).
         assertEquals(17, fields.size());
         for (String forbidden : new String[] {"token", "hash", "cipher", "nonce", "aad", "key", "link", "url"}) {
-            assertTrue(fields.stream().noneMatch(f -> f.contains(forbidden)), forbidden);
+            assertTrue(fields.stream().noneMatch(field -> field.contains(forbidden)), forbidden);
         }
         assertTrue(Arrays.stream(CreateInvitationRequest.getDescriptor().getFields().toArray())
-            .map(Object::toString).noneMatch(f -> f.contains("invited_by")), "The inviter never comes from the client");
+            .map(Object::toString).noneMatch(field -> field.contains("invited_by")),
+            "The inviter never comes from the client");
     }
 
     private ServiceException invalid(CreateInvitationRequest request) {

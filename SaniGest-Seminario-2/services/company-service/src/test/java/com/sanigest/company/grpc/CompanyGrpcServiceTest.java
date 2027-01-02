@@ -4,12 +4,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.service.CompanyService;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
+import com.sanigest.company.service.CompanyService;
 import com.sanigest.contract.company.v1.CompanyResponse;
 import com.sanigest.contract.company.v1.CreateCompanyRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.Status;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.security.oauth2.jwt.Jwt;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /** CreateCompany errors: codes preserved and no persistence if the identity fails. */
 class CompanyGrpcServiceTest {
@@ -36,12 +36,12 @@ class CompanyGrpcServiceTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "NOT_FOUND,         NOT_FOUND,         Usuario no encontrado",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "NOT_FOUND,         NOT_FOUND,         User not found",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void preservesIdentityErrorsAndDoesNotPersist(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenThrow(new ServiceException(code, message));
@@ -56,10 +56,10 @@ class CompanyGrpcServiceTest {
     @Test
     void taxIdIsCheckedAgainstTheCompanyType() {
         var wrongDigit = call(validRequest().toBuilder().setTaxId("401007552").build());
-        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", wrongDigit.getStatus().getDescription());
+        assertEquals("taxId: invalidRnc", wrongDigit.getStatus().getDescription());
 
         var cedula = call(validRequest().toBuilder().setTaxId("00113918205").build());
-        assertEquals("taxId: Debe ser un RNC válido (9 dígitos)", cedula.getStatus().getDescription());
+        assertEquals("taxId: invalidRnc", cedula.getStatus().getDescription());
         verifyNoInteractions(resolver, service);
     }
 
@@ -72,8 +72,17 @@ class CompanyGrpcServiceTest {
     }
 
     @Test
+    void unknownModulesAreRejected() {
+        var error = call(validRequest().toBuilder().putModules("POS", true).putModules("CASINO", true).build());
+
+        assertEquals(Status.Code.INVALID_ARGUMENT, error.getStatus().getCode());
+        assertTrue(error.getStatus().getDescription().startsWith("module: invalidValueList("), error.getStatus().getDescription());
+        verifyNoInteractions(resolver, service);
+    }
+
+    @Test
     void unexpectedPersistenceErrorsAreInternalWithoutDetails() {
-        when(resolver.resolve()).thenReturn(new com.sanigest.company.dtos.CurrentUserIdentity(
+        when(resolver.resolve()).thenReturn(new com.sanigest.company.dtos.integration.CurrentUserIdentity(
             java.util.UUID.randomUUID(), "carlos@example.com", true));
         when(service.create(any(), any())).thenThrow(new IllegalStateException(
             "ERROR: insert into company_memberships violates constraint uk_company_memberships_company_user"));
@@ -104,11 +113,11 @@ class CompanyGrpcServiceTest {
                 var security = mockStatic(GrpcSecurityContext.class)) {
             security.when(GrpcSecurityContext::getJwt).thenReturn(jwt);
             new CompanyGrpcService(service, factory.getValidator(), resolver,
-                mock(com.sanigest.company.service.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
+                mock(com.sanigest.company.utils.facade.CompanyInvitationFacade.class), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper())
                 .createCompany(request,
                 new StreamObserver<>() {
                     @Override public void onNext(CompanyResponse value) { fail("No response was expected"); }
-                    @Override public void onError(Throwable t) { error.set(t); }
+                    @Override public void onError(Throwable throwable) { error.set(throwable); }
                     @Override public void onCompleted() { }
                 });
         }
@@ -118,7 +127,7 @@ class CompanyGrpcServiceTest {
     static CreateCompanyRequest validRequest() {
         return CreateCompanyRequest.newBuilder().setName("Acme").setLegalName("Acme SRL").setTaxId("401007551")
             .setCompanyType("PERSONA_JURIDICA").setEconomicActivity("SERVICIOS").setEmail("test@example.com")
-            .setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
+            .setCountry("DO").setProvince("Santo Domingo").setMunicipality("Santo Domingo").setCurrency("DOP")
             .setAddress("Street").build();
     }
 }

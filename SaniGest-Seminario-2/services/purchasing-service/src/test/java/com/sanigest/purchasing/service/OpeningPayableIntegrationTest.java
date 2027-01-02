@@ -3,25 +3,27 @@ package com.sanigest.purchasing.service;
 import static com.sanigest.purchasing.support.PurchaseCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.ImportResult;
-import com.sanigest.purchasing.dtos.OpeningPayable;
-import com.sanigest.purchasing.dtos.PayableQuery;
-import com.sanigest.purchasing.dtos.PurchaseQuery;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.dtos.Report606;
-import com.sanigest.purchasing.dtos.WithholdingCommand;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.OpeningPayable;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
+import com.sanigest.purchasing.dtos.query.PayableQuery;
+import com.sanigest.purchasing.dtos.query.PurchaseQuery;
+import com.sanigest.purchasing.dtos.report.Report606;
+import com.sanigest.purchasing.dtos.result.ImportResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.exceptions.OpeningPayableErrors;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
@@ -99,12 +101,15 @@ class OpeningPayableIntegrationTest {
 
     private Purchase opening(String number) {
         load(false, row(PERSON, null, number));
-        return repository.findAll().stream().filter(p -> p.getNumber().equals(number)).findFirst().orElseThrow();
+        return repository.findAll().stream().filter(purchase -> purchase.getNumber().equals(number)).findFirst()
+            .orElseThrow();
     }
 
-    private void pay(Purchase p, String amount, WithholdingCommand withholding) {
-        payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), LocalDate.parse("2026-12-05"),
-            SupplierPaymentMethod.CASH, ACCOUNT, null, null, repository.findById(p.getId()).orElseThrow().getVersion(),
+    private void pay(Purchase purchase, String amount, WithholdingCommand withholding) {
+        payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount),
+            LocalDate.parse("2026-12-05"),
+            SupplierPaymentMethod.CASH, ACCOUNT, null, null,
+            repository.findById(purchase.getId()).orElseThrow().getVersion(),
             UUID.randomUUID(), withholding), ALL, ACTOR, "Ana", TODAY);
     }
 
@@ -137,8 +142,8 @@ class OpeningPayableIntegrationTest {
         suppliers.save(Supplier.create(SupplierCommands.cash(10, null), ACTOR));
         suppliers.save(Supplier.create(SupplierCommands.cash(11, SupplierCommands.RNC), ACTOR));
 
-        assertEquals("rows[0].supplierTaxId: " + OpeningPayableService.UNKNOWN_TAX_ID + "; rows[1].supplierName: "
-            + OpeningPayableService.AMBIGUOUS_NAME + "; rows[2].supplierName: " + OpeningPayableService.UNKNOWN_NAME,
+        assertEquals("rows[0].supplierTaxId: " + OpeningPayableErrors.UNKNOWN_TAX_ID + "; rows[1].supplierName: "
+            + OpeningPayableErrors.AMBIGUOUS_NAME + "; rows[2].supplierName: " + OpeningPayableErrors.UNKNOWN_NAME,
             rejected(() -> load(false, row(SupplierCommands.RNC, null, "F-1"), row(null, "Distribuidora Sol SRL", "F-2"),
                 row(null, "Nadie", "F-3"), row(PERSON, null, "F-4"))).getMessage());
         assertEquals(0, repository.count());
@@ -149,11 +154,11 @@ class OpeningPayableIntegrationTest {
         var opening = opening("F-1");
         var query = new PayableQuery(10, 0, 20, "f-1", null, null, null, null, null, null, false, null, TODAY, ALL);
 
-        var list = payables.list(query, p -> p);
+        var list = payables.list(query, purchase -> purchase);
         assertEquals(new BigDecimal("1180.00"), list.totals().overdue());
         assertTrue(list.page().items().getFirst().isOpeningBalance());
         assertEquals(new BigDecimal("1180.00"), payables.bySupplier(query).totals().d31To60());
-        assertEquals(new BigDecimal("1180.00"), supplierService.outstanding(10, supplier, ALL));
+        assertEquals(new BigDecimal("1180.00"), supplierService.getOutstandingBalance(10, supplier, ALL));
 
         pay(opening, "180.00", WithholdingCommand.NONE);
         pay(opening, "1000.00", WithholdingCommand.NONE);
@@ -166,11 +171,11 @@ class OpeningPayableIntegrationTest {
     void isNotAPurchase() {
         var opening = opening("F-1");
         assertEquals(0, purchases.list(new PurchaseQuery(10, 0, 20, "", null, null, null, null,
-            com.sanigest.purchasing.enums.PurchaseSort.values()[0], ALL), p -> p).page().totalElements());
+            com.sanigest.purchasing.enums.sort.PurchaseSort.values()[0], ALL), purchase -> purchase).page().totalElements());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> purchases.get(10, opening.getId())).getCode());
         assertEquals(ErrorCode.NOT_FOUND, rejected(() -> notes.list(10, opening.getId())).getCode());
         var own = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel", true, true)), ACTOR);
         load(false, row(PERSON, null, own.getNumber()));
         assertEquals(3, repository.count());
     }
@@ -179,13 +184,13 @@ class OpeningPayableIntegrationTest {
     @Test
     void the606OnlyWarnsAboutItWhenItWasWithheld() {
         var opening = opening("F-1");
-        assertEquals(List.of(), reports.report(10, YearMonth.parse("2026-10"), SupplierCommands.RNC).excluded());
+        assertEquals(List.of(), reports.buildReport(10, YearMonth.parse("2026-10"), SupplierCommands.RNC).excluded());
         pay(opening, "100.00", WithholdingCommand.NONE);
-        assertEquals(List.of(), reports.report(10, YearMonth.parse("2026-12"), SupplierCommands.RNC).excluded());
+        assertEquals(List.of(), reports.buildReport(10, YearMonth.parse("2026-12"), SupplierCommands.RNC).excluded());
 
         pay(opening, "1080.00", new WithholdingCommand(WithholdingConcept.ISR_FEES, new BigDecimal("1000.00"), null, null));
 
-        var report = reports.report(10, YearMonth.parse("2026-12"), SupplierCommands.RNC);
+        var report = reports.buildReport(10, YearMonth.parse("2026-12"), SupplierCommands.RNC);
         assertEquals(List.of(), report.rows());
         assertEquals(List.of(Report606.Reason.OPENING_BALANCE), report.excluded().stream().map(Report606.Excluded::reason).toList());
     }
@@ -196,14 +201,14 @@ class OpeningPayableIntegrationTest {
         var paid = opening("F-2");
         pay(paid, "1.00", WithholdingCommand.NONE);
         var normal = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel", true, true)), ACTOR);
 
-        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(11, opening.getId(), ALL)).getCode());
-        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(10, normal.getId(), ALL)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(11, opening.getId(), ALL, ACTOR)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, rejected(() -> service.delete(10, normal.getId(), ALL, ACTOR)).getCode());
         assertEquals(ErrorCode.PERMISSION_DENIED,
-            rejected(() -> service.delete(10, opening.getId(), Set.of(PurchaseType.PURCHASE))).getCode());
-        assertEquals(ErrorCode.ALREADY_EXISTS, rejected(() -> service.delete(10, paid.getId(), ALL)).getCode());
-        service.delete(10, opening.getId(), ALL);
+            rejected(() -> service.delete(10, opening.getId(), Set.of(PurchaseType.PURCHASE), ACTOR)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, rejected(() -> service.delete(10, paid.getId(), ALL, ACTOR)).getCode());
+        service.delete(10, opening.getId(), ALL, ACTOR);
         assertEquals(2, repository.count());
     }
 }

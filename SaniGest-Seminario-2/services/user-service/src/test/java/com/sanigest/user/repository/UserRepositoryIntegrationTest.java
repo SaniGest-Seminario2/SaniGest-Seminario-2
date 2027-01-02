@@ -1,5 +1,7 @@
 package com.sanigest.user.repository;
 
+import com.sanigest.user.config.PostgreSqlTestConfig;
+import com.sanigest.user.config.UserJpaTestConfig;
 import com.sanigest.user.entity.User;
 import com.sanigest.user.enums.UserStatus;
 
@@ -18,15 +20,12 @@ import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.context.transaction.TestTransaction;
 
-
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.*;
 
-import com.sanigest.user.config.PostgreSqlTestConfig;
-import com.sanigest.user.config.UserJpaTestConfig;
 import org.springframework.test.context.ContextConfiguration;
 
 @DataJpaTest

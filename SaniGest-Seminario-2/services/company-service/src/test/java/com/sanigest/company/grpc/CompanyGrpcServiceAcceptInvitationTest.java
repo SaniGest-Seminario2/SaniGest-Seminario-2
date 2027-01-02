@@ -6,23 +6,23 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
 import com.sanigest.company.client.CurrentUserResolver;
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.AcceptedCompanyInvitation;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.AcceptedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.metrics.InvitationAcceptanceMetrics;
 import com.sanigest.company.service.AcceptInvitationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.AcceptInvitationRequest;
 import com.sanigest.contract.company.v1.AcceptInvitationResponse;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -69,7 +69,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
             grpc = new CompanyGrpcService(companyService, factory.getValidator(), resolver,
                 new CompanyInvitationFacade(resolver, invitationService, acceptService, new InvitationAcceptanceMetrics(meters)),
-                new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+                new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         }
     }
 
@@ -130,13 +130,13 @@ class CompanyGrpcServiceAcceptInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "PERMISSION_DENIED, PERMISSION_DENIED, El correo de tu sesión no coincide con tu perfil. Cierra la sesión e iníciala de nuevo",
-        "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email of the session does not match the profile",
+        "NOT_FOUND,         NOT_FOUND,         User profile not found",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void identityErrorsArePreservedAndTheUseCaseIsNotInvoked(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolveWithTokenEmail()).thenThrow(new ServiceException(code, message));
@@ -152,11 +152,11 @@ class CompanyGrpcServiceAcceptInvitationTest {
     @ParameterizedTest
     @CsvSource({
         // Nonexistent, wrong token and different recipient: the same error.
-        "PERMISSION_DENIED, PERMISSION_DENIED, La invitación no es válida o no corresponde a tu cuenta",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya es miembro de esta empresa",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación ya fue aceptada",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    La invitación fue modificada por otra operación; inténtalo de nuevo",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Su membresía en esta empresa no está activa",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The invitation is not valid or belongs to another account",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    Already a member of this company",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    The invitation was already accepted",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    The invitation was changed by another operation",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The membership in this company is not active",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolveWithTokenEmail()).thenReturn(IDENTITY);
@@ -191,7 +191,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
         assertEquals(1.0, meters.get(InvitationAcceptanceMetrics.FAILURE).tag("code", "INTERNAL").counter().count());
     }
 
@@ -225,7 +225,7 @@ class CompanyGrpcServiceAcceptInvitationTest {
         // never publishes to Kafka, sends email or encrypts. The only outbox collaborator allowed is
         // InvitationDeliveryOutbox.
         for (var field : AcceptInvitationService.class.getDeclaredFields()) {
-            if (field.getType() == com.sanigest.company.service.InvitationDeliveryOutbox.class) {
+            if (field.getType() == com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class) {
                 continue;
             }
             String type = field.getType().getName().toLowerCase();
@@ -254,8 +254,8 @@ class CompanyGrpcServiceAcceptInvitationTest {
         AcceptInvitationResponse value;
         Throwable failure;
 
-        @Override public void onNext(AcceptInvitationResponse v) { events.add("next"); value = v; }
-        @Override public void onError(Throwable t) { events.add("error"); failure = t; }
+        @Override public void onNext(AcceptInvitationResponse response) { events.add("next"); value = response; }
+        @Override public void onError(Throwable throwable) { events.add("error"); failure = throwable; }
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {

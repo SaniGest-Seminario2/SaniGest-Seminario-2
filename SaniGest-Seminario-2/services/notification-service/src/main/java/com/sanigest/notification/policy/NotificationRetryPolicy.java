@@ -1,21 +1,18 @@
 package com.sanigest.notification.policy;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
-import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
-import com.sanigest.notification.enums.DecryptionFailure;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.enums.failure.MailDeliveryFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.exceptions.MailDeliveryException;
+import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.DoubleSupplier;
-
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.MailDeliveryFailure;
-import com.sanigest.notification.exceptions.MailDeliveryException;
 
 /**
  * Classifies a delivery's failures and decides what to do with the notification. It reuses the existing classifications:
@@ -33,7 +30,6 @@ import com.sanigest.notification.exceptions.MailDeliveryException;
  * expire now. An ambiguous result never becomes EXPIRED or FAILED: the expiration does not hide that the email may have
  * been sent.
  */
-@Component
 public class NotificationRetryPolicy {
 
     /** What we know after the failure. */
@@ -92,7 +88,6 @@ public class NotificationRetryPolicy {
     private final boolean retryAmbiguousDelivery;
     private final DoubleSupplier random;
 
-    @Autowired
     public NotificationRetryPolicy(NotificationDeliveryProperties properties) {
         this(properties, () -> ThreadLocalRandom.current().nextDouble());
     }
@@ -125,7 +120,7 @@ public class NotificationRetryPolicy {
             case EXPIRED -> new Expire(error.code());
             case PERMANENT -> new Fail(error.code());
             case AMBIGUOUS -> retryAmbiguousDelivery && canRetry(attempts)
-                && !expiresBefore(now.plus(backoff(attempts)), expiresAt)
+                && !expiresBefore(now.plus(backoffDelay(attempts)), expiresAt)
                 ? retry(attempts, error.code(), now, expiresAt, false)
                 : new Unknown(error.code());
             case CONFIGURATION -> {
@@ -136,12 +131,12 @@ public class NotificationRetryPolicy {
             }
             case RETRYABLE -> canRetry(attempts)
                 ? retry(attempts, error.code(), now, expiresAt, true)
-                : new Fail(bounded(MAX_ATTEMPTS_EXCEEDED + ":" + error.code()));
+                : new Fail(boundedCode(MAX_ATTEMPTS_EXCEEDED + ":" + error.code()));
         };
     }
 
     private Decision retry(int attempts, String code, Instant now, Instant expiresAt, boolean expireIfLate) {
-        Duration delay = jitter(backoff(attempts));
+        Duration delay = withJitter(backoffDelay(attempts));
         Instant next = now.plus(delay);
         if (expireIfLate && expiresBefore(next, expiresAt)) {
             // Scheduling an attempt that could no longer be sent would be useless work.
@@ -155,7 +150,7 @@ public class NotificationRetryPolicy {
     }
 
     /** Exponential backoff without jitter, bounded and without overflow. */
-    public Duration backoff(int attempts) {
+    public Duration backoffDelay(int attempts) {
         if (attempts < 1) {
             throw new IllegalArgumentException("attempts must be at least 1");
         }
@@ -173,11 +168,11 @@ public class NotificationRetryPolicy {
     }
 
     /** Uniform in {@code [base/2, base]}, at least 1 ms. */
-    Duration jitter(Duration base) {
+    Duration withJitter(Duration base) {
         long baseMillis = Math.max(1, base.toMillis());
         long half = baseMillis / 2;
-        double r = Math.clamp(random.getAsDouble(), 0.0, 1.0);
-        long delay = half + Math.round((baseMillis - half) * r);
+        double factor = Math.clamp(random.getAsDouble(), 0.0, 1.0);
+        long delay = half + Math.round((baseMillis - half) * factor);
         return Duration.ofMillis(Math.clamp(delay, 1, baseMillis));
     }
 
@@ -199,8 +194,8 @@ public class NotificationRetryPolicy {
         }
         String name = error.getClass().getSimpleName().isEmpty() ? "Anonymous" : error.getClass().getSimpleName();
         return phase == Phase.BEFORE_DELIVERY
-            ? new Classification(Kind.RETRYABLE, bounded("UNEXPECTED_ERROR:" + name))
-            : new Classification(Kind.AMBIGUOUS, bounded("UNEXPECTED_DELIVERY_ERROR:" + name));
+            ? new Classification(Kind.RETRYABLE, boundedCode("UNEXPECTED_ERROR:" + name))
+            : new Classification(Kind.AMBIGUOUS, boundedCode("UNEXPECTED_DELIVERY_ERROR:" + name));
     }
 
     static Classification classifyMail(MailDeliveryFailure failure) {
@@ -216,14 +211,16 @@ public class NotificationRetryPolicy {
         };
     }
 
-    static Classification classifyRendering(NotificationRenderingException e) {
-        return switch (e.failure()) {
+    static Classification classifyRendering(NotificationRenderingException exception) {
+        return switch (exception.failure()) {
             case NOTIFICATION_EXPIRED -> new Classification(Kind.EXPIRED, NOTIFICATION_EXPIRED);
-            case NOTIFICATION_NOT_ELIGIBLE, NOTIFICATION_NOT_FOUND -> new Classification(Kind.STALE, e.failure().name());
-            case INVITATION_DECRYPTION_FAILED -> new Classification(e.retryable() ? Kind.RETRYABLE : Kind.PERMANENT,
-                e.decryptionFailure() == null ? e.failure().name()
-                    : e.failure().name() + ":" + e.decryptionFailure().name());
-            default -> new Classification(Kind.PERMANENT, e.failure().name());
+            case NOTIFICATION_NOT_ELIGIBLE,
+                NOTIFICATION_NOT_FOUND -> new Classification(Kind.STALE, exception.failure().name());
+            case INVITATION_DECRYPTION_FAILED -> new Classification(exception.retryable() ? Kind.RETRYABLE
+                : Kind.PERMANENT,
+                exception.decryptionFailure() == null ? exception.failure().name()
+                    : exception.failure().name() + ":" + exception.decryptionFailure().name());
+            default -> new Classification(Kind.PERMANENT, exception.failure().name());
         };
     }
 
@@ -236,7 +233,7 @@ public class NotificationRetryPolicy {
         };
     }
 
-    private static String bounded(String code) {
+    private static String boundedCode(String code) {
         return code.length() <= 100 ? code : code.substring(0, 100);
     }
 }

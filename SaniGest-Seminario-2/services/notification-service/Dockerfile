@@ -9,6 +9,9 @@ COPY libraries/company-event-contract ./libraries/company-event-contract
 RUN mvn -B -ntp -f libraries/company-event-contract/pom.xml install -DskipTests
 COPY libraries/billing-event-contract ./libraries/billing-event-contract
 RUN mvn -B -ntp -f libraries/billing-event-contract/pom.xml install -DskipTests
+COPY libraries/architecture-rules ./libraries/architecture-rules
+RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
+
 WORKDIR /workspace/services/notification-service
 COPY services/notification-service/pom.xml ./
 RUN mvn -B -ntp dependency:go-offline
@@ -22,4 +25,5 @@ COPY --from=build --chown=sanigest:sanigest /workspace/services/notification-ser
 USER 10001:10001
 # Internal HTTP only (Actuator). It is not published to the host in compose.yml.
 EXPOSE 8085
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

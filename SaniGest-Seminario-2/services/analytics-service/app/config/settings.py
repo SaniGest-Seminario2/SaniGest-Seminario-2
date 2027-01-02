@@ -35,7 +35,7 @@ class Settings(BaseSettings):
     # --- gRPC (gateway -> analytics). PLAINTEXT only: TLS will be added when preparing production. ---
     grpc_port: int = Field(default=50057, alias="ANALYTICS_GRPC_PORT")
 
-    # --- Security: the same rules as libraries/security (docs/service-to-service-auth.md). ---
+    # --- Security: the same rules as libraries/security. ---
     # Public issuer (the one browsers see) and JWKS over the internal network.
     keycloak_issuer_uri: str = Field(default="http://localhost:8080/realms/sanigest", alias="KEYCLOAK_ISSUER_URI")
     keycloak_jwk_set_uri: str = Field(
@@ -66,7 +66,7 @@ class Settings(BaseSettings):
 
     @property
     def callers(self) -> frozenset[str]:
-        return frozenset(c.strip() for c in self.allowed_callers.split(",") if c.strip())
+        return frozenset(part.strip() for part in self.allowed_callers.split(",") if part.strip())
 
 
 @lru_cache

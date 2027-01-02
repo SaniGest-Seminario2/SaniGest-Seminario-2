@@ -24,7 +24,7 @@ class GrpcCommunicationTest {
         assertEquals("invalid input", invalid.getStatus().getDescription());
         var internal = GrpcErrors.toStatus(new RuntimeException("private details"));
         assertEquals(Status.Code.INTERNAL, internal.getStatus().getCode());
-        assertEquals("Error interno del servidor", internal.getStatus().getDescription());
+        assertEquals("Internal server error", internal.getStatus().getDescription());
         var explicit = Status.NOT_FOUND.withDescription("missing").asRuntimeException();
         assertSame(explicit, GrpcErrors.toStatus(explicit));
     }

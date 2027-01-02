@@ -3,24 +3,26 @@ package com.sanigest.grpc.billing;
 import com.sanigest.contract.billing.v1.CreateCreditNoteRequest;
 import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNote;
-import com.sanigest.contract.billing.v1.GetInvoiceRequest;
-import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
-import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
-import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
-import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
-import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
-import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
-import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
+import com.sanigest.contract.billing.v1.FindListPricesRequest;
+import com.sanigest.contract.billing.v1.FindListPricesResponse;
+import com.sanigest.contract.billing.v1.GetInvoiceRequest;
+import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
+import com.sanigest.contract.billing.v1.InvoiceResponse;
+import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
+import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
 import com.sanigest.contract.billing.v1.ListCreditNotesRequest;
 import com.sanigest.contract.billing.v1.ListCreditNotesResponse;
 import com.sanigest.contract.billing.v1.ListInvoicesRequest;
 import com.sanigest.contract.billing.v1.ListInvoicesResponse;
-import com.sanigest.contract.billing.v1.InvoiceResponse;
-import com.sanigest.contract.billing.v1.InvoiceServiceGrpc;
-import com.sanigest.contract.billing.v1.InvoiceUsageResponse;
+import com.sanigest.contract.billing.v1.ResendCreditNoteRequest;
+import com.sanigest.contract.billing.v1.ResendElectronicInvoiceRequest;
+import com.sanigest.contract.billing.v1.ResendFiscalVoidRequest;
+import com.sanigest.contract.billing.v1.SetElectronicSimulationRequest;
+import com.sanigest.contract.billing.v1.SetFiscalSequenceRequest;
 import com.sanigest.contract.billing.v1.UpdateInvoiceRequest;
+import com.sanigest.contract.billing.v1.VoidFiscalRangeRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -66,6 +68,11 @@ public class InvoiceServiceClient {
     public void getInvoice(GetInvoiceRequest request, String authorization,
             StreamObserver<InvoiceResponse> observer) {
         authenticatedStub(authorization).getInvoice(request, observer);
+    }
+
+    /** What the customer's price lists say. */
+    public void findListPrices(FindListPricesRequest request, String authorization, StreamObserver<FindListPricesResponse> observer) {
+        authenticatedStub(authorization).findListPrices(request, observer);
     }
 
     /** Reads the plan usage. */

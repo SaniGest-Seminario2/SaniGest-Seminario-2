@@ -1,25 +1,32 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.PurchaseReceptions;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.ReceptionProduct;
-import com.sanigest.purchasing.dtos.ReceptionResult;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.result.ReceptionResult;
+import com.sanigest.purchasing.dtos.view.PurchaseReceptions;
+import com.sanigest.purchasing.dtos.view.ReceptionProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.PurchaseReception;
-import com.sanigest.purchasing.entity.PurchaseReceptionLine;
-import com.sanigest.purchasing.enums.ReceptionStatus;
-import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.ReceptionErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
+import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
 import com.sanigest.purchasing.policy.ReceptionPolicy;
 import com.sanigest.purchasing.repository.PurchaseReceptionRepository;
 import com.sanigest.purchasing.repository.PurchaseRepository;
-import com.sanigest.purchasing.repository.ReceptionNumberSequence;
+import com.sanigest.purchasing.repository.sequence.ReceptionNumberSequence;
+import com.sanigest.purchasing.utils.facade.ReceptionFacade;
 import com.sanigest.validation.ValidationErrors;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -37,32 +44,36 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReceptionService {
 
-    /** Same message if it does not exist, if it belongs to another company, if it is a draft, an expense or an asset, or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La compra no existe en la empresa o no admite recepciones";
-    static final String ALREADY_COMPLETE = "La mercancía de la compra ya se recibió completa";
-    static final String VERSION_CONFLICT = "La compra cambió; revisa lo pendiente antes de registrar la recepción";
-
     private final PurchaseRepository purchases;
     private final PurchaseReceptionRepository receptions;
     private final ReceptionNumberSequence numbers;
     private final PurchaseStockOutbox stockOutbox;
+    private final DocumentAuditOutbox auditOutbox;
 
     public ReceptionService(PurchaseRepository purchases, PurchaseReceptionRepository receptions,
-            ReceptionNumberSequence numbers, PurchaseStockOutbox stockOutbox) {
+            ReceptionNumberSequence numbers, PurchaseStockOutbox stockOutbox, DocumentAuditOutbox auditOutbox) {
         this.purchases = purchases;
         this.receptions = receptions;
         this.numbers = numbers;
         this.stockOutbox = stockOutbox;
+        this.auditOutbox = auditOutbox;
     }
 
     @Transactional(readOnly = true)
     public PurchaseReceptions list(long companyId, UUID purchaseId) {
-        return detail(receivable(purchases.findByCompanyIdAndId(companyId, purchaseId)));
+        return toReceptions(requireReceivable(purchases.findByCompanyIdAndId(companyId, purchaseId)));
+    }
+
+    /** Warehouse of the purchase to receive; empty in one from before warehouses. */
+    @Transactional(readOnly = true)
+    public Optional<UUID> warehouseOf(long companyId, UUID purchaseId) {
+        return Optional.ofNullable(requireReceivable(purchases.findByCompanyIdAndId(companyId, purchaseId))
+            .getWarehouseId());
     }
 
     @Transactional(readOnly = true)
     public Optional<ReceptionResult> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return receptions.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(this::result);
+        return receptions.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(this::toReceptionResult);
     }
 
     /**
@@ -74,35 +85,39 @@ public class ReceptionService {
     public ReceptionResult register(RegisterReceptionCommand command, UUID actorId, String actorName, LocalDate today) {
         var existing = receptions.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return result(existing.get());
+            return toReceptionResult(existing.get());
         }
-        var purchase = receivable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId()));
+        var purchase = requireReceivable(purchases.findByCompanyIdAndIdForUpdate(command.companyId(),
+            command.purchaseId()));
         if (purchase.getReceptionStatus() == ReceptionStatus.COMPLETE) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_COMPLETE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.ALREADY_COMPLETE);
         }
         if (purchase.getVersion() != command.purchaseVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceptionErrors.VERSION_CONFLICT);
         }
         var previous = receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(command.companyId(), purchase.getId());
-        var lines = lines(command, PurchaseReceptions.of(purchase, previous), today);
+        var before = PurchaseReceptions.of(purchase, previous);
+        var lines = buildLines(command, before, today);
 
         var reception = PurchaseReception.create(purchase, numbers.next(command.companyId()), command.receptionDate(),
-            command.notes(), lines, command.idempotencyKey(), actorId, actorName);
+            command.notes(), command.warehouseId(), lines, command.idempotencyKey(), actorId, actorName);
         var all = new ArrayList<>(previous);
         all.add(reception);
+        var previousStatus = AuditSnapshotMapper.ofReceptionStatus(purchase);
         purchase.applyReception(PurchaseReceptions.of(purchase, all).nothingPending());
         try {
             receptions.saveAndFlush(reception);
             purchases.saveAndFlush(purchase);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        stockOutbox.received(purchase, reception);
+        stockOutbox.appendReception(purchase, reception, before.products());
+        auditOutbox.appendReceived(previousStatus, purchase, reception, actorId);
         return new ReceptionResult(reception, PurchaseReceptions.of(purchase, all));
     }
 
-    /** Lines to save, with the product's name in the purchase; each one within what is pending. */
-    private static List<PurchaseReceptionLine> lines(RegisterReceptionCommand command, PurchaseReceptions current,
+    /** Lines to save, with the product's name in the purchase; those of each product, among all of them, within what is pending. */
+    private static List<PurchaseReceptionLine> buildLines(RegisterReceptionCommand command, PurchaseReceptions current,
             LocalDate today) {
         var errors = new ValidationErrors();
         if (command.receptionDate().isAfter(today)) {
@@ -111,16 +126,18 @@ public class ReceptionService {
         var products = current.products().stream()
             .collect(Collectors.toMap(ReceptionProduct::productId, Function.identity()));
         var lines = new ArrayList<PurchaseReceptionLine>();
+        var arrived = new HashMap<UUID, BigDecimal>();
         for (int i = 0; i < command.lines().size(); i++) {
             ReceptionLineCommand line = command.lines().get(i);
             var product = products.get(line.productId());
             if (product == null) {
                 errors.reject("lines[" + i + "].productId", ReceptionPolicy.NOT_IN_PURCHASE);
-            } else if (line.quantity().compareTo(product.pending()) > 0) {
-                errors.reject("lines[" + i + "].quantity", ReceptionPolicy.OVER_PENDING
-                    + (product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
+            } else if (arrived.merge(line.productId(), line.quantity(), BigDecimal::add).compareTo(product.pending()) > 0) {
+                errors.reject("lines[" + i + "].quantity", ReceptionPolicy.OVER_PENDING.formatted(
+                    product.pending().signum() == 0 ? "0" : product.pending().stripTrailingZeros().toPlainString()));
             } else {
-                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity()));
+                lines.add(new PurchaseReceptionLine(line.productId(), product.productName(), line.quantity(),
+                    line.lot(), line.expiresOn()).withSerials(line.serials()));
             }
         }
         if (errors.hasErrors()) {
@@ -129,18 +146,18 @@ public class ReceptionService {
         return lines;
     }
 
-    private ReceptionResult result(PurchaseReception reception) {
-        return new ReceptionResult(reception, detail(purchases.findByCompanyIdAndId(reception.getCompanyId(),
+    private ReceptionResult toReceptionResult(PurchaseReception reception) {
+        return new ReceptionResult(reception, toReceptions(purchases.findByCompanyIdAndId(reception.getCompanyId(),
             reception.getPurchaseId()).orElseThrow()));
     }
 
-    private PurchaseReceptions detail(Purchase purchase) {
+    private PurchaseReceptions toReceptions(Purchase purchase) {
         return PurchaseReceptions.of(purchase, receptions.findByCompanyIdAndPurchaseIdOrderByNumberAsc(
             purchase.getCompanyId(), purchase.getId()));
     }
 
-    private static Purchase receivable(Optional<Purchase> purchase) {
+    private static Purchase requireReceivable(Optional<Purchase> purchase) {
         return purchase.filter(Purchase::isReceivable)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, ReceptionErrors.NOT_FOUND));
     }
 }

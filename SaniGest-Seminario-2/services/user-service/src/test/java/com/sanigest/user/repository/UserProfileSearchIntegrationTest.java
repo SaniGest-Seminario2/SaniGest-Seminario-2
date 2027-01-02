@@ -6,7 +6,7 @@ import com.sanigest.user.config.PostgreSqlTestConfig;
 import com.sanigest.user.config.UserJpaTestConfig;
 import com.sanigest.user.dtos.UserProfile;
 import com.sanigest.user.entity.User;
-import com.sanigest.user.services.UserProfileService;
+import com.sanigest.user.service.UserProfileService;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,10 +48,10 @@ class UserProfileSearchIntegrationTest {
         List<UserProfile> profiles = service.getProfiles(List.of(ana.getId(), luis.getId(), UUID.randomUUID()), null);
 
         assertThat(profiles).extracting(UserProfile::id).containsExactlyInAnyOrder(ana.getId(), luis.getId());
-        assertThat(profiles).filteredOn(p -> p.id().equals(ana.getId())).singleElement()
-            .satisfies(p -> {
-                assertThat(p.firstName()).isEqualTo("Ana");
-                assertThat(p.email()).isEqualTo("ana@pyme.do");
+        assertThat(profiles).filteredOn(userProfile -> userProfile.id().equals(ana.getId())).singleElement()
+            .satisfies(userProfile -> {
+                assertThat(userProfile.firstName()).isEqualTo("Ana");
+                assertThat(userProfile.email()).isEqualTo("ana@pyme.do");
             });
     }
 

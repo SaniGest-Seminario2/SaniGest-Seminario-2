@@ -5,47 +5,66 @@ from uuid import UUID
 from psycopg import AsyncConnection
 
 from app.contracts.sale_credited import SaleCreditedEvent
-from app.projections.common import claim
+from app.projections.common import claim_event
 
 
-async def apply_credit(conn: AsyncConnection, event: SaleCreditedEvent) -> bool:
+async def apply_credit(connection: AsyncConnection, event: SaleCreditedEvent) -> bool:
     """Returns ``False`` if the event had already been applied."""
-    d = event.data
-    async with conn.transaction():
-        if not await claim(conn, event.event_id, event.event_type):
+    data = event.data
+    async with connection.transaction():
+        if not await claim_event(connection, event.event_id, event.event_type):
             return False
-        await conn.execute(
+        await connection.execute(
             """
             INSERT INTO sale_credits (credit_note_id, sale_id, company_id, number, credit_date, subtotal, discount,
                                       itbis, total)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
-            (d.credit_note_id, d.sale_id, d.company_id, d.number, d.credit_date, d.subtotal, d.discount, d.itbis,
-             d.total),
+            (
+                data.credit_note_id,
+                data.sale_id,
+                data.company_id,
+                data.number,
+                data.credit_date,
+                data.subtotal,
+                data.discount,
+                data.itbis,
+                data.total,
+            ),
         )
-        async with conn.cursor() as lines:
+        async with connection.cursor() as lines:
             await lines.executemany(
                 """
                 INSERT INTO sale_credit_lines (credit_note_id, sale_line, quantity, subtotal, discount, itbis, total)
                 VALUES (%s, %s, %s, %s, %s, %s, %s)
                 """,
-                [(d.credit_note_id, ln.sale_line, ln.quantity, ln.subtotal, ln.discount, ln.itbis, ln.total)
-                 for ln in d.lines],
+                [
+                    (
+                        data.credit_note_id,
+                        line.sale_line,
+                        line.quantity,
+                        line.subtotal,
+                        line.discount,
+                        line.itbis,
+                        line.total,
+                    )
+                    for line in data.lines
+                ],
             )
-        await subtract_credits(conn, d.sale_id)
+        await subtract_credits(connection, data.sale_id)
     return True
 
 
-async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
+async def subtract_credits(connection: AsyncConnection, sale_id: UUID) -> None:
     """Subtracts the sale's pending notes from it. If it has not arrived yet, they are left for when it
     does.
 
     A fully credited sale is deleted: it must not count in the quantity or the average ticket.
     """
-    cur = await conn.execute("SELECT 1 FROM sales WHERE sale_id = %s FOR UPDATE", (sale_id,))
-    if await cur.fetchone() is None:
+    cursor = await connection.execute("SELECT 1 FROM sales WHERE sale_id = %s FOR UPDATE", (sale_id,))
+    if await cursor.fetchone() is None:
         return
-    await conn.execute(
+    await connection.execute(
         """
         UPDATE sale_lines l
         SET quantity = l.quantity - c.quantity, subtotal = l.subtotal - c.subtotal,
@@ -58,7 +77,7 @@ async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
         """,
         {"sale": sale_id},
     )
-    await conn.execute(
+    await connection.execute(
         """
         UPDATE sales s
         SET subtotal = s.subtotal - c.subtotal, discount = s.discount - c.discount, itbis = s.itbis - c.itbis,
@@ -70,7 +89,7 @@ async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
         {"sale": sale_id},
     )
     # Before deleting what was fully returned: the invoice's month in the income statement comes from here.
-    await conn.execute(
+    await connection.execute(
         """
         UPDATE sale_credit_lines cl SET product_id = l.product_id, item_type = l.item_type
         FROM sale_credits c JOIN sale_lines l ON l.sale_id = c.sale_id
@@ -78,15 +97,15 @@ async def subtract_credits(conn: AsyncConnection, sale_id: UUID) -> None:
         """,
         (sale_id,),
     )
-    await conn.execute(
+    await connection.execute(
         """
         UPDATE sale_credits c SET applied = TRUE, sale_date = s.issue_date
         FROM sales s WHERE s.sale_id = c.sale_id AND c.sale_id = %s AND NOT c.applied
         """,
         (sale_id,),
     )
-    await conn.execute("DELETE FROM sale_lines WHERE sale_id = %s AND quantity <= 0", (sale_id,))
-    await conn.execute(
+    await connection.execute("DELETE FROM sale_lines WHERE sale_id = %s AND quantity <= 0", (sale_id,))
+    await connection.execute(
         """
         DELETE FROM sales s WHERE sale_id = %(sale)s AND total = 0
           AND EXISTS (SELECT 1 FROM sale_credits c WHERE c.sale_id = %(sale)s)

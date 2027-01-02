@@ -10,7 +10,7 @@ import com.sanigest.contract.user.v1.GetCurrentUserRequest;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserServiceGrpc;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.ErrorMapper;
+import com.sanigest.errors.mappers.ErrorMapper;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.user.UserServiceClient;
@@ -61,7 +61,7 @@ class CurrentUserResolverGrpcIntegrationTest {
     @Test
     void preservesUserServiceErrorCodes() throws Exception {
         var userService = userService(observer ->
-            observer.onError(Status.NOT_FOUND.withDescription("Usuario no encontrado").asRuntimeException()));
+            observer.onError(Status.NOT_FOUND.withDescription("User not found").asRuntimeException()));
 
         try (var users = start(userService.bindService())) {
             var error = assertThrows(StatusRuntimeException.class,
@@ -115,8 +115,8 @@ class CurrentUserResolverGrpcIntegrationTest {
                     var identity = resolver.resolve();
                     observer.onNext(CompanyResponse.newBuilder().setOwnerId(identity.userId().toString()).build());
                     observer.onCompleted();
-                } catch (Exception e) {
-                    observer.onError(ErrorMapper.toGrpc(e));
+                } catch (Exception exception) {
+                    observer.onError(ErrorMapper.toGrpc(exception));
                 }
             }
         };

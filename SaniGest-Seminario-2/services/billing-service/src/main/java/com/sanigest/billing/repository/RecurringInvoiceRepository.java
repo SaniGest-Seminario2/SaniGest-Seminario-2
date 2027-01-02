@@ -1,8 +1,9 @@
 package com.sanigest.billing.repository;
 
-import com.sanigest.billing.dtos.RecurringInvoiceQuery;
+import com.sanigest.billing.dtos.query.RecurringInvoiceQuery;
 import com.sanigest.billing.entity.RecurringInvoice;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.utils.specification.InvoiceSpecifications;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.Predicate;
@@ -40,20 +41,21 @@ public interface RecurringInvoiceRepository extends JpaRepository<RecurringInvoi
 
     @Query("""
         SELECT r.id FROM RecurringInvoice r
-        WHERE r.status = com.sanigest.billing.enums.RecurringInvoiceStatus.ACTIVE AND r.nextDate <= :today
+        WHERE r.status = com.sanigest.billing.enums.status.RecurringInvoiceStatus.ACTIVE AND r.nextDate <= :today
         ORDER BY r.nextDate, r.id""")
     List<UUID> findDueIds(@Param("today") LocalDate today, Limit limit);
 
     static Specification<RecurringInvoice> matching(RecurringInvoiceQuery query) {
-        return (root, criteria, cb) -> {
+        return (root, criteria, criteriaBuilder) -> {
             var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            if (query.status() != null) predicates.add(cb.equal(root.get("status"), query.status()));
-            String text = SearchText.key(query.text());
+            predicates.add(criteriaBuilder.equal(root.get("companyId"), query.companyId()));
+            if (query.status() != null) predicates.add(criteriaBuilder.equal(root.get("status"), query.status()));
+            String text = SearchText.toSearchKey(query.text());
             if (!text.isEmpty()) {
-                predicates.add(cb.like(root.get("searchText"), "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
+                predicates.add(criteriaBuilder.like(root.get("searchText"),
+                    "%" + InvoiceSpecifications.escape(text) + "%", '\\'));
             }
-            return cb.and(predicates.toArray(Predicate[]::new));
+            return criteriaBuilder.and(predicates.toArray(Predicate[]::new));
         };
     }
 }

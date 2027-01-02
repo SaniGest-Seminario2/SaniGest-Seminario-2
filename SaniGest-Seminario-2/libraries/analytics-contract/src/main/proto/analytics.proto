@@ -4,10 +4,10 @@ option java_package = "com.sanigest.contract.analytics.v1";
 option java_multiple_files = true;
 
 // A company's analytics for the dashboard: sales and purchase summaries that Analytics Service calculates from the
-// billing.sales.v1 and purchasing.purchases.v1 events (docs/analytics-events.md). Read-only.
+// billing.sales.v1 and purchasing.purchases.v1 events. Read-only.
 //
 // Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company
-// Service (CheckPermissions). Requires REPORTS_READ. See docs/analytics-api.md.
+// Service (CheckPermissions). Requires REPORTS_READ.
 //
 // Date range: from/to as YYYY-MM-DD, inclusive, on the document's date (America/Santo_Domingo). Empty = last 30 days
 // up to today; with only one, the other is completed with 30 days. At most 366 days; from > to is INVALID_ARGUMENT.
@@ -24,11 +24,11 @@ service AnalyticsService {
   // Best-selling products and services in the range, by amount.
   rpc GetTopProducts(TopProductsRequest) returns (TopProductsResponse);
   // Income statement for the range, without ITBIS and without the other income and expenses, which belong to Billing
-  // Service. Rules in docs/report-api.md.
+  // Service.
   rpc GetIncomeStatement(AnalyticsRangeRequest) returns (IncomeStatementResponse);
   // Sales projection for the close of the current month (today in America/Santo_Domingo). It takes no range.
   rpc GetSalesProjection(SalesProjectionRequest) returns (SalesProjectionResponse);
-  // Sales drop and customers who stopped buying, as of today. It takes no range. Rules in docs/analytics-api.md.
+  // Sales drop and customers who stopped buying, as of today. It takes no range.
   rpc GetAlerts(AlertsRequest) returns (AlertsResponse);
 }
 
@@ -114,6 +114,7 @@ message TopProductsRequest {
   string to = 3;
   int32 limit = 4;                            // 0 = 10; maximum 50
   ItemType item_type = 5;
+  bool group_variants = 6;                    // Adds up the variants of an item under it
 }
 
 message TopProduct {
@@ -126,7 +127,8 @@ message TopProduct {
 
 message TopProductsResponse {
   DateRange range = 1;
-  repeated TopProduct products = 2;           // Descending order by total
+  repeated TopProduct products = 2;           // Descending order by total. With group_variants, a parent comes with its own id and name
+  bool has_variants = 3;                      // Some variant was sold in the range: grouping changes something
 }
 
 message ExpenseTotal {

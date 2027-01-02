@@ -45,11 +45,11 @@ public final class E2EHttp {
     // ---- Keycloak admin -------------------------------------------------------------------------
 
     public static String adminToken(String base, String user, String password) throws Exception {
-        var resp = post(base + "/realms/master/protocol/openid-connect/token",
+        var response = post(base + "/realms/master/protocol/openid-connect/token",
             Map.of("grant_type", "password", "client_id", "admin-cli",
                 "username", user, "password", password));
-        assertEquals(200, resp.statusCode(), "admin token: " + resp.body());
-        return (String) json(resp.body()).get("access_token");
+        assertEquals(200, response.statusCode(), "admin token: " + response.body());
+        return (String) json(response.body()).get("access_token");
     }
 
     public static String createUser(String base, String adminToken,
@@ -59,15 +59,15 @@ public final class E2EHttp {
             "firstName", "E2E", "lastName", "User",
             "enabled", true, "emailVerified", emailVerified,
             "credentials", List.of(Map.of("type", "password", "value", password, "temporary", false))));
-        var resp = adminRequest("POST", base, adminToken, "/users", body);
-        assertEquals(201, resp.statusCode(), "createUser: " + resp.body());
-        String loc = resp.headers().firstValue("Location").orElseThrow();
-        return loc.substring(loc.lastIndexOf('/') + 1);
+        var response = adminRequest("POST", base, adminToken, "/users", body);
+        assertEquals(201, response.statusCode(), "createUser: " + response.body());
+        String location = response.headers().firstValue("Location").orElseThrow();
+        return location.substring(location.lastIndexOf('/') + 1);
     }
 
     public static void updateUser(String base, String adminToken, String userId, Map<String, Object> attrs) throws Exception {
-        var resp = adminRequest("PUT", base, adminToken, "/users/" + userId, JSON.writeValueAsString(attrs));
-        assertTrue(resp.statusCode() / 100 == 2, "updateUser: " + resp.body());
+        var response = adminRequest("PUT", base, adminToken, "/users/" + userId, JSON.writeValueAsString(attrs));
+        assertTrue(response.statusCode() / 100 == 2, "updateUser: " + response.body());
     }
 
     public static void upsertServiceClient(String base, String adminToken, String clientId, String secret,
@@ -92,23 +92,23 @@ public final class E2EHttp {
         client.put("protocol", "openid-connect");
 
         if (internalId == null) {
-            var resp = adminRequest("POST", base, adminToken, "/clients", JSON.writeValueAsString(client));
-            assertEquals(201, resp.statusCode(), "createClient " + clientId + ": " + resp.body());
-            String loc = resp.headers().firstValue("Location").orElseThrow();
-            internalId = loc.substring(loc.lastIndexOf('/') + 1);
+            var response = adminRequest("POST", base, adminToken, "/clients", JSON.writeValueAsString(client));
+            assertEquals(201, response.statusCode(), "createClient " + clientId + ": " + response.body());
+            String location = response.headers().firstValue("Location").orElseThrow();
+            internalId = location.substring(location.lastIndexOf('/') + 1);
         } else {
             adminRequest("PUT", base, adminToken, "/clients/" + internalId, JSON.writeValueAsString(client));
         }
 
         // Add audience mappers for each target audience
-        for (String aud : audiences) {
+        for (String requiredAudience : audiences) {
             ObjectNode mapper = JSON.createObjectNode();
-            mapper.put("name", "aud-" + aud);
+            mapper.put("name", "aud-" + requiredAudience);
             mapper.put("protocol", "openid-connect");
             mapper.put("protocolMapper", "oidc-audience-mapper");
             mapper.put("consentRequired", false);
             ObjectNode config = JSON.createObjectNode();
-            config.put("included.client.audience", aud);
+            config.put("included.client.audience", requiredAudience);
             config.put("id.token.claim", "false");
             config.put("access.token.claim", "true");
             mapper.set("config", config);
@@ -168,23 +168,24 @@ public final class E2EHttp {
         }
 
         public Tokens login(String email, String password) throws Exception {
-            var resp = submitLogin(email, password);
-            String code = codeFrom(resp);
-            assertNotNull(code, () -> "login failed for " + email + " status=" + resp.statusCode()
-                + " page=" + pageHint(resp.body()));
+            var response = submitLogin(email, password);
+            String code = codeFrom(response);
+            assertNotNull(code, () -> "login failed for " + email + " status=" + response.statusCode()
+                + " page=" + pageHint(response.body()));
             return exchange(code);
         }
 
         /** Extracts the title and error message of Keycloak's page, without dumping the full HTML. */
         static String pageHint(String html) {
             if (html == null) return "";
-            var m = java.util.regex.Pattern.compile("(?s)<title>(.*?)</title>|id=\"input-error[^\"]*\"[^>]*>(.*?)<|class=\"[^\"]*alert[^\"]*\"[^>]*>\\s*(?:<[^>]+>\\s*)*([^<]{3,120})")
+            var matcher =
+                java.util.regex.Pattern.compile("(?s)<title>(.*?)</title>|id=\"input-error[^\"]*\"[^>]*>(.*?)<|class=\"[^\"]*alert[^\"]*\"[^>]*>\\s*(?:<[^>]+>\\s*)*([^<]{3,120})")
                 .matcher(html);
-            var sb = new StringBuilder();
-            while (m.find() && sb.length() < 400) {
-                for (int g = 1; g <= 3; g++) if (m.group(g) != null) sb.append(m.group(g).strip()).append(" | ");
+            var hint = new StringBuilder();
+            while (matcher.find() && hint.length() < 400) {
+                for (int group = 1; group <= 3; group++) if (matcher.group(group) != null) hint.append(matcher.group(group).strip()).append(" | ");
             }
-            return sb.toString();
+            return hint.toString();
         }
 
         public String tryLogin(String email, String password) throws Exception {
@@ -198,10 +199,10 @@ public final class E2EHttp {
 
         public HttpResponse<String> submit(String html, String formId, Map<String, String> fields) throws Exception {
             String action = formAction(html, formId);
-            var req = HttpRequest.newBuilder(URI.create(absolute(action)))
+            var request = HttpRequest.newBuilder(URI.create(absolute(action)))
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form(fields))).build();
-            return followKeycloakRedirects(http.send(req, HttpResponse.BodyHandlers.ofString()));
+            return followKeycloakRedirects(http.send(request, HttpResponse.BodyHandlers.ofString()));
         }
 
         public HttpResponse<String> get(String url) throws Exception {
@@ -215,28 +216,28 @@ public final class E2EHttp {
 
         HttpResponse<String> followKeycloakRedirects(HttpResponse<String> response) throws Exception {
             for (int i = 0; i < 10 && response.statusCode() / 100 == 3; i++) {
-                String loc = response.headers().firstValue("Location").orElseThrow();
-                if (loc.startsWith(REDIRECT)) return response;
-                response = get(absolute(loc));
+                String location = response.headers().firstValue("Location").orElseThrow();
+                if (location.startsWith(REDIRECT)) return response;
+                response = get(absolute(location));
             }
             return response;
         }
 
         public String codeFrom(HttpResponse<String> response) {
             if (response.statusCode() / 100 != 3) return null;
-            String loc = response.headers().firstValue("Location").orElse("");
-            if (!loc.startsWith(REDIRECT)) return null;
-            Map<String, String> q = queryParams(URI.create(loc).getRawQuery());
-            assertEquals(state, q.get("state"), "state mismatch");
-            return q.get("code");
+            String location = response.headers().firstValue("Location").orElse("");
+            if (!location.startsWith(REDIRECT)) return null;
+            Map<String, String> parameters = queryParams(URI.create(location).getRawQuery());
+            assertEquals(state, parameters.get("state"), "state mismatch");
+            return parameters.get("code");
         }
 
         public Tokens exchange(String code) throws Exception {
-            var resp = post(issuer + "/protocol/openid-connect/token", Map.of(
+            var response = post(issuer + "/protocol/openid-connect/token", Map.of(
                 "grant_type", "authorization_code", "client_id", CLIENT,
                 "code", code, "redirect_uri", REDIRECT, "code_verifier", verifier));
-            Map<String, Object> body = json(resp.body());
-            assertEquals(200, resp.statusCode(), String.valueOf(body.get("error")));
+            Map<String, Object> body = json(response.body());
+            assertEquals(200, response.statusCode(), String.valueOf(body.get("error")));
             return new Tokens((String) body.get("access_token"), (String) body.get("refresh_token"));
         }
 
@@ -254,17 +255,17 @@ public final class E2EHttp {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
         var http = HttpClient.newHttpClient();
         while (System.nanoTime() < deadline) {
-            var resp = http.send(HttpRequest.newBuilder(URI.create(
+            var response = http.send(HttpRequest.newBuilder(URI.create(
                 mailpitBase + "/api/v1/search?query=" + URLEncoder.encode("to:" + recipient, StandardCharsets.UTF_8)))
                 .GET().build(), HttpResponse.BodyHandlers.ofString());
-            JsonNode msgs = JSON.readTree(resp.body()).get("messages");
-            if (msgs != null && msgs.isArray() && msgs.size() > 0) {
-                String id = msgs.get(0).get("ID").asText();
-                var msg = http.send(HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/message/" + id))
+            JsonNode messages = JSON.readTree(response.body()).get("messages");
+            if (messages != null && messages.isArray() && messages.size() > 0) {
+                String id = messages.get(0).get("ID").asText();
+                var httpResponse = http.send(HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/message/" + id))
                     .GET().build(), HttpResponse.BodyHandlers.ofString());
-                String text = JSON.readTree(msg.body()).get("Text").asText();
-                Matcher m = Pattern.compile("https?://\\S*" + Pattern.quote(marker) + "\\S*").matcher(text);
-                if (m.find()) return m.group();
+                String text = JSON.readTree(httpResponse.body()).get("Text").asText();
+                Matcher matcher = Pattern.compile("https?://\\S*" + Pattern.quote(marker) + "\\S*").matcher(text);
+                if (matcher.find()) return matcher.group();
             }
             Thread.sleep(300);
         }
@@ -272,19 +273,27 @@ public final class E2EHttp {
     }
 
     public static List<JsonNode> messagesTo(String mailpitBase, String address) throws Exception {
-        var resp = HttpClient.newHttpClient().send(
+        var response = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/messages?limit=500")).GET().build(),
             HttpResponse.BodyHandlers.ofString());
         var result = new java.util.ArrayList<JsonNode>();
-        JsonNode msgs = JSON.readTree(resp.body()).get("messages");
-        if (msgs == null) return result;
-        for (JsonNode m : msgs) {
-            JsonNode to = m.get("To");
-            if (to != null) for (JsonNode t : to) {
-                if (address.equals(t.get("Address").asText())) { result.add(m); break; }
+        JsonNode node = JSON.readTree(response.body()).get("messages");
+        if (node == null) return result;
+        for (JsonNode message : node) {
+            JsonNode to = message.get("To");
+            if (to != null) for (JsonNode recipient : to) {
+                if (address.equals(recipient.get("Address").asText())) { result.add(message); break; }
             }
         }
         return result;
+    }
+
+    /** Plain text of a message of {@link #messagesTo}. */
+    public static String messageText(String mailpitBase, String messageId) throws Exception {
+        var response = HttpClient.newHttpClient().send(
+            HttpRequest.newBuilder(URI.create(mailpitBase + "/api/v1/message/" + messageId)).GET().build(),
+            HttpResponse.BodyHandlers.ofString());
+        return JSON.readTree(response.body()).path("Text").asText();
     }
 
     public static void deleteAllMessages(String mailpitBase) throws Exception {
@@ -296,57 +305,57 @@ public final class E2EHttp {
     // ---- Gateway REST ---------------------------------------------------------------------------
 
     public static JsonNode gatewayGet(String gatewayBase, String path, String token) throws Exception {
-        var resp = HttpClient.newHttpClient().send(
+        var response = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(gatewayBase + path))
                 .header("Authorization", "Bearer " + token).GET().build(),
             HttpResponse.BodyHandlers.ofString());
-        return JSON.readTree(resp.body());
+        return JSON.readTree(response.body());
     }
 
     public static JsonNode gatewayPost(String gatewayBase, String path, String token, Object body) throws Exception {
-        var resp = HttpClient.newHttpClient().send(
+        var response = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(gatewayBase + path))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build(),
             HttpResponse.BodyHandlers.ofString());
-        return JSON.readTree(resp.body());
+        return JSON.readTree(response.body());
     }
 
     public static JsonNode gatewayPatch(String gatewayBase, String path, String token, Object body) throws Exception {
-        var resp = HttpClient.newHttpClient().send(
+        var response = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(gatewayBase + path))
                 .header("Authorization", "Bearer " + token)
                 .header("Content-Type", "application/json")
                 .method("PATCH", HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(body))).build(),
             HttpResponse.BodyHandlers.ofString());
-        return JSON.readTree(resp.body());
+        return JSON.readTree(response.body());
     }
 
     public static JsonNode gatewayDelete(String gatewayBase, String path, String token) throws Exception {
-        var resp = HttpClient.newHttpClient().send(
+        var response = HttpClient.newHttpClient().send(
             HttpRequest.newBuilder(URI.create(gatewayBase + path))
                 .header("Authorization", "Bearer " + token)
                 .DELETE().build(),
             HttpResponse.BodyHandlers.ofString());
-        return JSON.readTree(resp.body());
+        return JSON.readTree(response.body());
     }
 
     // ---- Refresh token --------------------------------------------------------------------------
 
     public static Tokens refresh(String issuer, String refreshToken) throws Exception {
-        var resp = post(issuer + "/protocol/openid-connect/token",
+        var response = post(issuer + "/protocol/openid-connect/token",
             Map.of("grant_type", "refresh_token", "client_id", CLIENT, "refresh_token", refreshToken));
-        Map<String, Object> body = json(resp.body());
-        if (resp.statusCode() != 200) return null;
+        Map<String, Object> body = json(response.body());
+        if (response.statusCode() != 200) return null;
         return new Tokens((String) body.get("access_token"), (String) body.get("refresh_token"));
     }
 
     public static String refreshError(String issuer, String refreshToken) throws Exception {
-        var resp = post(issuer + "/protocol/openid-connect/token",
+        var response = post(issuer + "/protocol/openid-connect/token",
             Map.of("grant_type", "refresh_token", "client_id", CLIENT, "refresh_token", refreshToken));
-        if (resp.statusCode() == 200) return null;
-        return (String) json(resp.body()).get("error");
+        if (response.statusCode() == 200) return null;
+        return (String) json(response.body()).get("error");
     }
 
     public static void logout(String issuer, String refreshToken) throws Exception {
@@ -388,17 +397,17 @@ public final class E2EHttp {
 
     static String form(Map<String, String> fields) {
         return new LinkedHashMap<>(fields).entrySet().stream()
-            .map(e -> URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
-                + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8))
+            .map(entry -> URLEncoder.encode(entry.getKey(), StandardCharsets.UTF_8) + "="
+                + URLEncoder.encode(entry.getValue(), StandardCharsets.UTF_8))
             .collect(Collectors.joining("&"));
     }
 
     static Map<String, String> queryParams(String raw) {
         if (raw == null || raw.isBlank()) return Map.of();
-        return Arrays.stream(raw.split("&")).map(p -> p.split("=", 2))
-            .collect(Collectors.toMap(p -> p[0],
-                p -> URLDecoder.decode(p.length > 1 ? p[1] : "", StandardCharsets.UTF_8),
-                (a, b) -> a));
+        return Arrays.stream(raw.split("&")).map(parameter -> parameter.split("=", 2))
+            .collect(Collectors.toMap(parameter -> parameter[0],
+                parameter -> URLDecoder.decode(parameter.length > 1 ? parameter[1] : "", StandardCharsets.UTF_8),
+                (left, right) -> left));
     }
 
     static String formAction(String html, String formId) {
@@ -415,9 +424,9 @@ public final class E2EHttp {
     }
 
     static String randomUrlSafe(int bytes) {
-        byte[] b = new byte[bytes];
-        RANDOM.nextBytes(b);
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(b);
+        byte[] randomBytes = new byte[bytes];
+        RANDOM.nextBytes(randomBytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
     }
 
     /** The run's ephemeral password: the scenarios sign up and then log in with the same one. */
@@ -446,7 +455,7 @@ public final class E2EHttp {
             var relaxed = new LinkedHashMap<String, List<String>>();
             headers.forEach((name, values) -> relaxed.put(name,
                 name != null && name.equalsIgnoreCase("Set-Cookie")
-                    ? values.stream().map(v -> v.replaceAll("(?i);\\s*Secure", "")).toList()
+                    ? values.stream().map(candidate -> candidate.replaceAll("(?i);\\s*Secure", "")).toList()
                     : values));
             delegate.put(uri, relaxed);
         }

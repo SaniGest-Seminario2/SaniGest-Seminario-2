@@ -163,8 +163,9 @@ public class User {
         phone = hasText(newPhone) ? newPhone.strip() : null;
     }
 
+    /** Blank or null: they use the company's language. */
     public void changeLocale(String newLocale) {
-        locale = newLocale;
+        locale = hasText(newLocale) ? newLocale : null;
     }
 
     /** Email normalized as the rest of SaniGest compares it (strip + lowercase, {@code Locale.ROOT}). */

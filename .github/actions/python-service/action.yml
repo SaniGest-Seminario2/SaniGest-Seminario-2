@@ -32,6 +32,11 @@ runs:
       working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
       run: ruff check .
 
+    - name: Architecture rules
+      shell: bash
+      working-directory: SaniGest-Seminario-2/services/${{ inputs.service }}
+      run: lint-imports
+
     - name: Pull the Testcontainers images
       if: ${{ inputs.images != '' }}
       shell: bash
@@ -39,7 +44,7 @@ runs:
         IMAGES: ${{ inputs.images }}
       run: |
         read -ra images <<< "$IMAGES"
-        bash .github/scripts/pull-images.sh "${images[@]}"
+        bash .github/scripts/setup/pull-images.sh "${images[@]}"
 
     - name: Tests
       shell: bash
@@ -54,4 +59,4 @@ runs:
       env:
         SERVICE: ${{ inputs.service }}
         REPORT: ${{ runner.temp }}/${{ inputs.service }}.xml
-      run: python .github/scripts/test_report.py "$SERVICE" "$REPORT"
+      run: python .github/scripts/report/test_report.py "$SERVICE" "$REPORT"

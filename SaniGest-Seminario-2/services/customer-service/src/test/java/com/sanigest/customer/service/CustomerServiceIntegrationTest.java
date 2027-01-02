@@ -4,11 +4,11 @@ import static com.sanigest.customer.support.CustomerCommands.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.customer.config.PostgreSqlTestConfig;
-import com.sanigest.customer.dtos.ImportResult;
-import com.sanigest.customer.dtos.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.command.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.repository.CustomerRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.List;
 import java.util.UUID;
@@ -22,7 +22,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Real persistence in PostgreSQL with Hibernate's schema plus db/customers.sql. */
+/** Real persistence in PostgreSQL with the schema of the Flyway migrations. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -56,8 +56,8 @@ class CustomerServiceIntegrationTest {
     @Test
     void sameTaxIdInTheSameCompanyIsAlreadyExists() {
         service.create(individual(10, CEDULA), ACTOR);
-        var e = assertThrows(ServiceException.class, () -> service.create(individual(10, CEDULA), ACTOR));
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> service.create(individual(10, CEDULA), ACTOR));
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
         assertEquals(1, repository.count());
     }
 
@@ -74,15 +74,15 @@ class CustomerServiceIntegrationTest {
     void updatesWithTheCurrentVersionAndKeepsTheAuthor() {
         var created = service.create(individual(10, null), ACTOR);
 
-        var updated = service.update(new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, CEDULA)));
+        var updated = service.update(new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, CEDULA)), ACTOR);
 
         assertEquals(CEDULA, updated.getTaxId());
         assertEquals(ACTOR, updated.getCreatedBy());
         assertEquals(created.getVersion() + 1, updated.getVersion());
         var stale = new UpdateCustomerCommand(created.getId(), created.getVersion(), individual(10, null));
-        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(stale, ACTOR)).getCode());
         // Saving again with its own document is not a duplicate.
-        service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)));
+        service.update(new UpdateCustomerCommand(created.getId(), updated.getVersion(), individual(10, CEDULA)), ACTOR);
     }
 
     @Test
@@ -91,9 +91,9 @@ class CustomerServiceIntegrationTest {
         var other = service.create(individual(10, null), ACTOR);
 
         var duplicate = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(10, CEDULA));
-        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate)).getCode());
+        assertEquals(ErrorCode.ALREADY_EXISTS, assertThrows(ServiceException.class, () -> service.update(duplicate, ACTOR)).getCode());
         var foreign = new UpdateCustomerCommand(other.getId(), other.getVersion(), individual(20, null));
-        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign)).getCode());
+        assertEquals(ErrorCode.NOT_FOUND, assertThrows(ServiceException.class, () -> service.update(foreign, ACTOR)).getCode());
     }
 
     @Test
@@ -126,10 +126,11 @@ class CustomerServiceIntegrationTest {
         var named = service.create(individual(10, null), ACTOR);
         service.create(individual(20, CEDULA), ACTOR);
 
-        assertEquals(List.of(withTaxId.getId()), service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(c -> c.getId()).toList());
+        assertEquals(List.of(withTaxId.getId()),
+            service.find(10, List.of(CEDULA, RNC), List.of()).stream().map(customer -> customer.getId()).toList());
         var byName = service.find(10, List.of(), List.of(named.getFullName().toUpperCase(java.util.Locale.ROOT)));
         assertEquals(java.util.Set.of(withTaxId.getId(), named.getId()),
-            byName.stream().map(c -> c.getId()).collect(java.util.stream.Collectors.toSet()));
+            byName.stream().map(customer -> customer.getId()).collect(java.util.stream.Collectors.toSet()));
         assertTrue(service.find(10, List.of(), List.of()).isEmpty());
     }
 

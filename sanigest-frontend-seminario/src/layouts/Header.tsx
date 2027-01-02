@@ -4,19 +4,20 @@ import {
 } from '@fortawesome/free-solid-svg-icons'
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
-import { useAppDispatch, useAppSelector } from '@/app/hooks'
-import { Assistant } from '@/features/assistant/Assistant'
-import { logout } from '@/features/auth/keycloak'
-import { CLIENTS_PATH, useHasClients } from '@/features/clients/model/useClients'
-import { selectActiveCompanyId } from '@/features/company/activeCompanySlice'
-import { selectCompany } from '@/features/company/lastCompany'
-import { useRole } from '@/features/company/usePermission'
-import { usePlatformAccess } from '@/features/platform/platformAccess'
-import { useGetMeQuery, useGetMyCompaniesQuery } from '@/features/session/sessionApi'
-import { ROLE_LABELS } from '@/shared/types/session'
+import { useAppDispatch } from '@/hooks/common/useAppDispatch'
+import { Assistant } from '@/components/assistant/Assistant'
+import { logout } from '@/services/auth/keycloak'
+import { CLIENTS_PATH, useHasClients } from '@/hooks/clients/useClients'
+import { useActiveCompanyId } from '@/hooks/company/useActiveCompanyId'
+import { selectCompany } from '@/services/company/lastCompany'
+import { useRole } from '@/hooks/company/usePermission'
+import { usePlatformAccess } from '@/hooks/auth/usePlatformAccess'
+import { useGetMeQuery, useGetMyCompaniesQuery } from '@/apis/session/sessionApi'
+import { ROLE_LABELS } from '@/types/membership'
+import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { recordListPath } from '@/shared/lib/recordNavigation'
 import { LEAVE_CONFIRMED, runAfterUnsavedCheck } from '@/shared/lib/unsavedChanges'
-import { Icon } from '@/shared/ui'
+import { Icon } from '@/components/ui'
 import type { LayoutArea } from './AppLayout'
 import { breadcrumbsOf } from './breadcrumbs'
 import type { AppModule } from './modules'
@@ -39,7 +40,7 @@ type HeaderProps = {
 /** The mockup's top bar (`components/header.js`), without the bell: there is no notifications backend. */
 export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonRef, area = 'company' }: HeaderProps) {
   const { pathname } = useLocation()
-  const current = modules.find((m) => pathname === m.to || pathname.startsWith(`${m.to}/`))
+  const current = modules.find((module) => pathname === module.to || pathname.startsWith(`${module.to}/`))
   return (
     <header className={styles.topbar}>
       <div className={styles.topLeft}>
@@ -50,7 +51,7 @@ export function Header({ modules, sidebarId, menuOpen, onToggleMenu, menuButtonR
         <Breadcrumbs module={current} pathname={pathname} />
       </div>
       <div className={styles.topActions}>
-        {area === 'company' && <><Assistant /><CompanySelector /></>}
+        {area === 'company' && <><ErrorBoundary fallback={null}><Assistant /></ErrorBoundary><CompanySelector /></>}
         <UserMenu area={area} />
       </div>
     </header>
@@ -94,11 +95,11 @@ function ModuleCrumb({ module }: { module: AppModule }) {
 
 function CompanySelector() {
   const { data } = useGetMyCompaniesQuery()
-  const companyId = useAppSelector(selectActiveCompanyId)
+  const companyId = useActiveCompanyId()
   const dispatch = useAppDispatch()
   const navigate = useNavigate()
   const { pathname } = useLocation()
-  const companies = (data ?? []).filter((c) => c.membershipStatus === 'ACTIVE')
+  const companies = (data ?? []).filter((company) => company.membershipStatus === 'ACTIVE')
   if (companies.length === 0) return null
   return (
     <label className={styles.company}>
@@ -116,7 +117,7 @@ function CompanySelector() {
         }
       }}>
         {companyId === null && <option value="" disabled>{t('chooseCompany')}</option>}
-        {companies.map((c) => <option key={c.companyId} value={c.companyId}>{c.companyName}</option>)}
+        {companies.map((company) => <option key={company.companyId} value={company.companyId}>{company.companyName}</option>)}
       </select>
     </label>
   )
@@ -165,7 +166,7 @@ function UserMenu({ area }: { area: LayoutArea }) {
   return (
     <div className={styles.userMenu} ref={containerRef}>
       <button ref={buttonRef} type="button" className={styles.user} aria-expanded={open} aria-controls={menuId}
-        aria-label={fullName ? t('userMenuOf', { name: fullName }) : t('userMenu')} onClick={() => setOpen((v) => !v)}>
+        aria-label={fullName ? t('userMenuOf', { name: fullName }) : t('userMenu')} onClick={() => setOpen((previous) => !previous)}>
         <span className={styles.avatar} aria-hidden="true">{initials(me?.firstName, me?.lastName)}</span>
         <span className={styles.userName}>
           <strong>{fullName || t('myAccount')}</strong>

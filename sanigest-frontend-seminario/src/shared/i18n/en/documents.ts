@@ -17,6 +17,7 @@ export default {
   items: 'Products and services',
   quantity: 'Quantity',
   unit: 'Unit',
+  originalPrice: 'Changed by hand; it was {{price}}',
   unitPrice: 'Unit price',
   customerWithTaxId: '{{name}} · RNC/Cédula {{taxId}}',
   issueDate: 'Issue date',
@@ -98,6 +99,7 @@ export default {
   income_RENTAL: 'Rental income',
   income_ASSET_SALE: 'Sale of a depreciable asset',
   income_OTHER: 'Other income',
+  unitHolding: '{{unit}} of {{factor}}',
   unit_UNIT: 'Unit',
   unit_BOX: 'Box',
   unit_PACKAGE: 'Package',
@@ -156,4 +158,7 @@ export default {
   debitNote: 'Debit note',
   creditNotes: 'Credit notes',
   debitNotes: 'Debit notes',
+  lot: 'Lot',
+  lotNumber: 'Lot: {{lot}}',
+  serialNumbers: 'Serial numbers: {{serials}}',
 } satisfies Translation<typeof es>

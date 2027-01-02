@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.config;
 
-import com.sanigest.purchasing.client.SimulatedReceivedInvoiceProvider;
+import com.sanigest.purchasing.client.provider.ElectronicReception;
+import com.sanigest.purchasing.client.provider.SimulatedReceivedInvoiceProvider;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -15,7 +16,7 @@ public class ElectronicReceptionConfig {
         return switch (provider) {
             case "none" -> new ElectronicReception(null);
             case "simulated" -> new ElectronicReception(new SimulatedReceivedInvoiceProvider());
-            default -> throw new IllegalStateException("purchasing.electronic.provider desconocido: " + provider);
+            default -> throw new IllegalStateException("Unknown purchasing.electronic.provider: " + provider);
         };
     }
 }

@@ -1,13 +1,15 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.client.ElectronicVoidResult;
+import com.sanigest.billing.dtos.result.ElectronicVoidResult;
 import com.sanigest.billing.entity.VoidedRange;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.type.VoidType;
+import com.sanigest.billing.exceptions.VoidedRangeErrors;
 import com.sanigest.billing.repository.VoidedRangeRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.repository.sequence.NcfSequence;
+import com.sanigest.billing.worker.VoidedRangeSender;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.Duration;
@@ -25,8 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class VoidedRangeService {
 
-    public static final String NOT_FOUND = "La anulación no existe en la empresa";
-    static final String NOT_REJECTED = "Solo se reenvía una anulación rechazada por la DGII";
     private static final Limit LISTED = Limit.of(100);
     /** Longer than the maximum time of a call to the provider. */
     private static final Duration LEASE = Duration.ofMinutes(2);
@@ -59,16 +59,16 @@ public class VoidedRangeService {
 
     @Transactional
     public void resend(long companyId, UUID id) {
-        var row = repository.findForUpdate(id).filter(v -> v.getCompanyId() == companyId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND));
+        var row = repository.findForUpdate(id).filter(voidedRange -> voidedRange.getCompanyId() == companyId)
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, VoidedRangeErrors.NOT_FOUND));
         if (row.getStatus() != ElectronicStatus.REJECTED) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_REJECTED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VoidedRangeErrors.NOT_REJECTED);
         }
         row.send(now());
     }
 
     @Transactional(readOnly = true)
-    public List<UUID> due(int limit) {
+    public List<UUID> findDue(int limit) {
         return repository.findDue(now(), Limit.of(limit));
     }
 
@@ -76,8 +76,9 @@ public class VoidedRangeService {
     @Transactional
     public Optional<VoidedRange> claim(UUID id) {
         var row = repository.findForUpdate(id)
-            .filter(v -> v.getNextAttemptAt() != null && !v.getNextAttemptAt().isAfter(now()));
-        row.ifPresent(v -> v.claim(now().plus(LEASE)));
+            .filter(voidedRange -> voidedRange.getNextAttemptAt() != null && !voidedRange.getNextAttemptAt()
+                .isAfter(now()));
+        row.ifPresent(voidedRange -> voidedRange.claim(now().plus(LEASE)));
         return row;
     }
 
@@ -89,9 +90,9 @@ public class VoidedRangeService {
 
     /** No answer: it is retried a minute later. */
     @Transactional
-    public void postpone(UUID id) {
+    public void postponeDelivery(UUID id) {
         var row = repository.findForUpdate(id).orElseThrow();
-        if (!row.getStatus().isFinal()) row.record(ElectronicStatus.PENDING, ElectronicInvoiceService.WAITING, now().plus(RETRY));
+        if (!row.getStatus().isFinal()) row.record(ElectronicStatus.PENDING, ElectronicInvoiceService.NOT_RESPONDING, now().plus(RETRY));
     }
 
     private Instant now() {

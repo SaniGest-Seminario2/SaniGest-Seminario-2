@@ -45,7 +45,7 @@ public interface StatementLineRepository extends JpaRepository<StatementLine, UU
         SELECT COUNT(l) AS lines, COUNT(CASE WHEN l.reconciledAt IS NULL THEN 1 END) AS pending, SUM(l.amount) AS net
         FROM StatementLine l
         WHERE l.companyId = :companyId AND l.accountId = :accountId AND l.date BETWEEN :from AND :to""")
-    Totals totals(long companyId, UUID accountId, LocalDate from, LocalDate to);
+    Totals calculateTotals(long companyId, UUID accountId, LocalDate from, LocalDate to);
 
     interface Totals {
         long getLines();

@@ -52,7 +52,7 @@ public class NotificationDeliveryMetrics {
         return registry;
     }
 
-    public void claimed(int count) {
+    public void recordClaimed(int count) {
         claimed.increment(count);
     }
 
@@ -63,30 +63,30 @@ public class NotificationDeliveryMetrics {
         }
     }
 
-    public void sent() {
+    public void recordSent() {
         sent.increment();
     }
 
-    public void retried(String code) {
-        registry.counter(PREFIX + "retry", "reason", tag(code)).increment();
+    public void recordRetry(String code) {
+        registry.counter(PREFIX + "retry", "reason", safeTag(code)).increment();
     }
 
-    public void failed(String code) {
-        registry.counter(PREFIX + "failed", "reason", tag(code)).increment();
+    public void recordFailure(String code) {
+        registry.counter(PREFIX + "failed", "reason", safeTag(code)).increment();
     }
 
     /** {@code source}: {@code WORKER} (before sending) or {@code RECOVERY} (sweep of expired ones). */
-    public void expired(String source, int count) {
+    public void recordExpired(String source, int count) {
         if (count > 0) {
             registry.counter(PREFIX + "expired", "source", source).increment(count);
         }
     }
 
-    public void unknown(String code) {
-        registry.counter(PREFIX + "unknown", "reason", tag(code)).increment();
+    public void recordUnknown(String code) {
+        registry.counter(PREFIX + "unknown", "reason", safeTag(code)).increment();
     }
 
-    public void stale() {
+    public void recordStale() {
         stale.increment();
     }
 
@@ -94,13 +94,13 @@ public class NotificationDeliveryMetrics {
         cleanup.increment(count);
     }
 
-    public void duration(String outcome, Duration duration) {
+    public void recordDuration(String outcome, Duration duration) {
         Timer.builder(PREFIX + "duration").description("Duration of processing a claimed notification")
             .tag("outcome", outcome).register(registry).record(duration);
     }
 
     /** Only the code, without the detail after ':' (decryption reason or class), to bound the cardinality. */
-    public static String tag(String code) {
+    public static String safeTag(String code) {
         int separator = code.indexOf(':');
         return separator < 0 ? code : code.substring(0, separator);
     }

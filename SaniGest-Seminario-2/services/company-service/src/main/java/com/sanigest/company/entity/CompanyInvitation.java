@@ -1,13 +1,13 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.utils.text.EmailNormalizer;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.persistence.*;
 
@@ -37,7 +37,7 @@ import java.util.UUID;
  * themselves an authorization.
  * <p>
  * The partial unique index of pending invitations and the CHECK constraints are in
- * {@code db/company-invitations.sql}, because Hibernate cannot express them.
+ * the migrations, because Hibernate cannot express them.
  */
 @Entity
 @Table(
@@ -55,7 +55,7 @@ import java.util.UUID;
 )
 public class CompanyInvitation {
 
-    /** Partial unique index (db/company-invitations.sql): a single PENDING invitation per company and email. */
+    /** Partial unique index: a single PENDING invitation per company and email. */
     public static final String PENDING_EMAIL_UNIQUE_INDEX = "uk_company_invitations_pending_email";
 
     @Id
@@ -156,8 +156,8 @@ public class CompanyInvitation {
         }
         this.tokenHash = tokenHash;
         this.invitedBy = Objects.requireNonNull(invitedBy, "invitedBy");
-        this.createdAt = micros(Objects.requireNonNull(createdAt, "createdAt"));
-        this.expiresAt = micros(Objects.requireNonNull(expiresAt, "expiresAt"));
+        this.createdAt = truncateToMicros(Objects.requireNonNull(createdAt, "createdAt"));
+        this.expiresAt = truncateToMicros(Objects.requireNonNull(expiresAt, "expiresAt"));
         if (!this.expiresAt.isAfter(this.createdAt)) {
             throw new IllegalArgumentException("expiresAt must be after createdAt");
         }
@@ -180,8 +180,8 @@ public class CompanyInvitation {
         if (newTokenHash.equals(tokenHash)) {
             throw new IllegalArgumentException("The new token must be different from the previous one");
         }
-        Instant at = micros(now);
-        Instant expiration = micros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
+        Instant at = truncateToMicros(now);
+        Instant expiration = truncateToMicros(Objects.requireNonNull(newExpiresAt, "newExpiresAt"));
         if (!expiration.isAfter(at)) {
             throw new IllegalArgumentException("The new expiry must be after the resend");
         }
@@ -228,7 +228,7 @@ public class CompanyInvitation {
     public void markAccepted(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.ACCEPTED;
         this.acceptedBy = userId;
         this.acceptedAt = at;
@@ -239,7 +239,7 @@ public class CompanyInvitation {
     public void markRevoked(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.REVOKED;
         this.revokedBy = userId;
         this.revokedAt = at;
@@ -253,7 +253,7 @@ public class CompanyInvitation {
     public void markDeclined(UUID userId, Instant now) {
         Objects.requireNonNull(userId, "userId");
         requirePendingAndCurrent(now);
-        Instant at = micros(now);
+        Instant at = truncateToMicros(now);
         this.status = InvitationStatus.DECLINED;
         this.declinedBy = userId;
         this.declinedAt = at;
@@ -267,7 +267,7 @@ public class CompanyInvitation {
             throw new InvitationStateException(Reason.NOT_EXPIRED);
         }
         this.status = InvitationStatus.EXPIRED;
-        this.updatedAt = micros(now);
+        this.updatedAt = truncateToMicros(now);
     }
 
     private void requirePendingAndCurrent(Instant now) {
@@ -289,16 +289,16 @@ public class CompanyInvitation {
 
     private static CompanyRole requireInvitableRole(CompanyRole role) {
         if (role == null) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol es obligatorio");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "roleRequired");
         }
         if (role == CompanyRole.OWNER) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
-                "El rol OWNER no puede asignarse mediante invitaciones");
+                "ownerByInvitation");
         }
         return role;
     }
 
-    private static Instant micros(Instant instant) {
+    private static Instant truncateToMicros(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS);
     }
 

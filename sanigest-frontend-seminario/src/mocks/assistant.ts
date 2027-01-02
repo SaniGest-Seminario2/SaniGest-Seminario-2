@@ -1,7 +1,7 @@
 import { delay, http } from 'msw'
-import { MAX_QUESTION, type AssistantAnswer, type AssistantCapabilities, type Suggestion } from '@/features/assistant/model/types'
+import { MAX_QUESTION, type AssistantAnswer, type AssistantCapabilities, type Suggestion } from '@/types/assistant'
 import { apiBaseUrl } from '@/shared/config/env'
-import { companyOf, MOCK_LATENCY_MS, respond } from './support'
+import { companyOf, MOCK_LATENCY_MS, respondWith } from './mockSupport'
 
 /** Simulated assistant, with a cashier's topics: it always answers the same and does not allow asking about sales. */
 
@@ -31,7 +31,7 @@ export function createAssistantHandlers({ latency = MOCK_LATENCY_MS } = {}) {
     http.get(`${base}/capabilities`, async ({ request, params }) => {
       await delay(latency)
       const company = companyOf(request, params.companyId)
-      return typeof company === 'number' ? respond(200, true, 'Temas del asistente obtenidos', CAPABILITIES) : company
+      return typeof company === 'number' ? respondWith(200, true, 'Temas del asistente obtenidos', CAPABILITIES) : company
     }),
     http.post(`${base}/ask`, async ({ request, params }) => {
       await delay(latency)
@@ -39,9 +39,9 @@ export function createAssistantHandlers({ latency = MOCK_LATENCY_MS } = {}) {
       if (typeof company !== 'number') return company
       const { question } = await request.json() as { question?: string }
       if (!question?.trim() || question.length > MAX_QUESTION) {
-        return respond(400, false, 'Error de validación', 'question: Es obligatorio')
+        return respondWith(400, false, 'Error de validación', 'question: Es obligatorio')
       }
-      return respond(200, true, 'Respuesta del asistente', /venta|vendi/i.test(question) ? DENIED : ANSWER)
+      return respondWith(200, true, 'Respuesta del asistente', /venta|vendi/i.test(question) ? DENIED : ANSWER)
     }),
   ]
 }

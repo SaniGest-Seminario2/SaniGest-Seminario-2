@@ -27,7 +27,7 @@ public final class EventFingerprint {
     public static String of(String label, List<String> fields) {
         Objects.requireNonNull(label, "label");
         Objects.requireNonNull(fields, "fields");
-        MessageDigest digest = sha256();
+        MessageDigest digest = sha256Digest();
         update(digest, label);
         for (String field : fields) {
             update(digest, Objects.requireNonNull(field, "field"));
@@ -37,7 +37,7 @@ public final class EventFingerprint {
 
     /** Hexadecimal SHA-256 of a text's UTF-8 bytes (it identifies the original message without storing it). */
     public static String sha256Hex(String text) {
-        return HexFormat.of().formatHex(sha256().digest(text.getBytes(StandardCharsets.UTF_8)));
+        return HexFormat.of().formatHex(sha256Digest().digest(text.getBytes(StandardCharsets.UTF_8)));
     }
 
     private static void update(MessageDigest digest, String value) {
@@ -46,11 +46,11 @@ public final class EventFingerprint {
         digest.update(bytes);
     }
 
-    private static MessageDigest sha256() {
+    private static MessageDigest sha256Digest() {
         try {
             return MessageDigest.getInstance("SHA-256");
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 no disponible", e);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 no disponible", exception);
         }
     }
 }

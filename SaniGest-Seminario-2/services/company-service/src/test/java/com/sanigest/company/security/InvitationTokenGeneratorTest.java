@@ -2,8 +2,8 @@ package com.sanigest.company.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.io.ByteArrayOutputStream;
 import java.io.NotSerializableException;
@@ -78,26 +78,32 @@ class InvitationTokenGeneratorTest {
 
     @Test
     void hashIsDeterministicAndDistinguishesTokens() {
-        var a = generator.generate();
-        var b = generator.generate();
+        var firstGeneratedInvitationToken = generator.generate();
+        var secondGeneratedInvitationToken = generator.generate();
 
-        assertEquals(generator.hash(a.rawToken()), generator.hash(a.rawToken()));
-        assertEquals(a.tokenHash(), generator.hash(a.rawToken()));
-        assertNotEquals(generator.hash(a.rawToken()), generator.hash(b.rawToken()));
+        assertEquals(generator.hash(firstGeneratedInvitationToken.rawToken()),
+            generator.hash(firstGeneratedInvitationToken.rawToken()));
+        assertEquals(firstGeneratedInvitationToken.tokenHash(),
+            generator.hash(firstGeneratedInvitationToken.rawToken()));
+        assertNotEquals(generator.hash(firstGeneratedInvitationToken.rawToken()),
+            generator.hash(secondGeneratedInvitationToken.rawToken()));
     }
 
     @Test
     void matchesOnlyTheOriginalToken() {
-        var a = generator.generate();
-        var b = generator.generate();
+        var firstGeneratedInvitationToken = generator.generate();
+        var secondGeneratedInvitationToken = generator.generate();
 
-        assertTrue(generator.matches(a.rawToken(), a.tokenHash()));
-        assertFalse(generator.matches(b.rawToken(), a.tokenHash()));
-        assertFalse(generator.matches(a.tokenHash(), a.tokenHash()), "The hash is not usable as a token");
+        assertTrue(generator.matches(firstGeneratedInvitationToken.rawToken(),
+            firstGeneratedInvitationToken.tokenHash()));
+        assertFalse(generator.matches(secondGeneratedInvitationToken.rawToken(),
+            firstGeneratedInvitationToken.tokenHash()));
+        assertFalse(generator.matches(firstGeneratedInvitationToken.tokenHash(),
+            firstGeneratedInvitationToken.tokenHash()), "The hash is not usable as a token");
         // One different character.
-        char last = a.rawToken().charAt(42);
-        String altered = a.rawToken().substring(0, 42) + (last == 'A' ? 'B' : 'A');
-        assertFalse(generator.matches(altered, a.tokenHash()));
+        char last = firstGeneratedInvitationToken.rawToken().charAt(42);
+        String altered = firstGeneratedInvitationToken.rawToken().substring(0, 42) + (last == 'A' ? 'B' : 'A');
+        assertFalse(generator.matches(altered, firstGeneratedInvitationToken.tokenHash()));
     }
 
     @ParameterizedTest
@@ -105,9 +111,9 @@ class InvitationTokenGeneratorTest {
     @ValueSource(strings = {"   ", "corto", "con+caracteres/no-url-safe+aaaaaaaaaaaaaaaaaaa",
         "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"})
     void rejectsMalformedTokens(String raw) {
-        var e = assertThrows(ServiceException.class, () -> generator.hash(raw));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertEquals("El token de invitación es inválido", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> generator.hash(raw));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals("invalidInvitationToken", exception.getMessage());
 
         var valid = generator.generate();
         assertFalse(generator.matches(raw, valid.tokenHash()));
@@ -118,15 +124,15 @@ class InvitationTokenGeneratorTest {
     @ValueSource(strings = {"abc", "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"})
     void rejectsMalformedExpectedHash(String hash) {
         var token = generator.generate();
-        var e = assertThrows(IllegalArgumentException.class, () -> generator.matches(token.rawToken(), hash));
-        assertFalse(e.getMessage().contains(token.rawToken()));
+        var exception = assertThrows(IllegalArgumentException.class, () -> generator.matches(token.rawToken(), hash));
+        assertFalse(exception.getMessage().contains(token.rawToken()));
     }
 
     @Test
     void errorMessagesNeverContainTheToken() {
         String almostValid = generator.generate().rawToken() + "x";
-        var e = assertThrows(ServiceException.class, () -> generator.hash(almostValid));
-        assertFalse(e.getMessage().contains(almostValid));
+        var exception = assertThrows(ServiceException.class, () -> generator.hash(almostValid));
+        assertFalse(exception.getMessage().contains(almostValid));
     }
 
     @Test
@@ -145,8 +151,8 @@ class InvitationTokenGeneratorTest {
         String output;
         try {
             output = JsonMapper.builder().build().writeValueAsString(token);
-        } catch (JacksonException e) {
-            output = String.valueOf(e.getMessage());
+        } catch (JacksonException exception) {
+            output = String.valueOf(exception.getMessage());
         }
         assertFalse(output.contains(token.rawToken()));
     }

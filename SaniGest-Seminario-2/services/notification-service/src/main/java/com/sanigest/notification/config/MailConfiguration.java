@@ -1,5 +1,6 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.NotificationMailProperties;
 import com.sanigest.notification.policy.SmtpTargetPolicy;
 import com.sanigest.notification.policy.SmtpTargetPolicy.SmtpTarget;
 
@@ -50,7 +51,7 @@ public class MailConfiguration {
             long millis;
             try {
                 millis = value == null ? -1 : Long.parseLong(value.strip());
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException exception) {
                 millis = -1;
             }
             if (millis <= 0) {
@@ -62,7 +63,7 @@ public class MailConfiguration {
     static void validateMode(MailProperties mail, NotificationMailProperties notificationMail) {
         switch (notificationMail.mode()) {
             case CAPTURE -> {
-                SmtpTargetPolicy.requireCaptureTarget(target(mail), notificationMail.allowedSmtpHosts());
+                SmtpTargetPolicy.requireCaptureTarget(toTarget(mail), notificationMail.allowedSmtpHosts());
                 if (!isReservedSenderDomain(notificationMail.fromAddress())) {
                     throw new IllegalStateException("notification.mail.from-address must use a local or reserved "
                         + "domain in CAPTURE mode (e.g. sanigest.local)");
@@ -71,15 +72,15 @@ public class MailConfiguration {
         }
     }
 
-    static SmtpTarget target(MailProperties mail) {
+    static SmtpTarget toTarget(MailProperties mail) {
         return new SmtpTarget(mail.getHost(), mail.getProtocol(), mail.getUsername(), mail.getPassword(),
             mail.getJndiName(), mail.getProperties());
     }
 
     static boolean isReservedSenderDomain(String address) {
         String domain = address.substring(address.lastIndexOf('@') + 1).strip().toLowerCase(Locale.ROOT);
-        return CAPTURE_SENDER_DOMAINS.stream().anyMatch(d -> d.startsWith(".")
-            ? domain.endsWith(d)
-            : domain.equals(d) || domain.endsWith("." + d));
+        return CAPTURE_SENDER_DOMAINS.stream().anyMatch(reservedDomain -> reservedDomain.startsWith(".")
+            ? domain.endsWith(reservedDomain)
+            : domain.equals(reservedDomain) || domain.endsWith("." + reservedDomain));
     }
 }

@@ -8,7 +8,7 @@ const KEY = 'sanigest.language'
 
 /** `"en-US"` → `"en"`; `null` if it is not a language of the interface (or the user has not chosen yet). */
 export function languageOf(locale: string | null | undefined): Language | null {
-  return (Object.keys(LOCALES) as Language[]).find((l) => LOCALES[l] === locale) ?? null
+  return (Object.keys(LOCALES) as Language[]).find((line) => LOCALES[line] === locale) ?? null
 }
 
 function readLanguage(): Language {
@@ -25,6 +25,14 @@ function readLanguage(): Language {
  * changing the language reloads ({@link switchLanguage}).
  */
 export const language: Language = readLanguage()
+
+/** Language of the active company, for what it prints. Unlike `language`, it changes with the company and without reloading. */
+let paper: Language = 'es'
+export const paperLanguage = (): Language => paper
+/** @param companyLocale `null` or unknown: Spanish */
+export function setPaperLanguage(companyLocale: string | null | undefined): void {
+  paper = languageOf(companyLocale) ?? 'es'
+}
 
 /** For `Intl`. Dates are still `DD/MM/YYYY` in both languages (see shared/lib/formatDate.ts). */
 export const locale: string = LOCALES[language]

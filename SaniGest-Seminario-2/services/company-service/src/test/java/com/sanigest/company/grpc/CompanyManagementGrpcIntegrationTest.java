@@ -6,15 +6,16 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.client.MemberProfileClient;
 import com.sanigest.company.config.ClockConfig;
 import com.sanigest.company.config.InvitationConfig;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.mappers.CompanyManagementGrpcMapper;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.metrics.CompanyOperationMetrics;
 import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.policy.MembershipManagementPolicy;
@@ -23,22 +24,19 @@ import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.service.AuditTrail;
+import com.sanigest.company.service.AuditService;
 import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.service.CompanyInvitationFacade;
-import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.CompanyInvitationService;
-import com.sanigest.company.service.CompanyManagementFacade;
 import com.sanigest.company.service.CompanyQueryService;
 import com.sanigest.company.service.CompanyService;
-import com.sanigest.company.service.InvitationDeliveryOutbox;
+import com.sanigest.company.service.CompanySettingsService;
 import com.sanigest.company.service.InvitationManagementService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
 import com.sanigest.company.service.MembershipManagementService;
-import com.sanigest.company.service.OutboxEventService;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
+import com.sanigest.company.utils.facade.CompanyManagementFacade;
 import com.sanigest.contract.company.v1.*;
 import com.sanigest.contract.user.v1.GetCurrentUserRequest;
-import com.sanigest.company.client.MemberProfileClient;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
 import com.sanigest.contract.user.v1.UserProfile;
@@ -50,6 +48,7 @@ import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.CompanyServiceClient;
 import com.sanigest.grpc.user.UserServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.*;
@@ -76,6 +75,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
@@ -98,17 +98,22 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @Testcontainers
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
     InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
     CompanyQueryService.class, InvitationManagementService.class, MembershipManagementService.class,
-    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class, com.sanigest.company.service.SubscriptionNotices.class, com.sanigest.company.config.SubscriptionConfig.class, AuditTrail.class, InvitationDeliveryOutbox.class,
-    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
+    com.sanigest.company.service.CompanyModuleService.class, com.sanigest.company.service.AuditLogService.class,
+    com.sanigest.company.repository.AuditLogRepository.class,
+    CompanyInvitationService.class, CompanyService.class, com.sanigest.company.service.SubscriptionService.class,
+    com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox.class, com.sanigest.company.config.SubscriptionConfig.class,
+    AuditService.class, InvitationDeliveryOutbox.class,
+    CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccessService.class,
+    CompanyRoleDelegationPolicy.class, MembershipManagementPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ClockConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, OutboxPayloadSerializer.class,
+    InvitationTokenEncryptionService.class,
     CompanySettingsService.class, com.sanigest.company.service.MonthClosingService.class,
     com.sanigest.company.repository.MonthClosingRepository.class, com.sanigest.company.service.TaxFilingService.class,
     com.sanigest.company.repository.TaxFilingRepository.class
@@ -129,6 +134,8 @@ class CompanyManagementGrpcIntegrationTest {
     @Autowired private CompanySettingsService settingsService;
     @Autowired private com.sanigest.company.service.MonthClosingService monthClosing;
     @Autowired private com.sanigest.company.service.TaxFilingService taxFilings;
+    @Autowired private com.sanigest.company.service.CompanyModuleService modules;
+    @Autowired private com.sanigest.company.service.AuditLogService auditLog;
     @Autowired private InvitationManagementService invitationManagement;
     @Autowired private MembershipManagementService members;
     @Autowired private CompanyInvitationService invitations;
@@ -157,8 +164,9 @@ class CompanyManagementGrpcIntegrationTest {
         var meters = new SimpleMeterRegistry();
         var facade = new CompanyManagementFacade(resolver, queries, invitationManagement, members,
             new CompanyOperationMetrics(meters), new MemberProfileClient(userClient), settingsService,
-            mock(com.sanigest.company.service.SubscriptionBilling.class), mock(com.sanigest.company.service.CompanyActivity.class),
-            monthClosing, taxFilings);
+            mock(com.sanigest.company.service.SubscriptionBillingService.class),
+            mock(com.sanigest.company.service.CompanyActivityService.class),
+            monthClosing, taxFilings, modules, auditLog);
         var grpc = new CompanyGrpcService(companyService, validation.getValidator(), resolver,
             new CompanyInvitationFacade(resolver, invitations, mock(com.sanigest.company.service.AcceptInvitationService.class),
                 new com.sanigest.company.metrics.InvitationAcceptanceMetrics(meters)),
@@ -197,9 +205,10 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(1, mine.getCompaniesCount());
         assertEquals(CompanyRole.COMPANY_ROLE_OWNER, mine.getCompanies(0).getRole());
 
-        var me = call(owner, client::getMyMembership,
+        var response = call(owner, client::getMyMembership,
             GetMyMembershipRequest.newBuilder().setCompanyId(company.getId()).build());
-        assertEquals(owner.id.toString(), me.getUserId(), "Internal UUID from User Service, not the Keycloak sub");
+        assertEquals(owner.id.toString(), response.getUserId(),
+            "Internal UUID from User Service, not the Keycloak sub");
 
         var permissions = call(owner, client::getMyPermissions,
             GetMyPermissionsRequest.newBuilder().setCompanyId(company.getId()).build());
@@ -240,7 +249,7 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var cashier = user("cashier");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
 
         var changed = Context.current().withValue(CorrelationId.CONTEXT_KEY, "corr-role-change-1").call(() ->
             call(owner, client::updateMemberRole, UpdateMemberRoleRequest.newBuilder()
@@ -274,11 +283,11 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var cashier = user("marta");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
 
         var all = call(owner, client::listMembers, ListMembersRequest.newBuilder().setCompanyId(company.getId()).build());
         assertEquals(2, all.getMembersCount());
-        var marta = all.getMembersList().stream().filter(m -> m.getUserId().equals(cashier.id.toString()))
+        var marta = all.getMembersList().stream().filter(response -> response.getUserId().equals(cashier.id.toString()))
             .findFirst().orElseThrow();
         assertEquals("marta", marta.getFirstName());
         assertEquals("Pérez", marta.getLastName());
@@ -372,7 +381,7 @@ class CompanyManagementGrpcIntegrationTest {
         var owner = user("owner");
         var company = companyOwnedBy(owner);
         var admin = user("admin");
-        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.permission.CompanyRole.ADMIN));
 
         var result = call(owner, client::transferOwnership, TransferOwnershipRequest.newBuilder()
             .setCompanyId(company.getId()).setNewOwnerUserId(admin.id.toString()).build());
@@ -422,6 +431,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, settings.getFiscal().getEnabledReceiptTypesCount());
         assertEquals(30, settings.getFinance().getDefaultCreditTermDays());
         assertTrue(settings.getInventory().getLowStockAlert());
+        assertEquals(List.of(30, 15, 7), settings.getInventory().getExpiryAlertDaysList());
         assertEquals(company.getName(), settings.getDocuments().getInvoiceDisplayName());
         assertEquals("COT-", settings.getDocuments().getQuotePrefix());
         assertFalse(settings.hasUpdatedAt());
@@ -465,6 +475,111 @@ class CompanyManagementGrpcIntegrationTest {
     }
 
     @Test
+    void negativeStockIsOffUntilTheCompanyTurnsItOnAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        var check = CheckPermissionsRequest.newBuilder().setCompanyId(company).addPermissions("INVOICES_CREATE").build();
+        assertFalse(call(owner, checkPermissions(), check).getAllowNegativeStock());
+
+        call(owner, client::updateCompanySettings, settingsRequest(company, 0).build());
+        assertFalse(call(owner, checkPermissions(), check).getAllowNegativeStock());
+
+        var saved = call(owner, client::updateCompanySettings, settingsRequest(company, 1)
+            .setInventory(InventorySettings.newBuilder().setAllowNegativeStock(true)).build());
+        assertTrue(saved.getInventory().getAllowNegativeStock());
+        assertTrue(call(owner, checkPermissions(), check).getAllowNegativeStock());
+        assertFalse(call(user("stranger"), checkPermissions(), check).getAllowNegativeStock());
+    }
+
+    @Test
+    void eachCompanyDecidesHowManyDaysBeforeExpiryItIsWarned() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        long other = companyOwnedBy(owner).getId();
+
+        var saved = call(owner, client::updateCompanySettings, withAlertDays(company, 0, 10, 60, 10));
+        assertEquals(List.of(60, 10), saved.getInventory().getExpiryAlertDaysList(), "from most to fewest, without repeats");
+        assertEquals(1, call(owner, client::updateCompanySettings, withAlertDays(company, 1, 60, 10)).getVersion(),
+            "the same days are not a change");
+        assertEquals(List.of(30, 15, 7), call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(other).build()).getInventory().getExpiryAlertDaysList());
+
+        for (int[] days : new int[][] {{0}, {-1}, {366}, {1, 2, 3, 4, 5, 6}}) {
+            var rejected = failure(owner, client::updateCompanySettings, withAlertDays(company, 1, days));
+            assertEquals(Status.Code.INVALID_ARGUMENT, rejected.getCode());
+            assertEquals("inventory.expiryAlertDays: alertDays(count=5|max=365)", rejected.getDescription());
+        }
+
+        assertEquals(List.of(), call(owner, client::updateCompanySettings, withAlertDays(company, 1)).getInventory()
+            .getExpiryAlertDaysList(), "none turns the warning off");
+        assertEquals(List.of(), call(owner, client::getCompanySettings,
+            GetCompanySettingsRequest.newBuilder().setCompanyId(company).build()).getInventory().getExpiryAlertDaysList());
+    }
+
+    private static UpdateCompanySettingsRequest withAlertDays(long company, long version, int... days) {
+        var inventory = InventorySettings.newBuilder();
+        for (int alertDay : days) inventory.addExpiryAlertDays(alertDay);
+        return settingsRequest(company, version).setInventory(inventory).build();
+    }
+
+    @Test
+    void aModuleIsSwitchedOverGrpcAndTravelsWithThePermissions() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+
+        var switched = call(owner, client::updateCompanyModule,
+            UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule("POS").setEnabled(false).build());
+        var listed = call(owner, client::listCompanyModules,
+            ListCompanyModulesRequest.newBuilder().setCompanyId(company).build());
+
+        assertEquals(switched, listed);
+        assertEquals(CompanyModuleState.newBuilder().setModule("POS").setPlan("BASIC").build(),
+            listed.getModulesList().stream().filter(state -> state.getModule().equals("POS")).findFirst().orElseThrow());
+        assertEquals(List.of("ACCOUNTING"), listed.getModulesList().stream()
+            .filter(state -> state.getModule().equals("BUDGETS")).findFirst().orElseThrow().getRequirementsList());
+        assertTrue(call(owner, client::getMyPermissions, GetMyPermissionsRequest.newBuilder().setCompanyId(company).build())
+            .getDisabledModulesList().contains("POS"));
+        for (String module : List.of("", "CASINO", "SALES")) {
+            assertEquals(Status.Code.INVALID_ARGUMENT, failure(owner, client::updateCompanyModule,
+                UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule(module).build()).getCode(), module);
+        }
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(user("stranger"), client::listCompanyModules,
+            ListCompanyModulesRequest.newBuilder().setCompanyId(company).build()).getCode());
+    }
+
+    @Test
+    void theAuditLogTellsWhoDidItAndOnlyToWhoeverMayReadIt() throws Exception {
+        var owner = user("owner");
+        long company = companyOwnedBy(owner).getId();
+        call(owner, client::updateCompanyModule,
+            UpdateCompanyModuleRequest.newBuilder().setCompanyId(company).setModule("POS").setEnabled(false).build());
+
+        var log = call(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company)
+            .setDocumentType("MODULE").build());
+        assertEquals(1, log.getPage().getTotalElements());
+        assertEquals(50, log.getPage().getSize());
+        var entry = log.getEntries(0);
+        assertEquals("COMPANY_MODULE_CHANGED", entry.getAction());
+        assertEquals("POS", entry.getDocumentId());
+        assertFalse(entry.getActorUserId().isEmpty());
+        assertFalse(entry.getActorName().isEmpty());
+        assertEquals(AuditLogChange.newBuilder().setField("enabled").setAfter("false").build(), entry.getChanges(0));
+
+        profilesUnavailable = true;
+        assertEquals("", call(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company).build())
+            .getEntries(0).getActorName());
+        var invalid = failure(owner, client::listAuditLog, ListAuditLogRequest.newBuilder().setCompanyId(company)
+            .setFrom("ayer").setActorUserId("x").setDocumentId("1").setAction("a b").build());
+        assertEquals(Status.Code.INVALID_ARGUMENT, invalid.getCode());
+        for (String field : List.of("from: invalidDate", "actorUserId: invalidUuid", "documentType: required",
+                "action: invalidValue")) {
+            assertTrue(invalid.getDescription().contains(field), invalid.getDescription());
+        }
+        assertEquals(Status.Code.PERMISSION_DENIED, failure(user("stranger"), client::listAuditLog,
+            ListAuditLogRequest.newBuilder().setCompanyId(company).build()).getCode());
+    }
+
+    @Test
     void aMonthIsClosedAndReopenedOverGrpcAndTravelsWithThePermissions() throws Exception {
         var owner = user("owner");
         long company = companyOwnedBy(owner).getId();
@@ -495,7 +610,7 @@ class CompanyManagementGrpcIntegrationTest {
         var shape = failure(owner, client::reopenMonth,
             ReopenMonthRequest.newBuilder().setCompanyId(company).setMonth("2026-13").setReason("ya").build());
         assertEquals(Status.Code.INVALID_ARGUMENT, shape.getCode());
-        assertEquals("month: Debe ser un mes AAAA-MM; reason: Debe tener entre 5 y 300 caracteres", shape.getDescription());
+        assertEquals("month: invalidMonth; reason: charactersBetween(min=5|max=300)", shape.getDescription());
     }
 
     @Test
@@ -520,7 +635,7 @@ class CompanyManagementGrpcIntegrationTest {
 
         var shape = failure(owner, client::markTaxFiling,
             MarkTaxFilingRequest.newBuilder().setCompanyId(company).setMonth(month).setForm("609").setFiledOn("ayer").build());
-        assertEquals("filedOn: Debe ser una fecha AAAA-MM-DD; form: Debe ser 606, 607, 608 o IT1", shape.getDescription());
+        assertEquals("filedOn: invalidDate; form: taxForm", shape.getDescription());
     }
 
     @Test
@@ -540,20 +655,20 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(Status.Code.INVALID_ARGUMENT, invalid.getCode());
         String details = invalid.getDescription();
         for (String expected : List.of(
-                "general.fiscalYearStartMonth: Debe ser 1, 4, 7 o 10",
-                "general.quantityDecimals: Debe estar entre 0 y 4",
-                "fiscal.itbisRate: Debe ser 18, 16 o 0",
-                "fiscal.enabledReceiptTypes: Valor no permitido. Valores: B01, B02, B14, B15",
-                "finance.defaultCreditTermDays: Debe ser un número entero entre 1 y 365",
-                "documents.quotePrefix: Solo letras mayúsculas, números y guion",
-                "documents.receiptPrefix: Es obligatorio",
-                "documents.invoiceFooter: Debe tener como máximo 300 caracteres")) {
+                "general.fiscalYearStartMonth: fiscalYearStart",
+                "general.quantityDecimals: between(min=0|max=4)",
+                "fiscal.itbisRate: itbisRate",
+                "fiscal.enabledReceiptTypes: valueNotAllowedList(values=B01, B02, B14, B15)",
+                "finance.defaultCreditTermDays: wholeNumberBetween(min=1|max=365)",
+                "documents.quotePrefix: invalidPrefix",
+                "documents.receiptPrefix: required",
+                "documents.invoiceFooter: maxCharacters(max=300)")) {
             assertTrue(details.contains(expected), () -> "Missing «" + expected + "» in: " + details);
         }
 
         var missingSection = failure(owner, client::updateCompanySettings,
             settingsRequest(company.getId(), 0).clearFinance().build());
-        assertEquals("finance: Es obligatorio", missingSection.getDescription());
+        assertEquals("finance: required", missingSection.getDescription());
 
         assertEquals(0, call(owner, client::getCompanySettings,
             GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build()).getVersion());
@@ -567,10 +682,10 @@ class CompanyManagementGrpcIntegrationTest {
         var accountant = user("accountant");
         var cashier = user("cashier");
         var stranger = user("stranger");
-        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.CompanyRole.ADMIN));
+        memberships.saveAndFlush(new CompanyMembership(company, admin.id, com.sanigest.company.enums.permission.CompanyRole.ADMIN));
         memberships.saveAndFlush(new CompanyMembership(company, accountant.id,
-            com.sanigest.company.enums.CompanyRole.ACCOUNTANT));
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+            com.sanigest.company.enums.permission.CompanyRole.ACCOUNTANT));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
         var get = GetCompanySettingsRequest.newBuilder().setCompanyId(company.getId()).build();
 
         assertEquals(1, call(admin, client::updateCompanySettings, settingsRequest(company.getId(), 0).build()).getVersion());
@@ -595,7 +710,7 @@ class CompanyManagementGrpcIntegrationTest {
         var company = companyOwnedBy(owner);
         var cashier = user("cashier");
         var stranger = user("stranger");
-        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.CompanyRole.CASHIER));
+        memberships.saveAndFlush(new CompanyMembership(company, cashier.id, com.sanigest.company.enums.permission.CompanyRole.CASHIER));
         var get = GetInvoiceSenderRequest.newBuilder().setCompanyId(company.getId()).build();
         Rpc<GetInvoiceSenderRequest, InvoiceSenderResponse> sender = client::getInvoiceSender;
 
@@ -614,6 +729,7 @@ class CompanyManagementGrpcIntegrationTest {
         assertEquals(0, defaults.getEnabledReceiptTypesCount(), "empty: all");
         assertTrue(defaults.getCollectionReminders());
         assertTrue(defaults.getBankReconciliation());
+        assertEquals("es-DO", defaults.getLanguage());
 
         call(owner, client::updateCompanySettings, settingsRequest(company.getId(), 0)
             .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName("Ferretería Sol").setInvoiceFooter("Gracias")
@@ -648,30 +764,31 @@ class CompanyManagementGrpcIntegrationTest {
 
     private Company companyOwnedBy(TestUser owner) {
         var company = companies.saveAndFlush(new Company("Comercial del Caribe", "Comercial del Caribe SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", owner.id));
-        memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.CompanyRole.OWNER));
+        memberships.saveAndFlush(new CompanyMembership(company, owner.id, com.sanigest.company.enums.permission.CompanyRole.OWNER));
         return company;
     }
 
-    private <Q, R> R call(TestUser user, Rpc<Q, R> rpc, Q request) throws Exception {
-        return send("Bearer " + user.token, rpc, request).get(30, TimeUnit.SECONDS);
+    private <Q, R> R call(TestUser user, Rpc<Q, R> call, Q request) throws Exception {
+        return send("Bearer " + user.token, call, request).get(30, TimeUnit.SECONDS);
     }
 
-    private <Q, R> Status failure(TestUser user, Rpc<Q, R> rpc, Q request) {
-        return failure("Bearer " + user.token, rpc, request);
+    private <Q, R> Status failure(TestUser user, Rpc<Q, R> call, Q request) {
+        return failure("Bearer " + user.token, call, request);
     }
 
-    private <Q, R> Status failure(String authorization, Rpc<Q, R> rpc, Q request) {
-        var error = assertThrows(ExecutionException.class, () -> send(authorization, rpc, request).get(30, TimeUnit.SECONDS));
+    private <Q, R> Status failure(String authorization, Rpc<Q, R> call, Q request) {
+        var error = assertThrows(ExecutionException.class,
+            () -> send(authorization, call, request).get(30, TimeUnit.SECONDS));
         return Status.fromThrowable(error.getCause());
     }
 
-    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> rpc, Q request) {
+    private <Q, R> CompletableFuture<R> send(String authorization, Rpc<Q, R> call, Q request) {
         var result = new CompletableFuture<R>();
-        rpc.invoke(request, authorization, new StreamObserver<>() {
+        call.invoke(request, authorization, new StreamObserver<>() {
             @Override public void onNext(R value) { result.complete(value); }
-            @Override public void onError(Throwable t) { result.completeExceptionally(t); }
+            @Override public void onError(Throwable throwable) { result.completeExceptionally(throwable); }
             @Override public void onCompleted() { }
         });
         return result;
@@ -713,11 +830,13 @@ class CompanyManagementGrpcIntegrationTest {
                 String query = request.getQuery().toLowerCase(java.util.Locale.ROOT);
                 var response = GetUserProfilesResponse.newBuilder();
                 users.values().stream()
-                    .filter(u -> request.getUserIdsList().contains(u.getId()))
-                    .filter(u -> (u.getFirstName() + " " + u.getLastName()).toLowerCase(java.util.Locale.ROOT).contains(query)
-                        || u.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
-                    .forEach(u -> response.addProfiles(UserProfile.newBuilder().setId(u.getId())
-                        .setFirstName(u.getFirstName()).setLastName(u.getLastName()).setEmail(u.getEmail())));
+                    .filter(userResponse -> request.getUserIdsList().contains(userResponse.getId()))
+                    .filter(userResponse -> (userResponse.getFirstName() + " " + userResponse.getLastName())
+                        .toLowerCase(java.util.Locale.ROOT).contains(query)
+                        || userResponse.getEmail().toLowerCase(java.util.Locale.ROOT).contains(query))
+                    .forEach(userResponse -> response.addProfiles(UserProfile.newBuilder().setId(userResponse.getId())
+                        .setFirstName(userResponse.getFirstName()).setLastName(userResponse.getLastName())
+                        .setEmail(userResponse.getEmail())));
                 observer.onNext(response.build());
                 observer.onCompleted();
             }

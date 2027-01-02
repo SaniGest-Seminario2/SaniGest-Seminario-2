@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
 // A company's recurring invoices: templates that create an invoice draft on each date. Delegated operations, with the
-// invoice permissions: INVOICES_READ (reading) and INVOICES_CREATE (writing). See docs/recurring-invoice-api.md.
+// invoice permissions: INVOICES_READ (reading) and INVOICES_CREATE (writing).
 // Amounts and dates travel as in invoice.proto.
 service RecurringInvoiceService {
   // Paginated list. Read-only.

@@ -5,21 +5,23 @@ import com.sanigest.contract.billing.v1.DeleteOpeningReceivableRequest;
 import com.sanigest.contract.billing.v1.DeleteOpeningReceivableResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.GetReceivableRequest;
+import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesResponse;
 import com.sanigest.contract.billing.v1.ReceivableResponse;
 import com.sanigest.contract.billing.v1.ReceivableServiceGrpc;
-import com.sanigest.contract.billing.v1.GetReminderScheduleRequest;
-import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
-import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
-import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
-import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
 import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
+import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
+import com.sanigest.contract.billing.v1.SendCollectionReminderRequest;
+import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
+import com.sanigest.contract.billing.v1.UpdateReminderScheduleRequest;
 import com.sanigest.grpc.CorrelationId;
 import com.sanigest.grpc.GrpcClient;
 
@@ -77,6 +79,12 @@ public class ReceivableServiceClient {
     public void getCustomerBalances(GetCustomerBalancesRequest request, String authorization,
             StreamObserver<CustomerBalancesResponse> observer) {
         authenticatedStub(authorization).getCustomerBalances(request, observer);
+    }
+
+    /** Reads a customer's collections. */
+    public void listCustomerPayments(ListCustomerPaymentsRequest request, String authorization,
+            StreamObserver<ListCustomerPaymentsResponse> observer) {
+        authenticatedStub(authorization).listCustomerPayments(request, observer);
     }
 
     /** Write idempotent by key: it is never retried automatically. */

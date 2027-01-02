@@ -15,6 +15,7 @@ export default {
   dueNote: 'For {{month}}: the 606, 607 and 608 are due on {{due}}, and the IT-1 on {{dueIt1}}.',
   noMatch: 'No clients match your search.',
   it1Note: 'The IT-1 result comes from each company’s draft: it includes whatever you saved in it, such as customs or card withholdings.',
+  notApplicable: 'Not applicable in its country',
   unavailable: 'Not available.',
   closed: 'Closed',
   open: 'Open',

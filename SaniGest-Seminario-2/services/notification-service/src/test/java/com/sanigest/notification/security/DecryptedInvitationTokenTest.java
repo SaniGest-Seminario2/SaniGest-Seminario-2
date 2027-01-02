@@ -2,6 +2,8 @@ package com.sanigest.notification.security;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
 import com.sanigest.notification.support.InvitationEventFixtures;
 
 import java.io.Serializable;
@@ -14,8 +16,6 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import tools.jackson.databind.json.JsonMapper;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
  * §33. Limitation: these tests only check what the object controls (its array, its view, its API). They cannot prove
@@ -32,10 +32,10 @@ class DecryptedInvitationTokenTest {
 
     @Test
     void toStringNeverRevealsTheToken() {
-        try (var t = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
-            assertEquals("DecryptedInvitationToken[REDACTED]", t.toString());
-            assertEquals("DecryptedInvitationToken[REDACTED]", String.valueOf(t));
-            t.withToken(chars -> {
+        try (var decryptedInvitationToken = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
+            assertEquals("DecryptedInvitationToken[REDACTED]", decryptedInvitationToken.toString());
+            assertEquals("DecryptedInvitationToken[REDACTED]", String.valueOf(decryptedInvitationToken));
+            decryptedInvitationToken.withToken(chars -> {
                 assertEquals("[REDACTED]", chars.toString(), "the view is not converted to a String either");
                 assertEquals("x[REDACTED]", "x" + chars);
                 return null;
@@ -46,8 +46,8 @@ class DecryptedInvitationTokenTest {
     @Test
     void controlledAccessGivesTheExactTokenOnlyInsideTheCallback() {
         var leaked = new AtomicReference<CharSequence>();
-        try (var t = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
-            String copy = t.withToken(chars -> {
+        try (var decryptedInvitationToken = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
+            String copy = decryptedInvitationToken.withToken(chars -> {
                 leaked.set(chars);
                 assertEquals(43, chars.length());
                 assertEquals(token.charAt(0), chars.charAt(0));
@@ -65,23 +65,23 @@ class DecryptedInvitationTokenTest {
     @Test
     void closeOverwritesTheManagedBufferAndBlocksFurtherAccess() {
         byte[] owned = token.getBytes(StandardCharsets.US_ASCII);
-        var t = newToken(owned);
-        assertFalse(t.closed());
-        t.close();
-        assertTrue(t.closed());
-        for (byte b : owned) {
-            assertEquals(0, b, "the managed array is zeroed");
+        var decryptedInvitationToken = newToken(owned);
+        assertFalse(decryptedInvitationToken.closed());
+        decryptedInvitationToken.close();
+        assertTrue(decryptedInvitationToken.closed());
+        for (byte character : owned) {
+            assertEquals(0, character, "the managed array is zeroed");
         }
-        assertThrows(IllegalStateException.class, () -> t.withToken(c -> c));
-        assertThrows(IllegalStateException.class, t::length);
-        t.close(); // idempotent
+        assertThrows(IllegalStateException.class, () -> decryptedInvitationToken.withToken(characters -> characters));
+        assertThrows(IllegalStateException.class, decryptedInvitationToken::length);
+        decryptedInvitationToken.close(); // idempotent
     }
 
     @Test
     void closingInsideTheCallbackInvalidatesTheView() {
-        var t = newToken(token.getBytes(StandardCharsets.US_ASCII));
-        assertThrows(IllegalStateException.class, () -> t.withToken(chars -> {
-            t.close();
+        var decryptedInvitationToken = newToken(token.getBytes(StandardCharsets.US_ASCII));
+        assertThrows(IllegalStateException.class, () -> decryptedInvitationToken.withToken(chars -> {
+            decryptedInvitationToken.close();
             return chars.charAt(0);
         }));
     }
@@ -90,31 +90,31 @@ class DecryptedInvitationTokenTest {
     void noMutableStateOrSecretIsExposedThroughTheApi() {
         assertFalse(Serializable.class.isAssignableFrom(DecryptedInvitationToken.class));
         assertTrue(Modifier.isFinal(DecryptedInvitationToken.class.getModifiers()));
-        for (Field f : DecryptedInvitationToken.class.getDeclaredFields()) {
-            assertTrue(Modifier.isPrivate(f.getModifiers()), f.getName());
+        for (Field field : DecryptedInvitationToken.class.getDeclaredFields()) {
+            assertTrue(Modifier.isPrivate(field.getModifiers()), field.getName());
         }
-        for (Method m : DecryptedInvitationToken.class.getDeclaredMethods()) {
-            assertNotEquals(byte[].class, m.getReturnType(), m.getName());
-            assertNotEquals(char[].class, m.getReturnType(), m.getName());
-            if (m.getReturnType() == String.class) {
-                assertEquals("toString", m.getName(), "the only String is the redacted one");
+        for (Method method : DecryptedInvitationToken.class.getDeclaredMethods()) {
+            assertNotEquals(byte[].class, method.getReturnType(), method.getName());
+            assertNotEquals(char[].class, method.getReturnType(), method.getName());
+            if (method.getReturnType() == String.class) {
+                assertEquals("toString", method.getName(), "the only String is the redacted one");
             }
-            assertFalse(m.getName().startsWith("get"), "no JavaBean getters: " + m.getName());
+            assertFalse(method.getName().startsWith("get"), "no JavaBean getters: " + method.getName());
         }
         // Non-public constructor: only the decryption service creates instances.
-        for (var c : DecryptedInvitationToken.class.getDeclaredConstructors()) {
-            assertFalse(Modifier.isPublic(c.getModifiers()));
+        for (var constructor : DecryptedInvitationToken.class.getDeclaredConstructors()) {
+            assertFalse(Modifier.isPublic(constructor.getModifiers()));
         }
     }
 
     @Test
     void jsonSerializationDoesNotExposeTheToken() {
-        try (var t = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
+        try (var decryptedInvitationToken = newToken(token.getBytes(StandardCharsets.US_ASCII))) {
             String json;
             try {
-                json = JsonMapper.builder().build().writeValueAsString(t);
-            } catch (RuntimeException e) {
-                json = String.valueOf(e.getMessage());
+                json = JsonMapper.builder().build().writeValueAsString(decryptedInvitationToken);
+            } catch (RuntimeException exception) {
+                json = String.valueOf(exception.getMessage());
             }
             assertFalse(json.contains(token), json);
         }
@@ -122,8 +122,8 @@ class DecryptedInvitationTokenTest {
 
     @Test
     void errorsDoNotPrintTheToken() {
-        var e = new InvitationDecryptionException(DecryptionFailure.INVALID_DECRYPTED_TOKEN);
-        assertFalse(e.getMessage().contains(token));
-        assertEquals(0, e.getStackTrace().length);
+        var exception = new InvitationDecryptionException(DecryptionFailure.INVALID_DECRYPTED_TOKEN);
+        assertFalse(exception.getMessage().contains(token));
+        assertEquals(0, exception.getStackTrace().length);
     }
 }

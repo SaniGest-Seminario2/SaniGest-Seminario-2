@@ -18,7 +18,7 @@ import org.springframework.core.env.Environment;
 /**
  * gRPC transport credentials from {@link GrpcTlsProperties}. Chain and hostname validation is gRPC's (there is no
  * custom TrustManager or trust-all). The files are read when creating the credentials: rotating a certificate
- * requires restarting (or recreating the channel/server); see docs/grpc-tls.md.
+ * requires restarting (or recreating the channel/server).
  */
 public final class GrpcTransportCredentials {
 
@@ -32,35 +32,35 @@ public final class GrpcTransportCredentials {
         }
     }
 
-    public static ServerCredentials server(GrpcTlsProperties tls) {
+    public static ServerCredentials serverCredentials(GrpcTlsProperties tls) {
         try {
             return switch (tls.mode()) {
                 case PLAINTEXT -> InsecureServerCredentials.create();
                 case TLS -> serverBuilder(tls).build();
                 case MUTUAL_TLS -> serverBuilder(tls)
-                    .trustManager(readable(tls.trustCertificates(), "trust-certificates").toFile())
+                    .trustManager(requireReadable(tls.trustCertificates(), "trust-certificates").toFile())
                     .clientAuth(TlsServerCredentials.ClientAuth.REQUIRE)
                     .build();
             };
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", exception);
         }
     }
 
-    public static ChannelCredentials channel(GrpcTlsProperties tls) {
+    public static ChannelCredentials channelCredentials(GrpcTlsProperties tls) {
         try {
             return switch (tls.mode()) {
                 case PLAINTEXT -> InsecureChannelCredentials.create();
                 case TLS -> TlsChannelCredentials.newBuilder()
-                    .trustManager(readable(tls.trustCertificates(), "trust-certificates").toFile()).build();
+                    .trustManager(requireReadable(tls.trustCertificates(), "trust-certificates").toFile()).build();
                 case MUTUAL_TLS -> TlsChannelCredentials.newBuilder()
-                    .trustManager(readable(tls.trustCertificates(), "trust-certificates").toFile())
-                    .keyManager(readable(tls.certificateChain(), "certificate-chain").toFile(),
-                        readable(tls.privateKey(), "private-key").toFile())
+                    .trustManager(requireReadable(tls.trustCertificates(), "trust-certificates").toFile())
+                    .keyManager(requireReadable(tls.certificateChain(), "certificate-chain").toFile(),
+                        requireReadable(tls.privateKey(), "private-key").toFile())
                     .build();
             };
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the client's gRPC certificates", e);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the client's gRPC certificates", exception);
         }
     }
 
@@ -70,14 +70,14 @@ public final class GrpcTransportCredentials {
         }
         try {
             return TlsServerCredentials.newBuilder().keyManager(
-                readable(tls.certificateChain(), "certificate-chain").toFile(),
-                readable(tls.privateKey(), "private-key").toFile());
-        } catch (IOException e) {
-            throw new UncheckedIOException("Could not read the server's gRPC certificates", e);
+                requireReadable(tls.certificateChain(), "certificate-chain").toFile(),
+                requireReadable(tls.privateKey(), "private-key").toFile());
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Could not read the server's gRPC certificates", exception);
         }
     }
 
-    private static Path readable(Path path, String name) {
+    private static Path requireReadable(Path path, String name) {
         Objects.requireNonNull(path, name);
         if (!Files.isReadable(path)) {
             // Only the property name: the path may reveal the structure of the deployment's secrets.

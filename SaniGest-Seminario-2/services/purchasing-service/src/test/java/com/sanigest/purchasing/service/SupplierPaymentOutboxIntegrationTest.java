@@ -5,21 +5,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.purchasing.event.PurchaseRecordedEvent;
 import com.sanigest.contract.purchasing.event.SupplierPaymentRegisteredEvent;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.messaging.SupplierPaymentBackfill;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
+import com.sanigest.purchasing.worker.SupplierPaymentBackfill;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -65,7 +66,7 @@ class SupplierPaymentOutboxIntegrationTest {
         reset();
         UUID supplier = suppliers.save(Supplier.create(SupplierCommands.cash(10, null), ACTOR)).getId();
         purchase = purchases.create(new CreatePurchaseCommand(purchase(10, supplier, PurchaseStatus.REGISTERED,
-            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+            PaymentCondition.CREDIT), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
     }
 
     @AfterEach
@@ -107,6 +108,7 @@ class SupplierPaymentOutboxIntegrationTest {
         assertEquals(PurchaseRecordedEvent.Type.PURCHASE, data.purchaseType());
         assertEquals("Papel bond carta", data.concept());
         assertEquals("100.00", data.amount());
+        assertEquals(List.of("0.00", "0.00", "100.00"), List.of(data.isrWithheld(), data.itbisWithheld(), data.gross()));
         assertEquals("2026-03-20", data.paymentDate());
         assertEquals("Carla Contable", data.createdByName());
         assertEquals(ACCOUNT, data.accountId());
@@ -134,16 +136,16 @@ class SupplierPaymentOutboxIntegrationTest {
 
     private Purchase cash(PurchaseStatus status) {
         return purchases.create(new CreatePurchaseCommand(purchase(10, purchase.getSupplierId(), status,
-            PaymentCondition.CASH), UUID.randomUUID()), Map.of(PRODUCT, "Papel bond carta"), ACTOR);
+            PaymentCondition.CASH), UUID.randomUUID()), Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
     }
 
     @Test
     void aCashPurchaseIsPublishedWhenRegisteredNotAsADraft() {
         var draft = cash(PurchaseStatus.DRAFT);
         assertTrue(events().isEmpty());
-        purchases.update(new com.sanigest.purchasing.dtos.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
+        purchases.update(new com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand(draft.getId(), draft.getVersion(),
             purchase(10, purchase.getSupplierId(), PurchaseStatus.REGISTERED, PaymentCondition.CASH)),
-            Map.of(PRODUCT, "Papel bond carta"));
+            Map.of(PRODUCT, new CatalogProduct("Papel bond carta", true, true)), ACTOR);
 
         assertEquals(1, events().size());
         var data = events().getFirst().data();

@@ -4,20 +4,21 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.dtos.SentReminder;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.dtos.view.SentReminder;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.exceptions.CollectionReminderErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
 import com.sanigest.billing.repository.PaymentRepository;
 import com.sanigest.billing.support.Invoices;
 import com.sanigest.contract.billing.event.CollectionReminderEvent;
 import com.sanigest.contract.billing.event.CollectionReminderEvent.Document;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -49,7 +50,8 @@ class CollectionReminderIntegrationTest {
     private static final LocalDate TODAY = LocalDate.parse("2027-01-25");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final InvoiceMailing MAILING = new InvoiceMailing("compras@duarte.example",
-        new InvoiceSender("Ferretería Central", "ventas@central.example", false, null, "131000009", false));
+        new InvoiceSender("Ferretería Central", "ventas@central.example", false, null, "131000009", false, null,
+            java.util.Set.of(), "en-US"));
 
     @Autowired private CollectionReminderService service;
     @Autowired private OpeningReceivableService openings;
@@ -73,7 +75,8 @@ class CollectionReminderIntegrationTest {
         openings.importAll(10, List.of(new OpeningReceivable(customer.taxId(), customer.name(), number,
             LocalDate.parse("2026-11-01"), LocalDate.parse(dueDate), new BigDecimal(balance), BigDecimal.ZERO.setScale(2))),
             List.of(customer), ACTOR, false);
-        return repository.findAll().stream().filter(i -> i.getNumber().equals(number)).findFirst().orElseThrow().getId();
+        return repository.findAll().stream().filter(invoice -> invoice.getNumber().equals(number)).findFirst()
+            .orElseThrow().getId();
     }
 
     private SentReminder send(UUID invoiceId, boolean includeOverdue, LocalDate day) {
@@ -81,14 +84,15 @@ class CollectionReminderIntegrationTest {
     }
 
     private static String rejected(ErrorCode code, Runnable call) {
-        var e = assertThrows(ServiceException.class, call::run);
-        assertEquals(code, e.getCode());
-        return e.getMessage();
+        var exception = assertThrows(ServiceException.class, call::run);
+        assertEquals(code, exception.getCode());
+        return exception.getMessage();
     }
 
     private List<CollectionReminderEvent> events() {
         return jdbc.queryForList("SELECT payload::text FROM outbox_events WHERE topic = ? ORDER BY created_at", String.class,
-            CollectionReminderEvent.DEFAULT_TOPIC).stream().map(p -> JSON.readValue(p, CollectionReminderEvent.class)).toList();
+            CollectionReminderEvent.DEFAULT_TOPIC).stream()
+            .map(payload -> JSON.readValue(payload, CollectionReminderEvent.class)).toList();
     }
 
     @Test
@@ -97,7 +101,7 @@ class CollectionReminderIntegrationTest {
         assertNull(receivables.get(10, id, true, TODAY).lastReminderOn());
 
         assertEquals(new SentReminder("compras@duarte.example", 1, new BigDecimal("1180.00"), TODAY), send(id, false, TODAY));
-        assertEquals(CollectionReminderService.ALREADY_SENT, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, true, TODAY)));
+        assertEquals(CollectionReminderErrors.ALREADY_SENT, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, true, TODAY)));
         send(id, false, TODAY.plusDays(1));
 
         assertEquals(TODAY.plusDays(1), receivables.get(10, id, true, TODAY).lastReminderOn());
@@ -106,7 +110,7 @@ class CollectionReminderIntegrationTest {
         assertEquals(CollectionReminderEvent.eventIdFor(id, "2027-01-25"), sent.getFirst().eventId());
         assertEquals(new CollectionReminderEvent.Data(id, 10, "2027-01-25", "Comercial Duarte SRL", "compras@duarte.example",
             "Ferretería Central", "ventas@central.example", "131000009",
-            List.of(new Document("A-1", "2027-02-10", "1180.00")), "1180.00"), sent.getFirst().data());
+            List.of(new Document("A-1", "2027-02-10", "1180.00")), "1180.00", "en-US"), sent.getFirst().data());
     }
 
     @Test
@@ -129,7 +133,8 @@ class CollectionReminderIntegrationTest {
 
     @Test
     void anEmailCarriesAtMostTheOldestAccountsThatFit() {
-        IntStream.range(0, 30).forEach(i -> account(WITH_TAX_ID, "V-" + (10 + i), LocalDate.parse("2026-12-01").plusDays(i)
+        IntStream.range(0, 30).forEach(index -> account(WITH_TAX_ID, "V-" + (10 + index),
+            LocalDate.parse("2026-12-01").plusDays(index)
             .toString(), "1.00"));
         var current = account(WITH_TAX_ID, "A-1", "2027-02-10", "5.00");
 
@@ -147,7 +152,7 @@ class CollectionReminderIntegrationTest {
             try {
                 send(id, true, TODAY);
                 return true;
-            } catch (ServiceException e) {
+            } catch (ServiceException exception) {
                 return false;
             }
         };
@@ -168,7 +173,7 @@ class CollectionReminderIntegrationTest {
         receivables.register(new RegisterPaymentCommand(10, id, new BigDecimal("100.00"), TODAY, PaymentMethod.TRANSFER,
             Invoices.account(10), "TRX-1", null, repository.findById(id).orElseThrow().getVersion(), UUID.randomUUID(),
             new BigDecimal("0"), new BigDecimal("0")), ACTOR, "Ana", TODAY, "REC-");
-        assertEquals(CollectionReminderService.NO_BALANCE, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, false, TODAY)));
+        assertEquals(CollectionReminderErrors.NO_BALANCE, rejected(ErrorCode.INVALID_ARGUMENT, () -> send(id, false, TODAY)));
         assertTrue(events().isEmpty());
     }
 
@@ -176,7 +181,7 @@ class CollectionReminderIntegrationTest {
     void aRemindedOpeningBalanceCanStillBeDeleted() {
         var id = account(WITH_TAX_ID, "A-1", "2027-01-10", "100.00");
         send(id, false, TODAY);
-        openings.delete(10, id);
+        openings.delete(10, id, ACTOR);
         assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM collection_reminders", Integer.class));
     }
 }

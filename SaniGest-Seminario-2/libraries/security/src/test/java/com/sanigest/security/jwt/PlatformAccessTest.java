@@ -50,10 +50,11 @@ class PlatformAccessTest {
     }
 
     private static Optional<String> denial(Map<String, Object> claims) {
-        return PlatformAccess.denial(jwt(claims));
+        return PlatformAccess.findDenialReason(jwt(claims));
     }
 
     private static Jwt jwt(Map<String, Object> claims) {
-        return Jwt.withTokenValue("t").header("alg", "RS256").subject("s").claims(c -> c.putAll(claims)).build();
+        return Jwt.withTokenValue("t").header("alg", "RS256").subject("s")
+            .claims(tokenClaims -> tokenClaims.putAll(claims)).build();
     }
 }

@@ -1,8 +1,10 @@
 package com.sanigest.catalog.client;
 
+import com.sanigest.catalog.exceptions.SupplierErrors;
 import com.sanigest.contract.purchasing.v1.GetSupplierRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.RemoteErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.purchasing.SupplierServiceClient;
 
 import io.grpc.Status;
@@ -25,9 +27,6 @@ public class SupplierClient {
 
     private static final Logger log = LoggerFactory.getLogger(SupplierClient.class);
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El proveedor no existe en la empresa";
-
     private final SupplierServiceClient client;
 
     public SupplierClient(SupplierServiceClient client) {
@@ -43,11 +42,11 @@ public class SupplierClient {
     public String requireName(long companyId, UUID supplierId, String authorization) {
         try {
             return fetchName(companyId, supplierId, authorization);
-        } catch (StatusRuntimeException e) {
-            if (e.getStatus().getCode() == Status.Code.NOT_FOUND) {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + NOT_FOUND);
+        } catch (StatusRuntimeException exception) {
+            if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "mainSupplierId: " + SupplierErrors.NOT_FOUND);
             }
-            throw RemoteErrors.translate(e.getStatus(), "proveedores");
+            throw RemoteErrors.translate(exception.getStatus(), "suppliers");
         }
     }
 
@@ -58,8 +57,8 @@ public class SupplierClient {
     public String findName(long companyId, UUID supplierId, String authorization) {
         try {
             return fetchName(companyId, supplierId, authorization);
-        } catch (StatusRuntimeException e) {
-            var code = e.getStatus().getCode();
+        } catch (StatusRuntimeException exception) {
+            var code = exception.getStatus().getCode();
             if (code != Status.Code.PERMISSION_DENIED) {
                 log.warn("Could not obtain the main supplier: companyId={}, supplierId={}, grpc={}", companyId,
                     supplierId, code);

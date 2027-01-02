@@ -58,15 +58,15 @@ public class NotificationPayload {
     protected NotificationPayload() {}
 
     public static NotificationPayload create(UUID notificationId, String templateData, String protectedData, Instant now) {
-        var p = new NotificationPayload();
-        p.notificationId = Objects.requireNonNull(notificationId, "notificationId");
-        p.payloadVersion = CURRENT_VERSION;
-        p.templateData = requireJson(templateData, "templateData");
-        p.protectedData = protectedData == null ? null : requireJson(protectedData, "protectedData");
+        var payload = new NotificationPayload();
+        payload.notificationId = Objects.requireNonNull(notificationId, "notificationId");
+        payload.payloadVersion = CURRENT_VERSION;
+        payload.templateData = requireJson(templateData, "templateData");
+        payload.protectedData = protectedData == null ? null : requireJson(protectedData, "protectedData");
         Instant at = Objects.requireNonNull(now, "now").truncatedTo(ChronoUnit.MICROS);
-        p.createdAt = at;
-        p.updatedAt = at;
-        return p;
+        payload.createdAt = at;
+        payload.updatedAt = at;
+        return payload;
     }
 
     /** Deletes the encrypted material (delivery finished, invitation expired or cancelled). Idempotent. */

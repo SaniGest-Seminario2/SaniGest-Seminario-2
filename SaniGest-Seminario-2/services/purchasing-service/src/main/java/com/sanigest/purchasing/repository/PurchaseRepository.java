@@ -1,9 +1,12 @@
 package com.sanigest.purchasing.repository;
 
-import com.sanigest.purchasing.dtos.SupplierBalance;
+import com.sanigest.purchasing.dtos.summary.SupplierBalance;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.repository.custom.PurchaseTotalsRepository;
+import com.sanigest.purchasing.utils.specification.PayableSpecifications;
+import com.sanigest.purchasing.utils.specification.PurchaseSpecifications;
 
 import jakarta.persistence.LockModeType;
 
@@ -45,11 +48,11 @@ public interface PurchaseRepository extends JpaRepository<Purchase, UUID>, JpaSp
      * {@link PayableSpecifications}. A supplier without a balance does not appear.
      */
     @Query("""
-        SELECT new com.sanigest.purchasing.dtos.SupplierBalance(p.supplierId, SUM(p.balance)) FROM Purchase p
+        SELECT new com.sanigest.purchasing.dtos.summary.SupplierBalance(p.supplierId, SUM(p.balance)) FROM Purchase p
         WHERE p.companyId = :companyId AND p.supplierId IN :supplierIds AND p.type IN :types
-          AND p.status IN (com.sanigest.purchasing.enums.PurchaseStatus.REGISTERED,
-            com.sanigest.purchasing.enums.PurchaseStatus.OPENING_BALANCE)
-          AND p.paymentCondition = com.sanigest.purchasing.enums.PaymentCondition.CREDIT
+          AND p.status IN (com.sanigest.purchasing.enums.status.PurchaseStatus.REGISTERED,
+            com.sanigest.purchasing.enums.status.PurchaseStatus.OPENING_BALANCE)
+          AND p.paymentCondition = com.sanigest.purchasing.enums.type.PaymentCondition.CREDIT
           AND p.balance > 0
         GROUP BY p.supplierId""")
     List<SupplierBalance> outstandingBySupplier(@Param("companyId") long companyId,

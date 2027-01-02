@@ -34,9 +34,14 @@ COPY libraries/analytics-contract ./libraries/analytics-contract
 RUN mvn -B -ntp -f libraries/analytics-contract/pom.xml install -DskipTests
 COPY libraries/assistant-contract ./libraries/assistant-contract
 RUN mvn -B -ntp -f libraries/assistant-contract/pom.xml install -DskipTests
+COPY libraries/document-contract ./libraries/document-contract
+RUN mvn -B -ntp -f libraries/document-contract/pom.xml install -DskipTests
 
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
+
+COPY libraries/architecture-rules ./libraries/architecture-rules
+RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
 
 WORKDIR /workspace/services/gateway-service
 
@@ -61,4 +66,5 @@ USER 10001:10001
 
 EXPOSE 8082
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

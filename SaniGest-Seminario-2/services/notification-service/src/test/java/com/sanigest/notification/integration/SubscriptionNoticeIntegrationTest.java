@@ -7,16 +7,16 @@ import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
 import com.sanigest.notification.dtos.NotificationDeliveryData;
 import com.sanigest.notification.dtos.RenderedEmail;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.InvalidEventException;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.SubscriptionNoticeEventValidator;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.security.EventFingerprint;
 import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.templates.NotificationRendererRegistry;
-import com.sanigest.notification.validation.SubscriptionNoticeEventValidator;
+import com.sanigest.notification.utils.registry.NotificationRendererRegistry;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -75,10 +75,11 @@ class SubscriptionNoticeIntegrationTest {
         assertEquals(InboxProcessingResult.DUPLICATE, deliver(json));
         var all = notifications.findBySourceEventIdOrderByCreatedAtAscIdAsc(event.eventId());
         assertEquals(1, all.size());
-        var n = all.getFirst();
-        assertEquals(NotificationType.SUBSCRIPTION_NOTICE, n.getType());
-        assertEquals("dueno@central.example", n.getRecipient());
-        return renderers.render(NotificationDeliveryData.of(n, payloads.findById(n.getId()).orElseThrow()), null);
+        var notification = all.getFirst();
+        assertEquals(NotificationType.SUBSCRIPTION_NOTICE, notification.getType());
+        assertEquals("dueno@central.example", notification.getRecipient());
+        return renderers.render(NotificationDeliveryData.of(notification,
+            payloads.findById(notification.getId()).orElseThrow()), null);
     }
 
     @ParameterizedTest

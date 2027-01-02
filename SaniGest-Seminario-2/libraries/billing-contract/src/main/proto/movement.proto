@@ -13,7 +13,6 @@ import "receivable.proto";
 // but does not count in the summary or the balances. Every operation is delegated: the actor comes from the forwarded JWT and authorization is evaluated
 // in Company Service (CheckPermissions). Viewing: FINANCE_READ. Recording, voiding and attaching: FINANCE_MANAGE.
 // Exporting: FINANCE_READ and REPORTS_EXPORT.
-// See docs/movement-api.md.
 //
 // Money as a decimal string with 2 decimals, unsigned except net; dates YYYY-MM-DD in America/Santo_Domingo.
 service MovementService {
@@ -30,9 +29,9 @@ service MovementService {
   rpc AttachSupport(AttachSupportRequest) returns (MovementDetailResponse);
   // The supporting document's file. NOT_FOUND if it has none.
   rpc GetSupport(GetMovementRequest) returns (SupportFile);
-  // CSV of the whole filter (page and size are ignored). INVALID_ARGUMENT if it exceeds the maximum number of rows.
-  rpc ExportMovements(ListMovementsRequest) returns (MovementExport);
-  // The company's money accounts, active and inactive, by name. The first query creates the initial ones. It is also
+  // CSV of the whole filter. INVALID_ARGUMENT if it exceeds the maximum number of rows.
+  rpc ExportMovements(ExportMovementsRequest) returns (MovementExport);
+  // The company's money accounts, active and inactive: the initial ones without a name of their own, then by name. The first query creates the initial ones. It is also
   // allowed to whoever invoices, collects, purchases or pays: they have to choose the account.
   rpc ListMoneyAccounts(ListMoneyAccountsRequest) returns (ListMoneyAccountsResponse);
   // ALREADY_EXISTS if another account of the company has that name.
@@ -73,11 +72,20 @@ enum MoneyAccountType {
   MONEY_ACCOUNT_TYPE_CARD = 3;                // Cards to be settled
 }
 
+// Initial account that the company has not named: each reader sees its name in their language.
+enum MoneyAccountName {
+  MONEY_ACCOUNT_NAME_UNSPECIFIED = 0;         // The company wrote it: it is in name
+  MONEY_ACCOUNT_NAME_GENERAL_CASH = 1;
+  MONEY_ACCOUNT_NAME_PETTY_CASH = 2;
+  MONEY_ACCOUNT_NAME_CARDS_RECEIVABLE = 3;
+}
+
 message MoneyAccount {
   string id = 1;
-  string name = 2;
+  string name = 2;                            // Empty if the company did not write it: name_code says it
   MoneyAccountType type = 3;
   bool active = 4;                            // An inactive one does not accept new movements
+  MoneyAccountName name_code = 5;
 }
 
 message ListMoneyAccountsRequest {
@@ -97,7 +105,7 @@ message CreateMoneyAccountRequest {
 message UpdateMoneyAccountRequest {
   int64 company_id = 1;
   string account_id = 2;
-  string name = 3;
+  string name = 3;                            // Empty only in an initial account: it goes back to the name of its code
   MoneyAccountType type = 4;
   bool active = 5;
 }
@@ -109,7 +117,7 @@ message ListAccountBalancesRequest {
 }
 
 message ListAccountBalancesResponse {
-  repeated AccountBalance balances = 1;       // All the accounts, by name
+  repeated AccountBalance balances = 1;       // All the accounts, as in ListMoneyAccounts
 }
 
 message SetStartingBalanceRequest {
@@ -128,22 +136,84 @@ message AccountBalance {
   string closing_balance = 5;                 // At its end; may be negative, like the initial one
 }
 
+// Tax that a MOVEMENT_CATEGORY_TAX_PAYMENT pays.
+enum MovementTaxType {
+  MOVEMENT_TAX_TYPE_UNSPECIFIED = 0;
+  MOVEMENT_TAX_TYPE_ITBIS = 1;                // IT-1
+  MOVEMENT_TAX_TYPE_IR17 = 2;                 // What was withheld from suppliers
+  MOVEMENT_TAX_TYPE_IR3 = 3;                  // What was withheld from employees
+  MOVEMENT_TAX_TYPE_TSS = 4;                  // Social security
+  MOVEMENT_TAX_TYPE_ISR = 5;                  // The company's income tax and its advances
+  MOVEMENT_TAX_TYPE_OTHER = 6;
+}
+
+// Codes: each client shows their name in the reader's language.
+enum MovementCategory {
+  MOVEMENT_CATEGORY_UNSPECIFIED = 0;          // Internal transfer
+  MOVEMENT_CATEGORY_OWNER_CONTRIBUTION = 1;
+  MOVEMENT_CATEGORY_LOAN_RECEIVED = 2;
+  MOVEMENT_CATEGORY_BANK_INTEREST = 3;
+  MOVEMENT_CATEGORY_OTHER_INCOME = 4;
+  MOVEMENT_CATEGORY_OWNER_WITHDRAWAL = 5;
+  MOVEMENT_CATEGORY_LOAN_REPAYMENT = 6;
+  MOVEMENT_CATEGORY_BANK_FEES = 7;
+  MOVEMENT_CATEGORY_TAX_PAYMENT = 8;
+  MOVEMENT_CATEGORY_OTHER_EXPENSE = 9;
+  MOVEMENT_CATEGORY_CUSTOMER_PAYMENT = 10;
+  MOVEMENT_CATEGORY_CASH_SALE = 11;
+  MOVEMENT_CATEGORY_CUSTOMER_REFUND = 12;
+  MOVEMENT_CATEGORY_GOODS_PURCHASE = 13;
+  MOVEMENT_CATEGORY_SUPPLIER_REFUND = 14;
+  MOVEMENT_CATEGORY_ELECTRICITY = 15;
+  MOVEMENT_CATEGORY_RENT = 16;
+  MOVEMENT_CATEGORY_TELECOM = 17;
+  MOVEMENT_CATEGORY_TRANSPORT = 18;
+  MOVEMENT_CATEGORY_MAINTENANCE = 19;
+  MOVEMENT_CATEGORY_ADVERTISING = 20;
+  MOVEMENT_CATEGORY_PROFESSIONAL_SERVICES = 21;
+  MOVEMENT_CATEGORY_OTHER_OPERATING_EXPENSE = 22;
+  MOVEMENT_CATEGORY_IT_EQUIPMENT = 23;
+  MOVEMENT_CATEGORY_FURNITURE = 24;
+  MOVEMENT_CATEGORY_MACHINERY = 25;
+  MOVEMENT_CATEGORY_VEHICLES = 26;
+  MOVEMENT_CATEGORY_OTHER_ASSET = 27;
+  MOVEMENT_CATEGORY_ASSET_REFUND = 28;
+}
+
+// Description of a movement that nobody wrote; it is completed with source_number.
+enum MovementConcept {
+  MOVEMENT_CONCEPT_UNSPECIFIED = 0;           // A person wrote it: it is in concept
+  MOVEMENT_CONCEPT_COLLECTION = 1;
+  MOVEMENT_CONCEPT_CASH_SALE = 2;
+  MOVEMENT_CONCEPT_REFUND = 3;
+  MOVEMENT_CONCEPT_DEBIT_NOTE = 4;
+  MOVEMENT_CONCEPT_PAYMENT = 5;
+}
+
 message MoneyAccountRef {
   string id = 1;
-  string name = 2;
+  string name = 2;                            // As in MoneyAccount
+  MoneyAccountName name_code = 3;
 }
 
 message ListMovementsRequest {
   int64 company_id = 1;
   int32 page = 2;                             // 0-based
   int32 size = 3;                             // 0 = 20; maximum 100
-  string query = 4;                           // Number, concept or reference (max. 100). SENSITIVE: do not log
+  // Number, concept, reference or category, by its name in any language (max. 100). SENSITIVE: do not log
+  string query = 4;
   string from = 5;                            // YYYY-MM-DD on the movement date, inclusive
   string to = 6;
   MovementType type = 7;
   MovementOrigin origin = 8;
   PaymentMethod method = 9;
-  string category = 10;                       // Exact text (max. 100)
+  reserved 10;                                // The category as text
+  MovementCategory category = 11;
+}
+
+message ExportMovementsRequest {
+  ListMovementsRequest filter = 1;            // page and size are ignored
+  string language = 2;                        // Of whoever reads it: es-DO or en-US
 }
 
 message GetMovementRequest {
@@ -180,7 +250,7 @@ message RegisterMovementRequest {
   int64 company_id = 1;
   MovementType type = 2;
   string date = 3;                            // Not later than today
-  string category = 4;                        // From its type's list; empty in an internal transfer
+  reserved 4;                                 // The category as text
   string concept = 5;                         // Required (max. 200)
   PaymentMethod method = 6;                   // No value in an internal transfer
   reserved 7, 8;                              // Accounts as an enum, from before the per-company catalog
@@ -191,19 +261,24 @@ message RegisterMovementRequest {
   string idempotency_key = 13;                // Required UUID
   string account_id = 14;                     // Receives in income, pays in an expense, source in a transfer
   string destination_account_id = 15;         // Only in an internal transfer; different from account_id
+  MovementCategory category = 16;             // From its type's list; no value in an internal transfer
+  MovementTaxType tax_type = 17;              // Required with TAX_PAYMENT; no value in the rest
 }
 
 message Movement {
   string id = 1;
   string number = 2;                          // REC-, FAC-, PAG-, CMP- or MOV-, depending on the source
   string date = 3;
-  string concept = 4;
-  string category = 5;                        // Empty in an internal transfer
+  string concept = 4;                         // Empty if nobody wrote it: concept_code says it
+  reserved 5;                                 // The category as text
   MovementType type = 6;
   MovementOrigin origin = 7;
   PaymentMethod method = 8;                   // No value in a transfer and in sales or purchases that did not record it
   string amount = 9;
   bool voided = 10;                           // Only a manual one: it does not count in the summary or the balances
+  MovementCategory category = 11;             // No value in an internal transfer
+  MovementConcept concept_code = 12;
+  string source_number = 13;                  // Number of its invoice or purchase, if known
 }
 
 message MovementSupport {
@@ -230,6 +305,7 @@ message MovementDetailResponse {
   string voided_by = 13;
   google.protobuf.Timestamp voided_at = 14;
   MovementSupport support = 15;               // Absent without a supporting document
+  MovementTaxType tax_type = 16;              // Only in a tax payment; no value in those from before it was requested
 }
 
 message MovementDayFlow {
@@ -239,8 +315,9 @@ message MovementDayFlow {
 }
 
 message MovementCategoryTotal {
-  string category = 1;
+  reserved 1;
   string total = 2;
+  MovementCategory category = 3;
 }
 
 // Over the whole filter, without internal transfers.
@@ -250,10 +327,11 @@ message MovementSummary {
   string net = 3;                             // income − expense; may be negative
   repeated MovementDayFlow by_day = 4;        // From the oldest day to the most recent
   repeated MovementCategoryTotal expenses_by_category = 5;  // From highest to lowest
-  repeated string categories = 6;             // Those of the filter without applying category
+  reserved 6;
   // Sum of the accounts with a balance in that period. They depend only on from and to; empty if none has one.
   string opening_balance = 7;
   string closing_balance = 8;
+  repeated MovementCategory categories = 9;   // Those of the filter without applying category
 }
 
 message ListMovementsResponse {
@@ -278,9 +356,10 @@ enum CashFlowActivity {
 message CashFlowLine {
   CashFlowActivity activity = 1;
   MovementType type = 2;                      // INCOME or EXPENSE
-  string category = 3;
+  reserved 3;
   string total = 4;                           // Unsigned
   bool manual = 5;                            // Recorded by hand: it does not come from an invoice or a purchase
+  MovementCategory category = 6;
 }
 
 message CashFlowResponse {

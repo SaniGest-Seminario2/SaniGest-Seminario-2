@@ -17,8 +17,8 @@ def postgres_url():
 
         container = PostgresContainer("postgres:17", driver=None)
         container.start()
-    except Exception as e:  # Docker not available
-        pytest.skip(f"PostgreSQL de prueba no disponible: {e}")
+    except Exception as error:  # Docker not available
+        pytest.skip(f"PostgreSQL de prueba no disponible: {error}")
     try:
         yield container.get_connection_url()
     finally:
@@ -31,16 +31,16 @@ async def pool(postgres_url):
 
     from app.db.pool import migrate
 
-    async with AsyncConnectionPool(postgres_url, min_size=1, max_size=4) as pool:
-        async with pool.connection() as conn:
-            await migrate(conn)
+    async with AsyncConnectionPool(postgres_url, min_size=1, max_size=12) as pool:
+        async with pool.connection() as connection:
+            await migrate(connection)
         yield pool
 
 
 @pytest.fixture
 async def db(pool):
-    async with pool.connection() as conn:
-        await conn.execute(
+    async with pool.connection() as connection:
+        await connection.execute(
             "TRUNCATE processed_events, sale_credit_lines, sale_credits, sale_lines, sales, purchase_lines, purchases, "
             "purchase_notes, product_costs"
         )

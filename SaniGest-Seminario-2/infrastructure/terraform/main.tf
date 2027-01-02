@@ -1,5 +1,5 @@
 # Low-cost deployment: a single EC2 with Docker Compose (same compose.yml as locally + compose.prod.yml).
-# No RDS, MSK, ALB or NAT Gateway: each one would cost more than the whole instance. See docs/deploy-aws.md.
+# No RDS, MSK, ALB or NAT Gateway: each one would cost more than the whole instance.
 
 data "aws_caller_identity" "current" {}
 

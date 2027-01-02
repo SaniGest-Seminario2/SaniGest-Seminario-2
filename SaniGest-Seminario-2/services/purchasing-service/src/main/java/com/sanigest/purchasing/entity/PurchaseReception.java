@@ -1,5 +1,7 @@
 package com.sanigest.purchasing.entity;
 
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
@@ -48,12 +50,16 @@ public class PurchaseReception {
     @Column(updatable = false, length = 500)
     private String notes;
 
+    /** Catalog Service warehouse; {@code null} as {@code V2__purchase_warehouse.sql} says. */
+    @Column(name = "warehouse_id", updatable = false)
+    private UUID warehouseId;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "purchase_reception_lines", joinColumns = @JoinColumn(name = "reception_id"))
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> lines = new ArrayList<>();
 
-    /** Record key; unique per company (index in db/purchases.sql). */
+    /** Record key; unique per company ({@code uk_purchase_receptions_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
@@ -70,7 +76,7 @@ public class PurchaseReception {
     protected PurchaseReception() {}
 
     public static PurchaseReception create(Purchase purchase, String number, LocalDate receptionDate, String notes,
-            List<PurchaseReceptionLine> lines, UUID idempotencyKey, UUID createdBy, String createdByName) {
+            UUID warehouseId, List<PurchaseReceptionLine> lines, UUID idempotencyKey, UUID createdBy, String createdByName) {
         var reception = new PurchaseReception();
         reception.id = UUID.randomUUID();
         reception.companyId = purchase.getCompanyId();
@@ -78,6 +84,7 @@ public class PurchaseReception {
         reception.number = Objects.requireNonNull(number, "number");
         reception.receptionDate = Objects.requireNonNull(receptionDate, "receptionDate");
         reception.notes = notes;
+        reception.warehouseId = warehouseId;
         reception.lines.addAll(lines);
         reception.idempotencyKey = Objects.requireNonNull(idempotencyKey, "idempotencyKey");
         reception.createdBy = Objects.requireNonNull(createdBy, "createdBy");
@@ -97,6 +104,7 @@ public class PurchaseReception {
     public String getNumber() { return number; }
     public LocalDate getReceptionDate() { return receptionDate; }
     public String getNotes() { return notes; }
+    public UUID getWarehouseId() { return warehouseId; }
     public List<PurchaseReceptionLine> getLines() { return Collections.unmodifiableList(lines); }
     public UUID getIdempotencyKey() { return idempotencyKey; }
     public UUID getCreatedBy() { return createdBy; }

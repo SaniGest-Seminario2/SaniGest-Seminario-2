@@ -1,6 +1,0 @@
-package com.sanigest.purchasing.enums;
-
-/** Payment status of a document. The payments in accounts payable move it; drafts have none. */
-public enum PaymentStatus {
-    PAID, PENDING, PARTIAL
-}

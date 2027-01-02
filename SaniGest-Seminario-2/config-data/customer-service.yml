@@ -9,16 +9,14 @@ spring:
 
   jpa:
     open-in-view: false
-    # The db/ scripts depend on the tables Hibernate creates.
-    defer-datasource-initialization: true
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${CUSTOMER_DDL_AUTO:update}
+      ddl-auto: validate
 
-  # Partial unique index (company_id, tax_id) and CHECKs that Hibernate does not express. Idempotent scripts.
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/customers.sql
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
   security:
     oauth2:
@@ -51,6 +49,22 @@ customer:
   grpc:
     port: ${CUSTOMER_GRPC_PORT:50053}
 
+# Transactional Outbox (libraries/outbox): what is done to a customer, for the company's audit log. Kafka is not part of
+# readiness: without a broker the events wait in outbox_events and are published later (at-least-once).
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
 # gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
   grpc:
@@ -67,7 +81,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by default;
+    # Services that may call this one over gRPC and which methods. Denies by default;
     # every operation is delegated (it also requires the user's JWT), except those of *AutomationService.
     service-auth:
       audience: ${CUSTOMER_SERVICE_AUDIENCE:sanigest-customer-service}
@@ -96,7 +110,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -118,5 +132,5 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-customer.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${CUSTOMER_CURRENT_USER_CACHE_TTL:60s}

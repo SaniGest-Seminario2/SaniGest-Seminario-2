@@ -1,8 +1,14 @@
 package com.sanigest.notification.templates;
 
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.messaging.handler.CollectionReminderEventHandler;
+import com.sanigest.notification.messaging.handler.CompanyInvitationEventHandler;
+import com.sanigest.notification.messaging.handler.InvoiceIssuedEventHandler;
+import com.sanigest.notification.messaging.handler.SubscriptionNoticeEventHandler;
+import com.sanigest.validation.utils.text.Languages;
 
 import java.util.EnumMap;
 import java.util.Locale;
@@ -11,11 +17,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
-import com.sanigest.notification.dtos.TemplateIdentifier;
-import com.sanigest.notification.handlers.CollectionReminderEventHandler;
-import com.sanigest.notification.handlers.CompanyInvitationEventHandler;
-import com.sanigest.notification.handlers.InvoiceIssuedEventHandler;
-import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
+import java.util.stream.Collectors;
 
 /**
  * Closed catalog of templates: which template corresponds to each {@link NotificationType}, with which versions,
@@ -33,13 +35,17 @@ import com.sanigest.notification.handlers.SubscriptionNoticeEventHandler;
  * <p>
  * <b>Language</b>: the requested locale's language is looked up ({@code es-DO → es}, {@code en-US → en}). If the
  * template does not exist in that language, its default language is used (today {@code es} for all of them). The
- * effective locale keeps the requested region when the language matches ({@code es-DO}), to format dates. What a
- * company's customer receives (invoice and payment reminder) only exists in Spanish.
+ * effective locale keeps the requested region when the language matches ({@code es-DO}), to format dates. Every template
+ * exists in all the languages of the application ({@link Languages#SUPPORTED}).
  */
 public class NotificationTemplateCatalog {
 
     /** Root of the templates in the classpath. */
     public static final String ROOT = "templates/notifications/";
+
+    /** {@code es}, {@code en}: a new language of the application needs its templates to start. */
+    private static final Set<String> LANGUAGES = Languages.SUPPORTED.stream()
+        .map(tag -> Locale.forLanguageTag(tag).getLanguage()).collect(Collectors.toUnmodifiableSet());
 
     /** Variables of {@code company-invitation} v1 (all required, all text). */
     public static final Set<String> COMPANY_INVITATION_VARIABLES = Set.of(
@@ -108,16 +114,16 @@ public class NotificationTemplateCatalog {
     public NotificationTemplateCatalog() {
         this(Map.of(
             NotificationType.COMPANY_INVITATION, new Definition(NotificationType.COMPANY_INVITATION,
-                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", COMPANY_INVITATION_VARIABLES,
+                CompanyInvitationEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", COMPANY_INVITATION_VARIABLES,
                 Set.of()),
             NotificationType.INVOICE_ISSUED, new Definition(NotificationType.INVOICE_ISSUED,
-                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", INVOICE_ISSUED_VARIABLES,
+                InvoiceIssuedEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", INVOICE_ISSUED_VARIABLES,
                 INVOICE_ISSUED_OPTIONAL),
             NotificationType.SUBSCRIPTION_NOTICE, new Definition(NotificationType.SUBSCRIPTION_NOTICE,
-                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es", "en"), "es", SUBSCRIPTION_NOTICE_VARIABLES,
+                SubscriptionNoticeEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", SUBSCRIPTION_NOTICE_VARIABLES,
                 SUBSCRIPTION_NOTICE_OPTIONAL),
             NotificationType.COLLECTION_REMINDER, new Definition(NotificationType.COLLECTION_REMINDER,
-                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), Set.of("es"), "es", COLLECTION_REMINDER_VARIABLES,
+                CollectionReminderEventHandler.TEMPLATE_KEY, Set.of(1), LANGUAGES, "es", COLLECTION_REMINDER_VARIABLES,
                 COLLECTION_REMINDER_OPTIONAL)));
     }
 
@@ -132,7 +138,7 @@ public class NotificationTemplateCatalog {
         this.definitions = Map.copyOf(copy);
     }
 
-    public Optional<Definition> definition(NotificationType type) {
+    public Optional<Definition> findDefinition(NotificationType type) {
         return type == null ? Optional.empty() : Optional.ofNullable(definitions.get(type));
     }
 
@@ -170,7 +176,7 @@ public class NotificationTemplateCatalog {
     public ResolvedTemplate resolve(TemplateIdentifier identifier) {
         Objects.requireNonNull(identifier, "identifier");
         Definition definition = definitions.values().stream()
-            .filter(d -> d.key().equals(identifier.key()))
+            .filter(candidate -> candidate.key().equals(identifier.key()))
             .findFirst()
             .orElseThrow(() -> new NotificationRenderingException(RenderingFailure.INVALID_TEMPLATE_IDENTIFIER));
         if (!definition.versions().contains(identifier.version())) {
@@ -196,11 +202,13 @@ public class NotificationTemplateCatalog {
      * @throws IllegalStateException with the name of the missing resource (never notification data)
      */
     public void verifyResources(ClassLoader classLoader) {
-        for (Definition d : definitions.values()) {
-            for (int version : d.versions()) {
-                for (String language : d.languages()) {
-                    ResolvedTemplate t = resolve(new TemplateIdentifier(d.key(), version, Locale.forLanguageTag(language)));
-                    for (String resource : new String[] {t.htmlResource(), t.textResource()}) {
+        for (Definition definition : definitions.values()) {
+            for (int version : definition.versions()) {
+                for (String language : definition.languages()) {
+                    ResolvedTemplate resolvedTemplate =
+                        resolve(new TemplateIdentifier(definition.key(), version, Locale.forLanguageTag(language)));
+                    for (String resource : new String[] {resolvedTemplate.htmlResource(),
+                        resolvedTemplate.textResource()}) {
                         if (classLoader.getResource(ROOT + resource) == null) {
                             throw new IllegalStateException("Missing template " + ROOT + resource);
                         }

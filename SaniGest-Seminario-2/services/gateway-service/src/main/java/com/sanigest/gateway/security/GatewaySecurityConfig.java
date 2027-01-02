@@ -1,6 +1,7 @@
 package com.sanigest.gateway.security;
 
-import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.gateway.config.properties.GatewayCorsProperties;
 import com.sanigest.http.response.ApiResponse;
 import com.sanigest.security.jwt.JwtValidationConfig;
 
@@ -75,15 +76,16 @@ public class GatewaySecurityConfig {
             .oauth2ResourceServer(oauth -> oauth
                 .jwt(jwt -> {})
                 // RFC 6750: WWW-Authenticate without describing the specific reason (it does not reveal which claim failed).
-                .authenticationEntryPoint((exchange, ex) -> {
+                .authenticationEntryPoint((exchange, exception) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,
-                        ex instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\"" : "Bearer");
+                        exception instanceof OAuth2AuthenticationException ? "Bearer error=\"invalid_token\""
+                        : "Bearer");
                     return write(exchange, HttpStatus.UNAUTHORIZED, CommonErrors.AUTHENTICATION_REQUIRED, jsonMapper);
                 })
-                .accessDeniedHandler((exchange, ex) -> {
+                .accessDeniedHandler((exchange, exception) -> {
                     exchange.getResponse().getHeaders().set(HttpHeaders.WWW_AUTHENTICATE,
                         "Bearer error=\"insufficient_scope\"");
-                    return write(exchange, HttpStatus.FORBIDDEN, "Acceso denegado", jsonMapper);
+                    return write(exchange, HttpStatus.FORBIDDEN, "Access denied", jsonMapper);
                 }))
             .build();
     }

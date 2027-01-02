@@ -15,43 +15,45 @@ class AccessTokenValidatorTest {
 
     @Test
     void acceptsKeycloakAccessTokenWithSaniGestAudience() {
-        assertFalse(validator.validate(jwt(b -> {})).hasErrors());
+        assertFalse(validator.validate(jwt(builder -> {})).hasErrors());
     }
 
     @Test
     void acceptsAudienceListContainingSaniGestApi() {
-        assertFalse(validator.validate(jwt(b -> b.audience(List.of("account", "sanigest-api")))).hasErrors());
+        assertFalse(validator.validate(jwt(builder -> builder.audience(List.of("account", "sanigest-api"))))
+            .hasErrors());
     }
 
     @Test
     void rejectsTokenIssuedForAnotherAudienceEvenIfAzpIsSaniGestClient() {
-        var result = validator.validate(jwt(b -> b.audience(List.of("account")).claim("azp", "sanigest-postman")));
+        var result = validator.validate(jwt(builder -> builder.audience(List.of("account"))
+            .claim("azp", "sanigest-postman")));
         assertTrue(result.hasErrors());
         assertEquals("invalid_token", result.getErrors().iterator().next().getErrorCode());
     }
 
     @Test
     void rejectsTokenWithoutAudience() {
-        assertTrue(validator.validate(jwt(b -> b.claims(c -> c.remove("aud")))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.claims(claims -> claims.remove("aud")))).hasErrors());
     }
 
     @Test
     void rejectsIdAndRefreshTokens() {
-        assertTrue(validator.validate(jwt(b -> b.claim("typ", "ID"))).hasErrors());
-        assertTrue(validator.validate(jwt(b -> b.claim("typ", "Refresh"))).hasErrors());
-        assertTrue(validator.validate(jwt(b -> b.claims(c -> c.remove("typ")))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.claim("typ", "ID"))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.claim("typ", "Refresh"))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.claims(claims -> claims.remove("typ")))).hasErrors());
     }
 
     @Test
     void rejectsMissingOrBlankSubject() {
-        assertTrue(validator.validate(jwt(b -> b.claims(c -> c.remove("sub")))).hasErrors());
-        assertTrue(validator.validate(jwt(b -> b.subject(" "))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.claims(claims -> claims.remove("sub")))).hasErrors());
+        assertTrue(validator.validate(jwt(builder -> builder.subject(" "))).hasErrors());
     }
 
     @Test
     void errorDescriptionsDoNotEchoClaimValues() {
-        var result = validator.validate(jwt(b -> b.audience(List.of("audiencia-secreta-xyz"))));
-        result.getErrors().forEach(e -> assertFalse(e.getDescription().contains("audiencia-secreta-xyz")));
+        var result = validator.validate(jwt(builder -> builder.audience(List.of("audiencia-secreta-xyz"))));
+        result.getErrors().forEach(error -> assertFalse(error.getDescription().contains("audiencia-secreta-xyz")));
     }
 
     @Test

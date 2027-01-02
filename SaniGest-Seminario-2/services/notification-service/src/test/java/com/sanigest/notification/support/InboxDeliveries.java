@@ -1,11 +1,11 @@
 package com.sanigest.notification.support;
 
-import com.sanigest.notification.validation.EventValidator;
-import com.sanigest.notification.service.InboxEventService;
-import com.sanigest.notification.enums.InboxProcessingResult;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
 import com.sanigest.notification.dtos.KafkaRecordMetadata;
+import com.sanigest.notification.enums.status.InboxProcessingResult;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.security.EventFingerprint;
+import com.sanigest.notification.service.InboxEventService;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;

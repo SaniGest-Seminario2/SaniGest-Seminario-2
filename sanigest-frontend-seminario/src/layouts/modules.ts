@@ -1,21 +1,23 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
-  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faReceipt, faRightLeft, faTableCellsLarge, faTruck,
-  faUserPlus, faUsers, faWallet,
+  faArrowDown, faArrowUp, faBagShopping, faBox, faBuilding, faBuildingColumns, faCartShopping, faCashRegister, faChartLine, faChartPie, faCoins, faCubes, faDolly,
+  faFileInvoiceDollar, faHandHoldingDollar, faReceipt, faRightLeft, faStore, faTableCellsLarge, faTags, faTruck,
+  faUserPlus, faUsers, faWallet, faWarehouse, faBoxesStacked,
 } from '@fortawesome/free-solid-svg-icons'
-import { useCashAccess } from '@/features/cash/model/cashAccess'
-import { useDashboardAccess } from '@/features/dashboard/model/dashboardAccess'
-import { useCustomersAccess } from '@/features/customers/model/customersAccess'
-import { useInvoicesAccess } from '@/features/invoices/model/invoicesAccess'
-import { useMovementsAccess } from '@/features/movements/model/movementsAccess'
-import { usePayablesAccess } from '@/features/payables/model/payablesAccess'
-import { useReportsAccess } from '@/features/reports/model/reportsAccess'
-import { useSalesAccess } from '@/features/sales/model/salesAccess'
-import { useReceivablesAccess } from '@/features/receivables/model/receivablesAccess'
-import { useProductsAccess } from '@/features/products/model/productsAccess'
-import { usePurchasesAccess } from '@/features/purchases/model/purchasesAccess'
-import { useSuppliersAccess } from '@/features/suppliers/model/suppliersAccess'
-import type { Permission } from '@/shared/types/permissions'
+import { useCashAccess } from '@/hooks/access/cashAccess'
+import { useDashboardAccess } from '@/hooks/access/dashboardAccess'
+import { useCustomersAccess } from '@/hooks/access/customersAccess'
+import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
+import { useMovementsAccess } from '@/hooks/access/movementsAccess'
+import { usePayablesAccess } from '@/hooks/access/payablesAccess'
+import { useReportsAccess } from '@/hooks/access/reportsAccess'
+import { useSalesAccess } from '@/hooks/access/salesAccess'
+import { useReceivablesAccess } from '@/hooks/access/receivablesAccess'
+import { useProductsAccess } from '@/hooks/access/productsAccess'
+import { usePurchasesAccess } from '@/hooks/access/purchasesAccess'
+import { useSuppliersAccess } from '@/hooks/access/suppliersAccess'
+import { useModuleEnabled } from '@/hooks/company/useModuleEnabled'
+import type { Permission } from '@/types/permissions'
 import { translator } from '@/shared/i18n'
 
 const t = translator('layout')
@@ -30,7 +32,7 @@ export type AppModule = {
   label: string
   /** Font Awesome 6 icon (solid), the same as the mockup's (`components/sidebar.js`). */
   icon?: IconDefinition
-  /** Title it appears under in the menu. Those of the same group go one after another in the list. */
+  /** Section of the menu that has to be opened to see it. Those of the same group go one after another in the list. */
   group?: string
   permission?: Permission
   anyOf?: readonly Permission[]
@@ -45,11 +47,19 @@ const useNewCustomerVisible = () => {
 }
 const useSuppliersVisible = () => useSuppliersAccess().canRead
 const useProductsVisible = () => useProductsAccess().canRead
+const useStockVisible = () => useProductsAccess().canSeeHistory
+const useWarehousesVisible = () => {
+  const enabled = useModuleEnabled('WAREHOUSES')
+  return useProductsAccess().canAdjustStock && enabled
+}
 const usePurchasesVisible = () => usePurchasesAccess().canRead
 const useDashboardVisible = () => useDashboardAccess().canRead
 const useSalesVisible = () => useSalesAccess().canRead
 const useInvoicesVisible = () => useInvoicesAccess().canRead
-const usePosVisible = () => useInvoicesAccess().canCreate
+const usePosVisible = () => {
+  const enabled = useModuleEnabled('POS')
+  return useInvoicesAccess().canCreate && enabled
+}
 const useReceivablesVisible = () => useReceivablesAccess().canRead
 const usePayablesVisible = () => usePayablesAccess().canRead
 const useMovementsVisible = () => useMovementsAccess().canRead
@@ -61,6 +71,17 @@ const useCashSessionsVisible = () => {
   return canReadAll && !canOperate
 }
 
+/** Icon of each section. A section with a single visible module is not one: its module is shown directly. */
+export const GROUP_ICONS: Readonly<Record<string, IconDefinition>> = {
+  [t('groupSell')]: faStore,
+  [t('groupCollect')]: faHandHoldingDollar,
+  [t('groupBuy')]: faFileInvoiceDollar,
+  [t('groupCatalog')]: faTags,
+  [t('groupInventory')]: faCubes,
+  [t('groupMoney')]: faCoins,
+  [t('groupReports')]: faChartPie,
+}
+
 /**
  * Only order of the menu, grouped by what is done on each screen: selling, collecting what is owed, buying and paying,
  * the records used in all of that, the money, the reports (query only) and the company. The header uses these texts.
@@ -68,7 +89,7 @@ const useCashSessionsVisible = () => {
 export const APP_MODULES: readonly AppModule[] = [
   // Behind VITE_FEATURE_DASHBOARD and REPORTS_READ (`useDashboardAccess` decides it).
   { to: '/dashboard', label: t('dashboard'), icon: faTableCellsLarge, useVisible: useDashboardVisible },
-  // Behind VITE_FEATURE_INVOICES: it issues invoices, so it requires the same as creating them.
+  // Behind VITE_FEATURE_INVOICES and the POS module: it issues invoices, so it requires the same as creating them.
   { to: '/pos', label: t('pos'), icon: faCashRegister, group: t('groupSell'), useVisible: usePosVisible },
   // Behind VITE_FEATURE_INVOICES and INVOICES_READ (`useInvoicesAccess` decides it).
   { to: '/invoices', label: t('invoicing'), icon: faReceipt, group: t('groupSell'), useVisible: useInvoicesVisible },
@@ -89,6 +110,11 @@ export const APP_MODULES: readonly AppModule[] = [
   { to: '/suppliers', label: t('suppliers'), icon: faTruck, group: t('groupCatalog'), useVisible: useSuppliersVisible },
   // Behind VITE_FEATURE_PRODUCTS and PRODUCTS_READ (`useProductsAccess` decides it).
   { to: '/products', label: t('products'), icon: faBox, group: t('groupCatalog'), useVisible: useProductsVisible },
+  // Behind VITE_FEATURE_PRODUCTS and INVENTORY_READ. The transfers and the warehouses, in the menu only for whoever can change them,
+  // and with the WAREHOUSES module on.
+  { to: '/inventory', label: t('stock'), icon: faBoxesStacked, group: t('groupInventory'), useVisible: useStockVisible },
+  { to: '/inventory/transfers', label: t('transfers'), icon: faDolly, group: t('groupInventory'), useVisible: useWarehousesVisible },
+  { to: '/inventory/warehouses', label: t('warehouses'), icon: faWarehouse, group: t('groupInventory'), useVisible: useWarehousesVisible },
   // Behind VITE_FEATURE_MOVEMENTS and FINANCE_READ (`useMovementsAccess` decides it), both of them.
   { to: '/movements', label: t('movements'), icon: faRightLeft, group: t('groupMoney'), useVisible: useMovementsVisible },
   { to: '/movements/reconciliation', label: t('reconciliation'), icon: faBuildingColumns, group: t('groupMoney'), useVisible: useMovementsVisible },

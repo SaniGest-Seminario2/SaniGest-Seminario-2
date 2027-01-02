@@ -1,7 +1,7 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterReceptionCommand;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.HashSet;
@@ -15,32 +15,44 @@ public final class ReceptionPolicy {
 
     public static final int MAX_NOTES = 500;
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String REPEATED = "El producto está repetido";
-    public static final String DATE_IN_FUTURE = "No puede ser posterior a hoy";
-    public static final String NOT_IN_PURCHASE = "El producto no está en la compra";
-    public static final String OVER_PENDING = "Supera lo pendiente: ";
+    static final String REQUIRED = "required";
+    static final String REPEATED = "productRepeated";
+    static final String LOT_REPEATED = "repeated";
+    public static final String LOT_REQUIRED = "lotRequired";
+    public static final String DATE_IN_FUTURE = "dateInFuture";
+    public static final String NOT_IN_PURCHASE = "productNotInPurchase";
+    public static final String OVER_PENDING = "receptionOverPending(quantity=%s)";
+
+    private record LotOf(UUID productId, String lot) {}
 
     private ReceptionPolicy() {}
 
-    public static void validate(RegisterReceptionCommand c, ValidationErrors errors) {
-        if (c.receptionDate() == null) errors.reject("receptionDate", REQUIRED);
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
-        if (c.purchaseVersion() < 0) errors.reject("purchaseVersion", "No puede ser negativa");
-        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+    public static void validate(RegisterReceptionCommand command, ValidationErrors errors) {
+        if (command.receptionDate() == null) errors.reject("receptionDate", REQUIRED);
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        if (command.purchaseVersion() < 0) errors.reject("purchaseVersion", "notNegativeFeminine");
+        if (command.notes() != null && command.notes().length() > MAX_NOTES) {
+            errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
-        if (c.lines().isEmpty() || c.lines().size() > PurchasePolicy.MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + PurchasePolicy.MAX_LINES + " líneas");
+        if (command.lines().isEmpty() || command.lines().size() > PurchasePolicy.MAX_LINES) {
+            errors.reject("lines", "linesBetween(min=1|max=" + PurchasePolicy.MAX_LINES + ")");
             return;
         }
-        var seen = new HashSet<UUID>();
-        for (int i = 0; i < c.lines().size(); i++) {
-            ReceptionLineCommand line = c.lines().get(i);
+        var seen = new HashSet<LotOf>();
+        for (int i = 0; i < command.lines().size(); i++) {
+            ReceptionLineCommand line = command.lines().get(i);
             String path = "lines[" + i + "].";
             if (line.productId() == null) errors.reject(path + "productId", REQUIRED);
-            else if (!seen.add(line.productId())) errors.reject(path + "productId", REPEATED);
-            PurchasePolicy.positive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity", errors);
+            else if (!seen.add(new LotOf(line.productId(), line.lot()))) {
+                if (line.lot() == null) errors.reject(path + "productId", REPEATED);
+                else errors.reject(path + "lot", LOT_REPEATED);
+            }
+            if (line.lot() == null && line.expiresOn() != null) errors.reject(path + "lot", LOT_REQUIRED);
+            if (line.lot() != null && line.lot().length() > ReceptionLineCommand.MAX_LOT) {
+                errors.reject(path + "lot", "maxCharacters(max=" + ReceptionLineCommand.MAX_LOT + ")");
+            }
+            PurchasePolicy.validatePositive(line.quantity(), PurchasePolicy.MAX_QUANTITY_DECIMALS, path + "quantity",
+                errors);
         }
     }
 }

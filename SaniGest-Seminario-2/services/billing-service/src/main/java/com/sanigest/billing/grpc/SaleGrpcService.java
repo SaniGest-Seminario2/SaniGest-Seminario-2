@@ -2,15 +2,15 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.SaleGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
-import com.sanigest.billing.service.SaleFacade;
+import com.sanigest.billing.utils.facade.SaleFacade;
 import com.sanigest.contract.billing.v1.GetSaleRequest;
 import com.sanigest.contract.billing.v1.ListSalesRequest;
 import com.sanigest.contract.billing.v1.ListSalesResponse;
 import com.sanigest.contract.billing.v1.SaleResponse;
 import com.sanigest.contract.billing.v1.SaleServiceGrpc;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.GrpcUnaryHandler;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
 import io.grpc.stub.StreamObserver;
@@ -45,8 +45,8 @@ public class SaleGrpcService extends SaleServiceGrpc.SaleServiceImplBase {
     @Override
     public void listSales(ListSalesRequest request, StreamObserver<ListSalesResponse> observer) {
         GrpcUnaryHandler.unary(log, LIST, observer,
-            () -> mapper.toListResponse(sales.list(mapper.toQuery(request), bearer(), mapper::toSummary)),
-            listener(LIST));
+            () -> mapper.toListResponse(sales.list(mapper.toQuery(request), currentAuthorization(), mapper::toSummary)),
+            metricsListener(LIST));
     }
 
     @Override
@@ -55,26 +55,27 @@ public class SaleGrpcService extends SaleServiceGrpc.SaleServiceImplBase {
             if (request.getCompanyId() <= 0) {
                 throw CommonErrors.invalidCompanyId();
             }
-            var sale = sales.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()), bearer(),
+            var sale = sales.get(request.getCompanyId(), mapper.toInvoiceId(request.getInvoiceId()),
+                currentAuthorization(),
                 mapper::toSummary);
             return mapper.toResponse(sale);
-        }, listener(GET));
+        }, metricsListener(GET));
     }
 
-    private static String bearer() {
+    private static String currentAuthorization() {
         return "Bearer " + GrpcSecurityContext.getJwt().getTokenValue();
     }
 
-    private <T> GrpcUnaryHandler.Listener<T> listener(String operation) {
+    private <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation) {
         return new GrpcUnaryHandler.Listener<>() {
             @Override
-            public void succeeded(T response, Duration elapsed) {
-                metrics.succeeded(operation, elapsed);
+            public void recordSuccess(T response, Duration elapsed) {
+                metrics.recordSuccess(operation, elapsed);
             }
 
             @Override
-            public void failed(ErrorCode code, Duration elapsed) {
-                metrics.failed(operation, code, elapsed);
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                metrics.recordFailure(operation, code, elapsed);
             }
         };
     }

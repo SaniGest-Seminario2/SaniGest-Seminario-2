@@ -4,19 +4,20 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.FiscalSequence;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.view.FiscalSequence;
 import com.sanigest.billing.entity.VoidedRange;
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.SimulatedResult;
-import com.sanigest.billing.enums.VoidType;
-import com.sanigest.billing.repository.ElectronicSimulation;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.SimulatedResult;
+import com.sanigest.billing.enums.type.VoidType;
+import com.sanigest.billing.repository.ElectronicSimulationRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.NcfSequence;
+import com.sanigest.billing.repository.sequence.NcfSequence;
 import com.sanigest.billing.support.Invoices;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.worker.VoidedRangeSender;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.List;
 import java.util.UUID;
@@ -41,7 +42,7 @@ class VoidedRangeIntegrationTest {
     @Autowired private VoidedRangeService service;
     @Autowired private VoidedRangeSender sender;
     @Autowired private NcfSequence sequences;
-    @Autowired private ElectronicSimulation simulation;
+    @Autowired private ElectronicSimulationRepository simulation;
     @Autowired private InvoiceService invoices;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
@@ -64,9 +65,9 @@ class VoidedRangeIntegrationTest {
     }
 
     private String rejected(String series, long from, long to) {
-        var e = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        return e.getMessage();
+        var exception = assertThrows(ServiceException.class, () -> voidRange(series, from, to));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        return exception.getMessage();
     }
 
     private FiscalSequence b02() {
@@ -85,13 +86,13 @@ class VoidedRangeIntegrationTest {
     @Test
     void voidedNumbersAreNeverIssuedNorLoadedAgain() {
         jdbc.update("DELETE FROM ncf_sequences WHERE company_id = 10");
-        assertEquals("from: Carga primero el rango autorizado", rejected("B02", 1, 5));
+        assertEquals("from: rangeMissing", rejected("B02", 1, 5));
         sequences.setRange(10, "B02", 1, 100, null);
         assertEquals("B0200000001", issue());
 
-        assertTrue(rejected("B02", 1, 5).contains("del 2 al 100"));
-        assertTrue(rejected("B02", 90, 101).contains("del 2 al 100"));
-        assertTrue(rejected("B02", 10, 20).contains("(2)"));
+        assertTrue(rejected("B02", 1, 5).contains("rangeOutside(from=2|to=100)"));
+        assertTrue(rejected("B02", 90, 101).contains("rangeOutside(from=2|to=100)"));
+        assertTrue(rejected("B02", 10, 20).contains("rangeNotAtAnEnd(next=2|"));
 
         var head = voidRange("B02", 2, 10);
         assertNull(head.getStatus(), "a traditional series is not sent");
@@ -100,7 +101,7 @@ class VoidedRangeIntegrationTest {
         assertEquals(new FiscalSequence("B02", 12, 90L, null), b02());
 
         var again = assertThrows(ServiceException.class, () -> sequences.setRange(10, "B02", 12, 95, null));
-        assertEquals("from: Los números 91 a 100 están anulados", again.getMessage());
+        assertEquals("from: rangeVoided(from=91|to=100)", again.getMessage());
         assertEquals(new FiscalSequence("B02", 12, 90L, null), b02());
         sequences.setRange(10, "B02", 101, 200, null);
         assertEquals("B0200000101", issue());
@@ -112,8 +113,8 @@ class VoidedRangeIntegrationTest {
     void voidingTheWholeRestExhaustsTheRange() {
         sequences.setRange(10, "B02", 5, 9, null);
         voidRange("B02", 5, 9);
-        assertTrue(assertThrows(ServiceException.class, this::issue).getMessage().contains("agotada"));
-        assertTrue(rejected("B02", 10, 10).contains("No quedan"));
+        assertTrue(assertThrows(ServiceException.class, this::issue).getMessage().contains("sequenceExhausted"));
+        assertTrue(rejected("B02", 10, 10).contains("rangeNothingLeft"));
     }
 
     @Test
@@ -123,7 +124,7 @@ class VoidedRangeIntegrationTest {
         voidRange("E31", 41, 50);
         sender.sendDue();
         assertEquals(ElectronicStatus.PENDING, only().getStatus());
-        assertEquals(ElectronicInvoiceService.WAITING, only().getMessage());
+        assertEquals(ElectronicInvoiceService.NOT_RESPONDING, only().getMessage());
 
         simulation.set(10, SimulatedResult.REJECTED);
         jdbc.update("UPDATE ncf_voids SET next_attempt_at = now() - interval '1 minute'");

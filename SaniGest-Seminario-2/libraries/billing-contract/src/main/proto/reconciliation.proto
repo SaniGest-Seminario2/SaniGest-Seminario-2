@@ -10,7 +10,7 @@ import "movement.proto";
 // Bank reconciliation: matches the statement lines of a money account (bank or cards) with its income and expenses.
 // Reconciling changes no amount or balance. A line is reconciled with one or more movements that add up exactly to
 // its amount. Viewing: FINANCE_READ. Everything else: FINANCE_MANAGE; importing and reconciling also require the plan
-// to include it. See docs/bank-reconciliation.md.
+// to include it.
 //
 // Money as a signed decimal string with 2 decimals: positive, it comes into the account. Dates YYYY-MM-DD.
 // NOT_FOUND if the account does not exist or belongs to another company; INVALID_ARGUMENT if it is a cash account.
@@ -71,11 +71,13 @@ message AccountMovement {
   string id = 1;
   string number = 2;
   string date = 3;
-  string concept = 4;
+  string concept = 4;                         // Empty if nobody wrote it: concept_code says it
   string party = 5;
   string reference = 6;
   string amount = 7;                          // signed, from the account's point of view
   MovementOrigin origin = 8;
+  MovementConcept concept_code = 9;
+  string source_number = 10;
 }
 
 message StatementLine {
@@ -112,7 +114,7 @@ message ListUnreconciledMovementsRequest {
   string account_id = 2;
   string from = 3;
   string to = 4;
-  string query = 5;                           // number, concept or reference
+  string query = 5;                           // as in ListMovementsRequest
   int32 page = 6;
   int32 size = 7;
 }

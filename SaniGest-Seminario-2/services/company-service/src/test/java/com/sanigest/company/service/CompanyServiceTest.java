@@ -5,15 +5,16 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -26,8 +27,9 @@ class CompanyServiceTest {
 
     private final CompanyRepository companies = mock(CompanyRepository.class);
     private final CompanyMembershipRepository memberships = mock(CompanyMembershipRepository.class);
-    private final AuditTrail audit = mock(AuditTrail.class);
-    private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class));
+    private final AuditService audit = mock(AuditService.class);
+    private final CompanyService service = new CompanyService(companies, memberships, audit, mock(SubscriptionService.class),
+        mock(CompanyModuleService.class));
 
     @org.junit.jupiter.api.BeforeEach
     void membershipSaveReturnsTheEntity() {
@@ -73,7 +75,7 @@ class CompanyServiceTest {
 
         InOrder order = inOrder(memberships, audit);
         order.verify(memberships).save(any());
-        order.verify(audit).record(eq(com.sanigest.company.enums.AuditAction.COMPANY_CREATED), eq(OWNER), any(), eq(OWNER),
+        order.verify(audit).record(eq(com.sanigest.company.enums.action.AuditAction.COMPANY_CREATED), eq(OWNER), any(), eq(OWNER),
             eq("MEMBERSHIP"), any(), eq("role=OWNER"));
     }
 
@@ -91,9 +93,9 @@ class CompanyServiceTest {
         assertThrows(IllegalStateException.class, () -> service.create(request(), OWNER));
     }
 
-    static CompanyRequest request() {
-        return new CompanyRequest("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
-            "Calle principal 1");
+    static CreateCompanyCommand request() {
+        return new CreateCompanyCommand("Acme", "Acme SRL", "123456789", CompanyType.PERSONA_JURIDICA,
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
+            "Calle principal 1", Map.of());
     }
 }

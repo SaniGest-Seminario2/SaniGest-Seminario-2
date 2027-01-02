@@ -23,15 +23,17 @@ PROTOS = (company_pb2, customer_pb2, product_pb2, invoice_pb2, receivable_pb2, s
 
 
 def _used(channel: str) -> set[str]:
-    full = {s.name: s.full_name for p in PROTOS for s in p.DESCRIPTOR.services_by_name.values()}
+    full = {
+        service.name: service.full_name for proto in PROTOS for service in proto.DESCRIPTOR.services_by_name.values()
+    }
     return {f"{full[stub.__name__.removesuffix('Stub')]}/{method}"
-            for c, stub, method in METHODS.values() if c == channel}
+            for method_channel, stub, method in METHODS.values() if method_channel == channel}
 
 
 def _granted(service: str) -> set[str]:
     config = yaml.safe_load((REPO / "config-data" / f"{service}-service.yml").read_text(encoding="utf-8"))
     callers = config["sanigest"]["security"]["service-auth"]["callers"]
-    return next(set(c["methods"]) for c in callers if c["client-id"] == "sanigest-assistant-service")
+    return next(set(caller["methods"]) for caller in callers if caller["client-id"] == "sanigest-assistant-service")
 
 
 def test_only_reads():
@@ -41,8 +43,11 @@ def test_only_reads():
 
 
 def test_the_model_cannot_touch_the_question_counter():
-    source = (REPO / "services/assistant-service/app/assistant/tools.py").read_text(encoding="utf-8")
-    assert "use_question" not in source and "return_question" not in source
+    sources = list((REPO / "services/assistant-service/app/assistant/tools").glob("*.py"))
+    assert sources
+    for source in sources:
+        content = source.read_text(encoding="utf-8")
+        assert "use_question" not in content and "return_question" not in content, source.name
 
 
 def test_each_service_grants_exactly_what_is_used():
@@ -51,5 +56,5 @@ def test_each_service_grants_exactly_what_is_used():
 
 
 def test_the_api_has_no_write_operation():
-    methods = {m.name for m in assistant_pb2.DESCRIPTOR.services_by_name["AssistantService"].methods}
+    methods = {method.name for method in assistant_pb2.DESCRIPTOR.services_by_name["AssistantService"].methods}
     assert methods == {"GetCapabilities", "Ask"}

@@ -6,33 +6,33 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.ExpenseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierPaymentCommand;
-import com.sanigest.purchasing.dtos.SupplierPaymentResult;
-import com.sanigest.purchasing.dtos.WithholdingCommand;
-import com.sanigest.purchasing.entity.AddedTaxes;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.ExpenseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierPaymentCommand;
+import com.sanigest.purchasing.dtos.command.WithholdingCommand;
+import com.sanigest.purchasing.dtos.result.SupplierPaymentResult;
 import com.sanigest.purchasing.entity.Purchase;
 import com.sanigest.purchasing.entity.Supplier;
-import com.sanigest.purchasing.enums.ExpenseCategory;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.enums.WithholdingConcept;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.enums.category.ExpenseCategory;
+import com.sanigest.purchasing.enums.category.WithholdingConcept;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.purchasing.repository.PurchaseRepository;
 import com.sanigest.purchasing.repository.SupplierNoteRepository;
 import com.sanigest.purchasing.repository.SupplierPaymentRepository;
 import com.sanigest.purchasing.repository.SupplierRepository;
-import com.sanigest.purchasing.repository.WithholdingRates;
+import com.sanigest.purchasing.repository.WithholdingRateRepository;
 import com.sanigest.purchasing.support.SupplierCommands;
 
 import java.math.BigDecimal;
@@ -50,7 +50,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Withholdings from suppliers in a real PostgreSQL, with the rates of db/withholdings.sql. */
+/** Withholdings from suppliers in a real PostgreSQL, with the rates of the Flyway migrations. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -71,7 +71,7 @@ class WithholdingIntegrationTest {
     @Autowired private PurchaseService purchases;
     @Autowired private PayableService payables;
     @Autowired private SupplierNoteService notes;
-    @Autowired private WithholdingRates rates;
+    @Autowired private WithholdingRateRepository rates;
     @Autowired private PurchaseRepository purchaseRepository;
     @Autowired private SupplierPaymentRepository paymentRepository;
     @Autowired private SupplierNoteRepository noteRepository;
@@ -99,7 +99,7 @@ class WithholdingIntegrationTest {
             condition, condition == PaymentCondition.CREDIT ? DOCUMENT.plusDays(30) : null, null,
             PurchaseStatus.REGISTERED, List.of(), null, null, null,
             new ExpenseCommand(ExpenseCategory.PROFESSIONAL_SERVICES, "Asesoría", new BigDecimal("1000.00"),
-                new BigDecimal("18")), cash, null, null, withholding, null);
+                new BigDecimal("18")), cash, null, null, withholding, null, null);
     }
 
     private Purchase credit(String taxId, String ncf) {
@@ -110,9 +110,10 @@ class WithholdingIntegrationTest {
         return purchases.create(new CreatePurchaseCommand(values, UUID.randomUUID()), Map.of(), ACTOR);
     }
 
-    private SupplierPaymentResult pay(Purchase p, String amount, LocalDate date, WithholdingCommand withholding) {
-        long version = purchases.get(10, p.getId()).getVersion();
-        return payables.register(new RegisterSupplierPaymentCommand(10, p.getId(), new BigDecimal(amount), date,
+    private SupplierPaymentResult pay(Purchase purchase, String amount, LocalDate date,
+        WithholdingCommand withholding) {
+        long version = purchases.get(10, purchase.getId()).getVersion();
+        return payables.register(new RegisterSupplierPaymentCommand(10, purchase.getId(), new BigDecimal(amount), date,
             SupplierPaymentMethod.CASH, ACCOUNT, null, null, version, UUID.randomUUID(), withholding),
             EnumSet.allOf(PurchaseType.class), ACTOR, "Ana", TODAY);
     }
@@ -128,6 +129,13 @@ class WithholdingIntegrationTest {
 
     private String movedAmount() {
         return jdbc.queryForObject("SELECT payload::jsonb #>> '{data,amount}' FROM outbox_events "
+            + "WHERE event_type = 'purchasing.supplier-payment.registered'", String.class);
+    }
+
+    /** What was withheld and what the debt goes down. */
+    private String withheldInEvent() {
+        return jdbc.queryForObject("SELECT concat(payload::jsonb #>> '{data,isrWithheld}', ' + ', "
+            + "payload::jsonb #>> '{data,itbisWithheld}', ' of ', payload::jsonb #>> '{data,gross}') FROM outbox_events "
             + "WHERE event_type = 'purchasing.supplier-payment.registered'", String.class);
     }
 
@@ -148,6 +156,7 @@ class WithholdingIntegrationTest {
         assertEquals(new BigDecimal("150.00"), result.purchase().getIsrWithheld());
         assertEquals(new BigDecimal("180.00"), result.purchase().getItbisWithheld());
         assertEquals("850.00", movedAmount());
+        assertEquals("150.00 + 180.00 of 1180.00", withheldInEvent());
         assertEquals(0, result.withholdable().isrBase().signum());
     }
 
@@ -168,14 +177,13 @@ class WithholdingIntegrationTest {
     @Test
     void basesAndConceptStayWithinTheInvoice() {
         var purchase = credit(PERSON, PAPER);
-        rejects("withholding.isrBase: Supera los servicios sin ITBIS a los que falta retenerles: 1000.00; "
-            + "withholding.itbisBase: Supera el ITBIS del que falta retener: 180.00",
+        rejects("withholding.isrBase: withholdingServicesLeft(amount=1000.00); withholding.itbisBase: withholdingItbisLeft(amount=180.00)",
             () -> pay(purchase, "1180.00", AFTER_REFORM, both("1000.01", "180.01")));
-        rejects("amount: Lo retenido debe ser menor que el pago",
+        rejects("amount: withheldNotUnderPayment",
             () -> pay(purchase, "100.00", AFTER_REFORM, both("1000.00", "180.00")));
 
         pay(purchase, "590.00", AFTER_REFORM, both("500.00", "90.00"));
-        rejects("withholding.isrConcept: Los pagos anteriores de esta factura usaron otro concepto",
+        rejects("withholding.isrConcept: withholdingOneConcept",
             () -> pay(purchase, "590.00", AFTER_REFORM, new WithholdingCommand(WithholdingConcept.ISR_TECHNICAL,
                 new BigDecimal("500.00"), null, null)));
     }
@@ -185,7 +193,7 @@ class WithholdingIntegrationTest {
     void companiesWithElectronicInvoicesAreExemptSinceTheRuling() {
         var exempt = itbis(WithholdingConcept.ITBIS_PROFESSIONAL);
         var date = LocalDate.parse("2026-09-16");
-        rejects("withholding.itbisConcept: No se retiene: es una empresa y facturó con e-CF (Norma 02-2026)",
+        rejects("withholding.itbisConcept: withholdingElectronic",
             () -> pay(credit(COMPANY, ELECTRONIC), "1180.00", date, exempt));
         reset();
         assertEquals(new BigDecimal("54.00"), pay(credit(COMPANY, ELECTRONIC), "1180.00", date.minusDays(1), exempt)
@@ -205,6 +213,7 @@ class WithholdingIntegrationTest {
         assertEquals(new BigDecimal("100.00"), stored.getIsrWithheld());
         assertEquals(new BigDecimal("180.00"), stored.getItbisWithheld());
         assertEquals("900.00", movedAmount());
+        assertEquals("100.00 + 180.00 of 1180.00", withheldInEvent());
     }
 
     /** They were paid 850.00 of an invoice of 1,180.00: when it is voided they cannot return more than that. */
@@ -214,7 +223,7 @@ class WithholdingIntegrationTest {
         var version = pay(purchase, "1180.00", AFTER_REFORM, both("1000.00", "180.00")).purchase().getVersion();
         var note = notes.register(new RegisterSupplierNoteCommand(10, purchase.getId(), version, SupplierNoteKind.CREDIT,
             "B0400000001", AFTER_REFORM, "Servicio no prestado", BigDecimal.ZERO, new BigDecimal("1000.00"),
-            new BigDecimal("180.00"), AddedTaxes.NONE, List.of(), PAID, UUID.randomUUID()), ACTOR, "Ana", TODAY);
+            new BigDecimal("180.00"), AddedTaxes.NONE, List.of(), PAID, UUID.randomUUID(), null, false), ACTOR, "Ana", TODAY);
         assertEquals(new BigDecimal("850.00"), note.getSettled());
     }
 
@@ -229,7 +238,7 @@ class WithholdingIntegrationTest {
     @Test
     void everyConceptHasARateToday() {
         for (var concept : WithholdingConcept.values()) {
-            assertEquals(true, rates.on(concept, TODAY).isPresent(), concept.name());
+            assertEquals(true, rates.findInForce(concept, TODAY).isPresent(), concept.name());
         }
     }
 }

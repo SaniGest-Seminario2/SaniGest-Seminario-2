@@ -1,123 +1,116 @@
-# Configuración de empresa: contrato
+# Company settings
 
-> **Estado: implementado** en company-service y el gateway (ver `docs/company-settings.md` del backend). La pestaña
-> *Empresa y equipo → Configuración* está encendida por defecto (`VITE_FEATURE_COMPANY_SETTINGS`) y consume la API real.
-> Si el backend cambia algo, actualizar este documento y `src/features/company-settings/model/types.ts` en el mismo PR.
+Implemented in company-service and the gateway. The screen is the *Configuración* tab of *Empresa y equipo*, on by default
+(`VITE_FEATURE_COMPANY_SETTINGS`). If the backend changes something, update this file and `src/types/companySettings.ts` in the same PR.
 
-Sigue las convenciones del backend: ruta bajo `/companies/{companyId}`, respuesta `ApiResponse`, autorización en
-company-service.
+It follows the backend's conventions: route under `/companies/{companyId}`, `ApiResponse` response, authorization in company-service.
 
 ## Endpoints
 
-| Método | Ruta | Éxito | Permiso propuesto |
+| Method | Route | Success | Permission |
 |---|---|---|---|
-| `GET` | `/companies/{companyId}/settings` | 200 `"Configuración obtenida"` → `CompanySettingsBody` | `COMPANY_SETTINGS_READ` |
-| `PUT` | `/companies/{companyId}/settings` | 200 `"Configuración actualizada"` → `CompanySettingsBody` | `COMPANY_SETTINGS_UPDATE` |
+| `GET` | `/companies/{companyId}/settings` | 200 → `CompanySettingsBody` | `COMPANY_SETTINGS_READ` |
+| `PUT` | `/companies/{companyId}/settings` | 200 → `CompanySettingsBody` | `COMPANY_SETTINGS_UPDATE` |
 
-- **Permisos**: `COMPANY_SETTINGS_READ` (OWNER, ADMIN, ACCOUNTANT) y `COMPANY_SETTINGS_UPDATE` (OWNER, ADMIN), en
-  `CompanyRolePermissions`. El frontend los consulta en `settingsAccess.ts`; ACCOUNTANT ve la pantalla en solo lectura.
-- **GET sin configuración guardada**: devolver los valores por defecto (ver abajo) con `version: 0` en vez de 404. El
-  frontend interpreta un 404 como "la configuración aún no está disponible para esta empresa".
-- El `PUT` reemplaza el documento completo: siempre lleva las 5 secciones.
+- **Permissions:** OWNER, ADMIN and ACCOUNTANT read; OWNER and ADMIN update (`CompanyRolePermissions`). The frontend checks them in
+  `src/hooks/access/settingsAccess.ts`. ACCOUNTANT sees the screen as read-only.
+- **`GET` with nothing saved:** it returns the default values (see below) with `version: 0`, not a 404.
+- The `PUT` replaces the whole document: it always carries the 5 sections.
 
-### Errores
+### Errors
 
-| Estado | Cuándo | `data` |
-|---|---|---|
-| 400 | Validación. `message: "Error de validación"` | `"general.quantityDecimals: Debe estar entre 0 y 4; documents.quotePrefix: Es obligatorio"` (rutas anidadas con punto) |
-| 401 | Sin JWT o JWT inválido | `null` |
-| 403 | Sin permiso, o la empresa/membresía no existe (mensaje único, no revela cuál) | `null` |
-| 409 | `version` no coincide con la guardada: otro usuario guardó antes | `null` |
-| 504 | Deadline del gateway. El frontend no reintenta y vuelve a consultar con `GET` | — |
+| Status | When |
+|---|---|
+| 400 | Validation. Each entry of `errors` has the field as a path with dots, for example `general.quantityDecimals` |
+| 401 | Missing or invalid JWT |
+| 403 | No permission, or the company or membership does not exist. It does not say which |
+| 409 | `version` is not the saved one: another user saved first |
+| 504 | The gateway ran out of time. The frontend does not retry: it asks again with `GET` |
 
-El frontend asigna cada `campo.anidado` del 400 al campo del formulario y abre la subpestaña del primero.
+The frontend puts each error of a 400 in its form field and opens the subtab of the first one.
 
 ## `CompanySettingsBody`
 
 ```ts
 type CompanySettingsBody = {
   companyId: number;
-  version: number;                       // concurrencia optimista
+  version: number;                       // optimistic concurrency
   general: {
     language: 'es-DO' | 'en-US';
     timezone: 'America/Santo_Domingo';
     fiscalYearStartMonth: 1 | 4 | 7 | 10;
-    quantityDecimals: 0 | 1 | 2 | 3 | 4; // el dinero siempre usa 2 decimales
+    quantityDecimals: 0 | 1 | 2 | 3 | 4; // money always has 2 decimals
   };
   fiscal: {
-    itbisRate: string;                   // '18.00' | '16.00' | '0.00'; exentos en el catálogo
+    itbisRate: string;                   // '18.00' | '16.00' | '0.00'; exempt is set on each product
     invoicingMode: 'UNSET' | 'ELECTRONIC' | 'TRADITIONAL';
-    enabledReceiptTypes: Array<'B01' | 'B02' | 'B14' | 'B15'>; // vacía = todos; sin repetidos
+    enabledReceiptTypes: Array<'B01' | 'B02' | 'B14' | 'B15'>; // empty = all; no repeats
   };
   finance: {
-    defaultCreditTermDays: number;       // entero 1–365
+    defaultCreditTermDays: number;       // whole number, 1–365
   };
   inventory: {
     lowStockAlert: boolean;
+    allowNegativeStock: boolean;         // sell more than there is; optional in the PUT (false)
+    expiryAlertDays: number[];           // days before a lot expires; up to 5, from highest to lowest; empty = no alert
   };
   documents: {
-    invoiceDisplayName: string;          // ≤ 150; vacío = nombre comercial
+    invoiceDisplayName: string;          // ≤ 150; empty = trade name
     invoiceFooter: string;               // ≤ 300
     quotePrefix: string;                 // 1..10, [A-Z0-9-]
     receiptPrefix: string;               // 1..10, [A-Z0-9-]
-    showContact: boolean;                // correo de la empresa en los documentos impresos
+    showContact: boolean;                // the company's email on printed documents
     emailInvoiceOnIssue: boolean;
   };
   updatedAt: string | null;              // ISO-8601 UTC
-  updatedBy: string | null;              // UUID interno del usuario (nunca el `sub` de Keycloak)
+  updatedBy: string | null;              // internal UUID of the user, never Keycloak's `sub`
 };
 ```
 
-**Cuerpo del `PUT`**: `{ version, general, fiscal, finance, inventory, documents }`. `companyId` sale de la ruta;
-`updatedAt` y `updatedBy` los asigna el servidor (el actor se obtiene del JWT).
+**Body of the `PUT`:** `{ version, general, fiscal, finance, inventory, documents }`. `companyId` comes from the route. The server sets
+`updatedAt` and `updatedBy`; the person comes from the JWT.
 
-### Reglas de validación
+### Validation rules
 
-| Campo | Regla | Mensaje que usa el frontend |
+The codes are those of the backend's `error-messages.properties`.
+
+| Field | Rule | Code |
 |---|---|---|
-| `version` | entero ≥ 0, obligatorio | `Es obligatorio` |
-| `general.fiscalYearStartMonth` | 1, 4, 7 o 10 | `Selecciona una opción válida` |
-| `general.quantityDecimals` | 0..4 | `Debe estar entre 0 y 4` |
-| `fiscal.itbisRate` | 18, 16 o 0 | `Debe ser 18, 16 o 0` |
-| `fiscal.enabledReceiptTypes` | solo B01, B02, B14, B15; sin repetidos; vacía permitida | `Valores permitidos: B01, B02, B14, B15` / `No repitas comprobantes` |
-| `finance.defaultCreditTermDays` | entero 1..365 | `Debe ser un número entero entre 1 y 365` |
-| `documents.invoiceDisplayName` | ≤ 150 | `Debe tener como máximo 150 caracteres` |
-| `documents.invoiceFooter` | ≤ 300 | `Debe tener como máximo 300 caracteres` |
-| `documents.quotePrefix`, `receiptPrefix` | 1..10, `^[A-Z0-9-]+$` | `Solo letras mayúsculas, números y guion` |
+| `version` | whole number ≥ 0, required | `required` |
+| `general.fiscalYearStartMonth` | 1, 4, 7 or 10 | `fiscalYearStart` |
+| `general.quantityDecimals` | 0..4 | `between` |
+| `fiscal.itbisRate` | 18, 16 or 0 | `itbisRate` |
+| `fiscal.enabledReceiptTypes` | only B01, B02, B14 and B15, no repeats; may be empty | `receiptTypesRepeated` if repeated |
+| `finance.defaultCreditTermDays` | whole number, 1..365 | `wholeNumberBetween` |
+| `inventory.expiryAlertDays` | up to 5, each a whole number 1..365; repeats are merged; may be empty | `alertDays` |
+| `documents.invoiceDisplayName` | ≤ 150 | `maxCharacters` |
+| `documents.invoiceFooter` | ≤ 300 | `maxCharacters` |
+| `documents.quotePrefix`, `receiptPrefix` | 1..10, `^[A-Z0-9-]+$` | `required`, `maxCharacters`, `invalidPrefix` |
 
-**Rangos de NCF**: `enabledReceiptTypes` solo habilita los tipos; los rangos autorizados y sus vencimientos se
-administran en otro recurso.
+**NCF ranges:** `enabledReceiptTypes` only turns the types on. The authorized ranges and their expiry dates are another resource.
 
-## Valores por defecto
+## Default values
 
-Los de la maqueta (`data/empresa.js`, objeto `configuracion`), que también usa el mock:
+The same in the backend and in the mock:
 
 ```json
 {
   "general": { "language": "es-DO", "timezone": "America/Santo_Domingo", "fiscalYearStartMonth": 1, "quantityDecimals": 2 },
   "fiscal": { "itbisRate": "18.00", "invoicingMode": "UNSET", "enabledReceiptTypes": [] },
   "finance": { "defaultCreditTermDays": 30 },
-  "inventory": { "lowStockAlert": true },
+  "inventory": { "lowStockAlert": true, "allowNegativeStock": false, "expiryAlertDays": [30, 15, 7] },
   "documents": { "invoiceDisplayName": "Mi Empresa", "invoiceFooter": "Gracias por su compra.", "quotePrefix": "COT-",
                  "receiptPrefix": "REC-", "showContact": true, "emailInvoiceOnIssue": false }
 }
 ```
 
-(Por defecto `invoiceDisplayName` es el nombre de la empresa, en el backend y en el mock.)
+`invoiceDisplayName` is the company's name, and `language` that of its country.
 
-**Cómo lo edita la pantalla** (no cambia el contrato): la tasa de ITBIS es una lista (18%, 16% y 0%) y los comprobantes, casillas.
-Si el backend rechaza un tipo, puede informarlo como `fiscal.enabledReceiptTypes` o `fiscal.enabledReceiptTypes.N`;
-el primero se asigna al grupo de casillas.
+**How the screen edits it:** the ITBIS rate is a list (18 %, 16 % and 0 %) and the tax receipts are checkboxes. An error in
+`fiscal.enabledReceiptTypes` or `fiscal.enabledReceiptTypes.N` goes to the group of checkboxes.
 
-## Concurrencia
+## Concurrency
 
-Optimista con `version` (por ejemplo `@Version` de JPA). El `PUT` con una versión distinta de la guardada responde 409
-sin aplicar nada; si se aplica, la versión aumenta en 1 y la respuesta trae la nueva. El frontend ofrece "Cargar la
-versión actual" (descarta los cambios locales) o "Seguir editando".
-
-## Sugerencias para la implementación
-
-- Autorizar y guardar en la misma transacción (`CompanyAuthorizationService.requirePermission`).
-- Si otros servicios (facturación, inventario) necesitan la configuración, consultarla por gRPC o publicar
-  `company.settings.updated` vía outbox; no cachearla donde afecte NCF.
-- Escrituras sin reintento automático: tras un 504 el frontend vuelve a consultar con `GET`.
+Optimistic, with `version`. A `PUT` with a version other than the saved one answers 409 and applies nothing. If it is applied, the version
+goes up by 1 and the response brings the new one. The frontend offers to load the current version, which discards the local changes, or to
+keep editing.

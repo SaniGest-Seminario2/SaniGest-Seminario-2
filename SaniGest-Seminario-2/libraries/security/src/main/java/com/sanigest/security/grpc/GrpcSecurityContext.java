@@ -1,6 +1,6 @@
 package com.sanigest.security.grpc;
 
-import com.sanigest.security.service.ServiceIdentity;
+import com.sanigest.security.identity.ServiceIdentity;
 
 import io.grpc.Context;
 import io.grpc.Status;
@@ -37,7 +37,7 @@ public final class GrpcSecurityContext {
 
         if (jwt == null) {
             throw Status.UNAUTHENTICATED
-                .withDescription("Se requiere autenticación")
+                .withDescription("Authentication required")
                 .asRuntimeException();
         }
 

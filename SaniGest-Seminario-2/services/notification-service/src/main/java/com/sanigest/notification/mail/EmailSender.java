@@ -1,7 +1,7 @@
 package com.sanigest.notification.mail;
 
-import com.sanigest.notification.dtos.RenderedEmail;
 import com.sanigest.notification.dtos.EmailDeliveryResult;
+import com.sanigest.notification.dtos.RenderedEmail;
 
 /**
  * Delivers an <b>already rendered</b> email to an SMTP server. Minimal abstraction so that the future

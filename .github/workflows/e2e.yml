@@ -38,14 +38,14 @@ jobs:
             module: services/gateway-service
             tests: SaniGestFullStackE2ETest
             property: sanigest.e2e.images=true
-            services: config-service user-service company-service notification-service gateway-service
+            services: config-service user-service company-service notification-service customer-service purchasing-service catalog-service billing-service gateway-service
             images: postgres:17 axllent/mailpit:v1.35.1 quay.io/keycloak/keycloak:26.8.2 maven:3.9.11-eclipse-temurin-21-alpine
           - name: invitations
             module: services/company-service
             tests: Company*E2ETest
             property: sanigest.e2e.notification-image=sanigest-seminario-2-notification-service:latest
             services: notification-service
-            images: postgres:17 axllent/mailpit:latest
+            images: postgres:17 axllent/mailpit:v1.35.1
     defaults:
       run:
         working-directory: SaniGest-Seminario-2
@@ -65,7 +65,7 @@ jobs:
           IMAGES: ${{ matrix.images }}
         run: |
           read -ra images <<< "$IMAGES"
-          bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 apache/kafka:4.1.1 \
+          bash ../.github/scripts/setup/pull-images.sh testcontainers/ryuk:0.14.0 apache/kafka:4.1.1 \
             maven:3.9.11-eclipse-temurin-21 eclipse-temurin:21-jre-alpine "${images[@]}"
 
       # The tests expect the names Compose generates: sanigest-seminario-2-<service>:latest. Compose requires the
@@ -75,10 +75,10 @@ jobs:
           SERVICES: ${{ matrix.services }}
         run: |
           read -ra services <<< "$SERVICES"
-          sed -E 's/^([A-Z0-9_]+)=[[:space:]]*$/\1=ci-placeholder/' .env.example > .env
+          bash ../.github/scripts/setup/write-env.sh .env.example .env
           # No "--ansi always": it requires an interactive console, which the runner does not have.
           docker compose --progress plain build "${services[@]}"
-          source ../.github/scripts/log.sh
+          source ../.github/scripts/lib/log.sh
           log_ok "Images built: $SERVICES"
 
       - name: Install the internal libraries
@@ -94,7 +94,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
-        run: python3 ../.github/scripts/test_report.py "E2E · $NAME" "$MODULE/target/surefire-reports/TEST-*.xml"
+        run: python3 ../.github/scripts/report/test_report.py "E2E · $NAME" "$MODULE/target/surefire-reports/TEST-*.xml"
 
       - name: Upload the logs
         if: ${{ failure() }}

@@ -1,0 +1,539 @@
+syntax = "proto3";
+package sanigest.catalog.v1;
+option java_package = "com.sanigest.contract.catalog.v1";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+import "product.proto";
+
+// A company's stock, by warehouse. Every operation is delegated, with the same rules as ProductService.
+//
+// An empty warehouse_id is the company's default warehouse. One that is not the company's returns INVALID_ARGUMENT in
+// warehouseId, and so does an inactive one when stock is adjusted or set aside.
+service InventoryService {
+  // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only. NOT_FOUND if it does not
+  // exist in that company or the id is not a UUID (same message). Empty if it does not track stock.
+  rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
+  // Corrects stock with what was counted: one product or a count of several. Requires INVENTORY_MANAGE. All or
+  // nothing, and idempotent by idempotency_key: repeating it returns the adjustment already recorded. INVALID_ARGUMENT
+  // in lines[i].countedStock if the stock is no longer expected_stock: something was sold or bought during the count.
+  rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
+  // Sets stock aside for an invoice about to be issued. Requires INVOICES_CREATE. All or nothing: if any product falls
+  // short, it sets nothing aside and returns the shortages, unless the company allows negative stock. Idempotent by reservation_id: repeating it replaces the
+  // previous one. The stock movement with that same id consumes it; if it does not arrive, it expires.
+  rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
+  // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
+  rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
+  // The company's warehouses, the default one first. Requires INVENTORY_READ. There is always one.
+  rpc ListWarehouses(ListWarehousesRequest) returns (ListWarehousesResponse);
+  // The warehouse a document is about to use, for the services that store it. Requires only PRODUCTS_READ: whoever
+  // invoices or receives does not need to see the inventory. INVALID_ARGUMENT in warehouseId if it is not the company's
+  // or is inactive.
+  rpc GetWarehouse(GetWarehouseRequest) returns (Warehouse);
+  // Requires INVENTORY_MANAGE. Code and name unique per company, case-insensitive: INVALID_ARGUMENT in that field.
+  rpc CreateWarehouse(CreateWarehouseRequest) returns (Warehouse);
+  // Requires INVENTORY_MANAGE. Replaces all the fields. ALREADY_EXISTS if `version` is not the current one. Making it
+  // the default takes it away from the previous one; there is no way to leave a company without one. The default one,
+  // and one with stock or with invoices in progress, cannot be deactivated.
+  rpc UpdateWarehouse(UpdateWarehouseRequest) returns (Warehouse);
+  // Stock of each product in each warehouse, by product name. Requires INVENTORY_READ. Only products that track stock.
+  rpc ListStockLevels(ListStockLevelsRequest) returns (ListStockLevelsResponse);
+  // Lots with units, by expiry date and at the end those that do not expire. Requires INVENTORY_READ.
+  rpc ListStockLots(ListStockLotsRequest) returns (ListStockLotsResponse);
+  // Serial numbers, also those no longer in stock, by product name and serial. Requires INVENTORY_READ.
+  rpc ListStockSerials(ListStockSerialsRequest) returns (ListStockSerialsResponse);
+  // Of some serial numbers of a product, those that are in stock, for the documents that receive or return them. Requires only
+  // PRODUCTS_READ, like GetWarehouse.
+  rpc FindStockedSerials(FindStockedSerialsRequest) returns (FindStockedSerialsResponse);
+  // Minimum, maximum and location of a product in a warehouse. Requires INVENTORY_MANAGE. It does not change stock.
+  // ALREADY_EXISTS if `version` is not the current one; 0 if the product has never been in that warehouse.
+  rpc UpdateStockLevel(UpdateStockLevelRequest) returns (StockLevel);
+  // Valued history of a product by business date, from oldest to most recent, with the balance after each movement.
+  // Requires INVENTORY_READ; the costs come only with PRODUCTS_COST_READ. NOT_FOUND as in ListStockMovements.
+  rpc GetKardex(GetKardexRequest) returns (GetKardexResponse);
+  // CSV of the whole filter. Also requires REPORTS_EXPORT. INVALID_ARGUMENT if it exceeds the maximum number of rows.
+  rpc ExportKardex(ExportKardexRequest) returns (KardexExport);
+  // Changes what each unit of a product's stock is worth, in all its warehouses. Requires INVENTORY_MANAGE and
+  // PRODUCTS_COST_READ. Idempotent by idempotency_key. INVALID_ARGUMENT in unitCost if there are no units or it changes
+  // nothing.
+  rpc RevalueStock(RevalueStockRequest) returns (StockRevaluationResponse);
+  // Transfers between warehouses, from most recent to oldest and without their lines. Requires INVENTORY_READ.
+  rpc ListStockTransfers(ListStockTransfersRequest) returns (ListStockTransfersResponse);
+  // Requires INVENTORY_READ. NOT_FOUND if it is not the company's.
+  rpc GetStockTransfer(GetStockTransferRequest) returns (StockTransfer);
+  // The writes require INVENTORY_MANAGE. Those with idempotency_key can be repeated: they return the transfer as it is now.
+  // Those with version return ALREADY_EXISTS if it is not the current one, and INVALID_ARGUMENT in status if the transfer is
+  // no longer in a state that allows it.
+  //
+  // A draft. It does not touch the stock.
+  rpc CreateStockTransfer(CreateStockTransferRequest) returns (StockTransfer);
+  // Replaces all the fields of a draft.
+  rpc UpdateStockTransfer(UpdateStockTransferRequest) returns (StockTransfer);
+  // Takes the goods out of the source: they are in transit. INVALID_ARGUMENT in lines[i].quantity if they are not available.
+  rpc SendStockTransfer(StockTransferActionRequest) returns (StockTransfer);
+  // Puts what arrived in the destination. When everything has arrived, the transfer is finished.
+  rpc ReceiveStockTransfer(ReceiveStockTransferRequest) returns (StockTransfer);
+  // Finishes it with something missing, which is taken out of the stock with an adjustment for LOSS in the source.
+  rpc CloseStockTransfer(CloseStockTransferRequest) returns (StockTransfer);
+  // Only a draft.
+  rpc CancelStockTransfer(StockTransferActionRequest) returns (StockTransfer);
+}
+
+message ListStockMovementsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
+}
+
+enum StockMovementKind {
+  STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
+  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
+  STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
+  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
+  STOCK_MOVEMENT_KIND_SALE = 4;               // Issued invoice
+  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
+  STOCK_MOVEMENT_KIND_CUSTOMER_RETURN = 6;    // Returned to stock by a credit note; the document is its invoice
+  STOCK_MOVEMENT_KIND_SUPPLIER_RETURN = 7;    // Returned with a supplier's note; the document is its purchase
+  STOCK_MOVEMENT_KIND_REVALUATION = 8;        // Only the value changes, not the units
+  STOCK_MOVEMENT_KIND_TRANSFER_OUT = 9;       // Sent to another warehouse; the company still has the units, in transit
+  STOCK_MOVEMENT_KIND_TRANSFER_IN = 10;       // Arrived from another warehouse
+}
+
+enum StockAdjustmentReason {
+  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
+  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
+  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damaged goods: only subtracts
+  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
+  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
+  STOCK_ADJUSTMENT_REASON_EXPIRED = 5;        // Expired: only subtracts, and by lot only from the expired ones
+}
+
+message AdjustStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockAdjustmentReason reason = 3;
+  string notes = 4;                           // Max. 500; required except for COUNT
+  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeating a product, or a lot of it
+  string warehouse_id = 6;                    // UUID of the warehouse counted; empty = the default one
+}
+
+message StockAdjustmentLine {
+  string product_id = 1;                      // UUID of a product that tracks stock
+  string expected_stock = 2;                  // The stock of the warehouse seen by whoever counted; it can be negative
+  string counted_stock = 3;                   // What there is: it becomes the stock of the warehouse. Equal, only for COUNT
+  // Of a product controlled by lot, the lot counted: both stocks are those of the lot. Empty = the units without a lot, which
+  // can only decrease. By serial number, the serial: it is there (1) or not (0), and has no expires_on. Max. 60; uppercase and lowercase are the same lot.
+  string lot = 4;
+  string expires_on = 5;                      // YYYY-MM-DD; replaces the date of the lot everywhere. Empty = the one it has
+}
+
+message StockAdjustmentResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // AJU-000001
+  int32 counted_products = 3;
+  int32 changed_products = 4;                 // Those that had a different quantity
+  google.protobuf.Timestamp created_at = 5;
+}
+
+// Units of a lot in a movement, signed like it.
+message StockMovementLot {
+  string lot = 1;                             // Empty: units without a lot
+  string expires_on = 2;                      // YYYY-MM-DD; empty if it does not expire
+  string quantity = 3;
+}
+
+message StockMovement {
+  string id = 1;
+  StockMovementKind kind = 2;
+  string quantity = 3;                        // Signed: "3" in, "-2.5" out; what really moved
+  string stock_after = 4;                     // Total of the product, in all its warehouses, after the movement
+  string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
+  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
+  google.protobuf.Timestamp occurred_at = 7;
+  StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
+  string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
+  string warehouse_id = 10;                   // UUID
+  string missing = 11;                        // What the document takes out and there was not; empty if nothing is missing
+  repeated StockMovementLot lots = 12;        // They add up to quantity; empty if it was not controlled by lot
+}
+
+message ListStockMovementsResponse {
+  repeated StockMovement movements = 1;
+  PageInfo page = 2;
+}
+
+message ReserveStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID: the eventId of the invoice's stock movement
+  repeated StockReservationLine lines = 3;    // 1 to 200, without repeated products
+  string warehouse_id = 4;                    // UUID of the warehouse they leave from; empty = the default one
+}
+
+message StockReservationLine {
+  string product_id = 1;                      // UUID
+  string quantity = 2;                        // > 0, up to 4 decimals
+  repeated StockReservationLot lots = 3;      // Those the invoice chose; what they do not cover, by expiry date
+}
+
+message StockReservationLot {
+  string lot = 1;                             // Without repeats in the line
+  string quantity = 2;                        // > 0; among all of them, not more than the line
+}
+
+message ReserveStockResponse {
+  repeated StockShortage shortages = 1;       // Empty: reserved
+}
+
+message StockShortage {
+  string product_id = 1;
+  string available = 2;                       // Stock of the warehouse minus what other invoices set aside and what expired; never negative
+  string lot = 3;                             // The chosen one that falls short; empty = the product
+  bool expired = 4;                           // The lot can no longer be sold
+}
+
+message ReleaseStockRequest {
+  int64 company_id = 1;
+  string reservation_id = 2;                  // UUID
+}
+
+message ReleaseStockResponse {}
+
+message Warehouse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  string code = 3;                            // ALM-01
+  string name = 4;                            // Empty: the system one, which the client names in the user's language
+  string address = 5;
+  bool active = 6;
+  bool is_default = 7;
+  int64 version = 8;
+}
+
+message GetWarehouseRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // UUID; empty = the default one
+}
+
+message ListWarehousesRequest {
+  int64 company_id = 1;
+}
+
+message ListWarehousesResponse {
+  repeated Warehouse warehouses = 1;
+}
+
+message CreateWarehouseRequest {
+  int64 company_id = 1;
+  string code = 2;                            // Required, max. 20
+  string name = 3;                            // Required, max. 100
+  string address = 4;                         // Max. 250
+}
+
+message UpdateWarehouseRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // NOT_FOUND if it is not the company's
+  string code = 3;
+  string name = 4;                            // It can only be empty if it already was
+  string address = 5;
+  bool active = 6;
+  bool is_default = 7;
+  int64 version = 8;
+}
+
+message StockLevel {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string warehouse_id = 5;
+  string on_hand = 6;
+  string reserved = 7;                        // Set aside by invoices in progress
+  string available = 8;                       // on_hand - reserved - expired, never negative
+  string min_stock = 9;
+  string max_stock = 10;
+  string location = 11;
+  StockStatus stock_status = 12;              // on_hand compared with the minimum of the warehouse
+  int64 version = 13;                         // Of the minimum, the maximum and the location; stock does not change it
+  string expired = 14;                        // Of the lots whose date has passed, what is not set aside: it cannot be sold
+  ProductTracking tracking = 15;              // LOT and SERIAL: it is counted lot by lot, or serial by serial
+}
+
+message StockLot {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string warehouse_id = 5;
+  string lot = 6;                             // Empty: the units that entered without a lot
+  string expires_on = 7;                      // YYYY-MM-DD, the last day on which it can be sold; empty if it does not expire
+  string on_hand = 8;
+  string reserved = 9;                        // Set aside by invoices in progress
+  string available = 10;                      // on_hand - reserved; 0 if it expired
+  bool expired = 11;                          // By the date of the company
+}
+
+message ListStockLotsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string product_id = 3;                      // Empty = all of them
+  string query = 4;                           // Lot, or name, SKU or barcode of the product
+  string expires_until = 5;                   // YYYY-MM-DD: those that expire on that day or before. Empty = also those that do not
+  int32 page = 6;                             // 0-based
+  int32 size = 7;                             // 0 = 20; maximum 100
+}
+
+message ListStockLotsResponse {
+  repeated StockLot lots = 1;
+  PageInfo page = 2;
+}
+
+enum SerialStatus {
+  SERIAL_STATUS_UNSPECIFIED = 0;              // As a filter, all of them
+  SERIAL_STATUS_IN_STOCK = 1;
+  SERIAL_STATUS_SOLD = 2;
+  SERIAL_STATUS_RETURNED_TO_SUPPLIER = 3;
+  SERIAL_STATUS_LOST = 4;                     // An adjustment took it out
+}
+
+message StockSerial {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  string serial = 4;
+  SerialStatus status = 5;
+  string warehouse_id = 6;                    // Empty if it is not in stock, or if it is between two warehouses
+  string purchase_id = 7;                     // The last one that brought it; empty if it entered with a count
+  string purchase_number = 8;
+  string sale_id = 9;                         // Its invoice, only while it is SOLD, like the three that follow
+  string sale_number = 10;
+  string customer_id = 11;                    // Of Customer Service
+  string warranty_until = 12;                 // YYYY-MM-DD, the last day covered; empty without a warranty
+}
+
+message FindStockedSerialsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  repeated string serials = 3;                // Up to 500
+}
+
+message FindStockedSerialsResponse {
+  repeated StockedSerial serials = 1;         // Without those that are not in stock
+}
+
+message StockedSerial {
+  string serial = 1;
+  string warehouse_id = 2;                    // Empty if an invoice in progress set it aside, or if it is between two warehouses
+}
+
+message ListStockSerialsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string product_id = 3;                      // Empty = all of them
+  string query = 4;                           // Serial, or name, SKU or barcode of the product
+  SerialStatus status = 5;
+  int32 page = 6;                             // 0-based
+  int32 size = 7;                             // 0 = 20; maximum 100
+}
+
+message ListStockSerialsResponse {
+  repeated StockSerial serials = 1;
+  PageInfo page = 2;
+}
+
+message ListStockLevelsRequest {
+  int64 company_id = 1;
+  string warehouse_id = 2;                    // Empty = all of them
+  string query = 3;                           // Name, SKU or barcode
+  StockStatus stock_status = 4;
+  int32 page = 5;                             // 0-based
+  int32 size = 6;                             // 0 = 20; maximum 100
+  string product_id = 7;                      // Empty = all of them
+  bool all_products = 8;                      // Also those that have never been in an active warehouse, with 0 units
+}
+
+message ListStockLevelsResponse {
+  repeated StockLevel levels = 1;
+  PageInfo page = 2;
+}
+
+message UpdateStockLevelRequest {
+  int64 company_id = 1;
+  string product_id = 2;
+  string warehouse_id = 3;                    // Required
+  string min_stock = 4;                       // Required
+  string max_stock = 5;
+  string location = 6;                        // Max. 150
+  int64 version = 7;
+}
+
+message GetKardexRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID
+  string warehouse_id = 3;                    // Empty = all of them
+  string from = 4;                            // YYYY-MM-DD, included; empty = from the beginning
+  string to = 5;                              // YYYY-MM-DD, included; empty = to the end
+  StockMovementKind kind = 6;                 // It only hides rows: the balances count every movement
+  int32 page = 7;                             // 0-based
+  int32 size = 8;                             // 0 = 20; maximum 100
+}
+
+message KardexBalance {
+  string quantity = 1;
+  // Empty without permission to see costs, and with a warehouse: the average is of the whole company.
+  string value = 2;
+}
+
+message KardexEntry {
+  string id = 1;
+  string date = 2;                            // YYYY-MM-DD, that of the document
+  StockMovementKind kind = 3;
+  string document_id = 4;                     // Purchase, invoice, adjustment or revaluation; empty if there is none
+  string document_number = 5;
+  string part_id = 6;                         // Credit note, reception or supplier note; empty if it is the document itself
+  string part_number = 7;
+  string warehouse_id = 8;
+  string quantity = 9;                        // Signed
+  string missing = 10;                        // What the document takes out and there was not; empty if nothing is missing
+  string unit_cost = 11;                      // Empty without permission, or from before the stock had a value
+  string value = 12;                          // Signed; empty as unit_cost
+  // What the units owed ended up costing over what was charged when they were sold; empty if there is none
+  string cost_difference = 13;
+  KardexBalance balance = 14;                 // After the movement
+  string notes = 15;                          // Of the adjustment or the revaluation
+}
+
+message GetKardexResponse {
+  repeated KardexEntry entries = 1;
+  PageInfo page = 2;
+  KardexBalance opening = 3;                  // Before `from`
+  KardexBalance closing = 4;                  // At the end of `to`
+}
+
+message ExportKardexRequest {
+  GetKardexRequest filter = 1;                // page and size are ignored
+  string language = 2;                        // Of whoever reads it: es-DO or en-US
+}
+
+message KardexExport {
+  bytes content = 1;                          // CSV in UTF-8 with BOM
+}
+
+message RevalueStockRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  string product_id = 3;                      // UUID of a product that tracks stock
+  string unit_cost = 4;                       // Up to 2 decimals
+  string reason = 5;                          // Required, max. 500
+}
+
+message StockRevaluationResponse {
+  string id = 1;                              // UUID
+  string number = 2;                          // REV-000001
+  string product_id = 3;
+  string previous_unit_cost = 4;
+  string unit_cost = 5;
+  string previous_value = 6;
+  string value = 7;
+  google.protobuf.Timestamp created_at = 8;
+}
+
+enum StockTransferStatus {
+  STOCK_TRANSFER_STATUS_UNSPECIFIED = 0;      // In a filter, all of them
+  STOCK_TRANSFER_STATUS_DRAFT = 1;
+  STOCK_TRANSFER_STATUS_IN_TRANSIT = 2;       // Sent, and not everything has arrived
+  STOCK_TRANSFER_STATUS_RECEIVED = 3;         // Everything arrived, or it was closed with something missing
+  STOCK_TRANSFER_STATUS_CANCELLED = 4;        // Never sent
+}
+
+message StockTransfer {
+  string id = 1;                              // UUID
+  string number = 2;                          // TRA-000001
+  string from_warehouse_id = 3;
+  string to_warehouse_id = 4;
+  StockTransferStatus status = 5;
+  string notes = 6;
+  string close_reason = 7;                    // Why something is missing; empty if everything arrived
+  string adjustment_number = 8;               // AJU-000001: what took out what is missing; empty as close_reason
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp sent_at = 10;     // Absent until it is sent
+  google.protobuf.Timestamp received_at = 11; // Absent until it is finished
+  int64 version = 12;
+  int32 line_count = 13;
+  repeated StockTransferLine lines = 14;      // Empty in the list
+}
+
+message StockTransferLine {
+  string product_id = 1;
+  string product_name = 2;
+  string sku = 3;
+  ProductUnit unit = 4;
+  string quantity = 5;                        // Sent, or to be sent
+  string received = 6;                        // What has arrived so far
+  string lot = 7;                             // The one it takes; empty = what expires first
+  repeated string serials = 8;                // One for each unit, if the product has serial numbers
+  repeated string received_serials = 9;
+}
+
+message ListStockTransfersRequest {
+  int64 company_id = 1;
+  StockTransferStatus status = 2;
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
+}
+
+message ListStockTransfersResponse {
+  repeated StockTransfer transfers = 1;
+  PageInfo page = 2;
+}
+
+message GetStockTransferRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+}
+
+message StockTransferDraft {
+  string from_warehouse_id = 1;               // Active, like the destination
+  string to_warehouse_id = 2;                 // Another one
+  string notes = 3;                           // Max. 500
+  repeated StockTransferQuantity lines = 4;   // 1 to 200, without repeated products
+}
+
+message StockTransferQuantity {
+  string product_id = 1;                      // UUID of a product that tracks stock
+  string quantity = 2;                        // > 0, up to 4 decimals
+  string lot = 3;                             // Only in a draft: all the quantity from that lot; empty = what expires first
+  // One for each unit when sending, if the product has serial numbers (max. 500). Those that arrived; empty = all the pending ones,
+  // when all that is pending arrives.
+  repeated string serials = 4;
+}
+
+message CreateStockTransferRequest {
+  int64 company_id = 1;
+  string idempotency_key = 2;                 // UUID
+  StockTransferDraft draft = 3;
+}
+
+message UpdateStockTransferRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+  int64 version = 3;
+  StockTransferDraft draft = 4;
+}
+
+message StockTransferActionRequest {
+  int64 company_id = 1;
+  string transfer_id = 2;
+  string idempotency_key = 3;                 // UUID
+  int64 version = 4;
+}
+
+message ReceiveStockTransferRequest {
+  StockTransferActionRequest action = 1;
+  repeated StockTransferQuantity lines = 2;   // What arrived now, at most what was pending
+}
+
+message CloseStockTransferRequest {
+  StockTransferActionRequest action = 1;
+  string reason = 2;                          // Required, max. 500
+}

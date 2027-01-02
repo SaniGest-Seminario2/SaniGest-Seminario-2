@@ -1,0 +1,141 @@
+.pageHeading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: 22px;
+  flex-wrap: wrap;
+}
+.pageHeading h1 {
+  font-size: var(--font-size-title);
+  margin: 0 0 4px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+}
+.pageHeading p {
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+  margin: 0;
+}
+.headingActions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* === Table === */
+.wrapper {
+  background: var(--color-white);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+/* Without a card: it inherits the panel that contains it. */
+.bare {
+  min-width: 0;
+}
+.scroll {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 640px;
+}
+.table th {
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  text-align: left;
+  padding: 11px 16px;
+  white-space: nowrap;
+}
+.table td {
+  border-top: 1px solid var(--color-border-soft);
+  padding: 12px 16px;
+  font-size: var(--font-size-sm);
+  vertical-align: middle;
+}
+.table td:first-child {
+  font-weight: 600;
+}
+.table td a:not([data-variant]) {
+  font-weight: 600;
+  text-decoration: none;
+}
+.table td a:not([data-variant]):hover {
+  text-decoration: underline;
+}
+.table .detail {
+  border-top: 0;
+  padding-top: 0;
+  font-weight: inherit;
+}
+/* The buttons of a row are shorter than the page's. */
+.table td [data-variant]:not([data-variant='link']) {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+/* Amounts and quantities: on the right and with digits of the same width, to compare them at a glance. */
+.table .end {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.table td.end {
+  white-space: nowrap;
+}
+.table tbody tr:hover {
+  background: var(--color-bg-subtle);
+}
+.table .actionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+/* It is only seen if the wait goes over 200 ms: a skeleton that lasts an instant looks like a flicker. */
+.skeleton {
+  display: block;
+  height: 12px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--color-border-soft), var(--color-border), var(--color-border-soft));
+  background-size: 200% 100%;
+  animation: shimmer 1.2s ease-in-out infinite, reveal 0.01s 0.2s backwards;
+}
+@keyframes reveal { from { visibility: hidden; } }
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: reveal 0.01s 0.2s backwards;
+  }
+}
+.state {
+  padding: var(--space-4);
+}
+
+/* === Pagination === */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+  padding: 13px 16px;
+  font-size: var(--font-size-sm);
+  flex-wrap: wrap;
+}
+.pageButtons {
+  display: flex;
+  gap: var(--space-2);
+}
+.pageButton {
+  min-height: 34px;
+  padding: 5px 12px;
+}

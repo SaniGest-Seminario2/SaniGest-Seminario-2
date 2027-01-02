@@ -1,25 +1,24 @@
 import { delay, http } from 'msw'
-import { AMOUNT_OVER_BALANCE } from '@/features/shared-ledger/model/schemas'
-import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/features/payables/model/schemas'
+import { AMOUNT_OVER_BALANCE } from '@/schemas/sharedLedger'
+import { supplierPaymentSchema, toSupplierPaymentRequest } from '@/schemas/payables'
 import type {
   CreateSupplierPaymentRequest, CreateSupplierPaymentResponse, OpeningPayable, PayableDetail, PayableSummary, PayablesTotals, PaymentStatus,
   PurchaseType, SupplierPayment, Withholdable,
-} from '@/features/payables/model/types'
-import { PURCHASE_TYPES } from '@/features/purchases/model/types'
-import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/features/shared-ledger/model/aging'
-import { OPENING_BALANCE } from '@/features/shared-ledger/model/openingBalance'
-import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/features/shared-ledger/model/types'
+} from '@/types/payables'
+import { PURCHASE_TYPES } from '@/types/documents'
+import { agingOf, AGING_SUMMARY_FIELD, daysOverdue, hasBalance, isOverdue } from '@/services/shared-ledger/aging'
+import { OPENING_BALANCE } from '@/services/shared-ledger/openingBalance'
+import { AGING_BUCKETS, PAYMENT_METHODS, SORTS, STATUS_FILTERS, type PaymentMethod } from '@/types/sharedLedger'
 import { apiBaseUrl } from '@/shared/config/env'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { addMoney, fromCents, subtractMoney, toCents } from '@/shared/lib/decimal'
 import { openingBalanceHandlers, removeOpening } from './openingBalances'
 import { findMockSupplier, mockSuppliers } from './suppliers'
 import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
-import { companyOf, dateParam, enumParam, fold, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respond } from './support'
+import { companyOf, dateParam, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith } from './mockSupport'
 
 /**
- * Simulated accounts payable and supplier payments backend (contract proposed in
- * src/features/payables/api/contract.md): for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
+ * Simulated accounts payable and supplier payments backend: for the tests (MSW in Node) and, with VITE_MOCK_PAYABLES, in the browser.
  *
  * It is **standalone**, as the accounts receivable one was: purchasing-service does not move `balance` or
  * `paymentStatus` yet, so it uses its own purchases (`CMP-9xxxxx`, which do not exist in `/purchases`) and the
@@ -36,7 +35,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PAYMENT_FIELDS = ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes', 'purchaseVersion', 'withholding']
 export const MOCK_USER = 'Usuario de prueba'
 
-type Stored = {
+type StoredPayable = {
   purchaseId: string
   purchaseNumber: string
   type: PurchaseType
@@ -57,7 +56,7 @@ type Stored = {
 }
 
 type CompanyStore = {
-  rows: Stored[]
+  rows: StoredPayable[]
   nextPayment: number
   /** Key → response of the first payment with it. */
   idempotency: Map<string, CreateSupplierPaymentResponse>
@@ -108,36 +107,36 @@ const SEED: readonly SeedRow[] = [
   { supplier: 1, type: 'EXPENSE', concept: 'Borrador de gasto', lines: 0, due: 0, total: '590.00', kind: 'DRAFT' },
 ]
 
-const pad = (n: number, width: number) => String(n).padStart(width, '0')
-const supplierIdOf = (companyId: number, index: number) => `00000000-0000-4000-8000-${pad(companyId, 4)}${pad(index, 8)}`
+const padNumber = (count: number, width: number) => String(count).padStart(width, '0')
+const supplierIdOf = (companyId: number, index: number) => `00000000-0000-4000-8000-${padNumber(companyId, 4)}${padNumber(index, 8)}`
 /** Ids of the mock's payables (for the tests). */
-export const payableIdOf = (companyId: number, index: number) => `00000000-0000-4000-c000-${pad(companyId, 4)}${pad(index, 8)}`
-const voucherNumber = (n: number) => `PAG-${pad(n, 6)}`
+export const payableIdOf = (companyId: number, index: number) => `00000000-0000-4000-c000-${padNumber(companyId, 4)}${padNumber(index, 8)}`
+const voucherNumber = (count: number) => `PAG-${padNumber(count, 6)}`
 /** The exact half or third in cents (the last payment of a paid one completes the total). */
 const shareOf = (total: string, share: 'half' | 'third') => fromCents(toCents(total) / (share === 'half' ? 2n : 3n))
 
-function seed(companyId: number, today: string): CompanyStore {
+function seedStore(companyId: number, today: string): CompanyStore {
   const current: CompanyStore = { rows: [], nextPayment: 1, idempotency: new Map() }
-  SEED.forEach((row, i) => {
+  SEED.forEach((row, index) => {
     const dueDate = addDays(today, row.due)
     const supplierId = supplierIdOf(companyId, row.supplier)
-    const stored: Stored = {
-      purchaseId: payableIdOf(companyId, i),
-      purchaseNumber: `CMP-9${pad(i + 1, 5)}`, type: row.type, concept: row.concept, lineCount: row.lines,
+    const stored: StoredPayable = {
+      purchaseId: payableIdOf(companyId, index),
+      purchaseNumber: `CMP-9${padNumber(index + 1, 5)}`, type: row.type, concept: row.concept, lineCount: row.lines,
       supplierId, supplierName: findMockSupplier(companyId, supplierId)?.name ?? 'Proveedor',
       supplierInvoiceNumber: row.invoice ?? null,
-      ncf: row.type === 'EXPENSE' && i % 2 === 1 ? null : `B01${pad(80_000 + i + 1, 8)}`,
+      ncf: row.type === 'EXPENSE' && index % 2 === 1 ? null : `B01${padNumber(80_000 + index + 1, 8)}`,
       documentDate: addDays(dueDate, -30), dueDate, total: row.total, payments: [], purchaseVersion: 1,
       kind: row.kind ?? 'CREDIT',
     }
-    for (const p of row.paid ?? []) {
+    for (const part of row.paid ?? []) {
       const balance = balanceOf(stored)
-      const amount = p.share === 'all' ? balance : shareOf(row.total, p.share)
-      const paymentDate = addDays(today, p.at)
+      const amount = part.share === 'all' ? balance : shareOf(row.total, part.share)
+      const paymentDate = addDays(today, part.at)
       stored.payments.push({
-        id: `00000000-0000-4000-b000-${pad(companyId, 4)}${pad(current.nextPayment, 8)}`, number: voucherNumber(current.nextPayment),
-        amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: p.method,
-        reference: p.method === 'TRANSFER' || p.method === 'CHECK' ? `REF-${pad(current.nextPayment, 4)}` : null,
+        id: `00000000-0000-4000-b000-${padNumber(companyId, 4)}${padNumber(current.nextPayment, 8)}`, number: voucherNumber(current.nextPayment),
+        amount: toCents(amount) > toCents(balance) ? balance : amount, paymentDate, method: part.method,
+        reference: part.method === 'TRANSFER' || part.method === 'CHECK' ? `REF-${padNumber(current.nextPayment, 4)}` : null,
         notes: null, createdBy: MOCK_USER, createdAt: `${paymentDate}T14:00:00.000Z`,
         isrWithheld: '0.00', itbisWithheld: '0.00', net: toCents(amount) > toCents(balance) ? balance : amount, withholding: null,
       })
@@ -152,7 +151,7 @@ function seed(companyId: number, today: string): CompanyStore {
 function companyStore(companyId: number, today: string): CompanyStore {
   let current = store.get(companyId)
   if (!current) {
-    current = seed(companyId, today)
+    current = seedStore(companyId, today)
     store.set(companyId, current)
   }
   return current
@@ -165,91 +164,91 @@ export function resetPayablesMock(): void {
 
 // === Derived responses ===
 
-const paidOf = (s: Stored) => addMoney(...s.payments.map((p) => p.amount))
-const balanceOf = (s: Stored) => subtractMoney(s.total, paidOf(s))
+const paidOf = (payable: StoredPayable) => addMoney(...payable.payments.map((payment) => payment.amount))
+const balanceOf = (payable: StoredPayable) => subtractMoney(payable.total, paidOf(payable))
 
-function statusOf(s: Stored): PaymentStatus {
-  const balance = balanceOf(s)
+function statusOf(payable: StoredPayable): PaymentStatus {
+  const balance = balanceOf(payable)
   if (!hasBalance(balance)) return 'PAID'
-  return balance === s.total ? 'PENDING' : 'PARTIAL'
+  return balance === payable.total ? 'PENDING' : 'PARTIAL'
 }
 
-function toSummary(s: Stored, today: string): PayableSummary {
-  const balance = balanceOf(s)
+function toSummary(payable: StoredPayable, today: string): PayableSummary {
+  const balance = balanceOf(payable)
   return {
-    purchaseId: s.purchaseId, purchaseNumber: s.purchaseNumber, type: s.type, concept: s.concept, lineCount: s.lineCount,
-    supplierId: s.supplierId, supplierName: s.supplierName, supplierInvoiceNumber: s.supplierInvoiceNumber, ncf: s.ncf,
-    documentDate: s.documentDate, dueDate: s.dueDate, total: s.total, credited: '0.00', debited: '0.00', paid: paidOf(s), balance, paymentStatus: statusOf(s),
-    daysOverdue: daysOverdue(s.dueDate, balance, today), openingBalance: s.openingBalance ?? false,
+    purchaseId: payable.purchaseId, purchaseNumber: payable.purchaseNumber, type: payable.type, concept: payable.concept, lineCount: payable.lineCount,
+    supplierId: payable.supplierId, supplierName: payable.supplierName, supplierInvoiceNumber: payable.supplierInvoiceNumber, ncf: payable.ncf,
+    documentDate: payable.documentDate, dueDate: payable.dueDate, total: payable.total, credited: '0.00', debited: '0.00', paid: paidOf(payable), balance, paymentStatus: statusOf(payable),
+    daysOverdue: daysOverdue(payable.dueDate, balance, today), openingBalance: payable.openingBalance ?? false,
   }
 }
 
-const withheldOf = (s: Stored) => ({
-  isrWithheld: addMoney(...s.payments.map((p) => p.isrWithheld)), itbisWithheld: addMoney(...s.payments.map((p) => p.itbisWithheld)),
+const withheldOf = (payable: StoredPayable) => ({
+  isrWithheld: addMoney(...payable.payments.map((payment) => payment.isrWithheld)), itbisWithheld: addMoney(...payable.payments.map((payment) => payment.itbisWithheld)),
 })
 
 /** The sample amounts carry 18 % ITBIS; only the expenses are services. */
-function withholdableOf(companyId: number, s: Stored): Withholdable {
-  const net = fromCents((toCents(s.total) * 100n) / 118n)
-  const used = (tax: 'isr' | 'itbis') => addMoney(...s.payments.map((p) => p.withholding?.[tax]?.base ?? '0.00'))
+function withholdableOf(companyId: number, payable: StoredPayable): Withholdable {
+  const net = fromCents((toCents(payable.total) * 100n) / 118n)
+  const sumUsed = (tax: 'isr' | 'itbis') => addMoney(...payable.payments.map((payment) => payment.withholding?.[tax]?.base ?? '0.00'))
   return {
-    isrBase: subtractMoney(s.type === 'EXPENSE' ? net : '0.00', used('isr')), itbisBase: subtractMoney(subtractMoney(s.total, net), used('itbis')),
-    isrConcept: (s.payments.find((p) => p.withholding?.isr)?.withholding?.isr?.concept ?? null) as Withholdable['isrConcept'],
-    supplierTaxId: findMockSupplier(companyId, s.supplierId)?.taxId ?? null,
+    isrBase: subtractMoney(payable.type === 'EXPENSE' ? net : '0.00', sumUsed('isr')), itbisBase: subtractMoney(subtractMoney(payable.total, net), sumUsed('itbis')),
+    isrConcept: (payable.payments.find((payment) => payment.withholding?.isr)?.withholding?.isr?.concept ?? null) as Withholdable['isrConcept'],
+    supplierTaxId: findMockSupplier(companyId, payable.supplierId)?.taxId ?? null,
   }
 }
 
-const toDetail = (companyId: number, s: Stored, today: string): PayableDetail => ({
-  ...toSummary(s, today), purchaseVersion: s.purchaseVersion, payments: [...s.payments], ...withheldOf(s), withholdable: withholdableOf(companyId, s),
+const toDetail = (companyId: number, payable: StoredPayable, today: string): PayableDetail => ({
+  ...toSummary(payable, today), purchaseVersion: payable.purchaseVersion, payments: [...payable.payments], ...withheldOf(payable), withholdable: withholdableOf(companyId, payable),
 })
 
 function totalsOf(rows: readonly PayableSummary[], payments: readonly SupplierPayment[], todayDate: string): PayablesTotals {
-  const sum = (filter: (r: PayableSummary) => boolean) => addMoney(...rows.filter(filter).map((r) => r.balance))
-  const buckets = Object.fromEntries(AGING_BUCKETS.map((b) => [AGING_SUMMARY_FIELD[b], sum((r) => agingOf(r.dueDate, r.balance, todayDate) === b)]))
+  const sumAmounts = (filter: (payableSummary: PayableSummary) => boolean) => addMoney(...rows.filter(filter).map((row) => row.balance))
+  const buckets = Object.fromEntries(AGING_BUCKETS.map((right) => [AGING_SUMMARY_FIELD[right], sumAmounts((payable) => agingOf(payable.dueDate, payable.balance, todayDate) === right)]))
   return {
-    outstanding: sum(() => true), overdue: sum((r) => r.daysOverdue > 0), ...buckets,
-    paidInRange: addMoney(...payments.map((p) => p.amount)),
+    outstanding: sumAmounts(() => true), overdue: sumAmounts((payable) => payable.daysOverdue > 0), ...buckets,
+    paidInRange: addMoney(...payments.map((payment) => payment.amount)),
   } as PayablesTotals
 }
 
-const matches = (r: PayableSummary, search: string) =>
-  [r.purchaseNumber, r.supplierInvoiceNumber, r.ncf, r.supplierName, r.concept].some((v) => v != null && fold(v).includes(fold(search)))
+const matchesSearch = (payableSummary: PayableSummary, search: string) =>
+  [payableSummary.purchaseNumber, payableSummary.supplierInvoiceNumber, payableSummary.ncf, payableSummary.supplierName, payableSummary.concept].some((value) => value != null && normalizeText(value).includes(normalizeText(search)))
 
-const invalid = (errors: readonly string[]) => respond(400, false, 'Error de validación', errors.join('; '))
+const invalidResponse = (errors: readonly string[]) => respondWith(400, false, 'Error de validación', errors.join('; '))
 
 // === Validation of the payment ===
 
 /** Errors `field: message` of the payment's body, or the normalized request. The balance is compared separately. */
-function validatePayment(raw: unknown, s: Stored, todayDate: string, { isrBase, itbisBase }: Withholdable): { errors: string[] } | { request: CreateSupplierPaymentRequest } {
+function validatePayment(raw: unknown, payable: StoredPayable, todayDate: string, { isrBase, itbisBase }: Withholdable): { errors: string[] } | { request: CreateSupplierPaymentRequest } {
   if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return { errors: ['body: Debe ser un objeto JSON'] }
   const body = raw as Record<string, unknown>
   const errors = new Map<string, string>()
-  const add = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
-  const text = (v: unknown) => (typeof v === 'string' ? v : '')
-  for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) add(key, 'campo no permitido')
+  const addProblem = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
+  const textOf = (value: unknown) => (typeof value === 'string' ? value : '')
+  for (const key of Object.keys(body)) if (!PAYMENT_FIELDS.includes(key)) addProblem(key, 'campo no permitido')
   for (const key of ['amount', 'paymentDate', 'method', 'account', 'reference', 'notes']) {
-    if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') add(key, 'Debe ser texto')
+    if (body[key] !== undefined && body[key] !== null && typeof body[key] !== 'string') addProblem(key, 'Debe ser texto')
   }
-  if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) add('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
-  if (text(body.account) !== '' && !UUID.test(text(body.account))) add('account', 'Debe ser un UUID')
+  if (!PAYMENT_METHODS.includes(body.method as PaymentMethod)) addProblem('method', `Valor no permitido. Valores: ${PAYMENT_METHODS.join(', ')}`)
+  if (textOf(body.account) !== '' && !UUID.test(textOf(body.account))) addProblem('account', 'Debe ser un UUID')
   const version = body.purchaseVersion
-  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) add('purchaseVersion', 'Es obligatorio y debe ser un entero')
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 0) addProblem('purchaseVersion', 'Es obligatorio y debe ser un entero')
   // The balance is validated after the 409: with the purchase already paid, the reason is the conflict, not the amount.
-  const parsed = supplierPaymentSchema({ balance: '9999999999999.99', documentDate: s.documentDate, today: todayDate, available: { isr: isrBase, itbis: itbisBase } }).safeParse({
-    amount: text(body.amount), paymentDate: text(body.paymentDate), method: body.method,
-    account: text(body.account), reference: text(body.reference), notes: text(body.notes),
+  const parsed = supplierPaymentSchema({ balance: '9999999999999.99', documentDate: payable.documentDate, today: todayDate, available: { isr: isrBase, itbis: itbisBase } }).safeParse({
+    amount: textOf(body.amount), paymentDate: textOf(body.paymentDate), method: body.method,
+    account: textOf(body.account), reference: textOf(body.reference), notes: textOf(body.notes),
     isrWithheld: '0.00', itbisWithheld: '0.00', ...withholdingValuesOf(body.withholding),
   })
-  for (const issue of parsed.error?.issues ?? []) add(issue.path.join('.') || 'body', issue.message)
+  for (const issue of parsed.error?.issues ?? []) addProblem(issue.path.join('.') || 'body', issue.message)
   if (errors.size > 0 || !parsed.success) return { errors: [...errors].map(([field, message]) => `${field}: ${message}`) }
   return { request: toSupplierPaymentRequest(parsed.data, version as number) }
 }
 
-type Options = { latencyMs?: number; now?: () => Date; user?: string }
+type PayableHandlerOptions = { latencyMs?: number; now?: () => Date; user?: string }
 
-export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: Options = {}) {
+export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () => new Date(), user = MOCK_USER }: PayableHandlerOptions = {}) {
   const base = `${apiBaseUrl}/companies/:companyId`
-  const payablesOf = (current: CompanyStore) => current.rows.filter((s) => s.kind === 'CREDIT')
+  const payablesOf = (current: CompanyStore) => current.rows.filter((row) => row.kind === 'CREDIT')
   const rowsOf = (companyId: number) => companyStore(companyId, todayIso(now())).rows
   return [
     withholdingRatesHandler(),
@@ -257,13 +256,13 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       partyOf: (row) => ({ taxId: row.supplierTaxId, name: row.supplierName, taxIdField: 'supplierTaxId', nameField: 'supplierName' }),
       parties: mockSuppliers,
       exists: (companyId, supplierId, number) => rowsOf(companyId)
-        .some((s) => s.openingBalance && s.supplierId === supplierId && s.purchaseNumber.toLowerCase() === number.toLowerCase()),
+        .some((payable) => payable.openingBalance && payable.supplierId === supplierId && payable.purchaseNumber.toLowerCase() === number.toLowerCase()),
       add: (companyId, { id, name }, row) => rowsOf(companyId).push({
         purchaseId: crypto.randomUUID(), purchaseNumber: row.number, type: row.type, concept: OPENING_BALANCE, lineCount: 0, supplierId: id,
         supplierName: name, supplierInvoiceNumber: null, ncf: null, documentDate: row.documentDate, dueDate: row.dueDate ?? row.documentDate,
         total: row.balance, payments: [], purchaseVersion: 0, kind: 'CREDIT', openingBalance: true,
       }),
-      remove: (companyId, id) => removeOpening(rowsOf(companyId), (s) => s.purchaseId === id),
+      remove: (companyId, id) => removeOpening(rowsOf(companyId), (payable) => payable.purchaseId === id),
     }),
     http.get(`${base}/payables`, async ({ params, request }) => {
       await delay(latencyMs)
@@ -286,28 +285,28 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       if (from && to && from > to) errors.push('from: Debe ser anterior o igual a to')
       const page = queryInt(url, 'page', 0, 10_000, 0, errors)
       const size = queryInt(url, 'size', 1, 100, 20, errors)
-      if (errors.length > 0) return invalid(errors)
+      if (errors.length > 0) return invalidResponse(errors)
 
       const current = companyStore(companyId, todayDate)
       // Search, type and supplier also narrow "Pagado en el período"; status, aging and due date, only the rows.
-      const scope = payablesOf(current).filter((s) => (!supplierId || s.supplierId === supplierId) && (!type || s.type === type)
-        && (!search || matches(toSummary(s, todayDate), search)))
-      const matching = scope.map((s) => toSummary(s, todayDate)).filter((r) => {
-        const open = hasBalance(r.balance)
-        if (status === 'OVERDUE') { if (!isOverdue(r.dueDate, r.balance, todayDate)) return false }
-        else if (status) { if (r.paymentStatus !== status) return false }
+      const scope = payablesOf(current).filter((payable) => (!supplierId || payable.supplierId === supplierId) && (!type || payable.type === type)
+        && (!search || matchesSearch(toSummary(payable, todayDate), search)))
+      const matching = scope.map((payable) => toSummary(payable, todayDate)).filter((payable) => {
+        const open = hasBalance(payable.balance)
+        if (status === 'OVERDUE') { if (!isOverdue(payable.dueDate, payable.balance, todayDate)) return false }
+        else if (status) { if (payable.paymentStatus !== status) return false }
         else if (!includePaid && !open) return false
-        if (aging && agingOf(r.dueDate, r.balance, todayDate) !== aging) return false
-        return (!from || r.dueDate >= from) && (!to || r.dueDate <= to)
+        if (aging && agingOf(payable.dueDate, payable.balance, todayDate) !== aging) return false
+        return (!from || payable.dueDate >= from) && (!to || payable.dueDate <= to)
       })
       const compare = {
-        dueDate: (a: PayableSummary, b: PayableSummary) => a.dueDate.localeCompare(b.dueDate),
-        '-dueDate': (a: PayableSummary, b: PayableSummary) => b.dueDate.localeCompare(a.dueDate),
-        '-balance': (a: PayableSummary, b: PayableSummary) => Number(toCents(b.balance) - toCents(a.balance)),
+        dueDate: (left: PayableSummary, right: PayableSummary) => left.dueDate.localeCompare(right.dueDate),
+        '-dueDate': (left: PayableSummary, right: PayableSummary) => right.dueDate.localeCompare(left.dueDate),
+        '-balance': (left: PayableSummary, right: PayableSummary) => Number(toCents(right.balance) - toCents(left.balance)),
       }[sort]
-      matching.sort((a, b) => compare(a, b) || a.purchaseNumber.localeCompare(b.purchaseNumber))
-      const payments = scope.flatMap((s) => s.payments).filter((p) => (!from || p.paymentDate >= from) && (!to || p.paymentDate <= to))
-      return respond(200, true, 'Cuentas por pagar obtenidas', {
+      matching.sort((left, right) => compare(left, right) || left.purchaseNumber.localeCompare(right.purchaseNumber))
+      const payments = scope.flatMap((payable) => payable.payments).filter((payment) => (!from || payment.paymentDate >= from) && (!to || payment.paymentDate <= to))
+      return respondWith(200, true, 'Cuentas por pagar obtenidas', {
         items: matching.slice(page * size, (page + 1) * size),
         page, size, totalElements: matching.length, totalPages: Math.ceil(matching.length / size),
         summary: totalsOf(matching, payments, todayDate),
@@ -322,19 +321,19 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       const errors: string[] = []
       const page = queryInt(url, 'page', 0, 10_000, 0, errors)
       const size = queryInt(url, 'size', 1, 100, 20, errors)
-      if (errors.length > 0) return invalid(errors)
-      const open = payablesOf(companyStore(companyId, todayDate)).map((s) => toSummary(s, todayDate)).filter((r) => hasBalance(r.balance))
-      const amounts = (rows: typeof open) => {
+      if (errors.length > 0) return invalidResponse(errors)
+      const open = payablesOf(companyStore(companyId, todayDate)).map((payable) => toSummary(payable, todayDate)).filter((payable) => hasBalance(payable.balance))
+      const toAmounts = (rows: typeof open) => {
         const { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus } = totalsOf(rows, [], todayDate)
         return { outstanding, overdue, current, d1_30, d31_60, d61_90, d90Plus }
       }
-      const all = [...new Set(open.map((r) => r.supplierId))].map((id) => {
-        const own = open.filter((r) => r.supplierId === id)
-        return { supplierId: id, supplierName: own[0].supplierName, ...amounts(own) }
-      }).sort((a, b) => Number(toCents(b.outstanding) - toCents(a.outstanding)) || a.supplierId.localeCompare(b.supplierId))
-      return respond(200, true, 'Antigüedad de saldos obtenida', {
+      const all = [...new Set(open.map((payable) => payable.supplierId))].map((id) => {
+        const own = open.filter((payable) => payable.supplierId === id)
+        return { supplierId: id, supplierName: own[0].supplierName, ...toAmounts(own) }
+      }).sort((left, right) => Number(toCents(right.outstanding) - toCents(left.outstanding)) || left.supplierId.localeCompare(right.supplierId))
+      return respondWith(200, true, 'Antigüedad de saldos obtenida', {
         items: all.slice(page * size, (page + 1) * size),
-        page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: amounts(open), asOf: todayDate,
+        page, size, totalElements: all.length, totalPages: Math.ceil(all.length / size), summary: toAmounts(open), asOf: todayDate,
       })
     }),
     http.get(`${base}/payables/:purchaseId`, async ({ params, request }) => {
@@ -342,38 +341,38 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
       const todayDate = todayIso(now())
-      const found = payablesOf(companyStore(companyId, todayDate)).find((s) => s.purchaseId === params.purchaseId)
-      return found ? respond(200, true, 'Cuenta por pagar obtenida', toDetail(companyId, found, todayDate)) : respond(404, false, NOT_FOUND, null)
+      const found = payablesOf(companyStore(companyId, todayDate)).find((payable) => payable.purchaseId === params.purchaseId)
+      return found ? respondWith(200, true, 'Cuenta por pagar obtenida', toDetail(companyId, found, todayDate)) : respondWith(404, false, NOT_FOUND, null)
     }),
     http.post(`${base}/purchases/:purchaseId/payments`, async ({ params, request }) => {
       await delay(latencyMs)
       const companyId = companyOf(request, params.companyId)
       if (typeof companyId !== 'number') return companyId
       const key = request.headers.get('Idempotency-Key')
-      if (!key || !UUID.test(key)) return invalid(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
+      if (!key || !UUID.test(key)) return invalidResponse(['Idempotency-Key: Es obligatorio y debe ser un UUID'])
       const body: unknown = await request.json().catch(() => null)
       // From here on there is no `await`: two requests with the same key cannot interleave.
       const todayDate = todayIso(now())
       const current = companyStore(companyId, todayDate)
       // The same key returns the first result, without recording another payment.
       const repeated = current.idempotency.get(key)
-      if (repeated) return respond(201, true, 'Pago registrado correctamente', repeated)
-      const found = payablesOf(current).find((s) => s.purchaseId === params.purchaseId)
-      if (!found) return respond(404, false, NOT_FOUND, null)
+      if (repeated) return respondWith(201, true, 'Pago registrado correctamente', repeated)
+      const found = payablesOf(current).find((payable) => payable.purchaseId === params.purchaseId)
+      if (!found) return respondWith(404, false, NOT_FOUND, null)
       const result = validatePayment(body, found, todayDate, withholdableOf(companyId, found))
-      if ('errors' in result) return invalid(result.errors)
+      if ('errors' in result) return invalidResponse(result.errors)
       const balance = balanceOf(found)
       if (!hasBalance(balance) || result.request.purchaseVersion !== found.purchaseVersion) return maskedConflict()
-      if (toCents(result.request.amount) > toCents(balance)) return invalid([`amount: ${AMOUNT_OVER_BALANCE}`])
+      if (toCents(result.request.amount) > toCents(balance)) return invalidResponse([`amount: ${AMOUNT_OVER_BALANCE}`])
       const { withholding, errors } = mockWithhold(result.request.withholding, {
         taxId: findMockSupplier(companyId, found.supplierId)?.taxId ?? null, ncf: found.ncf, date: result.request.paymentDate,
       })
-      if (errors.length > 0) return invalid(errors)
+      if (errors.length > 0) return invalidResponse(errors)
       const isrWithheld = withholding.isr?.amount ?? '0.00'
       const itbisWithheld = withholding.itbis?.amount ?? '0.00'
-      const n = current.nextPayment
+      const count = current.nextPayment
       const payment: SupplierPayment = {
-        id: crypto.randomUUID(), number: voucherNumber(n), amount: result.request.amount, paymentDate: result.request.paymentDate,
+        id: crypto.randomUUID(), number: voucherNumber(count), amount: result.request.amount, paymentDate: result.request.paymentDate,
         method: result.request.method ?? null, reference: result.request.reference ?? null, notes: result.request.notes ?? null,
         createdBy: user, createdAt: now().toISOString(), isrWithheld, itbisWithheld,
         net: subtractMoney(subtractMoney(result.request.amount, isrWithheld), itbisWithheld),
@@ -387,7 +386,7 @@ export function createPayablesHandlers({ latencyMs = MOCK_LATENCY_MS, now = () =
         ...withheldOf(found), withholdable: withholdableOf(companyId, found),
       }
       current.idempotency.set(key, response)
-      return respond(201, true, 'Pago registrado correctamente', response)
+      return respondWith(201, true, 'Pago registrado correctamente', response)
     }),
   ]
 }

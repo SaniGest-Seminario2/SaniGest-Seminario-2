@@ -9,16 +9,14 @@ spring:
 
   jpa:
     open-in-view: false
-    # The db/ scripts depend on the tables Hibernate creates.
-    defer-datasource-initialization: true
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${CATALOG_DDL_AUTO:update}
+      ddl-auto: validate
 
-  # Unique index (company_id, lower(sku)), CHECKs that Hibernate does not express and the SKU counter. Idempotent scripts.
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/products.sql,classpath:db/stock-movements.sql,classpath:db/stock-history.sql,classpath:db/stock-reservations.sql,classpath:db/stock-adjustments.sql,classpath:db/sanigest-outbox.sql
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
   security:
     oauth2:
@@ -61,10 +59,13 @@ catalog:
     group-id: ${CATALOG_KAFKA_GROUP_ID:sanigest-catalog-service-v1}
     stock-movements-topic: ${INVENTORY_STOCK_MOVEMENTS_TOPIC:inventory.stock-movements.v1}
 
-# Transactional Outbox (libraries/outbox): product cost to Analytics Service. Without a broker the events wait in
+# Transactional Outbox (libraries/outbox): product cost to Analytics Service and value of the stock
+# to the accounting. Without a broker the events wait in
 # outbox_events and are published later (at-least-once).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
   batch-size: ${OUTBOX_BATCH_SIZE:50}
   lease-duration: ${OUTBOX_LEASE_DURATION:2m}
@@ -78,6 +79,8 @@ sanigest.outbox:
 catalog.events:
   # Cost and initial stock of each product. Key = companyId.
   product-costs-topic: ${CATALOG_PRODUCT_COSTS_TOPIC:catalog.product-costs.v1}
+  # What each document did to the value of the stock. Key = companyId.
+  valued-movements-topic: ${INVENTORY_VALUED_MOVEMENTS_TOPIC:inventory.valued-movements.v1}
 
 # gRPC dependencies (outside the transaction): actor identity and authorization (CheckPermissions).
 user:
@@ -96,12 +99,18 @@ purchasing:
     target: ${PURCHASING_GRPC_TARGET:localhost:50054}
     timeout: ${CATALOG_PURCHASING_GRPC_TIMEOUT:3s}
 
+# Whether a sale mentions an item, before giving it variants.
+billing:
+  grpc:
+    target: ${BILLING_GRPC_TARGET:localhost:50056}
+    timeout: ${CATALOG_BILLING_GRPC_TIMEOUT:3s}
+
 # Required audience (aud claim) of the user access tokens, over HTTP and gRPC (libraries/security).
 sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${CATALOG_SERVICE_AUDIENCE:sanigest-catalog-service}
@@ -110,16 +119,23 @@ sanigest:
         - client-id: sanigest-gateway-service
           methods:
             - sanigest.catalog.v1.ProductService/*
-        # Products on the purchase lines: only the record, with the delegated user's PRODUCTS_READ permission.
+            - sanigest.catalog.v1.InventoryService/*
+            - sanigest.catalog.v1.PriceListService/*
+        # Products on the purchase lines, the warehouse they enter and which serials of a reception are already in
+        # stock, with the delegated user's permissions.
         - client-id: sanigest-purchasing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-        # Invoice lines: the record (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
+            - sanigest.catalog.v1.InventoryService/GetWarehouse
+            - sanigest.catalog.v1.InventoryService/FindStockedSerials
+        # Invoice lines: the record, the customer's prices and the warehouse (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
-            - sanigest.catalog.v1.ProductService/ReserveStock
-            - sanigest.catalog.v1.ProductService/ReleaseStock
+            - sanigest.catalog.v1.PriceListService/ResolvePrices
+            - sanigest.catalog.v1.InventoryService/GetWarehouse
+            - sanigest.catalog.v1.InventoryService/ReserveStock
+            - sanigest.catalog.v1.InventoryService/ReleaseStock
         # Assistant Service (Python): reads only, with the permissions of the user asking.
         - client-id: sanigest-assistant-service
           methods:
@@ -133,7 +149,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -155,5 +171,5 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-catalog.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${CATALOG_CURRENT_USER_CACHE_TTL:60s}

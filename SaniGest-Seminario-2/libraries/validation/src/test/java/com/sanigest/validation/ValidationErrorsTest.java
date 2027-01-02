@@ -7,11 +7,14 @@ import jakarta.validation.constraints.Pattern;
 import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.sanigest.validation.constraint.ValidCurrency;
+import com.sanigest.validation.constraint.ValidEmail;
+
 class ValidationErrorsTest {
     enum Tipo { UNO, DOS }
-    record Request(@NotBlank(message = "Es obligatorio") @Pattern(regexp = "[0-9]+", message = "Formato incorrecto") String codigo,
-                   @NotNull(message = "Es obligatorio") Tipo tipo,
-                   @NotBlank(message = "Es obligatorio") String nombre) {}
+    record Request(@NotBlank(message = "required") @Pattern(regexp = "[0-9]+", message = "Formato incorrecto") String codigo,
+                   @NotNull(message = "required") Tipo tipo,
+                   @NotBlank(message = "required") String nombre) {}
 
     @Test void collectsRequiredAndInvalidEnumWithoutDuplicateMessages() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
@@ -19,7 +22,7 @@ class ValidationErrorsTest {
             var type = errors.parseEnum(Tipo.class, "INCORRECTO", "tipo");
             errors.validate(factory.getValidator(), new Request("", type, ""));
             assertTrue(errors.hasErrors());
-            assertEquals("codigo: Es obligatorio; nombre: Es obligatorio; tipo: valor inv\u00e1lido. Valores permitidos: [UNO, DOS]", errors.details());
+            assertEquals("codigo: required; nombre: required; tipo: invalidValueList(values=[UNO, DOS])", errors.details());
         }
     }
 
@@ -28,14 +31,14 @@ class ValidationErrorsTest {
             var errors = new ValidationErrors();
             var type = errors.parseEnum(Tipo.class, "", "tipo");
             errors.validate(factory.getValidator(), new Request("12", type, ""), "nombre");
-            assertEquals("tipo: Es obligatorio", errors.details());
+            assertEquals("tipo: required", errors.details());
             var valid = new ValidationErrors();
             valid.validate(factory.getValidator(), new Request("12", valid.parseEnum(Tipo.class, "UNO", "tipo"), "Nombre"));
             assertFalse(valid.hasErrors());
         }
     }
-    record Contact(@NotBlank(message = "Es obligatorio") @ValidEmail String email,
-                   @NotBlank(message = "Es obligatorio") @ValidCurrency String currency) {}
+    record Contact(@NotBlank(message = "required") @ValidEmail String email,
+                   @NotBlank(message = "required") @ValidCurrency String currency) {}
 
     @Test void validatesEmailAndCurrencyFormats() {
         try (var factory = Validation.buildDefaultValidatorFactory()) {
@@ -50,7 +53,7 @@ class ValidationErrorsTest {
             }
             var errors = new ValidationErrors();
             errors.validate(validator, new Contact("", ""));
-            assertEquals("currency: Es obligatorio; email: Es obligatorio", errors.details());
+            assertEquals("currency: required; email: required", errors.details());
         }
     }
 }

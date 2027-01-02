@@ -1,6 +1,7 @@
 package com.sanigest.purchasing.repository;
 
 import com.sanigest.purchasing.entity.Supplier;
+import com.sanigest.purchasing.utils.specification.SupplierSpecifications;
 
 import jakarta.persistence.LockModeType;
 

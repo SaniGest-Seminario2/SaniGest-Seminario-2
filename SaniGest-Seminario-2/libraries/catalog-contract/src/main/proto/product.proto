@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 
 // A company's products and services (catalog items). Every operation is delegated: the actor comes from the forwarded
-// JWT and authorization is evaluated in Company Service (CheckPermissions) for company_id. See docs/product-api.md.
+// JWT and authorization is evaluated in Company Service (CheckPermissions) for company_id.
 //
 // Money and quantities travel as decimal text (never double): money with 2 decimals and quantities with up to 4,
 // without trailing zeros in responses. An empty optional text means "no value".
@@ -29,20 +29,137 @@ service ProductService {
   // it registers none. It skips those that already exist (same SKU or, without a SKU, same name), so repeating it
   // does not duplicate. It does not accept main_supplier_id.
   rpc ImportProducts(ImportProductsRequest) returns (ImportProductsResponse);
-  // An item's stock history, from most recent to oldest. Requires INVENTORY_READ. Read-only.
-  // NOT_FOUND as in the record. Empty if it does not track stock.
-  rpc ListStockMovements(ListStockMovementsRequest) returns (ListStockMovementsResponse);
-  // Corrects stock with what was counted: one product or a count of several. Requires INVENTORY_MANAGE. All or
-  // nothing, and idempotent by idempotency_key: repeating it returns the adjustment already recorded. INVALID_ARGUMENT
-  // in lines[i].countedStock if the stock is no longer expected_stock: something was sold or bought during the count.
-  rpc AdjustStock(AdjustStockRequest) returns (StockAdjustmentResponse);
-  // Sets stock aside for an invoice about to be issued. Requires INVOICES_CREATE. All or nothing: if any product falls
-  // short, it sets nothing aside and returns the shortages. Idempotent by reservation_id: repeating it replaces the
-  // previous one.
-  // The stock movement with that same id consumes it; if it does not arrive, it expires. See docs/stock-movements.md.
-  rpc ReserveStock(ReserveStockRequest) returns (ReserveStockResponse);
-  // Returns what was set aside if the invoice was not issued. Requires INVOICES_CREATE. Idempotent.
-  rpc ReleaseStock(ReleaseStockRequest) returns (ReleaseStockResponse);
+  // All the company's categories, the inactive ones included: each one followed by its subcategories. Requires
+  // PRODUCTS_READ. Every company starts with those of SystemCategory.
+  rpc ListProductCategories(ListProductCategoriesRequest) returns (ListProductCategoriesResponse);
+  // Requires PRODUCTS_UPDATE, like the next one. INVALID_ARGUMENT in name if its parent already has one with that name,
+  // without accents or case. Never retried automatically.
+  rpc CreateProductCategory(CreateProductCategoryRequest) returns (ProductCategoryResponse);
+  // Replaces all the editable fields. A category is deactivated, never deleted, and its subcategories go with it.
+  // ALREADY_EXISTS if `version` is not the current one.
+  rpc UpdateProductCategory(UpdateProductCategoryRequest) returns (ProductCategoryResponse);
+  // The same, for brands.
+  rpc ListProductBrands(ListProductBrandsRequest) returns (ListProductBrandsResponse);
+  rpc CreateProductBrand(CreateProductBrandRequest) returns (ProductBrandResponse);
+  rpc UpdateProductBrand(UpdateProductBrandRequest) returns (ProductBrandResponse);
+  // Creates variants of an item, which becomes their parent: it keeps no stock and can no longer be sold or bought. Requires
+  // PRODUCTS_CREATE and PRODUCTS_UPDATE. All or nothing. The first time, the item must have neither stock nor documents.
+  // Returns the parent. ALREADY_EXISTS if `version` is not the current one. Never retried automatically.
+  rpc CreateProductVariants(CreateProductVariantsRequest) returns (ProductResponse);
+}
+
+// A property that tells the variants of an item apart (size, color). On the parent, with every value it can take; on a variant,
+// with its own one.
+message ProductAttribute {
+  string name = 1;                            // Maximum 50
+  repeated string values = 2;                 // Maximum 50 characters each
+}
+
+message CreateProductVariantsRequest {
+  int64 company_id = 1;
+  string product_id = 2;                      // UUID of the parent
+  int64 version = 3;                          // The one read in ProductResponse.version
+  // Between 1 and 3. Once there are variants, the names stay and values can only be added.
+  repeated ProductAttribute attributes = 4;
+  repeated NewProductVariant variants = 5;    // The chosen combinations. Maximum 100 per parent
+  bool track_inventory = 6;                   // track_inventory, tracking and min_stock: the same ones for all
+  ProductTracking tracking = 7;
+  string min_stock = 8;
+}
+
+// What it does not say is inherited from the parent when it is created.
+message NewProductVariant {
+  repeated string values = 1;                 // One per attribute, in the same order
+  string sku = 2;                             // Empty: the parent's with a number (CAM-01)
+  string barcode = 3;
+  string cost = 4;                            // Empty: the parent's, like the price
+  string price = 5;
+  string initial_stock = 6;                   // In the default warehouse
+}
+
+// Which items a list returns when there are variants.
+enum ProductVariantFilter {
+  PRODUCT_VARIANT_FILTER_UNSPECIFIED = 0;     // All of them
+  // Without the parents: what can be sold, bought or stocked.
+  PRODUCT_VARIANT_FILTER_SELLABLE = 1;
+  // Without the variants, which are represented by their parent. They do come when the search matches them and not their parent
+  // (an SKU, a color), and with a filter of stock, which the parent does not have.
+  PRODUCT_VARIANT_FILTER_GROUPED = 2;
+}
+
+// What a category classifies. A subcategory fits in its parent's: any of them in BOTH, only the same one in the others.
+enum CategoryKind {
+  CATEGORY_KIND_UNSPECIFIED = 0;              // Invalid
+  CATEGORY_KIND_PRODUCT = 1;
+  CATEGORY_KIND_SERVICE = 2;
+  CATEGORY_KIND_BOTH = 3;
+}
+
+message ProductCategoryResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  // OFFICE_SUPPLIES, TECHNOLOGY, MERCHANDISE, FOOD_AND_BEVERAGES, CONSULTING, MAINTENANCE, PROFESSIONAL_SERVICES or
+  // OTHER in the ones every company starts with; empty in its own.
+  string system_code = 3;
+  string name = 4;                            // Empty: the system's name, which each user sees in their language
+  string parent_id = 5;                       // Empty in a main category. There are only two levels
+  CategoryKind kind = 6;
+  bool active = 7;
+  int64 version = 8;
+}
+
+message ListProductCategoriesRequest {
+  int64 company_id = 1;
+}
+
+message ListProductCategoriesResponse {
+  repeated ProductCategoryResponse categories = 1;
+}
+
+message CreateProductCategoryRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Maximum 100
+  string parent_id = 3;                       // Empty: a main category
+  CategoryKind kind = 4;
+}
+
+message UpdateProductCategoryRequest {
+  int64 company_id = 1;
+  string category_id = 2;                     // NOT_FOUND if it is not the company's
+  int64 version = 3;
+  string name = 4;                            // Empty only in one with system_code: it goes back to the system's name
+  string parent_id = 5;
+  CategoryKind kind = 6;                      // It cannot leave out the items or the subcategories it already has
+  bool active = 7;
+}
+
+message ProductBrandResponse {
+  string id = 1;                              // UUID
+  int64 company_id = 2;
+  string name = 3;
+  bool active = 4;
+  int64 version = 5;
+}
+
+message ListProductBrandsRequest {
+  int64 company_id = 1;
+}
+
+message ListProductBrandsResponse {
+  repeated ProductBrandResponse brands = 1;
+}
+
+message CreateProductBrandRequest {
+  int64 company_id = 1;
+  string name = 2;                            // Maximum 100
+}
+
+message UpdateProductBrandRequest {
+  int64 company_id = 1;
+  string brand_id = 2;                        // NOT_FOUND if it is not the company's
+  int64 version = 3;
+  string name = 4;
+  bool active = 5;
 }
 
 enum ProductType {
@@ -51,8 +168,9 @@ enum ProductType {
   PRODUCT_TYPE_SERVICE = 2;
 }
 
-// Fixed list for now; managing categories per company is left for later.
+// Replaced by category_id: each company has its own categories. It is no longer read or filled in.
 enum ProductCategory {
+  option deprecated = true;
   PRODUCT_CATEGORY_UNSPECIFIED = 0;           // No category
   PRODUCT_CATEGORY_OFFICE_SUPPLIES = 1;       // Products
   PRODUCT_CATEGORY_TECHNOLOGY = 2;
@@ -102,13 +220,30 @@ enum ProductSort {
 }
 
 // The actor never travels in the message.
+// How the units of a product that tracks stock are told apart.
+enum ProductTracking {
+  PRODUCT_TRACKING_UNSPECIFIED = 0;           // On creation, NONE; when editing, the one it has
+  PRODUCT_TRACKING_NONE = 1;
+  PRODUCT_TRACKING_LOT = 2;                   // By lot, each one with its expiry date; without initial_stock
+  PRODUCT_TRACKING_SERIAL = 3;                // One by one, each with its serial number; without initial_stock
+}
+
+// Another unit in which a product is bought or sold, besides its own. Its stock is always counted in its own.
+message ProductUnitConversion {
+  ProductUnit unit = 1;                       // Of a product, different from its own and not repeated
+  string factor = 2;                          // How many of the product's own unit it holds: "12". Up to 6 decimals
+  string barcode = 3;                         // Of the whole unit. Empty: none
+  bool for_purchase = 4;
+  bool for_sale = 5;
+}
+
 message CreateProductRequest {
   int64 company_id = 1;
   ProductType type = 2;
   string name = 3;
   string sku = 4;                             // Empty: the service generates it (PRO-007, SER-008)
-  ProductCategory category = 5;               // Must match the type
-  string barcode = 6;                         // Products only
+  ProductCategory category = 5 [deprecated = true];
+  string barcode = 6;                         // Products only. No other item of the company can have it, nor in one of its units
   ProductUnit unit = 7;                       // Must match the type
   string description = 8;
   string cost = 9;                            // Without ITBIS
@@ -124,6 +259,12 @@ message CreateProductRequest {
   bool available_for_sale = 19;
   bool available_for_purchase = 20;
   bool tax_exempt = 21;                       // Exempt, different from taxed at 0%; only with tax_rate 0
+  ProductTracking tracking = 22;              // LOT and SERIAL only with track_inventory. It does not change while there is stock
+  string warehouse_id = 23;                   // UUID. Where initial_stock enters; only on creation. Empty: the default one
+  optional int32 warranty_months = 24;        // 1 to 120, from the date of the invoice. Only with SERIAL. Absent: none
+  string category_id = 25;                    // UUID. Required, active and for that type; one it already had may be inactive
+  string brand_id = 26;                       // UUID. Optional; the same about being active
+  repeated ProductUnitConversion units = 27;  // Products only. Updating replaces them; the documents already saved keep their factor
 }
 
 message ImportProductsRequest {
@@ -148,96 +289,6 @@ message GetProductRequest {
   string product_id = 2;                      // UUID
 }
 
-message ListStockMovementsRequest {
-  int64 company_id = 1;
-  string product_id = 2;                      // UUID
-  int32 page = 3;                             // 0-based
-  int32 size = 4;                             // 0 = 20; maximum 100
-}
-
-enum StockMovementKind {
-  STOCK_MOVEMENT_KIND_UNSPECIFIED = 0;
-  STOCK_MOVEMENT_KIND_INITIAL = 1;            // Initial stock on creation
-  STOCK_MOVEMENT_KIND_OPENING = 2;            // Stock that already existed when the history started being stored
-  STOCK_MOVEMENT_KIND_PURCHASE = 3;           // Purchase recorded with the goods received
-  STOCK_MOVEMENT_KIND_SALES_INVOICE = 4;      // Issued invoice
-  STOCK_MOVEMENT_KIND_ADJUSTMENT = 5;         // Manual adjustment or physical count
-}
-
-enum StockAdjustmentReason {
-  STOCK_ADJUSTMENT_REASON_UNSPECIFIED = 0;    // Invalid in writes; on a movement, it is not an adjustment
-  STOCK_ADJUSTMENT_REASON_COUNT = 1;          // Physical count
-  STOCK_ADJUSTMENT_REASON_DAMAGE = 2;         // Damage or expiry: only subtracts
-  STOCK_ADJUSTMENT_REASON_LOSS = 3;           // Loss or theft: only subtracts
-  STOCK_ADJUSTMENT_REASON_CORRECTION = 4;     // Correction of an error
-}
-
-message AdjustStockRequest {
-  int64 company_id = 1;
-  string idempotency_key = 2;                 // UUID
-  StockAdjustmentReason reason = 3;
-  string notes = 4;                           // Max. 500; required except for COUNT
-  repeated StockAdjustmentLine lines = 5;     // 1 to 200, without repeated products
-}
-
-message StockAdjustmentLine {
-  string product_id = 1;                      // UUID of a product that tracks stock
-  string expected_stock = 2;                  // The stock seen by whoever counted
-  string counted_stock = 3;                   // What there is: it becomes the product's stock. Equal, only for COUNT
-}
-
-message StockAdjustmentResponse {
-  string id = 1;                              // UUID
-  string number = 2;                          // AJU-000001
-  int32 counted_products = 3;
-  int32 changed_products = 4;                 // Those that had a different quantity
-  google.protobuf.Timestamp created_at = 5;
-}
-
-message StockMovement {
-  string id = 1;
-  StockMovementKind kind = 2;
-  string quantity = 3;                        // Signed: "3" in, "-2.5" out
-  string stock_after = 4;                     // Stock after the movement (never negative)
-  string document_id = 5;                     // UUID of the purchase, the invoice or the adjustment; empty for INITIAL and OPENING
-  string document_number = 6;                 // CMP-000001, FAC-000001, AJU-000001; empty if there is no document
-  google.protobuf.Timestamp occurred_at = 7;
-  StockAdjustmentReason adjustment_reason = 8; // Only for ADJUSTMENT
-  string notes = 9;                           // Only for ADJUSTMENT; empty if it has none
-}
-
-message ListStockMovementsResponse {
-  repeated StockMovement movements = 1;
-  PageInfo page = 2;
-}
-
-message ReserveStockRequest {
-  int64 company_id = 1;
-  string reservation_id = 2;                  // UUID: the eventId of the invoice's stock movement
-  repeated StockReservationLine lines = 3;    // 1 to 200, without repeated products
-}
-
-message StockReservationLine {
-  string product_id = 1;                      // UUID
-  string quantity = 2;                        // > 0, up to 4 decimals
-}
-
-message ReserveStockResponse {
-  repeated StockShortage shortages = 1;       // Empty: reserved
-}
-
-message StockShortage {
-  string product_id = 1;
-  string available = 2;                       // Stock minus what other invoices set aside; never negative
-}
-
-message ReleaseStockRequest {
-  int64 company_id = 1;
-  string reservation_id = 2;                  // UUID
-}
-
-message ReleaseStockResponse {}
-
 message GetProductSummaryRequest {
   int64 company_id = 1;
 }
@@ -255,7 +306,7 @@ message ProductResponse {
   ProductType type = 3;
   string name = 4;
   string sku = 5;
-  ProductCategory category = 6;               // UNSPECIFIED if it has none
+  ProductCategory category = 6 [deprecated = true];
   string barcode = 7;
   ProductUnit unit = 8;
   string description = 9;
@@ -276,26 +327,40 @@ message ProductResponse {
   string gross_margin = 24;                   // % of the price; empty with price 0
   string current_stock = 25;                  // Empty if it does not track stock, like stock_value
   StockStatus stock_status = 26;
-  string stock_value = 27;                    // Stock x cost
+  string stock_value = 27;                    // At the moving average cost: editing cost does not change it
   string created_by = 28;                     // Internal UUID of the user (User Service)
   google.protobuf.Timestamp created_at = 29;
   google.protobuf.Timestamp updated_at = 30;
   int64 version = 31;                         // Optimistic lock; 0 on creation
   bool tax_exempt = 32;
+  string in_transit = 33;                     // Part of current_stock that is between two warehouses; empty like it
+  ProductTracking tracking = 34;
+  optional int32 warranty_months = 35;        // Absent: none
+  string category_id = 36;                    // Empty if it has none, like brand_id
+  string brand_id = 37;
+  string parent_id = 38;                      // Of a variant; empty in the rest
+  repeated ProductAttribute attributes = 39;  // Of a parent or a variant; empty in the rest
+  bool has_variants = 40;                     // It is a parent: it cannot be sold, bought or stocked
+  string parent_name = 41;                    // Empty like parent_id
+  repeated ProductUnitConversion units = 42;  // From the smallest to the largest
 }
 
 message ListProductsRequest {
   int64 company_id = 1;
   int32 page = 2;                             // 0-based
   int32 size = 3;                             // 0 = 20; maximum 100
-  string query = 4;                           // Optional (max. 100): name, SKU, barcode or category in Spanish, accent-insensitive
+  string query = 4;                           // Optional (max. 100): name, SKU, barcode, brand or category (the system's, in any language), accent-insensitive
   ProductType type = 5;
   StockStatus stock_status = 6;               // When set, excludes what does not track stock
   ProductStatus status = 7;
   ProductSort sort = 8;
-  // Optional (max. 50): exact barcode or SKU, case-insensitive. There may be several with the same barcode: it is not
-  // unique.
+  // Optional (max. 50): exact barcode, its own or of one of its units, or SKU, case-insensitive. There may be several: the repeated
+  // barcodes from before they had to be unique are still there.
   string code = 9;
+  // Only what has stock worth nothing: it needs a cost before the accounting starts. Also requires PRODUCTS_COST_READ.
+  bool without_cost = 10;
+  string parent_id = 11;                      // Only the variants of this item
+  ProductVariantFilter variants = 12;
 }
 
 message ProductListItem {
@@ -303,13 +368,20 @@ message ProductListItem {
   string sku = 2;
   string name = 3;
   ProductType type = 4;
-  ProductCategory category = 5;               // UNSPECIFIED if it has none
+  ProductCategory category = 5 [deprecated = true];
   string cost = 6;                            // Empty without PRODUCTS_COST_READ
   string price = 7;
   string min_stock = 8;
   string current_stock = 9;                   // Empty if it does not track stock
   StockStatus stock_status = 10;
   ProductStatus status = 11;
+  string category_id = 12;                    // Empty if it has none, like brand_id
+  string brand_id = 13;
+  string parent_id = 14;                      // Of a variant; empty in the rest
+  int32 variant_count = 15;                   // Of a parent; 0 in the rest
+  repeated ProductAttribute attributes = 16;
+  ProductUnit unit = 17;
+  repeated ProductUnitConversion units = 18;
 }
 
 message PageInfo {

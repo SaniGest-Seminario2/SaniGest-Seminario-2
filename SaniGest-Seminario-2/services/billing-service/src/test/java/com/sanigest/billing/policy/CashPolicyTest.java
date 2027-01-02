@@ -2,8 +2,8 @@ package com.sanigest.billing.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.billing.dtos.RegisterCollectionCommand.Tender;
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.dtos.command.RegisterCollectionCommand.Tender;
+import com.sanigest.billing.enums.type.PaymentMethod;
 
 import java.math.BigDecimal;
 import java.util.List;

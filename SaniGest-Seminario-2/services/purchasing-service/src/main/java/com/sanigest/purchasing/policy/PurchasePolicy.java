@@ -1,13 +1,14 @@
 package com.sanigest.purchasing.policy;
 
-import com.sanigest.purchasing.dtos.ExpenseCommand;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseLineCommand;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.ReceptionStatus;
+import com.sanigest.purchasing.dtos.command.ExpenseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -36,227 +37,239 @@ public final class PurchasePolicy {
      */
     static final BigDecimal MAX_ITBIS_RATE = new BigDecimal("18");
 
-    static final String REQUIRED = "Es obligatorio";
-    static final String POSITIVE = "Debe ser mayor que 0";
-    static final String NCF_REQUIRED = "Es obligatorio con este tipo de comprobante";
-    static final String PARTIAL_RECEPTION = "Regístrala pendiente y anota lo recibido en Recepciones";
-    static final String ONLY_CASH = "Solo se admite con pago de contado";
-    static final String WITHHOLD_ON_PAYMENT = "Solo al registrar de contado; a crédito se retiene en cada pago";
-    static final String NOT_ALLOWED = "campo no permitido";
-    static final String SERVICES_OVER_NET = "No puede superar el importe sin ITBIS";
-    static final String OVER_ITBIS = "No puede superar el ITBIS facturado";
+    static final String REQUIRED = "required";
+    public static final String POSITIVE = "greaterThan(min=0)";
+    static final String NCF_REQUIRED = "requiredForReceiptType";
+    static final String PARTIAL_RECEPTION = "partialReception";
+    static final String ONLY_CASH = "onlyWithCash";
+    static final String WITHHOLD_ON_PAYMENT = "withholdOnPayment";
+    static final String NOT_ALLOWED = "fieldNotAllowed";
+    static final String SERVICES_OVER_NET = "servicesOverNet";
+    static final String OVER_ITBIS = "withholdingOverItbis";
 
     private PurchasePolicy() {}
 
-    public static void validate(PurchaseCommand c, ValidationErrors errors) {
-        required(c.type(), "type", errors);
-        required(c.supplierId(), "supplierId", errors);
-        required(c.documentDate(), "documentDate", errors);
-        required(c.receiptType(), "receiptType", errors);
-        required(c.paymentCondition(), "paymentCondition", errors);
-        required(c.status(), "status", errors);
-        maxLength(c.supplierInvoiceNumber(), 50, "supplierInvoiceNumber", errors);
-        maxLength(c.notes(), 1000, "notes", errors);
+    public static void validate(PurchaseCommand command, ValidationErrors errors) {
+        validateRequired(command.type(), "type", errors);
+        validateRequired(command.supplierId(), "supplierId", errors);
+        validateRequired(command.documentDate(), "documentDate", errors);
+        validateRequired(command.receiptType(), "receiptType", errors);
+        validateRequired(command.paymentCondition(), "paymentCondition", errors);
+        validateRequired(command.status(), "status", errors);
+        maxLength(command.supplierInvoiceNumber(), 50, "supplierInvoiceNumber", errors);
+        maxLength(command.notes(), 1000, "notes", errors);
 
-        if (c.ncf() != null) {
-            if (c.receiptType() == ReceiptType.OTRO) {
-                errors.reject("ncf", "No se admite con el comprobante OTRO");
-            } else if (!NCF.matcher(c.ncf()).matches()) {
-                errors.reject("ncf", "Formato inválido: B + 10 dígitos o E + 12 dígitos");
+        if (command.ncf() != null) {
+            if (command.receiptType() == ReceiptType.OTRO) {
+                errors.reject("ncf", "ncfNotAllowedForOther");
+            } else if (!NCF.matcher(command.ncf()).matches()) {
+                errors.reject("ncf", "invalidNcf");
             }
-        } else if (registered(c) && c.receiptType() != null && c.receiptType() != ReceiptType.OTRO) {
+        } else if (isRegistered(command) && command.receiptType() != null
+            && command.receiptType() != ReceiptType.OTRO) {
             errors.reject("ncf", NCF_REQUIRED);
         }
 
-        if (c.paymentCondition() == PaymentCondition.CREDIT) {
-            required(c.dueDate(), "dueDate", errors);
-            if (c.dueDate() != null && c.documentDate() != null && c.dueDate().isBefore(c.documentDate())) {
-                errors.reject("dueDate", "Debe ser igual o posterior a documentDate");
+        if (command.paymentCondition() == PaymentCondition.CREDIT) {
+            validateRequired(command.dueDate(), "dueDate", errors);
+            if (command.dueDate() != null && command.documentDate() != null && command.dueDate()
+                .isBefore(command.documentDate())) {
+                errors.reject("dueDate", "dueBeforeDocument");
             }
-        } else if (c.paymentCondition() == PaymentCondition.CASH && c.dueDate() != null) {
-            errors.reject("dueDate", "No se admite con pago de contado");
+        } else if (command.paymentCondition() == PaymentCondition.CASH && command.dueDate() != null) {
+            errors.reject("dueDate", "notWithCash");
         }
-        cashPayment(c, errors);
-        if (c.withholding().isEmpty() || (registered(c) && c.paymentCondition() == PaymentCondition.CASH)) {
-            WithholdingPolicy.validate(c.withholding(), errors);
+        cashPayment(command, errors);
+        if (command.withholding().isEmpty()
+            || (isRegistered(command) && command.paymentCondition() == PaymentCondition.CASH)) {
+            WithholdingPolicy.validate(command.withholding(), errors);
         } else {
             errors.reject("withholding", WITHHOLD_ON_PAYMENT);
         }
 
-        if (c.type() == null) return;
-        switch (c.type()) {
+        if (command.type() == null) return;
+        switch (command.type()) {
             case PURCHASE -> {
-                required(c.receptionStatus(), "receptionStatus", errors);
-                if (c.receptionStatus() == ReceptionStatus.PARTIAL) {
+                validateRequired(command.receptionStatus(), "receptionStatus", errors);
+                if (command.receptionStatus() == ReceptionStatus.PARTIAL) {
                     errors.reject("receptionStatus", PARTIAL_RECEPTION);
                 }
-                maxLength(c.warehouse(), 100, "warehouse", errors);
-                notAllowed(c.assetCategory(), "assetCategory", errors);
-                notAllowed(c.expense(), "expense", errors);
-                notAllowed(c.servicesAmount(), "servicesAmount", errors);
-                lines(c, errors);
+                maxLength(command.warehouse(), 100, "warehouse", errors);
+                notAllowed(command.assetCategory(), "assetCategory", errors);
+                notAllowed(command.expense(), "expense", errors);
+                notAllowed(command.servicesAmount(), "servicesAmount", errors);
+                validateLines(command, errors);
             }
             case ASSET -> {
-                required(c.assetCategory(), "assetCategory", errors);
-                notAllowed(c.receptionStatus(), "receptionStatus", errors);
-                notAllowed(c.warehouse(), "warehouse", errors);
-                notAllowed(c.expense(), "expense", errors);
-                lines(c, errors);
+                validateRequired(command.assetCategory(), "assetCategory", errors);
+                notAllowed(command.receptionStatus(), "receptionStatus", errors);
+                notAllowed(command.warehouse(), "warehouse", errors);
+                notAllowed(command.warehouseId(), "warehouseId", errors);
+                notAllowed(command.expense(), "expense", errors);
+                validateLines(command, errors);
             }
             case EXPENSE -> {
-                notAllowed(c.receptionStatus(), "receptionStatus", errors);
-                notAllowed(c.warehouse(), "warehouse", errors);
-                notAllowed(c.assetCategory(), "assetCategory", errors);
-                if (!c.lines().isEmpty()) errors.reject("lines", NOT_ALLOWED);
-                expense(c, errors);
+                notAllowed(command.receptionStatus(), "receptionStatus", errors);
+                notAllowed(command.warehouse(), "warehouse", errors);
+                notAllowed(command.warehouseId(), "warehouseId", errors);
+                notAllowed(command.assetCategory(), "assetCategory", errors);
+                if (!command.lines().isEmpty()) errors.reject("lines", NOT_ALLOWED);
+                validateExpense(command, errors);
             }
         }
     }
 
     /** A cash document says how and from where it was paid; a draft can leave it for later. */
-    private static void cashPayment(PurchaseCommand c, ValidationErrors errors) {
-        var payment = c.cashPayment();
-        if (c.paymentCondition() == PaymentCondition.CREDIT) {
+    private static void cashPayment(PurchaseCommand command, ValidationErrors errors) {
+        var payment = command.cashPayment();
+        if (command.paymentCondition() == PaymentCondition.CREDIT) {
             if (payment.method() != null) errors.reject("paymentMethod", ONLY_CASH);
             if (payment.accountId() != null) errors.reject("paymentAccount", ONLY_CASH);
             if (payment.reference() != null) errors.reject("paymentReference", ONLY_CASH);
             return;
         }
         maxLength(payment.reference(), SupplierPaymentPolicy.MAX_REFERENCE, "paymentReference", errors);
-        if (c.paymentCondition() == PaymentCondition.CASH && registered(c)) {
-            required(payment.method(), "paymentMethod", errors);
-            required(payment.accountId(), "paymentAccount", errors);
+        if (command.paymentCondition() == PaymentCondition.CASH && isRegistered(command)) {
+            validateRequired(payment.method(), "paymentMethod", errors);
+            validateRequired(payment.accountId(), "paymentAccount", errors);
             if (payment.method() != null && payment.method().requiresReference() && payment.reference() == null) {
                 errors.reject("paymentReference", SupplierPaymentPolicy.REFERENCE_REQUIRED);
             }
         }
     }
 
-    private static void lines(PurchaseCommand c, ValidationErrors errors) {
-        if (c.lines().isEmpty() || c.lines().size() > MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + MAX_LINES + " líneas");
+    private static void validateLines(PurchaseCommand command, ValidationErrors errors) {
+        if (command.lines().isEmpty() || command.lines().size() > MAX_LINES) {
+            errors.reject("lines", "linesBetween(min=1|max=" + MAX_LINES + ")");
             return;
         }
         var amounts = new ArrayList<PurchaseCalculator.Amounts>();
-        for (int i = 0; i < c.lines().size(); i++) {
-            PurchaseLineCommand line = c.lines().get(i);
+        for (int i = 0; i < command.lines().size(); i++) {
+            PurchaseLineCommand line = command.lines().get(i);
             String path = "lines[" + i + "].";
-            if (c.type() == PurchaseType.PURCHASE) {
-                required(line.productId(), path + "productId", errors);
+            if (command.type() == PurchaseType.PURCHASE) {
+                validateRequired(line.productId(), path + "productId", errors);
                 notAllowed(line.description(), path + "description", errors);
             } else {
-                required(line.description(), path + "description", errors);
+                validateRequired(line.description(), path + "description", errors);
                 maxLength(line.description(), 200, path + "description", errors);
                 notAllowed(line.productId(), path + "productId", errors);
+                notAllowed(line.unit(), path + "unit", errors);
             }
-            boolean ok = positive(line.quantity(), MAX_QUANTITY_DECIMALS, path + "quantity", errors)
-                & cost(c, line.unitCost(), path + "unitCost", errors)
-                & percent(line.discountPercent(), HUNDRED, path + "discountPercent", errors)
-                & percent(line.itbisRate(), MAX_ITBIS_RATE, path + "itbisRate", errors);
-            if (ok) {
-                var lineAmounts = PurchaseCalculator.line(line.quantity(), line.unitCost(), line.discountPercent(),
+            boolean valid = validatePositive(line.quantity(), MAX_QUANTITY_DECIMALS, path + "quantity", errors)
+                & validateCost(command, line.unitCost(), path + "unitCost", errors)
+                & validatePercent(line.discountPercent(), HUNDRED, path + "discountPercent", errors)
+                & validatePercent(line.itbisRate(), MAX_ITBIS_RATE, path + "itbisRate", errors);
+            if (valid) {
+                var lineAmounts = PurchaseCalculator.calculateLine(line.quantity(), line.unitCost(),
+                    line.discountPercent(),
                     line.itbisRate());
                 if (lineAmounts.total().compareTo(MAX_AMOUNT) >= 0 || lineAmounts.subtotal().compareTo(MAX_AMOUNT) >= 0) {
-                    errors.reject(path + "total", "El importe excede el máximo permitido");
+                    errors.reject(path + "total", "amountOverMaximum");
                 } else {
                     amounts.add(lineAmounts);
                 }
             }
         }
-        if (amounts.size() < c.lines().size()) return;
+        if (amounts.size() < command.lines().size()) return;
         var sum = PurchaseCalculator.sum(amounts);
         if (sum.subtotal().compareTo(MAX_AMOUNT) >= 0) {
-            errors.reject("lines", "El total excede el máximo permitido");
+            errors.reject("lines", "totalOverMaximum");
             return;
         }
-        if (c.type() == PurchaseType.ASSET) services(c, sum, errors);
-        taxes(c, sum, errors);
+        if (command.type() == PurchaseType.ASSET) validateServices(command, sum, errors);
+        validateTaxes(command, sum, errors);
     }
 
-    private static void expense(PurchaseCommand c, ValidationErrors errors) {
-        ExpenseCommand expense = c.expense();
+    private static void validateExpense(PurchaseCommand command, ValidationErrors errors) {
+        ExpenseCommand expense = command.expense();
         if (expense == null) {
             errors.reject("expense", REQUIRED);
             return;
         }
-        required(expense.category(), "expense.category", errors);
-        required(expense.concept(), "expense.concept", errors);
+        validateRequired(expense.category(), "expense.category", errors);
+        validateRequired(expense.concept(), "expense.concept", errors);
         maxLength(expense.concept(), 200, "expense.concept", errors);
-        boolean ok = cost(c, expense.amount(), "expense.amount", errors)
-            & percent(expense.itbisRate(), MAX_ITBIS_RATE, "expense.itbisRate", errors);
-        if (!ok) return;
-        var amounts = PurchaseCalculator.expense(expense.amount(), expense.itbisRate());
+        boolean valid = validateCost(command, expense.amount(), "expense.amount", errors)
+            & validatePercent(expense.itbisRate(), MAX_ITBIS_RATE, "expense.itbisRate", errors);
+        if (!valid) return;
+        var amounts = PurchaseCalculator.calculateExpense(expense.amount(), expense.itbisRate());
         if (amounts.total().compareTo(MAX_AMOUNT) >= 0) {
-            errors.reject("expense.amount", "El importe excede el máximo permitido");
+            errors.reject("expense.amount", "amountOverMaximum");
         } else {
-            services(c, amounts, errors);
-            taxes(c, amounts, errors);
+            validateServices(command, amounts, errors);
+            validateTaxes(command, amounts, errors);
         }
     }
 
     /** Amounts of the document: it is only checked that they fit in its ITBIS and in its total. */
-    private static void taxes(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
-        var t = c.taxes();
-        boolean ok = money(t.selectiveTax(), "taxes.selectiveTax", errors)
-            & money(t.otherTaxes(), "taxes.otherTaxes", errors)
-            & money(t.legalTip(), "taxes.legalTip", errors)
-            & money(t.itbisToCost(), "taxes.itbisToCost", errors)
-            & money(t.itbisProportional(), "taxes.itbisProportional", errors);
-        if (!ok) return;
-        if (amounts.total().add(t.added()).compareTo(MAX_AMOUNT) >= 0) {
-            errors.reject("taxes", "El total excede el máximo permitido");
+    private static void validateTaxes(PurchaseCommand command, PurchaseCalculator.Amounts amounts,
+        ValidationErrors errors) {
+        var purchaseTaxes = command.taxes();
+        boolean valid = validateMoney(purchaseTaxes.selectiveTax(), "taxes.selectiveTax", errors)
+            & validateMoney(purchaseTaxes.otherTaxes(), "taxes.otherTaxes", errors)
+            & validateMoney(purchaseTaxes.legalTip(), "taxes.legalTip", errors)
+            & validateMoney(purchaseTaxes.itbisToCost(), "taxes.itbisToCost", errors)
+            & validateMoney(purchaseTaxes.itbisProportional(), "taxes.itbisProportional", errors);
+        if (!valid) return;
+        if (amounts.total().add(purchaseTaxes.added()).compareTo(MAX_AMOUNT) >= 0) {
+            errors.reject("taxes", "totalOverMaximum");
         }
-        if (t.itbisToCost().add(t.itbisProportional()).compareTo(amounts.itbis()) > 0) {
-            errors.reject(t.itbisToCost().signum() > 0 ? "taxes.itbisToCost" : "taxes.itbisProportional", OVER_ITBIS);
+        if (purchaseTaxes.itbisToCost().add(purchaseTaxes.itbisProportional()).compareTo(amounts.itbis()) > 0) {
+            errors.reject(purchaseTaxes.itbisToCost().signum() > 0 ? "taxes.itbisToCost" : "taxes.itbisProportional",
+                OVER_ITBIS);
         }
     }
 
     /** What is services is part of the amount without ITBIS. */
-    private static void services(PurchaseCommand c, PurchaseCalculator.Amounts amounts, ValidationErrors errors) {
-        if (c.servicesAmount() == null || !money(c.servicesAmount(), "servicesAmount", errors)) return;
-        if (c.servicesAmount().compareTo(amounts.subtotal().subtract(amounts.discount())) > 0) {
+    private static void validateServices(PurchaseCommand command, PurchaseCalculator.Amounts amounts,
+        ValidationErrors errors) {
+        if (command.servicesAmount() == null
+            || !validateMoney(command.servicesAmount(), "servicesAmount", errors)) return;
+        if (command.servicesAmount().compareTo(amounts.subtotal().subtract(amounts.discount())) > 0) {
             errors.reject("servicesAmount", SERVICES_OVER_NET);
         }
     }
 
-    static boolean positive(BigDecimal value, int decimals, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+    static boolean validatePositive(BigDecimal value, int decimals, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
         if (value.signum() <= 0) return reject(field, POSITIVE, errors);
         if (value.stripTrailingZeros().scale() > decimals) {
-            return reject(field, "Debe tener como máximo " + decimals + " decimales", errors);
+            return reject(field, "maxDecimals(max=" + decimals + ")", errors);
         }
-        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "overMaximum", errors);
         return true;
     }
 
-    private static boolean registered(PurchaseCommand c) {
-        return c.status() == PurchaseStatus.REGISTERED;
+    private static boolean isRegistered(PurchaseCommand command) {
+        return command.status() == PurchaseStatus.REGISTERED;
     }
 
     /** Unit cost or the expense's amount: 0 is only accepted in a draft (a bonus item carries a 100 % discount). */
-    private static boolean cost(PurchaseCommand c, BigDecimal value, String field, ValidationErrors errors) {
-        if (value != null && value.signum() == 0 && registered(c)) return reject(field, POSITIVE, errors);
-        return money(value, field, errors);
+    private static boolean validateCost(PurchaseCommand command, BigDecimal value, String field,
+        ValidationErrors errors) {
+        if (value != null && value.signum() == 0 && isRegistered(command)) return reject(field, POSITIVE, errors);
+        return validateMoney(value, field, errors);
     }
 
-    static boolean money(BigDecimal value, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
-        if (value.signum() < 0) return reject(field, "No puede ser negativo", errors);
-        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
-        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "Excede el máximo permitido", errors);
+    static boolean validateMoney(BigDecimal value, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
+        if (value.signum() < 0) return reject(field, "notNegative", errors);
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "maxDecimals(max=2)", errors);
+        if (value.compareTo(MAX_AMOUNT) >= 0) return reject(field, "overMaximum", errors);
         return true;
     }
 
-    private static boolean percent(BigDecimal value, BigDecimal max, String field, ValidationErrors errors) {
-        if (value == null) return required(null, field, errors);
+    private static boolean validatePercent(BigDecimal value, BigDecimal max, String field, ValidationErrors errors) {
+        if (value == null) return validateRequired(null, field, errors);
         if (value.signum() < 0 || value.compareTo(max) > 0) {
-            return reject(field, "Debe estar entre 0 y " + max, errors);
+            return reject(field, "between(min=0|max=" + max + ")", errors);
         }
-        if (value.stripTrailingZeros().scale() > 2) return reject(field, "Debe tener como máximo 2 decimales", errors);
+        if (value.stripTrailingZeros().scale() > 2) return reject(field, "maxDecimals(max=2)", errors);
         return true;
     }
 
-    private static boolean required(Object value, String field, ValidationErrors errors) {
+    private static boolean validateRequired(Object value, String field, ValidationErrors errors) {
         if (value == null) {
             errors.reject(field, REQUIRED);
             return false;
@@ -270,7 +283,7 @@ public final class PurchasePolicy {
 
     private static void maxLength(String value, int max, String field, ValidationErrors errors) {
         if (value != null && value.length() > max) {
-            errors.reject(field, "Debe tener como máximo " + max + " caracteres");
+            errors.reject(field, "maxCharacters(max=" + max + ")");
         }
     }
 

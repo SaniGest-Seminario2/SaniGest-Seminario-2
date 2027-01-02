@@ -10,7 +10,7 @@ on:
       - "**/pyproject.toml"
       - "**/package-lock.json"
       - .github/workflows/dependencies.yml
-      - .github/scripts/audit.sh
+      - .github/scripts/checks/audit.sh
   schedule:
     # Mondays 07:30 UTC.
     - cron: "30 7 * * 1"
@@ -27,9 +27,10 @@ env:
   FORCE_COLOR: "1"
   MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
+# The names say "dependencies" because GitHub requires checks by name: "Frontend" is the one in ci.yml.
 jobs:
   java:
-    name: Java
+    name: Java dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -57,10 +58,10 @@ jobs:
           done
 
       - name: Scan for vulnerabilities
-        run: bash .github/scripts/audit.sh "Java" osv "$RUNNER_TEMP/audit"
+        run: bash .github/scripts/checks/audit.sh "Java" osv "$RUNNER_TEMP/audit"
 
   frontend:
-    name: Frontend
+    name: Frontend dependencies
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -73,16 +74,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/audit"
           cp sanigest-frontend-seminario/package-lock.json "$RUNNER_TEMP/audit/"
-          bash .github/scripts/audit.sh "Frontend" osv "$RUNNER_TEMP/audit"
+          bash .github/scripts/checks/audit.sh "Frontend" osv "$RUNNER_TEMP/audit"
 
   python:
-    name: Python (${{ matrix.service }})
+    name: Python dependencies (${{ matrix.service }})
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        service: [analytics-service, assistant-service]
+        service: [analytics-service, assistant-service, document-service]
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
@@ -99,4 +100,4 @@ jobs:
           SERVICE: ${{ matrix.service }}
         run: |
           pip install -q pip-audit
-          bash .github/scripts/audit.sh "Python · $SERVICE" pip "SaniGest-Seminario-2/services/$SERVICE"
+          bash .github/scripts/checks/audit.sh "Python · $SERVICE" pip "SaniGest-Seminario-2/services/$SERVICE"

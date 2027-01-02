@@ -56,25 +56,25 @@ class TokenValidator:
                 token, key.key, algorithms=["RS256"], audience=audience, issuer=self._issuer,
                 options={"require": ["exp", "iss", "aud"]}, leeway=30,
             )
-        except (jwt.PyJWTError, jwt.PyJWKClientError) as e:
-            raise TokenError(type(e).__name__) from None
+        except (jwt.PyJWTError, jwt.PyJWKClientError) as error:
+            raise TokenError(type(error).__name__) from None
         if claims.get("typ") != ACCESS_TOKEN_TYPE:
             raise TokenError("not an access token")
         return claims
 
     def validate_user(self, token: str) -> UserIdentity:
         claims = self._decode(token, self._api_audience)
-        sub = claims.get("sub")
-        if not isinstance(sub, str) or not sub.strip():
+        subject = claims.get("sub")
+        if not isinstance(subject, str) or not subject.strip():
             raise TokenError("missing sub")
-        return UserIdentity(sub)
+        return UserIdentity(subject)
 
     def validate_service(self, token: str) -> ServiceIdentity:
         claims = self._decode(token, self._service_audience)
         azp = claims.get("azp")
         if not isinstance(azp, str) or not azp.strip():
             raise TokenError("missing azp")
-        scopes = frozenset(s for s in str(claims.get("scope", "")).split(" ") if s)
+        scopes = frozenset(part for part in str(claims.get("scope", "")).split(" ") if part)
         if self._required_scope not in scopes:
             raise CallerNotAllowed("scope")
         if azp not in self._callers:
@@ -89,7 +89,7 @@ class TokenValidator:
         return await asyncio.to_thread(self.validate_service, token)
 
 
-def bearer(header: str | None) -> str | None:
+def extract_bearer_token(header: str | None) -> str | None:
     """The token of a ``Bearer <token>`` header; ``None`` if it is missing or does not have that shape."""
     if not header or not header.startswith("Bearer "):
         return None

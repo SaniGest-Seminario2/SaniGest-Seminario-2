@@ -14,7 +14,7 @@ class QuestionQuota:
         self._backends = backends
 
     @asynccontextmanager
-    async def question(self, caller: Caller):
+    async def consume_question(self, caller: Caller):
         """Counts the question (``BackendExhausted`` if none are left) and returns it if it could not be answered."""
         await self._backends.call("use_question", pb.UseAssistantQuestionRequest(), caller)
         try:
@@ -22,6 +22,8 @@ class QuestionQuota:
         except Exception:
             try:
                 await self._backends.call("return_question", pb.ReturnAssistantQuestionRequest(), caller)
-            except Exception as e:
-                log.warning("Could not give the question back (company_id=%s): %s", caller.company_id, type(e).__name__)
+            except Exception as error:
+                log.warning(
+                    "Could not give the question back (company_id=%s): %s", caller.company_id, type(error).__name__
+                )
             raise

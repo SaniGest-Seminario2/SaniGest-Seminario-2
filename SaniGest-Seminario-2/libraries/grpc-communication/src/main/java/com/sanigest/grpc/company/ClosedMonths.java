@@ -1,16 +1,16 @@
 package com.sanigest.grpc.company;
 
 import com.sanigest.contract.company.v1.CheckPermissionsResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
 /**
- * The company's closed months (docs/month-close.md): nothing dated up to {@code through}, inclusive, is recorded, edited
+ * The company's closed months: nothing dated up to {@code through}, inclusive, is recorded, edited
  * or voided. It arrives with the permissions, so checking it does not cost another call; and, like them, it is not atomic
  * with the write that checks it.
  *
@@ -27,7 +27,7 @@ public record ClosedMonths(LocalDate through) {
         if (response.getClosedThrough().isEmpty()) return NONE;
         try {
             return new ClosedMonths(LocalDate.parse(response.getClosedThrough()));
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException exception) {
             throw CommonErrors.internal();
         }
     }
@@ -37,7 +37,7 @@ public record ClosedMonths(LocalDate through) {
     }
 
     public String message() {
-        return "El mes está cerrado: los libros están cerrados hasta el " + DATE.format(through);
+        return "monthClosed(date=" + DATE.format(through) + ")";
     }
 
     /** @throws ServiceException INVALID_ARGUMENT, on {@code field}, if the date falls in a closed month */

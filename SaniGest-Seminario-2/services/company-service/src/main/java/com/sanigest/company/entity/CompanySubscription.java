@@ -1,8 +1,8 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
-import com.sanigest.company.payment.PaymentResult.SavedCard;
+import com.sanigest.company.dtos.result.PaymentResult.SavedCard;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
 import com.sanigest.contract.company.event.SubscriptionNoticeEvent.Kind;
 
 import jakarta.persistence.*;
@@ -62,23 +62,23 @@ public class CompanySubscription {
     protected CompanySubscription() {}
 
     /** Trial of the Pro plan. */
-    public static CompanySubscription trial(Long companyId, Instant now, Duration trial, Duration grace) {
-        var s = new CompanySubscription();
-        s.companyId = Objects.requireNonNull(companyId, "companyId");
-        s.plan = SubscriptionPlan.PRO;
-        s.nextPlan = SubscriptionPlan.PRO;
-        s.createdAt = micros(now);
-        s.periodEnd = micros(now.plus(trial));
-        s.graceUntil = s.periodEnd.plus(grace);
-        return s;
+    public static CompanySubscription startTrial(Long companyId, Instant now, Duration trial, Duration grace) {
+        var subscription = new CompanySubscription();
+        subscription.companyId = Objects.requireNonNull(companyId, "companyId");
+        subscription.plan = SubscriptionPlan.PRO;
+        subscription.nextPlan = SubscriptionPlan.PRO;
+        subscription.createdAt = truncateToMicros(now);
+        subscription.periodEnd = truncateToMicros(now.plus(trial));
+        subscription.graceUntil = subscription.periodEnd.plus(grace);
+        return subscription;
     }
 
     /** Without a trial (that RNC or national ID already used it): read-only until it pays. */
     public static CompanySubscription withoutTrial(Long companyId, Instant now) {
-        var s = trial(companyId, now, Duration.ZERO, Duration.ZERO);
+        var subscription = startTrial(companyId, now, Duration.ZERO, Duration.ZERO);
         // It is told on screen when creating the company.
-        s.lastNotice = Kind.READ_ONLY;
-        return s;
+        subscription.lastNotice = Kind.READ_ONLY;
+        return subscription;
     }
 
     public SubscriptionStatus status(Instant now) {
@@ -131,7 +131,7 @@ public class CompanySubscription {
         return due == lastNotice ? null : due;
     }
 
-    public void noticed(Kind kind) {
+    public void markNoticed(Kind kind) {
         lastNotice = Objects.requireNonNull(kind, "kind");
     }
 
@@ -141,14 +141,14 @@ public class CompanySubscription {
      */
     public Instant nextPeriodStart(Instant now) {
         boolean continues = now.isBefore(periodEnd) || (paid && autoRenew && now.isBefore(graceUntil));
-        return continues ? periodEnd : micros(now);
+        return continues ? periodEnd : truncateToMicros(now);
     }
 
     /** Applies an approved charge. */
     public void activate(SubscriptionPlan paidPlan, Instant newPeriodEnd, Duration grace, SavedCard card) {
         plan = Objects.requireNonNull(paidPlan, "paidPlan");
         paid = true;
-        periodEnd = micros(newPeriodEnd);
+        periodEnd = truncateToMicros(newPeriodEnd);
         graceUntil = periodEnd.plus(grace);
         failedRenewals = 0;
         lastNotice = null;
@@ -178,7 +178,7 @@ public class CompanySubscription {
 
     public void renewalDeclined(Instant now, Duration retryInterval) {
         failedRenewals++;
-        Instant retry = micros(now.plus(retryInterval));
+        Instant retry = truncateToMicros(now.plus(retryInterval));
         nextChargeAt = retry.isBefore(graceUntil) ? retry : null;
     }
 
@@ -209,7 +209,7 @@ public class CompanySubscription {
         if (supportRequestedAt != null && now.isBefore(supportRequestedAt.plus(cooldown))) {
             return false;
         }
-        supportRequestedAt = micros(now);
+        supportRequestedAt = truncateToMicros(now);
         return true;
     }
 
@@ -229,7 +229,7 @@ public class CompanySubscription {
 
     /** Only while it has no paid plan. The end of trial notice will be sent again. */
     public void extendTrial(Instant newEnd, Duration grace) {
-        periodEnd = micros(newEnd);
+        periodEnd = truncateToMicros(newEnd);
         graceUntil = periodEnd.plus(grace);
         lastNotice = null;
     }
@@ -244,14 +244,14 @@ public class CompanySubscription {
             autoRenew = false;
             nextChargeAt = null;
             failedRenewals = 0;
-            periodEnd = micros(now);
+            periodEnd = truncateToMicros(now);
             graceUntil = periodEnd.plus(grace);
             // "The trial ended" would not be true; the read-only notice will be sent.
             lastNotice = Kind.TRIAL_ENDED;
         }
     }
 
-    private static Instant micros(Instant value) {
+    private static Instant truncateToMicros(Instant value) {
         return value.truncatedTo(ChronoUnit.MICROS);
     }
 

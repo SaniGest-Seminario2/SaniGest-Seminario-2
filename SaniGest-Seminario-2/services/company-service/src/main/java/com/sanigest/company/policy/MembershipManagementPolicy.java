@@ -1,18 +1,16 @@
 package com.sanigest.company.policy;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.Objects;
 import java.util.UUID;
 
-import org.springframework.stereotype.Component;
-
 /**
  * Which members and invitations an actor can manage, besides the operation's RBAC permission. It centralizes the owner
- * protection invariants described in {@code docs/company-rbac.md}:
+ * protection invariants:
  * <ol>
  *   <li><b>On oneself</b>: nobody changes their own role or suspends or removes their own membership through these
  *       operations (it avoids self-elevation and an OWNER leaving the company without an owner).</li>
@@ -24,13 +22,12 @@ import org.springframework.stereotype.Component;
  * </ol>
  * Denied by default and without database access. The messages do not reveal the target's data.
  */
-@Component
 public class MembershipManagementPolicy {
 
-    static final String SELF_MANAGEMENT = "No puede modificar su propia membresía";
-    static final String OWNER_PROTECTED = "La membresía del propietario solo cambia mediante una transferencia de propiedad";
-    static final String NOT_MANAGEABLE = "No tienes permisos para administrar a este miembro";
-    static final String INVITATION_NOT_MANAGEABLE = "No tienes permisos para administrar esta invitación";
+    static final String SELF_MANAGEMENT = "Nobody can change their own membership";
+    static final String OWNER_PROTECTED = "The owner's membership only changes by transferring the ownership";
+    static final String NOT_MANAGEABLE = "No permission to manage this member";
+    static final String INVITATION_NOT_MANAGEABLE = "No permission to manage this invitation";
 
     private final CompanyRoleDelegationPolicy delegation;
 
@@ -52,13 +49,13 @@ public class MembershipManagementPolicy {
         Objects.requireNonNull(targetUserId, "targetUserId");
         Objects.requireNonNull(targetRole, "targetRole");
         if (actor.userId().equals(targetUserId)) {
-            throw denied(SELF_MANAGEMENT);
+            throw deniedError(SELF_MANAGEMENT);
         }
         if (targetRole == CompanyRole.OWNER) {
-            throw denied(OWNER_PROTECTED);
+            throw deniedError(OWNER_PROTECTED);
         }
         if (!delegation.canDelegate(actor.role(), targetRole)) {
-            throw denied(NOT_MANAGEABLE);
+            throw deniedError(NOT_MANAGEABLE);
         }
     }
 
@@ -79,11 +76,11 @@ public class MembershipManagementPolicy {
     public void requireManageableInvitation(CompanyAccess actor, CompanyRole invitationRole) {
         Objects.requireNonNull(actor, "actor");
         if (invitationRole == null || !delegation.canDelegate(actor.role(), invitationRole)) {
-            throw denied(INVITATION_NOT_MANAGEABLE);
+            throw deniedError(INVITATION_NOT_MANAGEABLE);
         }
     }
 
-    private static ServiceException denied(String message) {
+    private static ServiceException deniedError(String message) {
         return new ServiceException(ErrorCode.PERMISSION_DENIED, message);
     }
 }

@@ -1,8 +1,8 @@
 package com.sanigest.user.mappers;
 
 import com.google.protobuf.Timestamp;
-import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.contract.user.v1.GetUserProfilesResponse;
+import com.sanigest.contract.user.v1.UserStatus;
 import com.sanigest.user.dtos.UserProfile;
 import com.sanigest.user.dtos.UserResponse;
 
@@ -50,9 +50,10 @@ public final class UserGrpcMapper {
 
     public static GetUserProfilesResponse toProto(List<UserProfile> profiles) {
         var builder = GetUserProfilesResponse.newBuilder();
-        for (UserProfile p : profiles) {
+        for (UserProfile userProfile : profiles) {
             builder.addProfiles(com.sanigest.contract.user.v1.UserProfile.newBuilder()
-                .setId(p.id().toString()).setFirstName(p.firstName()).setLastName(p.lastName()).setEmail(p.email()));
+                .setId(userProfile.id().toString()).setFirstName(userProfile.firstName())
+                .setLastName(userProfile.lastName()).setEmail(userProfile.email()));
         }
         return builder.build();
     }

@@ -3,41 +3,33 @@ package com.sanigest.company.e2e;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.company.CompanyServiceApplication;
-import com.sanigest.company.service.CompanyAuthorizationService;
-import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.config.InvitationConfig;
-import com.sanigest.company.config.KafkaConfiguration;
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.service.OutboxClaimService;
-import com.sanigest.company.service.OutboxEventService;
-import com.sanigest.company.metrics.OutboxMetrics;
-import com.sanigest.company.mappers.OutboxPayloadSerializer;
-import com.sanigest.company.messaging.OutboxPublisher;
-import com.sanigest.company.policy.OutboxRetryPolicy;
-import com.sanigest.company.service.OutboxStateService;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.type.CompanyType;
+import com.sanigest.company.policy.CompanyRoleDelegationPolicy;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 import com.sanigest.company.security.ConfiguredInvitationEncryptionKeyProvider;
 import com.sanigest.company.security.InvitationTokenEncryptionService;
 import com.sanigest.company.security.InvitationTokenGenerator;
+import com.sanigest.company.service.CompanyAuthorizationService;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.InvitationOutboxTestSupport;
-import com.sanigest.company.dtos.CurrentUserIdentity;
 import com.sanigest.contract.company.event.EncryptedInvitationToken;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenFormat;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
+import com.sanigest.outbox.worker.OutboxRelay;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-
-import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -59,6 +51,7 @@ import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -82,7 +75,7 @@ import org.testcontainers.utility.MountableFile;
 
 /**
  * TC-08 (§39): Company Service → Outbox → Kafka → Notification Service, end to end and without test endpoints.
- * Company runs in this JVM with its real internal use case and Outbox Publisher; Notification Service runs from
+ * Company runs in this JVM with its real internal use case and outbox publisher; Notification Service runs from
  * its real Docker image, with {@code config-data/notification-service.yml}, against its own database.
  * Notification's checks are done through JDBC on its database.
  * <p>
@@ -92,17 +85,19 @@ import org.testcontainers.utility.MountableFile;
 @Testcontainers
 @EnabledIfSystemProperty(named = "sanigest.e2e.notification-image", matches = ".+")
 @DataJpaTest(properties = {
-    "spring.jpa.hibernate.ddl-auto=create-drop",
     InvitationOutboxTestSupport.TEST_KEY_PROPERTY,
-    InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY
+    InvitationOutboxTestSupport.TEST_KEY_ID_PROPERTY,
+    // The test launches the rounds.
+    "sanigest.outbox.enabled=true", "sanigest.outbox.poll-interval=1h"
 })
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
 @Import({
-    CompanyInvitationService.class, CompanyAuthorizationService.class, com.sanigest.company.service.SubscriptionAccess.class, CompanyRoleDelegationPolicy.class,
+    CompanyInvitationService.class, CompanyAuthorizationService.class,
+        com.sanigest.company.service.SubscriptionAccessService.class, CompanyRoleDelegationPolicy.class,
     InvitationTokenGenerator.class, InvitationConfig.class, ConfiguredInvitationEncryptionKeyProvider.class,
-    InvitationTokenEncryptionService.class, OutboxEventService.class, com.sanigest.company.service.InvitationDeliveryOutbox.class, com.sanigest.company.service.AuditTrail.class, OutboxPayloadSerializer.class,
-    OutboxClaimService.class, OutboxStateService.class, OutboxMetrics.class, OutboxRetryPolicy.class,
-    OutboxPublisher.class, KafkaConfiguration.class, CompanyToNotificationE2ETest.Beans.class
+    InvitationTokenEncryptionService.class, com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox.class,
+    com.sanigest.company.service.AuditService.class, CompanyToNotificationE2ETest.Beans.class
 })
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -138,7 +133,7 @@ class CompanyToNotificationE2ETest {
 
     @DynamicPropertySource
     static void kafka(DynamicPropertyRegistry registry) {
-        registry.add("company.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("sanigest.outbox.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     }
 
     @BeforeAll
@@ -191,11 +186,6 @@ class CompanyToNotificationE2ETest {
         Clock clock() {
             return Clock.systemUTC();
         }
-
-        @Bean
-        SimpleMeterRegistry meterRegistry() {
-            return new SimpleMeterRegistry();
-        }
     }
 
     @Autowired private CompanyInvitationService invitations;
@@ -203,7 +193,7 @@ class CompanyToNotificationE2ETest {
     @Autowired private CompanyMembershipRepository memberships;
     @Autowired private ConfiguredInvitationEncryptionKeyProvider keys;
     @Autowired private InvitationTokenGenerator tokens;
-    @Autowired private OutboxPublisher publisher;
+    @Autowired private OutboxRelay publisher;
     @Autowired private JdbcTemplate jdbc;
 
     @Test
@@ -211,7 +201,7 @@ class CompanyToNotificationE2ETest {
         UUID ownerId = UUID.randomUUID();
         var owner = new CurrentUserIdentity(ownerId, "owner-" + ownerId + "@example.com", true);
         Company company = companies.saveAndFlush(new Company("Empresa E2E", "Empresa E2E SRL", "123456789",
-            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo",
+            CompanyType.PERSONA_JURIDICA, EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo",
             "Santo Domingo Este", "DOP", "Calle principal 1", UUID.randomUUID()));
         memberships.saveAndFlush(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
 
@@ -221,11 +211,10 @@ class CompanyToNotificationE2ETest {
         UUID eventId = jdbc.queryForObject("SELECT id FROM outbox_events WHERE aggregate_id = ?", UUID.class,
             invitation.invitationId().toString());
 
-        // 2. Real Outbox Publisher.
+        // 2. Real outbox publisher.
         publisher.publishAvailableEvents();
         await("OutboxEvent PUBLISHED", () -> "PUBLISHED".equals(
-            jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId))
-            && publisher.inFlight() == 0);
+            jdbc.queryForObject("SELECT status FROM outbox_events WHERE id = ?", String.class, eventId)));
 
         // 3. Notification Service consumes and persists.
         await("InboxEvent PROCESSED", () -> "PROCESSED".equals(notificationQuery(
@@ -245,17 +234,19 @@ class CompanyToNotificationE2ETest {
         //    matches the one stored by Company Service. The container exposes no decryption endpoints.
         JsonNode protectedData = JSON.readTree(notificationQuery(
             "SELECT p.protected_data::text FROM notification_payloads p JOIN notifications n ON n.id = p.notification_id"));
-        JsonNode t = protectedData.get("token");
-        JsonNode aad = protectedData.get("aad");
+        JsonNode node = protectedData.get("token");
+        JsonNode authenticatedData = protectedData.get("aad");
         String outboxCiphertext = jdbc.queryForObject(
             "SELECT payload::jsonb->'protectedToken'->>'ciphertext' FROM outbox_events WHERE id = ?", String.class, eventId);
-        assertEquals(outboxCiphertext, t.get("ciphertext").asText(), "ciphertext unmodified");
-        var token = new EncryptedInvitationToken(t.get("algorithm").asText(), t.get("keyId").asText(),
-            t.get("nonce").asText(), t.get("ciphertext").asText());
-        var context = new InvitationEncryptionContext(UUID.fromString(aad.get("eventId").asText()),
-            UUID.fromString(aad.get("invitationId").asText()), aad.get("companyId").asLong(),
-            aad.get("recipientEmail").asText(), aad.get("eventType").asText(), aad.get("eventVersion").asInt(),
-            aad.get("role").asText(), Instant.parse(aad.get("expiresAt").asText()));
+        assertEquals(outboxCiphertext, node.get("ciphertext").asText(), "ciphertext unmodified");
+        var token = new EncryptedInvitationToken(node.get("algorithm").asText(), node.get("keyId").asText(),
+            node.get("nonce").asText(), node.get("ciphertext").asText());
+        var context = new InvitationEncryptionContext(UUID.fromString(authenticatedData.get("eventId").asText()),
+            UUID.fromString(authenticatedData.get("invitationId").asText()),
+            authenticatedData.get("companyId").asLong(),
+            authenticatedData.get("recipientEmail").asText(), authenticatedData.get("eventType").asText(),
+            authenticatedData.get("eventVersion").asInt(),
+            authenticatedData.get("role").asText(), Instant.parse(authenticatedData.get("expiresAt").asText()));
         byte[] recovered = InvitationTokenCipher.decryptToBytes(keys.findKey(token.keyId()).orElseThrow().key(), token, context);
         assertTrue(InvitationTokenFormat.isWellFormed(recovered), "format accepted by Notification Service");
         String rawToken = new String(recovered, java.nio.charset.StandardCharsets.US_ASCII);
@@ -276,15 +267,17 @@ class CompanyToNotificationE2ETest {
         String logs = notification.getLogs();
         assertTrue(logs.contains(eventId.toString()), "the processing was recorded by eventId");
         assertTrue(logs.contains("Invitation decryption available"), "decryption key loaded");
-        for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, t.get("nonce").asText(), TEST_KEY)) {
+        for (String sensitive : List.of(RECIPIENT, rawToken, storedHash, outboxCiphertext, node.get("nonce").asText(),
+            TEST_KEY)) {
             assertFalse(logs.contains(sensitive), "sensitive data in Notification Service logs");
         }
     }
 
     private static String notificationQuery(String sql) throws Exception {
-        try (var c = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service", NOTIFICATION_DB_PASSWORD);
-             var s = c.createStatement(); var rs = s.executeQuery(sql)) {
-            return rs.next() ? rs.getString(1) : null;
+        try (var connection = DriverManager.getConnection(NOTIFICATION_DB.getJdbcUrl(), "notification_service",
+            NOTIFICATION_DB_PASSWORD);
+             var statement = connection.createStatement(); var resultSet = statement.executeQuery(sql)) {
+            return resultSet.next() ? resultSet.getString(1) : null;
         }
     }
 

@@ -200,6 +200,21 @@ public class CompanyServiceClient {
         authenticatedStub(authorization).getMonthClosing(request, observer);
     }
 
+    public void listAuditLog(ListAuditLogRequest request, String authorization,
+            StreamObserver<ListAuditLogResponse> observer) {
+        authenticatedStub(authorization).listAuditLog(request, observer);
+    }
+
+    public void listCompanyModules(ListCompanyModulesRequest request, String authorization,
+            StreamObserver<CompanyModulesResponse> observer) {
+        authenticatedStub(authorization).listCompanyModules(request, observer);
+    }
+
+    public void updateCompanyModule(UpdateCompanyModuleRequest request, String authorization,
+            StreamObserver<CompanyModulesResponse> observer) {
+        authenticatedStub(authorization).updateCompanyModule(request, observer);
+    }
+
     public void closeMonth(CloseMonthRequest request, String authorization,
             StreamObserver<MonthClosingResponse> observer) {
         authenticatedStub(authorization).closeMonth(request, observer);

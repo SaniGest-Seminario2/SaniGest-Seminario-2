@@ -1,6 +1,7 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.enums.MoneyAccountType;
+import com.sanigest.billing.enums.category.MoneyAccountName;
+import com.sanigest.billing.enums.type.MoneyAccountType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,7 +20,8 @@ import java.util.UUID;
 
 /**
  * A company's money account: cash, bank or cards to be settled. It is not deleted: movements refer to it, so it is
- * deactivated. The name is unique per company, case-insensitive (index in db/movements.sql).
+ * deactivated. The name is unique per company, case-insensitive ({@code uk_money_accounts_company_name} and, for the initial
+ * ones, {@code MoneyAccountService}).
  */
 @Entity
 @Table(name = "money_accounts")
@@ -35,7 +37,8 @@ public class MoneyAccount {
     @Column(updatable = false, length = 30)
     private String code;
 
-    @Column(nullable = false, length = 60)
+    /** {@code null} in an initial account the company has not named: {@link #getNameCode} says it. */
+    @Column(length = 60)
     private String name;
 
     @Enumerated(EnumType.STRING)
@@ -66,8 +69,10 @@ public class MoneyAccount {
         return account;
     }
 
+    /** @param name {@code null} only in an initial account: it goes back to the name of its code */
     public void update(String name, MoneyAccountType type, boolean active) {
-        this.name = Objects.requireNonNull(name, "name");
+        if (MoneyAccountName.of(code).isEmpty()) Objects.requireNonNull(name, "name");
+        this.name = name;
         this.type = Objects.requireNonNull(type, "type");
         this.active = active;
     }
@@ -86,6 +91,8 @@ public class MoneyAccount {
     public long getCompanyId() { return companyId; }
     public String getCode() { return code; }
     public String getName() { return name; }
+    /** {@code null} if the company wrote the name. */
+    public MoneyAccountName getNameCode() { return name == null ? MoneyAccountName.valueOf(code) : null; }
     public MoneyAccountType getType() { return type; }
     public boolean isActive() { return active; }
     public BigDecimal getStartingBalance() { return startingBalance; }

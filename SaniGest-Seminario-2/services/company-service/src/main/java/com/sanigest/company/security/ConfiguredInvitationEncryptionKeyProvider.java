@@ -1,6 +1,6 @@
 package com.sanigest.company.security;
 
-import com.sanigest.company.config.InvitationEncryptionProperties;
+import com.sanigest.company.config.properties.InvitationEncryptionProperties;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 
 import java.util.Arrays;
@@ -11,7 +11,6 @@ import java.util.regex.Pattern;
 import javax.crypto.spec.SecretKeySpec;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.company.dtos.InvitationEncryptionKey;
 
 /**
  * Single key taken from {@code company.invitation.encryption.*} (environment variables or mounted secrets).
@@ -20,7 +19,7 @@ import com.sanigest.company.dtos.InvitationEncryptionKey;
  * nor is plain text used as a fallback.
  * <p>
  * Suitable for local development. In production it must be replaced by a secrets manager with access control,
- * auditing and rotation (see docs/company-outbox.md).
+ * auditing and rotation.
  */
 @Component
 public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncryptionKeyProvider {
@@ -42,7 +41,7 @@ public class ConfiguredInvitationEncryptionKeyProvider implements InvitationEncr
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // Without the value or the cause: they could contain part of the key.
             throw new IllegalStateException("INVITATION_ENCRYPTION_KEY is not valid Base64");
         }

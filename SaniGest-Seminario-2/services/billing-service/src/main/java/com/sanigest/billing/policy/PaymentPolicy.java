@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -15,56 +15,57 @@ public final class PaymentPolicy {
     public static final int MAX_REFERENCE = 50;
     public static final int MAX_NOTES = 500;
 
-    static final String REQUIRED = "Es obligatorio";
-    public static final String AMOUNT_POSITIVE = "Debe ser mayor que 0";
-    public static final String AMOUNT_DECIMALS = "Debe tener como máximo 2 decimales";
-    public static final String AMOUNT_OVER_BALANCE = "Supera el saldo pendiente";
-    public static final String DATE_BEFORE_ISSUE = "No puede ser anterior a la emisión de la factura";
-    public static final String DATE_IN_FUTURE = "No puede ser posterior a hoy";
-    public static final String REFERENCE_REQUIRED = "Es obligatoria con transferencia o cheque";
+    public static final String REQUIRED = "required";
+    public static final String AMOUNT_POSITIVE = "greaterThan(min=0)";
+    public static final String AMOUNT_DECIMALS = "maxDecimals(max=2)";
+    public static final String AMOUNT_OVER_BALANCE = "overBalanceDue";
+    public static final String DATE_BEFORE_ISSUE = "beforeInvoiceIssue";
+    public static final String DATE_IN_FUTURE = "dateInFuture";
+    public static final String REFERENCE_REQUIRED = "requiredForTransferOrCheck";
 
-    public static final String WITHHELD_OVER_AMOUNT = "Lo retenido no puede superar el monto del cobro";
-    static final String NO_MONEY = "No aplica: todo el monto es retención";
-    public static final String ISR_OVER_NET = "Supera el importe sin ITBIS de la factura que falta por retener: ";
-    public static final String ITBIS_OVER_BILLED = "Supera el ITBIS de la factura que falta por retener: ";
+    public static final String WITHHELD_OVER_AMOUNT = "withheldOverPayment";
+    static final String NO_MONEY = "allWithheld";
+    public static final String ISR_OVER_NET = "isrOverNet(amount=%s)";
+    public static final String ITBIS_OVER_BILLED = "itbisOverBilled(amount=%s)";
 
     private PaymentPolicy() {}
 
-    private static void withheld(String field, BigDecimal value, ValidationErrors errors) {
+    private static void validateWithheld(String field, BigDecimal value, ValidationErrors errors) {
         if (value.stripTrailingZeros().scale() > 2) errors.reject(field, AMOUNT_DECIMALS);
         else if (value.compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject(field, WITHHELD_OVER_AMOUNT);
     }
 
-    public static void validate(RegisterPaymentCommand c, ValidationErrors errors) {
-        if (c.amount() == null) {
+    public static void validate(RegisterPaymentCommand command, ValidationErrors errors) {
+        if (command.amount() == null) {
             errors.reject("amount", REQUIRED);
-        } else if (c.amount().scale() > 2 && c.amount().stripTrailingZeros().scale() > 2) {
+        } else if (command.amount().scale() > 2 && command.amount().stripTrailingZeros().scale() > 2) {
             errors.reject("amount", AMOUNT_DECIMALS);
-        } else if (c.amount().signum() <= 0) {
+        } else if (command.amount().signum() <= 0) {
             errors.reject("amount", AMOUNT_POSITIVE);
-        } else if (c.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) {
+        } else if (command.amount().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) {
             errors.reject("amount", AMOUNT_OVER_BALANCE);
         }
-        if (c.paymentDate() == null) errors.reject("paymentDate", REQUIRED);
-        withheld("isrWithheld", c.isrWithheld(), errors);
-        withheld("itbisWithheld", c.itbisWithheld(), errors);
-        if (c.amount() != null && c.withheld().compareTo(c.amount()) > 0) errors.reject("amount", WITHHELD_OVER_AMOUNT);
-        if (c.onlyWithheld()) {
-            if (c.method() != null) errors.reject("method", NO_MONEY);
-            if (c.accountId() != null) errors.reject("account", NO_MONEY);
+        if (command.paymentDate() == null) errors.reject("paymentDate", REQUIRED);
+        validateWithheld("isrWithheld", command.isrWithheld(), errors);
+        validateWithheld("itbisWithheld", command.itbisWithheld(), errors);
+        if (command.amount() != null && command.withheld().compareTo(command.amount()) > 0) errors.reject("amount",
+            WITHHELD_OVER_AMOUNT);
+        if (command.onlyWithheld()) {
+            if (command.method() != null) errors.reject("method", NO_MONEY);
+            if (command.accountId() != null) errors.reject("account", NO_MONEY);
         } else {
-            if (c.method() == null) errors.reject("method", REQUIRED);
-            if (c.accountId() == null) errors.reject("account", REQUIRED);
+            if (command.method() == null) errors.reject("method", REQUIRED);
+            if (command.accountId() == null) errors.reject("account", REQUIRED);
         }
-        if (c.reference() != null && c.reference().length() > MAX_REFERENCE) {
-            errors.reject("reference", "Debe tener como máximo " + MAX_REFERENCE + " caracteres");
-        } else if (c.method() != null && c.method().requiresReference() && c.reference() == null) {
+        if (command.reference() != null && command.reference().length() > MAX_REFERENCE) {
+            errors.reject("reference", "maxCharacters(max=" + MAX_REFERENCE + ")");
+        } else if (command.method() != null && command.method().requiresReference() && command.reference() == null) {
             errors.reject("reference", REFERENCE_REQUIRED);
         }
-        if (c.notes() != null && c.notes().length() > MAX_NOTES) {
-            errors.reject("notes", "Debe tener como máximo " + MAX_NOTES + " caracteres");
+        if (command.notes() != null && command.notes().length() > MAX_NOTES) {
+            errors.reject("notes", "maxCharacters(max=" + MAX_NOTES + ")");
         }
-        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "No puede ser negativa");
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
+        if (command.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", REQUIRED);
     }
 }

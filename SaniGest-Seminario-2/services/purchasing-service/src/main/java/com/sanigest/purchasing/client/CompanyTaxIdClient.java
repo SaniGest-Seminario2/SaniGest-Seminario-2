@@ -1,8 +1,9 @@
 package com.sanigest.purchasing.client;
 
 import com.sanigest.contract.company.v1.GetCompanyRequest;
+import com.sanigest.errors.exceptions.RemoteErrors;
 import com.sanigest.grpc.company.CompanyServiceClient;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import io.grpc.StatusRuntimeException;
 
@@ -23,8 +24,8 @@ public class CompanyTaxIdClient {
         try {
             return DominicanTaxId.normalize(client.getCompanyBlocking(GetCompanyRequest.newBuilder().setCompanyId(companyId).build(),
                 authorization).getTaxId());
-        } catch (StatusRuntimeException e) {
-            throw RemoteErrors.translate(e.getStatus(), "empresas");
+        } catch (StatusRuntimeException exception) {
+            throw RemoteErrors.translate(exception.getStatus(), "companies");
         }
     }
 }

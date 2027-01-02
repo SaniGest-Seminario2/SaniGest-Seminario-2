@@ -4,8 +4,8 @@
 #   INSTANCE_ID=i-... [DOMAIN=...] instance-power.sh start|stop|status|ready
 # "ready" turns it on if needed and waits until it accepts commands over SSM.
 set -euo pipefail
-# shellcheck source=.github/scripts/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
+# shellcheck source=.github/scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/lib/log.sh"
 
 : "${INSTANCE_ID:?INSTANCE_ID}"
 

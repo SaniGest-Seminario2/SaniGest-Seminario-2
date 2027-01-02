@@ -8,7 +8,7 @@ import "supplier.proto";
 
 // A company's purchases, expenses and assets. Every operation is delegated: the actor comes from the forwarded JWT
 // and authorization is evaluated in Company Service (CheckPermissions) for company_id. Purchases (PURCHASE) and
-// assets (ASSET) use PURCHASES_*; expenses (EXPENSE), EXPENSES_*. See docs/purchase-api.md.
+// assets (ASSET) use PURCHASES_*; expenses (EXPENSE), EXPENSES_*.
 //
 // Money, quantities, percentages and rates travel as decimal strings ("1250.00"); business dates, as YYYY-MM-DD. The
 // service calculates the amounts (HALF_UP to 2 decimals per line).
@@ -143,6 +143,7 @@ message PurchaseLineInput {
   string unit_cost = 4;                       // Up to 2 decimals; > 0 when recording
   string discount_percent = 5;                // 0-100, up to 2 decimals; empty = 0
   string itbis_rate = 6;                      // 0-18, up to 2 decimals
+  string unit = 7;                            // Purchases only. Of quantity and unit_cost: one of those the product is bought in (UNIT, BOX...). Empty = the product's own
 }
 
 message ExpenseInput {
@@ -185,7 +186,7 @@ message PurchaseInput {
   PurchaseStatus status = 11;                 // DRAFT or REGISTERED
   repeated PurchaseLineInput lines = 12;      // 1..200 in purchases and assets; empty in expenses
   ReceptionStatus reception_status = 13;      // Required in purchases: PENDING or COMPLETE (the receptions set PARTIAL)
-  string warehouse = 14;                      // Optional in purchases (max. 100)
+  string warehouse = 14;                      // Free text, only a note. Optional in purchases (max. 100)
   AssetCategory asset_category = 15;          // Required in assets
   ExpenseInput expense = 16;                  // Required in expenses; absent in the rest
   // How a cash purchase was paid: method and account required when recording with CASH, optional in drafts; not
@@ -202,6 +203,9 @@ message PurchaseInput {
   // What is withheld when paying in cash; only when recording with CASH (on credit it is withheld in each payment).
   WithholdingInput withholding = 22;
   PurchaseTaxes taxes = 23;                   // Optional
+  // UUID of the warehouse the goods enter; only in purchases. Empty: the company's default one when recording.
+  // INVALID_ARGUMENT in warehouseId if it is not the company's or is inactive.
+  string warehouse_id = 24;
 }
 
 message CreatePurchaseRequest {
@@ -244,6 +248,8 @@ message PurchaseLine {
   string discount = 9;
   string itbis = 10;
   string total = 11;
+  string unit = 12;                           // Of quantity and unit_cost; empty in assets and in those from before it was stored
+  string unit_factor = 13;                    // How many of the product's own unit, in which its stock is counted, unit held when saved: "12"
 }
 
 message Expense {
@@ -299,6 +305,7 @@ message PurchaseResponse {
   string isr_withheld = 38;
   string itbis_withheld = 39;
   PurchaseTaxes taxes = 40;                   // total = subtotal - discount + itbis + selective_tax + other_taxes + legal_tip
+  string warehouse_id = 41;                   // Empty in drafts that do not say it and in those from before warehouses
 }
 
 message PurchaseSummary {
@@ -340,8 +347,13 @@ message ListReceptionsRequest {
 }
 
 message ReceptionLineInput {
-  string product_id = 1;                      // UUID of a product of the purchase; no repeats
+  string product_id = 1;                      // UUID of a product of the purchase; it repeats only with another lot
   string quantity = 2;                        // > 0, up to 4 decimals, without exceeding what is pending
+  string lot = 3;                             // Max. 60. Required in receptions if the product is controlled by lot, and only then. Ignored in supplier notes: what is returned leaves from the lots the purchase brought
+  string expires_on = 4;                      // YYYY-MM-DD, the last day it can be sold; only with a lot. Empty: it does not expire, or the lot keeps its date
+  // One for each unit, only if the product has serial numbers (max. 500). In a reception, none of them in stock; in a supplier
+  // note, of the purchase and in the warehouse they leave from.
+  repeated string serials = 5;
 }
 
 message RegisterReceptionRequest {
@@ -352,12 +364,16 @@ message RegisterReceptionRequest {
   repeated ReceptionLineInput lines = 5;      // 1..200
   int64 purchase_version = 6;                 // The one from the last read
   string idempotency_key = 7;                 // Required UUID, one per form attempt
+  string warehouse_id = 8;                    // UUID; empty = the purchase's
 }
 
 message ReceptionLine {
   string product_id = 1;
   string product_name = 2;
   string quantity = 3;
+  string lot = 4;                             // Empty in a supplier note
+  string expires_on = 5;                      // What the reception said
+  repeated string serials = 6;
 }
 
 message Reception {
@@ -368,9 +384,10 @@ message Reception {
   repeated ReceptionLine lines = 5;
   string created_by = 6;                      // Author's display name
   google.protobuf.Timestamp created_at = 7;
+  string warehouse_id = 8;                    // Empty in those from before warehouses
 }
 
-// A product of the purchase, adding up all its lines.
+// A product of the purchase, adding up all its lines. Everything that is received or returned is in the product's own unit.
 message ReceptionProduct {
   string product_id = 1;
   string product_name = 2;
@@ -456,6 +473,7 @@ message RegisterSupplierNoteRequest {
   int64 purchase_version = 14;                // The one from the last read
   string idempotency_key = 15;                // Required UUID, one per form attempt
   AddedTaxes taxes = 16;                      // Empty = 0. A credit one does not exceed what is left of each
+  string warehouse_id = 17;                   // UUID of the one the returned goods leave from, only with them; empty = the purchase's
 }
 
 // What a document adds to its total besides the amount and its ITBIS, in the 606's columns.
@@ -485,12 +503,14 @@ message SupplierNote {
   string created_by = 16;                     // Author's display name
   google.protobuf.Timestamp created_at = 17;
   AddedTaxes taxes = 18;                      // Included in total
+  string warehouse_id = 19;                   // Empty if it returns nothing and in those from before warehouses
 }
 
 message ReturnableProduct {
   string product_id = 1;
   string product_name = 2;
   string quantity = 3;                        // Received minus returned
+  repeated string serials = 4;                // Those of the units, if the product has them
 }
 
 message SupplierNotes {

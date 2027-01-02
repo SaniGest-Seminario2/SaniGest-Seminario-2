@@ -1,12 +1,12 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyRole.*;
+import static com.sanigest.company.enums.permission.CompanyRole.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.EnumSet;
 import java.util.Set;
@@ -42,16 +42,16 @@ class CompanyRoleDelegationPolicyTest {
     @EnumSource(CompanyRole.class)
     void nobodyCanDelegateOwner(CompanyRole actor) {
         assertFalse(policy.canDelegate(actor, OWNER));
-        var e = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, OWNER));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, OWNER));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @Test
     void adminCannotDelegateAdmin() {
         assertFalse(policy.canDelegate(ADMIN, ADMIN));
-        var e = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(ADMIN, ADMIN));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
-        assertEquals(CompanyRoleDelegationPolicy.DELEGATION_DENIED, e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(ADMIN, ADMIN));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
+        assertEquals(CompanyRoleDelegationPolicy.DELEGATION_DENIED, exception.getMessage());
     }
 
     @ParameterizedTest
@@ -67,8 +67,8 @@ class CompanyRoleDelegationPolicyTest {
         assertEquals(Set.of(), policy.getDelegableRoles(actor));
         for (CompanyRole target : EnumSet.complementOf(EnumSet.of(OWNER))) {
             assertFalse(policy.canDelegate(actor, target));
-            var e = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, target));
-            assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+            var exception = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, target));
+            assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         }
     }
 
@@ -92,15 +92,15 @@ class CompanyRoleDelegationPolicyTest {
         for (CompanyRole target : CompanyRole.values()) {
             assertFalse(policy.canDelegate(actor, target));
         }
-        var e = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, VIEWER));
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(actor, VIEWER));
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
     }
 
     @Test
     void nullTargetIsRejected() {
         assertFalse(policy.canDelegate(OWNER, null));
-        var e = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(OWNER, null));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, () -> policy.requireDelegableRole(OWNER, null));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 
     @Test

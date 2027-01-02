@@ -10,7 +10,7 @@
 #   - PLATFORM_ADMIN role and amr claim (platform panel);
 #   - service client scopes sanigest.user.delegated, sanigest.company.delegated, sanigest.customer.delegated,
 #     sanigest.purchasing.delegated, sanigest.catalog.delegated, sanigest.billing.delegated,
-#     sanigest.analytics.delegated and sanigest.assistant.delegated
+#     sanigest.analytics.delegated, sanigest.assistant.delegated and sanigest.document.internal
 #     with their audience mapper;
 #   - confidential clients per service (client credentials) sanigest-gateway-service, sanigest-company-service,
 #     sanigest-customer-service, sanigest-purchasing-service, sanigest-catalog-service, sanigest-billing-service,
@@ -41,6 +41,7 @@ CATALOG_SERVICE_AUDIENCE=${CATALOG_SERVICE_AUDIENCE:-sanigest-catalog-service}
 BILLING_SERVICE_AUDIENCE=${BILLING_SERVICE_AUDIENCE:-sanigest-billing-service}
 ANALYTICS_SERVICE_AUDIENCE=${ANALYTICS_SERVICE_AUDIENCE:-sanigest-analytics-service}
 ASSISTANT_SERVICE_AUDIENCE=${ASSISTANT_SERVICE_AUDIENCE:-sanigest-assistant-service}
+DOCUMENT_SERVICE_AUDIENCE=${DOCUMENT_SERVICE_AUDIENCE:-sanigest-document-service}
 GATEWAY_CLIENT_ID=${GATEWAY_SERVICE_CLIENT_ID:-sanigest-gateway-service}
 COMPANY_CLIENT_ID=${COMPANY_SERVICE_CLIENT_ID:-sanigest-company-service}
 CUSTOMER_CLIENT_ID=${CUSTOMER_SERVICE_CLIENT_ID:-sanigest-customer-service}
@@ -58,6 +59,8 @@ CATALOG_SCOPE=sanigest.catalog.delegated
 BILLING_SCOPE=sanigest.billing.delegated
 ANALYTICS_SCOPE=sanigest.analytics.delegated
 ASSISTANT_SCOPE=sanigest.assistant.delegated
+# Without "delegated": it receives no user. It calls nobody either, so it has no client of its own.
+DOCUMENT_SCOPE=sanigest.document.internal
 WAIT_SECONDS=${KEYCLOAK_WAIT_SECONDS:-180}
 MIN_SECRET_LENGTH=32
 
@@ -201,7 +204,7 @@ ensure_public_client() {
   ensure_audience_mapper "clients/$id" sanigest-api-audience "$API_AUDIENCE" "client $client_id"
 }
 
-# Public deployment (docs/deploy-aws.md): PUBLIC_APP_URL (https://domain, no trailing slash) is added to
+# Public deployment: PUBLIC_APP_URL (https://domain, no trailing slash) is added to
 # sanigest-local's redirect URIs, web origins and post-logout, keeping the localhost ones for development.
 ensure_public_app_url() {
   local url=${PUBLIC_APP_URL:-} id current
@@ -222,7 +225,7 @@ ensure_public_app_url() {
   fi
 }
 
-# Platform panel (docs/platform-panel.md). The role is only assigned by hand (platform-admin.sh); this ensures that
+# Platform panel. The role is only assigned by hand (platform-admin.sh); this ensures that
 # it exists and that the access token says whether the session went through the verification code: amr claim with the
 # value "otp".
 ensure_platform_access() {
@@ -382,7 +385,7 @@ ensure_manage_users() {
   fi
 }
 
-# User Service: password change (docs/user-profile.md). No scopes from other services. kc-admin-api is Keycloak's
+# User Service: password change. No scopes from other services. kc-admin-api is Keycloak's
 # built-in scope without which the administration API answers 401.
 ensure_user_service_client() {
   DIRECT_GRANTS=true ensure_service_client "$USER_CLIENT_ID" USER_SERVICE_CLIENT_SECRET basic kc-admin-api
@@ -418,15 +421,16 @@ main() {
   ensure_service_scope "$BILLING_SCOPE" "$BILLING_SERVICE_AUDIENCE"
   ensure_service_scope "$ANALYTICS_SCOPE" "$ANALYTICS_SERVICE_AUDIENCE"
   ensure_service_scope "$ASSISTANT_SCOPE" "$ASSISTANT_SERVICE_AUDIENCE"
+  ensure_service_scope "$DOCUMENT_SCOPE" "$DOCUMENT_SERVICE_AUDIENCE"
   ensure_service_client "$GATEWAY_CLIENT_ID" GATEWAY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$PURCHASING_SCOPE" "$CATALOG_SCOPE" "$BILLING_SCOPE" "$ANALYTICS_SCOPE" \
-    "$ASSISTANT_SCOPE"
+    "$ASSISTANT_SCOPE" "$DOCUMENT_SCOPE"
   ensure_service_client "$COMPANY_CLIENT_ID" COMPANY_SERVICE_CLIENT_SECRET basic "$USER_SCOPE"
   ensure_service_client "$CUSTOMER_CLIENT_ID" CUSTOMER_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE"
   ensure_service_client "$PURCHASING_CLIENT_ID" PURCHASING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CATALOG_SCOPE"
   ensure_service_client "$CATALOG_CLIENT_ID" CATALOG_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
-    "$PURCHASING_SCOPE"
+    "$PURCHASING_SCOPE" "$BILLING_SCOPE"
   ensure_service_client "$BILLING_CLIENT_ID" BILLING_SERVICE_CLIENT_SECRET basic "$USER_SCOPE" "$COMPANY_SCOPE" \
     "$CUSTOMER_SCOPE" "$CATALOG_SCOPE"
   # Analytics Service only checks permissions in Company Service.

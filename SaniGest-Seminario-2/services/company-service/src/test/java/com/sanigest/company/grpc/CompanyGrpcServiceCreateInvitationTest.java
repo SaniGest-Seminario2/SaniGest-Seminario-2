@@ -5,19 +5,20 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.company.dtos.CreateCompanyInvitationCommand;
-import com.sanigest.company.dtos.CreatedCompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.service.CompanyInvitationFacade;
+import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.dtos.command.CreateCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.CreatedCompanyInvitation;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 import com.sanigest.company.service.CompanyInvitationService;
 import com.sanigest.company.service.CompanyService;
-import com.sanigest.company.dtos.CurrentUserIdentity;
-import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
 import com.sanigest.contract.company.v1.CompanyInvitationResponse;
 import com.sanigest.contract.company.v1.CreateInvitationRequest;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
@@ -35,7 +36,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.dao.DataIntegrityViolationException;
-import com.sanigest.company.mappers.CompanyInvitationGrpcMapper;
 
 /**
  * CreateInvitation in the gRPC layer: it delegates to the existing facade (identity outside the
@@ -59,7 +59,7 @@ class CompanyGrpcServiceCreateInvitationTest {
             grpc = new CompanyGrpcService(companyService, factory.getValidator(), resolver,
                 new CompanyInvitationFacade(resolver, invitationService,
                     mock(com.sanigest.company.service.AcceptInvitationService.class),
-                    new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.service.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
+                    new com.sanigest.company.metrics.InvitationAcceptanceMetrics(new io.micrometer.core.instrument.simple.SimpleMeterRegistry())), new CompanyInvitationGrpcMapper(), org.mockito.Mockito.mock(com.sanigest.company.utils.facade.CompanyManagementFacade.class), new com.sanigest.company.mappers.CompanyManagementGrpcMapper());
         }
     }
 
@@ -103,12 +103,12 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "UNAUTHENTICATED,   UNAUTHENTICATED,   Se requiere autenticación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, La cuenta no se encuentra activa",
-        "PERMISSION_DENIED, PERMISSION_DENIED, Debes verificar tu correo electrónico",
-        "NOT_FOUND,         NOT_FOUND,         Perfil de usuario no encontrado",
-        "UNAVAILABLE,       UNAVAILABLE,       El servicio de usuarios no está disponible",
-        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, El servicio de usuarios no respondió a tiempo",
+        "UNAUTHENTICATED,   UNAUTHENTICATED,   Authentication required",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The account is not active",
+        "PERMISSION_DENIED, PERMISSION_DENIED, The email address is not verified",
+        "NOT_FOUND,         NOT_FOUND,         User profile not found",
+        "UNAVAILABLE,       UNAVAILABLE,       The users service is not available",
+        "DEADLINE_EXCEEDED, DEADLINE_EXCEEDED, The users service did not answer in time",
     })
     void identityErrorsArePreservedAndNothingIsPersisted(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenThrow(new ServiceException(code, message));
@@ -122,11 +122,11 @@ class CompanyGrpcServiceCreateInvitationTest {
 
     @ParameterizedTest
     @CsvSource({
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para realizar esta operación",
-        "PERMISSION_DENIED, PERMISSION_DENIED, No tienes permisos para asignar el rol solicitado",
-        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  El rol OWNER no puede asignarse mediante invitaciones",
-        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  No puede invitarse a sí mismo",
-        "ALREADY_EXISTS,    ALREADY_EXISTS,    Ya existe una invitación pendiente para este correo en la empresa",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No permission for this operation",
+        "PERMISSION_DENIED, PERMISSION_DENIED, No permission to assign the requested role",
+        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  ownerByInvitation",
+        "INVALID_ARGUMENT,  INVALID_ARGUMENT,  selfInvitation",
+        "ALREADY_EXISTS,    ALREADY_EXISTS,    There is already a pending invitation for this email in the company",
     })
     void businessRuleErrorsAreMappedWithoutChange(ErrorCode code, Status.Code expected, String message) {
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "owner@example.com", true));
@@ -142,7 +142,7 @@ class CompanyGrpcServiceCreateInvitationTest {
     void ownerRoleReachesTheBusinessRuleWhichRejectsIt() {
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "owner@example.com", true));
         when(invitationService.createInvitation(any(), any())).thenThrow(
-            new ServiceException(ErrorCode.INVALID_ARGUMENT, "El rol OWNER no puede asignarse mediante invitaciones"));
+            new ServiceException(ErrorCode.INVALID_ARGUMENT, "ownerByInvitation"));
 
         var error = call(validRequest().toBuilder().setRole(com.sanigest.contract.company.v1.CompanyRole.COMPANY_ROLE_OWNER)
             .build()).error();
@@ -162,7 +162,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
     }
 
     @Test
@@ -174,7 +174,7 @@ class CompanyGrpcServiceCreateInvitationTest {
         var error = call(validRequest()).error();
 
         assertEquals(Status.Code.INTERNAL, error.getStatus().getCode());
-        assertEquals("Error interno del servidor", error.getStatus().getDescription());
+        assertEquals("Internal server error", error.getStatus().getDescription());
     }
 
     @Test
@@ -210,8 +210,8 @@ class CompanyGrpcServiceCreateInvitationTest {
         CompanyInvitationResponse value;
         Throwable failure;
 
-        @Override public void onNext(CompanyInvitationResponse v) { events.add("next"); value = v; }
-        @Override public void onError(Throwable t) { events.add("error"); failure = t; }
+        @Override public void onNext(CompanyInvitationResponse response) { events.add("next"); value = response; }
+        @Override public void onError(Throwable throwable) { events.add("error"); failure = throwable; }
         @Override public void onCompleted() { events.add("completed"); }
 
         StatusRuntimeException error() {

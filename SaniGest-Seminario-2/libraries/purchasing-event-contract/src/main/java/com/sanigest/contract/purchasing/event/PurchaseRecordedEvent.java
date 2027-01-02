@@ -10,7 +10,7 @@ import java.util.UUID;
 
 /**
  * Recorded purchase: a purchasing document (purchase, expense or asset) that becomes recorded, on creation or from a
- * draft. Purchasing Service always publishes it, for analytics (Analytics Service); a record is immutable, so each
+ * draft. Purchasing Service always publishes it, for analytics and accounting; a record is immutable, so each
  * document produces a single event.
  *
  * <p>It is published to {@value #DEFAULT_TOPIC} with the company as the partition key. The {@code eventId} is derived
@@ -52,6 +52,10 @@ public record PurchaseRecordedEvent(
      * @param createdBy        user who recorded the document
      * @param extraCost what it costs besides the amount without ITBIS (selective tax, other fees, legal tip and ITBIS
      *                         taken to cost); {@code null} in earlier events, which means zero
+     * @param itbisDeductible   ITBIS that can be credited: {@code itbis} without {@code itbisToCost}. This one and the next
+     *                         are {@code null} in earlier events, which means unknown
+     * @param itbisProportional part of {@code itbisDeductible} whose acceptance is decided when filing
+     * @param itbisToCost       ITBIS taken to cost
      */
     public record Data(
         UUID purchaseId,
@@ -71,7 +75,13 @@ public record PurchaseRecordedEvent(
         String itbis,
         String total,
         List<Line> lines,
-        String extraCost
+        String extraCost,
+        String itbisDeductible,
+        String itbisProportional,
+        String itbisToCost,
+        String selectiveTax,
+        String otherTaxes,
+        String legalTip
     ) {
         public Data {
             Objects.requireNonNull(purchaseId, "purchaseId");
@@ -101,6 +111,8 @@ public record PurchaseRecordedEvent(
      * @param productId   catalog product; {@code null} in descriptive lines (assets)
      * @param productName product name when recorded; {@code null} if there is no product
      * @param description free description of the line; {@code null} if it has none
+     * @param categoryId  category of the product when the line was saved; {@code null} if there is no product, if it had no
+     *                    category or if unknown, in the events from before it was added
      */
     public record Line(
         UUID productId,
@@ -111,7 +123,8 @@ public record PurchaseRecordedEvent(
         String subtotal,
         String discount,
         String itbis,
-        String total
+        String total,
+        UUID categoryId
     ) {
         public Line {
             Objects.requireNonNull(quantity, "quantity");

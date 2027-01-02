@@ -96,11 +96,12 @@ public final class SmtpTargetPolicy {
 
     /** {@code localhost}, literal loopback or a single-label service name. */
     public static boolean isLocalHost(String host) {
-        String h = normalize(host);
-        if (h.equals("localhost") || h.equals("::1") || h.equals("[::1]") || h.equals("0:0:0:0:0:0:0:1")) {
+        String normalizedHost = normalize(host);
+        if (normalizedHost.equals("localhost") || normalizedHost.equals("::1") || normalizedHost.equals("[::1]")
+            || normalizedHost.equals("0:0:0:0:0:0:0:1")) {
             return true;
         }
-        var ipv4 = IPV4_LOOPBACK.matcher(h);
+        var ipv4 = IPV4_LOOPBACK.matcher(normalizedHost);
         if (ipv4.matches()) {
             for (int group = 1; group <= 3; group++) {
                 if (Integer.parseInt(ipv4.group(group)) > 255) {
@@ -109,7 +110,7 @@ public final class SmtpTargetPolicy {
             }
             return true;
         }
-        return SERVICE_NAME.matcher(h).matches();
+        return SERVICE_NAME.matcher(normalizedHost).matches();
     }
 
     private static String normalize(String host) {

@@ -1,15 +1,15 @@
-# DEV environment on AWS (docs/deploy-aws.md). It is added to compose.yml and compose.prod.yml, and only there:
+# DEV environment on AWS. It is added to compose.yml and compose.prod.yml, and only there:
 # remote-deploy.sh includes it when the environment is "dev". UAT and production must never load it.
 #
 # Nothing that happens in dev is real: Mailpit already captures the emails (compose.yml) and the assistant stays off
 # because remote-deploy.sh does not define ANTHROPIC_API_KEY.
 services:
-  # Simulated subscription payments: no real card (docs/subscriptions.md).
+  # Simulated subscription payments: no real card.
   company-service:
     environment:
       COMPANY_PAYMENT_GATEWAY: simulated
 
-  # Simulated DGII: nothing is sent and the invoices have no fiscal validity (docs/electronic-invoicing.md).
+  # Simulated DGII: nothing is sent and the invoices have no fiscal validity.
   billing-service:
     environment:
       ECF_PROVIDER: simulated

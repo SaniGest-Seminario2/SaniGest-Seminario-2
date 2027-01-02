@@ -1,20 +1,20 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.Report607;
-import com.sanigest.billing.dtos.Report607.Consumer;
-import com.sanigest.billing.dtos.Report607.Kind;
-import com.sanigest.billing.dtos.Report607.PaymentForms;
-import com.sanigest.billing.dtos.Report607.Problem;
-import com.sanigest.billing.dtos.Report607.Row;
-import com.sanigest.billing.dtos.Report607.Totals;
-import com.sanigest.billing.dtos.Report607.Withheld;
+import com.sanigest.billing.dtos.report.Report607;
+import com.sanigest.billing.dtos.report.Report607.Consumer;
+import com.sanigest.billing.dtos.report.Report607.Kind;
+import com.sanigest.billing.dtos.report.Report607.PaymentForms;
+import com.sanigest.billing.dtos.report.Report607.Problem;
+import com.sanigest.billing.dtos.report.Report607.Row;
+import com.sanigest.billing.dtos.report.Report607.Totals;
+import com.sanigest.billing.dtos.report.Report607.Withheld;
 import com.sanigest.billing.entity.CreditNote;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.entity.SaleTaxes;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.validation.DominicanTaxId;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.validation.format.DominicanTaxId;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -29,7 +29,7 @@ import java.util.function.Function;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
-/** What goes in a month's 607 and how (docs/tax-report-607-608.md). No data access. */
+/** What goes in a month's 607 and how. No data access. */
 public final class Report607Policy {
 
     /** From this total on, a consumer invoice goes in the file, with the customer's document (Norma General 10-18). */
@@ -60,16 +60,17 @@ public final class Report607Policy {
             if (!invoice.getNcf().startsWith(TRADITIONAL)) continue;
             boolean ofMonth = YearMonth.from(invoice.getIssueDate()).equals(month);
             if (!isSmallConsumer(invoice.getNcf(), invoice.getTotal())) {
-                rows.add(row(invoice, ofMonth, withheld.getOrDefault(invoice.getId(), List.of())));
+                rows.add(toRow(invoice, ofMonth, withheld.getOrDefault(invoice.getId(), List.of())));
             } else if (ofMonth) {
                 consumer = new Consumer(consumer.count() + 1, consumer.amount().add(invoice.getNet()),
                     consumer.itbis().add(invoice.getItbis()), consumer.taxes().plus(invoice.getTaxes()),
                     consumer.paymentForms().plus(paymentForms(invoice)));
             }
         }
-        source.notes().forEach(n -> rows.add(row(n)));
+        source.notes().forEach(creditNote -> rows.add(toRow(creditNote)));
         rows.sort(Comparator.comparing(Row::issueDate).thenComparing(Row::ncf));
-        return new Report607(month, companyTaxId, List.copyOf(rows), totals(rows), consumer, source.electronic(),
+        return new Report607(month, companyTaxId, List.copyOf(rows), calculateTotals(rows), consumer,
+            source.electronic(),
             source.drafts(), sum(source.payments()));
     }
 
@@ -83,28 +84,34 @@ public final class Report607Policy {
         return ncf.startsWith(CONSUMER_SERIES) && total.compareTo(CONSUMER_FROM) < 0;
     }
 
-    private static Row row(Invoice i, boolean ofMonth, List<Payment> withheld) {
-        var amount = i.getNet();
-        String taxId = taxId(i.getCustomerTaxId());
+    private static Row toRow(Invoice invoice, boolean ofMonth, List<Payment> withheld) {
+        var amount = invoice.getNet();
+        String taxId = taxId(invoice.getCustomerTaxId());
         LocalDate withheldOn = withheld.stream().map(Payment::getPaymentDate).max(Comparator.naturalOrder()).orElse(null);
-        return new Row(ofMonth ? Kind.INVOICE : Kind.WITHHOLDING, i.getId(), i.getNumber(), i.getCustomerId(),
-            i.getCustomerName(), taxId, i.getNcf(), null, i.getIssueDate(), withheldOn, amount, i.getItbis(),
-            i.getTaxes(), i.getIncomeType(), sum(withheld), paymentForms(i), problems(taxId, true, amount, null));
+        return new Row(ofMonth ? Kind.INVOICE : Kind.WITHHOLDING, invoice.getId(), invoice.getNumber(),
+            invoice.getCustomerId(),
+            invoice.getCustomerName(), taxId, invoice.getNcf(), null, invoice.getIssueDate(), withheldOn, amount,
+            invoice.getItbis(),
+            invoice.getTaxes(), invoice.getIncomeType(), sum(withheld), paymentForms(invoice),
+            findProblems(taxId, true, amount, null));
     }
 
-    private static Row row(CreditNote n) {
-        var amount = n.getNet();
-        String taxId = taxId(n.getCustomerTaxId());
+    private static Row toRow(CreditNote creditNote) {
+        var amount = creditNote.getNet();
+        String taxId = taxId(creditNote.getCustomerTaxId());
         // The DGII's tool compares the note's amount without ITBIS here.
-        boolean needsTaxId = !isSmallConsumer(n.getInvoiceNcf(), amount);
-        var refund = n.getRefunded().signum() == 0 ? PaymentForms.NONE : collected(n.getRefundMethod(), n.getRefunded());
-        var forms = refund.plus(onCredit(n.getTotal().subtract(n.getRefunded())));
-        return new Row(Kind.CREDIT_NOTE, n.getInvoiceId(), n.getNumber(), n.getCustomerId(), n.getCustomerName(),
-            taxId, n.getNcf(), n.getInvoiceNcf(), n.getIssueDate(), null, amount, n.getItbis(), n.getTaxes(), n.getIncomeType(),
-            Withheld.NONE, forms, problems(taxId, needsTaxId, amount, n.getInvoiceNcf()));
+        boolean needsTaxId = !isSmallConsumer(creditNote.getInvoiceNcf(), amount);
+        var refund = creditNote.getRefunded()
+            .signum() == 0 ? PaymentForms.NONE : toPaymentForms(creditNote.getRefundMethod(), creditNote.getRefunded());
+        var forms = refund.plus(onCredit(creditNote.getTotal().subtract(creditNote.getRefunded())));
+        return new Row(Kind.CREDIT_NOTE, creditNote.getInvoiceId(), creditNote.getNumber(), creditNote.getCustomerId(),
+            creditNote.getCustomerName(),
+            taxId, creditNote.getNcf(), creditNote.getInvoiceNcf(), creditNote.getIssueDate(), null, amount,
+            creditNote.getItbis(), creditNote.getTaxes(), creditNote.getIncomeType(),
+            Withheld.NONE, forms, findProblems(taxId, needsTaxId, amount, creditNote.getInvoiceNcf()));
     }
 
-    private static List<Problem> problems(String taxId, boolean needsTaxId, BigDecimal amount, String modifiedNcf) {
+    private static List<Problem> findProblems(String taxId, boolean needsTaxId, BigDecimal amount, String modifiedNcf) {
         var problems = new ArrayList<Problem>();
         if (needsTaxId && taxId == null) problems.add(Problem.TAX_ID);
         if (amount.signum() == 0) problems.add(Problem.AMOUNT);
@@ -112,12 +119,12 @@ public final class Report607Policy {
         return List.copyOf(problems);
     }
 
-    private static PaymentForms paymentForms(Invoice i) {
-        return paymentForms(i.getPaymentCondition(), i.getPaymentMethod(), i.getTotal());
+    private static PaymentForms paymentForms(Invoice invoice) {
+        return paymentForms(invoice.getPaymentCondition(), invoice.getPaymentMethod(), invoice.getTotal());
     }
 
     static PaymentForms paymentForms(PaymentCondition condition, PaymentMethod method, BigDecimal total) {
-        return condition == PaymentCondition.CREDIT ? onCredit(total) : collected(method, total);
+        return condition == PaymentCondition.CREDIT ? onCredit(total) : toPaymentForms(method, total);
     }
 
     private static PaymentForms onCredit(BigDecimal amount) {
@@ -125,7 +132,7 @@ public final class Report607Policy {
     }
 
     /** @param method {@code null} in cash ones from before it was requested: cash */
-    private static PaymentForms collected(PaymentMethod method, BigDecimal amount) {
+    private static PaymentForms toPaymentForms(PaymentMethod method, BigDecimal amount) {
         var zero = BigDecimal.ZERO;
         return switch (method == null ? PaymentMethod.CASH : method) {
             case CASH -> new PaymentForms(amount, zero, zero, zero);
@@ -134,22 +141,22 @@ public final class Report607Policy {
         };
     }
 
-    private static Totals totals(List<Row> rows) {
-        var ofMonth = rows.stream().filter(r -> r.kind() != Kind.WITHHOLDING).toList();
+    private static Totals calculateTotals(List<Row> rows) {
+        var ofMonth = rows.stream().filter(row -> row.kind() != Kind.WITHHOLDING).toList();
         return new Totals(sum(ofMonth, Row::amount), sum(ofMonth, Row::itbis),
-            ofMonth.stream().map(r -> r.kind() == Kind.CREDIT_NOTE ? r.taxes().negate() : r.taxes())
+            ofMonth.stream().map(row -> row.kind() == Kind.CREDIT_NOTE ? row.taxes().negate() : row.taxes())
                 .reduce(SaleTaxes.NONE, SaleTaxes::plus),
             rows.stream().map(Row::withheld).reduce(Withheld.NONE, Withheld::plus));
     }
 
     /** Credit notes subtract. */
     private static BigDecimal sum(List<Row> rows, Function<Row, BigDecimal> amount) {
-        return rows.stream().map(r -> r.kind() == Kind.CREDIT_NOTE ? amount.apply(r).negate() : amount.apply(r))
+        return rows.stream().map(row -> row.kind() == Kind.CREDIT_NOTE ? amount.apply(row).negate() : amount.apply(row))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static Withheld sum(List<Payment> payments) {
-        return payments.stream().map(p -> new Withheld(p.getItbisWithheld(), p.getIsrWithheld()))
+        return payments.stream().map(payment -> new Withheld(payment.getItbisWithheld(), payment.getIsrWithheld()))
             .reduce(Withheld.NONE, Withheld::plus);
     }
 }

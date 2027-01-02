@@ -10,7 +10,6 @@ import "invoice.proto";
 // (what the customer already owed when starting to use SaniGest); collections lower its balance and move its payment status (PENDING → PARTIAL → PAID) in the same transaction. Every operation
 // is delegated: the actor comes from the forwarded JWT and authorization is evaluated in Company Service (CheckPermissions). Reading:
 // RECEIVABLES_READ (the collection history also requires PAYMENTS_READ); recording a collection: PAYMENTS_CREATE.
-// See docs/receivable-api.md.
 //
 // Money as a decimal string with 2 decimals; business dates YYYY-MM-DD. "Today" is the date in the company's
 // time zone (America/Santo_Domingo).
@@ -24,6 +23,9 @@ service ReceivableService {
   rpc GetReceivable(GetReceivableRequest) returns (ReceivableResponse);
   // Outstanding balance of several customers (column in the customer list). Requires RECEIVABLES_READ. Read-only.
   rpc GetCustomerBalances(GetCustomerBalancesRequest) returns (CustomerBalancesResponse);
+  // Collections of one customer, from most recent to oldest, whatever the invoice. Requires RECEIVABLES_READ and
+  // PAYMENTS_READ. Empty if the customer does not exist in the company. Cash sales have no collection. Read-only.
+  rpc ListCustomerPayments(ListCustomerPaymentsRequest) returns (ListCustomerPaymentsResponse);
   // Records a collection. Requires PAYMENTS_CREATE. Idempotent by idempotency_key: repeating it returns the
   // collection recorded the first time. ALREADY_EXISTS if the invoice is already paid or invoice_version is not the
   // current one.
@@ -99,6 +101,13 @@ message GetReceivableRequest {
 message GetCustomerBalancesRequest {
   int64 company_id = 1;
   repeated string customer_ids = 2;           // UUID; between 1 and 100
+}
+
+message ListCustomerPaymentsRequest {
+  int64 company_id = 1;
+  string customer_id = 2;                     // Required UUID
+  int32 page = 3;                             // 0-based
+  int32 size = 4;                             // 0 = 20; maximum 100
 }
 
 message RegisterPaymentRequest {
@@ -207,6 +216,18 @@ message Payment {
   string isr_withheld = 10;                   // "0.00" if the customer withheld nothing
   string itbis_withheld = 11;
   string received = 12;                       // amount − what was withheld: the money that came in
+}
+
+// SENSITIVE: amounts.
+message CustomerPayment {
+  Payment payment = 1;
+  string invoice_id = 2;                      // The receivable it lowered
+  string invoice_number = 3;
+}
+
+message ListCustomerPaymentsResponse {
+  repeated CustomerPayment payments = 1;
+  InvoicePageInfo page = 2;
 }
 
 message ReceivableResponse {

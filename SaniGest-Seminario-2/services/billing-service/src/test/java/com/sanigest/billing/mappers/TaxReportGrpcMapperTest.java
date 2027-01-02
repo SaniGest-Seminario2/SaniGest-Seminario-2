@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.contract.billing.v1.It1Draft;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 
@@ -20,7 +20,8 @@ class TaxReportGrpcMapperTest {
     void whatIsMissingIsZero() {
         var entries = mapper.toEntries(It1Draft.newBuilder().setCardWithheld("12.5").build());
         assertEquals(new BigDecimal("12.5"), entries.cardWithheld());
-        assertTrue(entries.amounts().entrySet().stream().allMatch(e -> e.getKey().equals("cardWithheld") || e.getValue().signum() == 0));
+        assertTrue(entries.amounts().entrySet().stream()
+            .allMatch(entry -> entry.getKey().equals("cardWithheld") || entry.getValue().signum() == 0));
     }
 
     @Test

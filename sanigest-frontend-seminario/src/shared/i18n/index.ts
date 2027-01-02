@@ -1,5 +1,6 @@
 import { createInstance } from 'i18next'
 import enAssistant from './en/assistant'
+import enAudit from './en/audit'
 import enCash from './en/cash'
 import enClients from './en/clients'
 import enCommon from './en/common'
@@ -8,6 +9,7 @@ import enCustomers from './en/customers'
 import enDashboard from './en/dashboard'
 import enDocuments from './en/documents'
 import enImports from './en/imports'
+import enInventory from './en/inventory'
 import enInvoices from './en/invoices'
 import enLayout from './en/layout'
 import enLedger from './en/ledger'
@@ -31,7 +33,9 @@ import enServer from './en/server'
 import enSubscription from './en/subscription'
 import enSuppliers from './en/suppliers'
 import enTeam from './en/team'
+import enTransfers from './en/transfers'
 import esAssistant from './es/assistant'
+import esAudit from './es/audit'
 import esCash from './es/cash'
 import esClients from './es/clients'
 import esCommon from './es/common'
@@ -40,6 +44,7 @@ import esCustomers from './es/customers'
 import esDashboard from './es/dashboard'
 import esDocuments from './es/documents'
 import esImports from './es/imports'
+import esInventory from './es/inventory'
 import esInvoices from './es/invoices'
 import esLayout from './es/layout'
 import esLedger from './es/ledger'
@@ -63,25 +68,26 @@ import esServer from './es/server'
 import esSubscription from './es/subscription'
 import esSuppliers from './es/suppliers'
 import esTeam from './es/team'
-import { language } from './language'
+import esTransfers from './es/transfers'
+import { language, type Language } from './language'
 
 /** Spanish is the reference: `en/*` declares `Translation<typeof es>`, so a missing key does not compile. */
 export const resources = {
   es: {
-    common: esCommon, assistant: esAssistant, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
-    dashboard: esDashboard, documents: esDocuments, imports: esImports, invoices: esInvoices, layout: esLayout, ledger: esLedger,
+    common: esCommon, assistant: esAssistant, audit: esAudit, cash: esCash, clients: esClients, company: esCompany, customers: esCustomers,
+    dashboard: esDashboard, documents: esDocuments, imports: esImports, inventory: esInventory, invoices: esInvoices, layout: esLayout, ledger: esLedger,
     movements: esMovements, onboarding: esOnboarding, payables: esPayables, pickers: esPickers, platform: esPlatform, pos: esPos,
     products: esProducts, profile: esProfile, purchases: esPurchases, quotes: esQuotes, receivables: esReceivables, reconciliation: esReconciliation,
     recurring: esRecurring, reports: esReports, sales: esSales, sequences: esSequences, server: esServer, subscription: esSubscription, suppliers: esSuppliers,
-    team: esTeam,
+    team: esTeam, transfers: esTransfers,
   },
   en: {
-    common: enCommon, assistant: enAssistant, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
-    dashboard: enDashboard, documents: enDocuments, imports: enImports, invoices: enInvoices, layout: enLayout, ledger: enLedger,
+    common: enCommon, assistant: enAssistant, audit: enAudit, cash: enCash, clients: enClients, company: enCompany, customers: enCustomers,
+    dashboard: enDashboard, documents: enDocuments, imports: enImports, inventory: enInventory, invoices: enInvoices, layout: enLayout, ledger: enLedger,
     movements: enMovements, onboarding: enOnboarding, payables: enPayables, pickers: enPickers, platform: enPlatform, pos: enPos,
     products: enProducts, profile: enProfile, purchases: enPurchases, quotes: enQuotes, receivables: enReceivables, reconciliation: enReconciliation,
     recurring: enRecurring, reports: enReports, sales: enSales, sequences: enSequences, server: enServer, subscription: enSubscription, suppliers: enSuppliers,
-    team: enTeam,
+    team: enTeam, transfers: enTransfers,
   },
 }
 
@@ -102,10 +108,12 @@ export type Namespace = keyof typeof resources.es
 
 /** `t` of a module: `const t = translator('cash')`. It can be called while the file loads, without hooks. */
 export const translator = <N extends Namespace>(namespace: N) => i18n.getFixedT(null, namespace)
-/** Always in Spanish: what is printed for a customer (see `usePrintTranslator`). */
-export const spanishTranslator = <N extends Namespace>(namespace: N) => i18n.getFixedT('es', namespace)
+/** Language of the documents with an NCF: that of the tax authority, whatever the company's is. */
+export const TAX_LANGUAGE: Language = 'es'
+/** `t` in a given language: what is printed (see `usePrintTranslator`). */
+export const translatorIn = <N extends Namespace>(printed: Language, namespace: N) => i18n.getFixedT(printed, namespace)
 /** `t` of a module as a parameter: the screen's or the paper's. */
 export type Translator<N extends Namespace> = ReturnType<typeof translator<N>>
 export type DocumentTranslator = Translator<'documents'>
 
-export { language, languageOf, locale, LOCALES, switchLanguage, type Language } from './language'
+export { language, languageOf, locale, LOCALES, paperLanguage, setPaperLanguage, switchLanguage, type Language } from './language'

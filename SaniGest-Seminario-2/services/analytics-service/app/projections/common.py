@@ -11,10 +11,10 @@ from uuid import UUID
 from psycopg import AsyncConnection
 
 
-async def claim(conn: AsyncConnection, event_id: UUID, event_type: str) -> bool:
+async def claim_event(connection: AsyncConnection, event_id: UUID, event_type: str) -> bool:
     """Marks the event as processed. ``False`` if it already was."""
-    cur = await conn.execute(
+    cursor = await connection.execute(
         "INSERT INTO processed_events (event_id, event_type) VALUES (%s, %s) ON CONFLICT DO NOTHING",
         (event_id, event_type),
     )
-    return cur.rowcount == 1
+    return cursor.rowcount == 1

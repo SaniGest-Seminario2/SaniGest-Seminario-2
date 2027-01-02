@@ -3,8 +3,8 @@
 # .github/workflows/deploy.yml.
 # Environment: INSTANCE_ID, REGION, DOMAIN, ENVIRONMENT (dev | prod), GH_TOKEN and Actions' GITHUB_* variables.
 set -euo pipefail
-# shellcheck source=.github/scripts/log.sh
-source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/log.sh"
+# shellcheck source=.github/scripts/lib/log.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../../.github/scripts/lib/log.sh"
 
 : "${INSTANCE_ID:?INSTANCE_ID}" "${REGION:?REGION}" "${DOMAIN:?DOMAIN}" "${ENVIRONMENT:?ENVIRONMENT}" "${GH_TOKEN:?GH_TOKEN}"
 

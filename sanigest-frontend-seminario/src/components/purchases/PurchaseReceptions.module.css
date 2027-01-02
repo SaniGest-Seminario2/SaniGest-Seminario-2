@@ -1,0 +1,40 @@
+.section {
+  display: grid;
+  gap: 16px;
+}
+.section > p {
+  margin: 0;
+}
+.section h3 {
+  margin: 8px 0 0;
+  font-size: 17px;
+}
+.form {
+  display: grid;
+  gap: 16px;
+}
+.form > p {
+  margin: 0;
+}
+.lots {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.lots > p {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+.lot {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.lot > button {
+  justify-self: start;
+}

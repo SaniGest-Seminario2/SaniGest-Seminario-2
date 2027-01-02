@@ -1,4 +1,4 @@
-import { useAnyPermission, usePermission } from '@/features/company/usePermission'
+import { useAnyPermission, usePermission } from '@/hooks/company/usePermission'
 import type { AppModule } from './modules'
 
 /** Whether the user can open the module. The caller cannot change the module between renders (use `key`). */

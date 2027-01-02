@@ -14,6 +14,8 @@ import java.util.UUID;
  * assume that the sale has already arrived.
  *
  * <p>No personal data. Positive amounts, as decimal text with two decimals; quantities, unrounded.
+ *
+ * <p>What is marked as "unknown" is {@code null} in the events from before it was added: it does not mean zero.
  */
 public record SaleCreditedEvent(
     UUID eventId,
@@ -29,7 +31,21 @@ public record SaleCreditedEvent(
     public static final int EVENT_VERSION = 1;
     public static final String LOGICAL_NAME = EVENT_TYPE + ".v" + EVENT_VERSION;
 
-    /** @param saleId the credited invoice */
+    /**
+     * The note first lowers the invoice's balance and refunds what exceeds it. What the customer had withheld never came in, so
+     * it is not refunded: it is what is left of {@code total} after {@code balanceReduced} and {@code refunded}.
+     *
+     * @param saleId          the credited invoice
+     * @param balanceReduced  what the receivable goes down; {@code null} if unknown
+     * @param refunded        money given back; {@code null} if unknown
+     * @param refundMethod    {@code null} if nothing was refunded or it is unknown
+     * @param refundAccountId money account it came out of; {@code null} like {@code refundMethod}
+     * @param restocked       the products went back to the warehouse; {@code null} if unknown
+     * @param itbisExcluded   issued more than 30 days after the invoice: it does not return the ITBIS; {@code null} if unknown
+     * @param legalTip        part of the total, like the other two; {@code null} if unknown
+     * @param selectiveTax    {@code null} if unknown
+     * @param otherTaxes      {@code null} if unknown
+     */
     public record Data(
         UUID creditNoteId,
         UUID saleId,
@@ -40,7 +56,16 @@ public record SaleCreditedEvent(
         String discount,
         String itbis,
         String total,
-        List<Line> lines
+        List<Line> lines,
+        String balanceReduced,
+        String refunded,
+        SaleRecordedEvent.PaymentMethod refundMethod,
+        UUID refundAccountId,
+        Boolean restocked,
+        Boolean itbisExcluded,
+        String legalTip,
+        String selectiveTax,
+        String otherTaxes
     ) {
         public Data {
             Objects.requireNonNull(creditNoteId, "creditNoteId");
@@ -61,8 +86,12 @@ public record SaleCreditedEvent(
         }
     }
 
-    /** @param saleLine position of the line in the sale, from 1 */
-    public record Line(int saleLine, String quantity, String subtotal, String discount, String itbis, String total) {
+    /**
+     * @param saleLine position of the line in the sale, from 1
+     * @param itemType {@code null} if unknown
+     */
+    public record Line(int saleLine, String quantity, String subtotal, String discount, String itbis, String total,
+            SaleRecordedEvent.ItemType itemType) {
         public Line {
             Objects.requireNonNull(quantity, "quantity");
             Objects.requireNonNull(subtotal, "subtotal");

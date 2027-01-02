@@ -1,12 +1,14 @@
 package com.sanigest.catalog.metrics;
 
-import com.sanigest.errors.ErrorCode;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.grpc.GrpcUnaryHandler;
 
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
 import java.time.Duration;
+import java.util.function.Consumer;
 
 import org.springframework.stereotype.Component;
 
@@ -27,14 +29,30 @@ public class CatalogOperationMetrics {
         this.registry = registry;
     }
 
-    public void succeeded(String operation, Duration elapsed) {
-        count(operation, "SUCCESS");
-        timer(operation, "success").record(elapsed);
+    /** Measures one operation; {@code onSuccess} runs after recording it, to log what changed. */
+    public <T> GrpcUnaryHandler.Listener<T> metricsListener(String operation, Consumer<T> onSuccess) {
+        return new GrpcUnaryHandler.Listener<>() {
+            @Override
+            public void recordSuccess(T response, Duration elapsed) {
+                CatalogOperationMetrics.this.recordSuccess(operation, elapsed);
+                onSuccess.accept(response);
+            }
+
+            @Override
+            public void recordFailure(ErrorCode code, Duration elapsed) {
+                CatalogOperationMetrics.this.recordFailure(operation, code, elapsed);
+            }
+        };
     }
 
-    public void failed(String operation, ErrorCode code, Duration elapsed) {
+    public void recordSuccess(String operation, Duration elapsed) {
+        count(operation, "SUCCESS");
+        timerFor(operation, "success").record(elapsed);
+    }
+
+    public void recordFailure(String operation, ErrorCode code, Duration elapsed) {
         count(operation, code.name());
-        timer(operation, "failure").record(elapsed);
+        timerFor(operation, "failure").record(elapsed);
     }
 
     private void count(String operation, String outcome) {
@@ -42,7 +60,7 @@ public class CatalogOperationMetrics {
             .tag("operation", operation).tag("outcome", outcome).register(registry).increment();
     }
 
-    private Timer timer(String operation, String outcome) {
+    private Timer timerFor(String operation, String outcome) {
         return Timer.builder(DURATION).description("Duration of Catalog Service operations")
             .tag("operation", operation).tag("outcome", outcome).register(registry);
     }

@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from app.assistant.prompt import system_prompt
+from app.assistant.texts.prompt import system_prompt
 from tests.fakes import access
 
 

@@ -1,33 +1,39 @@
 package com.sanigest.billing.service;
 
 import org.springframework.transaction.annotation.Propagation;
-import com.sanigest.billing.repository.CreditNoteRepository;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.CashSessionDetail;
-import com.sanigest.billing.dtos.CashSessionQuery;
-import com.sanigest.billing.dtos.CloseSessionCommand;
-import com.sanigest.billing.dtos.CollectionResult;
-import com.sanigest.billing.dtos.ExtendSessionCommand;
-import com.sanigest.billing.dtos.OpenSessionCommand;
-import com.sanigest.billing.dtos.PageResult;
-import com.sanigest.billing.dtos.RegisterCollectionCommand;
+import com.sanigest.billing.dtos.command.CloseSessionCommand;
+import com.sanigest.billing.dtos.command.ExtendSessionCommand;
+import com.sanigest.billing.dtos.command.OpenSessionCommand;
+import com.sanigest.billing.dtos.command.RegisterCollectionCommand;
+import com.sanigest.billing.dtos.query.CashSessionQuery;
+import com.sanigest.billing.dtos.result.CollectionResult;
+import com.sanigest.billing.dtos.view.CashSessionDetail;
 import com.sanigest.billing.entity.CashCollection;
 import com.sanigest.billing.entity.CashSession;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.enums.CashSessionStatus;
+import com.sanigest.billing.enums.status.CashSessionStatus;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.exceptions.CashSessionErrors;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.ReceivableErrors;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.CustomerPaymentOutbox;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.policy.CashPolicy;
 import com.sanigest.billing.repository.CashCollectionRepository;
-import com.sanigest.billing.repository.CashNumberSequence;
 import com.sanigest.billing.repository.CashSessionRepository;
+import com.sanigest.billing.repository.CreditNoteRepository;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.repository.PaymentNumberSequence;
 import com.sanigest.billing.repository.PaymentRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-
-import jakarta.persistence.criteria.Predicate;
+import com.sanigest.billing.repository.sequence.CashNumberSequence;
+import com.sanigest.billing.repository.sequence.PaymentNumberSequence;
+import com.sanigest.billing.utils.facade.CashSessionFacade;
+import com.sanigest.billing.utils.specification.CashSessionSpecifications;
+import com.sanigest.billing.utils.time.BusinessCalendar;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +50,6 @@ import java.util.function.Function;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,15 +62,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CashSessionService {
 
-    /** Same message if it does not exist, or if it belongs to another company or to another cashier (without permission to see it). */
-    public static final String NOT_FOUND = "El turno de caja no existe en la empresa";
-    static final String NO_OPEN_SESSION = "No tienes un turno de caja abierto";
-    static final String ALREADY_OPEN = "Ya tienes un turno de caja abierto";
-    static final String SESSION_CLOSED = "El turno de caja está cerrado";
-    static final String SESSION_EXPIRED = "El turno de caja venció: haz el arqueo para cerrarlo";
-    static final String NOT_EXTENDABLE = "Este turno no tiene vencimiento";
-    static final String STILL_IN_USE = "El turno sigue vigente: solo lo cierra su cajero";
-    static final String SESSION_CHANGED = "El turno cambió; revisa los datos antes de continuar";
     private static final ZoneId ZONE = ZoneId.of(BusinessCalendar.ZONE);
 
     private final CashSessionRepository sessions;
@@ -76,12 +72,14 @@ public class CashSessionService {
     private final PaymentNumberSequence paymentNumbers;
     private final CreditNoteRepository creditNotes;
     private final MoneyAccountService accounts;
+    private final CustomerPaymentOutbox paymentOutbox;
+    private final DocumentAuditOutbox auditOutbox;
     private final Clock clock;
 
     public CashSessionService(CashSessionRepository sessions, CashCollectionRepository collections,
             CashNumberSequence numbers, InvoiceRepository invoices, PaymentRepository payments,
             PaymentNumberSequence paymentNumbers, CreditNoteRepository creditNotes, MoneyAccountService accounts,
-            Clock clock) {
+            CustomerPaymentOutbox paymentOutbox, DocumentAuditOutbox auditOutbox, Clock clock) {
         this.sessions = sessions;
         this.collections = collections;
         this.numbers = numbers;
@@ -90,21 +88,23 @@ public class CashSessionService {
         this.paymentNumbers = paymentNumbers;
         this.creditNotes = creditNotes;
         this.accounts = accounts;
+        this.paymentOutbox = paymentOutbox;
+        this.auditOutbox = auditOutbox;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public CashSession current(long companyId, UUID cashierId) {
+    public CashSession findCurrentSession(long companyId, UUID cashierId) {
         return sessions.findByCompanyIdAndCashierIdAndStatus(companyId, cashierId, CashSessionStatus.OPEN)
-            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, NO_OPEN_SESSION));
+            .orElseThrow(() -> new ServiceException(ErrorCode.NOT_FOUND, CashSessionErrors.NO_OPEN_SESSION));
     }
 
     /** {@code cashierId} {@code null} = can see everyone's; otherwise, only theirs. */
     @Transactional(readOnly = true)
     public CashSessionDetail get(long companyId, UUID sessionId, UUID onlyCashier) {
         var session = sessions.findByCompanyIdAndId(companyId, sessionId)
-            .filter(s -> onlyCashier == null || s.getCashierId().equals(onlyCashier))
-            .orElseThrow(CashSessionService::notFound);
+            .filter(cashSession -> onlyCashier == null || cashSession.getCashierId().equals(onlyCashier))
+            .orElseThrow(CashSessionErrors::notFound);
         return new CashSessionDetail(session,
             collections.findByCompanyIdAndSessionIdOrderByCreatedAtDescNumberDesc(companyId, sessionId),
             invoices.findByCompanyIdAndCashSessionIdOrderByNumberDesc(companyId, sessionId),
@@ -148,20 +148,7 @@ public class CashSessionService {
     /** By descending opening; stable order. */
     @Transactional(readOnly = true)
     public <T> PageResult<T> list(CashSessionQuery query, Function<CashSession, T> mapper) {
-        Specification<CashSession> spec = (root, q, cb) -> {
-            var predicates = new ArrayList<Predicate>();
-            predicates.add(cb.equal(root.get("companyId"), query.companyId()));
-            if (query.status() != null) predicates.add(cb.equal(root.get("status"), query.status()));
-            if (query.cashierId() != null) predicates.add(cb.equal(root.get("cashierId"), query.cashierId()));
-            if (query.from() != null) {
-                predicates.add(cb.greaterThanOrEqualTo(root.get("openedAt"), query.from().atStartOfDay(ZONE).toInstant()));
-            }
-            if (query.to() != null) {
-                predicates.add(cb.lessThan(root.get("openedAt"), query.to().plusDays(1).atStartOfDay(ZONE).toInstant()));
-            }
-            return cb.and(predicates.toArray(Predicate[]::new));
-        };
-        var page = sessions.findAll(spec, PageRequest.of(query.page(), query.size(),
+        var page = sessions.findAll(CashSessionSpecifications.matching(query), PageRequest.of(query.page(), query.size(),
             Sort.by(Sort.Order.desc("openedAt"), Sort.Order.desc("number"), Sort.Order.asc("id"))));
         return PageResult.of(page, mapper);
     }
@@ -178,9 +165,10 @@ public class CashSessionService {
 
     @Transactional(readOnly = true)
     public Optional<CollectionResult> findCollectionWith(long companyId, UUID key) {
-        return collections.findByCompanyIdAndIdempotencyKey(companyId, key).map(c -> new CollectionResult(c,
-            invoices.findByCompanyIdAndId(companyId, c.getInvoiceId()).orElseThrow(),
-            sessions.findByCompanyIdAndId(companyId, c.getSessionId()).orElseThrow()));
+        return collections.findByCompanyIdAndIdempotencyKey(companyId, key)
+            .map(cashCollection -> new CollectionResult(cashCollection,
+            invoices.findByCompanyIdAndId(companyId, cashCollection.getInvoiceId()).orElseThrow(),
+            sessions.findByCompanyIdAndId(companyId, cashCollection.getSessionId()).orElseThrow()));
     }
 
     /**
@@ -193,27 +181,27 @@ public class CashSessionService {
         var existing = sessions.findByCompanyIdAndOpenIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         if (sessions.findByCompanyIdAndCashierIdAndStatus(command.companyId(), cashierId, CashSessionStatus.OPEN).isPresent()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_OPEN);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.ALREADY_OPEN);
         }
         var session = CashSession.open(command.companyId(), numbers.nextSession(command.companyId()), cashierId,
             cashierName, command.openingFloat(), Duration.ofHours(command.durationHours()), command.idempotencyKey(),
             clock.instant());
         try {
             return sessions.saveAndFlush(session);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
     /** Extends one's own shift, locked. Once expired it is no longer extended: the count comes first. */
     @Transactional
     public CashSession extend(ExtendSessionCommand command, UUID actorId) {
-        var session = own(command.companyId(), command.sessionId(), actorId);
+        var session = requireOwnSession(command.companyId(), command.sessionId(), actorId);
         var now = clock.instant();
-        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
-        if (session.isExpired(now)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
-        if (session.getExpiresAt() == null) throw new ServiceException(ErrorCode.ALREADY_EXISTS, NOT_EXTENDABLE);
-        if (session.getVersion() != command.version()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
+        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_CLOSED);
+        if (session.isExpired(now)) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_EXPIRED);
+        if (session.getExpiresAt() == null) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.NOT_EXTENDABLE);
+        if (session.getVersion() != command.version()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_CHANGED);
         var extra = Duration.ofHours(command.hours());
         if (session.getExpiresAt().plus(extra).isAfter(now.plus(Duration.ofHours(CashPolicy.MAX_HOURS)))) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "hours: " + CashPolicy.EXTENSION_TOO_LONG);
@@ -233,13 +221,14 @@ public class CashSessionService {
         var existing = sessions.findByCompanyIdAndCloseIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
         var session = sessions.findByCompanyIdAndIdForUpdate(command.companyId(), command.sessionId())
-            .filter(s -> anyCashier || s.getCashierId().equals(actorId)).orElseThrow(CashSessionService::notFound);
+            .filter(cashSession -> anyCashier || cashSession.getCashierId().equals(actorId))
+            .orElseThrow(CashSessionErrors::notFound);
         if (session.isOpen() && !session.getCashierId().equals(actorId) && session.getExpiresAt() != null
                 && !session.isExpired(clock.instant())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, STILL_IN_USE);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.STILL_IN_USE);
         }
         if (!session.isOpen() || session.getVersion() != command.version()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, session.isOpen() ? SESSION_CHANGED : SESSION_CLOSED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, session.isOpen() ? CashSessionErrors.SESSION_CHANGED : CashSessionErrors.SESSION_CLOSED);
         }
         boolean even = command.countedCash().compareTo(session.expectedCash()) == 0;
         if (!even && command.notes() == null) {
@@ -248,8 +237,8 @@ public class CashSessionService {
         session.close(command.countedCash(), command.notes(), actorId, actorName, command.idempotencyKey());
         try {
             return sessions.saveAndFlush(session);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
@@ -264,17 +253,17 @@ public class CashSessionService {
             String receiptPrefix) {
         var existing = findCollectionWith(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) return existing.get();
-        var session = own(command.companyId(), command.sessionId(), actorId);
+        var session = requireOwnSession(command.companyId(), command.sessionId(), actorId);
         var invoice = invoices.findByCompanyIdAndIdForUpdate(command.companyId(), command.invoiceId())
-            .filter(Invoice::isReceivable).orElseThrow(ReceivableService::notFound);
-        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CLOSED);
-        if (session.isExpired(clock.instant())) throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_EXPIRED);
+            .filter(Invoice::isReceivable).orElseThrow(ReceivableErrors::notFound);
+        if (!session.isOpen()) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_CLOSED);
+        if (session.isExpired(clock.instant())) throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_EXPIRED);
         if (session.getVersion() != command.sessionVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, SESSION_CHANGED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CashSessionErrors.SESSION_CHANGED);
         }
-        if (invoice.getBalance().signum() == 0) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableService.ALREADY_PAID);
+        if (invoice.getBalance().signum() == 0) throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.ALREADY_PAID);
         if (invoice.getVersion() != command.invoiceVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableService.VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ReceivableErrors.VERSION_CONFLICT);
         }
         var split = CashPolicy.split(invoice.getBalance(), command.tenders());
         if (split.excessOverCash()) {
@@ -283,19 +272,22 @@ public class CashSessionService {
 
         var tenders = new ArrayList<CashCollection.Tender>();
         for (int i = 0; i < command.tenders().size(); i++) {
-            var t = command.tenders().get(i);
+            var tender = command.tenders().get(i);
             var applied = split.appliedByTender().get(i);
-            accounts.requireActive(command.companyId(), t.accountId(), "tenders[" + i + "].account");
+            accounts.requireActive(command.companyId(), tender.accountId(), "tenders[" + i + "].account");
             UUID paymentId = null;
             if (applied.signum() > 0) {
                 var payment = Payment.create(invoice, paymentNumbers.next(command.companyId(), receiptPrefix), applied, today,
-                    t.method(), t.accountId(), t.reference(), command.notes(),
+                    tender.method(), tender.accountId(), tender.reference(), command.notes(),
                     paymentKey(command.idempotencyKey(), i), actorId, actorName);
+                var before = AuditSnapshotMapper.ofBalance(invoice);
                 invoice.applyPayment(applied);
                 payments.save(payment);
+                paymentOutbox.appendPayment(payment, invoice);
+                auditOutbox.appendPaid(before, invoice, payment, actorId);
                 paymentId = payment.getId();
             }
-            tenders.add(new CashCollection.Tender(t.method(), t.amount(), t.reference(), paymentId));
+            tenders.add(new CashCollection.Tender(tender.method(), tender.amount(), tender.reference(), paymentId));
         }
         var collection = CashCollection.create(session, invoice, numbers.nextCollection(command.companyId()),
             split.received(), split.applied(), split.change(), tenders, command.notes(), command.idempotencyKey(),
@@ -305,8 +297,8 @@ public class CashSessionService {
             payments.flush();
             collections.saveAndFlush(collection);
             return new CollectionResult(collection, invoices.saveAndFlush(invoice), sessions.saveAndFlush(session));
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
     }
 
@@ -321,13 +313,9 @@ public class CashSessionService {
     }
 
     /** The shift, locked, only if it belongs to the actor; another cashier cannot operate it (it answers as nonexistent). */
-    private CashSession own(long companyId, UUID sessionId, UUID actorId) {
+    private CashSession requireOwnSession(long companyId, UUID sessionId, UUID actorId) {
         return sessions.findByCompanyIdAndIdForUpdate(companyId, sessionId)
-            .filter(s -> s.getCashierId().equals(actorId))
-            .orElseThrow(CashSessionService::notFound);
-    }
-
-    static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+            .filter(cashSession -> cashSession.getCashierId().equals(actorId))
+            .orElseThrow(CashSessionErrors::notFound);
     }
 }

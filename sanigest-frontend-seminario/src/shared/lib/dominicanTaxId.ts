@@ -18,16 +18,16 @@ function hasDigits(value: string | null, length: number): value is string {
   return value !== null && value.length === length && /^[0-9]+$/.test(value)
 }
 
-const digit = (value: string, index: number) => value.charCodeAt(index) - 48
+const digitAt = (value: string, index: number) => value.charCodeAt(index) - 48
 
 export function isValidRnc(value: string | null | undefined): boolean {
   const rnc = normalizeTaxId(value)
   if (!hasDigits(rnc, RNC_LENGTH)) return false
   let sum = 0
-  for (let i = 0; i < RNC_WEIGHTS.length; i++) sum += digit(rnc, i) * RNC_WEIGHTS[i]
+  for (let i = 0; i < RNC_WEIGHTS.length; i++) sum += digitAt(rnc, i) * RNC_WEIGHTS[i]
   const remainder = sum % 11
   const expected = remainder === 0 ? 2 : remainder === 1 ? 1 : 11 - remainder
-  return digit(rnc, RNC_LENGTH - 1) === expected
+  return digitAt(rnc, RNC_LENGTH - 1) === expected
 }
 
 export function isValidCedula(value: string | null | undefined): boolean {
@@ -35,10 +35,10 @@ export function isValidCedula(value: string | null | undefined): boolean {
   if (!hasDigits(cedula, CEDULA_LENGTH)) return false
   let sum = 0
   for (let i = 0; i < CEDULA_LENGTH - 1; i++) {
-    const product = digit(cedula, i) * (i % 2 === 0 ? 1 : 2)
+    const product = digitAt(cedula, i) * (i % 2 === 0 ? 1 : 2)
     sum += product > 9 ? product - 9 : product
   }
-  return digit(cedula, CEDULA_LENGTH - 1) === (10 - (sum % 10)) % 10
+  return digitAt(cedula, CEDULA_LENGTH - 1) === (10 - (sum % 10)) % 10
 }
 
 export function isValidTaxId(value: string | null | undefined): boolean {

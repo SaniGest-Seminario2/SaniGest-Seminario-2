@@ -1,10 +1,10 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyPermission.*;
+import static com.sanigest.company.enums.permission.CompanyPermission.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.permission.CompanyRole;
 
 import java.util.Arrays;
 import java.util.EnumSet;
@@ -22,6 +22,7 @@ class CompanyRolePermissionsTest {
     void everyRoleHasAnExplicitNonEmptyPolicy(CompanyRole role) {
         assertFalse(CompanyRolePermissions.getPermissions(role).isEmpty(), role + " without a policy");
         assertTrue(CompanyRolePermissions.hasPermission(role, COMPANY_READ));
+        assertTrue(CompanyRolePermissions.hasPermission(role, ASSISTANT_USE));
     }
 
     @Test
@@ -48,7 +49,7 @@ class CompanyRolePermissionsTest {
     void viewerHasExactlyTheAuthorizedReadPermissions() {
         assertEquals(Set.of(COMPANY_READ, CUSTOMERS_READ, PRODUCTS_READ, PRODUCTS_COST_READ, SUPPLIERS_READ, SALES_READ,
                 INVOICES_READ, PAYMENTS_READ, PURCHASES_READ, EXPENSES_READ, INVENTORY_READ, FINANCE_READ, RECEIVABLES_READ,
-                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ),
+                PAYABLES_READ, REPORTS_READ, INSIGHTS_READ, ASSISTANT_USE, DGII_MODULES),
             CompanyRolePermissions.getPermissions(CompanyRole.VIEWER));
     }
 
@@ -70,6 +71,9 @@ class CompanyRolePermissionsTest {
         "BILLER, INVOICES_CREATE",
         "BILLER, CUSTOMERS_CREATE",
         "BILLER, INVOICES_RESEND",
+        "BILLER, PRICES_OVERRIDE",
+        "ADMIN, PRICES_OVERRIDE",
+        "OWNER, PRICES_OVERRIDE",
         "CASHIER, PAYMENTS_CREATE",
         "CASHIER, INVOICES_READ",
         // Counter: sells, gives credit and collects.
@@ -89,6 +93,8 @@ class CompanyRolePermissionsTest {
         "ACCOUNTANT, CASH_SESSIONS_READ",
         "ADMIN, CASH_SESSIONS_READ",
         "ACCOUNTANT, REPORTS_EXPORT",
+        "ACCOUNTANT, AUDIT_READ",
+        "ADMIN, AUDIT_READ",
         // Shared permissions: there is no need to accumulate roles to read.
         "CASHIER, PRODUCTS_READ",
         "VIEWER, PRODUCTS_READ",
@@ -111,11 +117,15 @@ class CompanyRolePermissionsTest {
         "SELLER, SALES_READ",
         "SELLER, CASH_SESSIONS_READ",
         "SELLER, INVOICES_CANCEL",
+        "SELLER, PRICES_OVERRIDE",
+        "ACCOUNTANT, PRICES_OVERRIDE",
         "SELLER, CUSTOMERS_UPDATE",
         "SELLER, PRODUCTS_UPDATE",
         "SELLER, MEMBERS_INVITE",
         // Cash register: the cashier only sees their shifts (PAYMENTS_CREATE); VIEWER does not see the register.
         "CASHIER, CASH_SESSIONS_READ",
+        "CASHIER, AUDIT_READ",
+        "VIEWER, AUDIT_READ",
         "VIEWER, CASH_SESSIONS_READ",
         "BILLER, CASH_SESSIONS_READ",
         "CASHIER, MEMBERS_INVITE",
@@ -182,8 +192,20 @@ class CompanyRolePermissionsTest {
         for (var permission : granted) {
             var name = permission.name();
             var module = name.substring(0, name.indexOf('_'));
-            if (Arrays.stream(CompanyPermission.values()).noneMatch(p -> p.name().equals(module + "_READ"))) continue;
+            if (Arrays.stream(CompanyPermission.values())
+                .noneMatch(companyPermission -> companyPermission.name().equals(module + "_READ"))) continue;
             assertTrue(granted.contains(CompanyPermission.valueOf(module + "_READ")), role + " " + name);
+        }
+    }
+
+    /** Other countries have another tax authority: not even the owner sees the DGII's modules. */
+    @Test
+    void onlyDominicanCompaniesHaveTheDgiiModules() {
+        for (var permission : CompanyPermission.values()) {
+            assertTrue(CountryPermissions.includes("DO", permission), permission.name());
+            for (var country : new String[] {"US", "MX", "do", null}) {
+                assertEquals(permission != DGII_MODULES, CountryPermissions.includes(country, permission), country + " " + permission);
+            }
         }
     }
 

@@ -6,22 +6,22 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import com.sanigest.messaging.kafka.KafkaMessagingService;
 import com.sanigest.messaging.kafka.contract.ConsumerOptions;
 import com.sanigest.messaging.kafka.contract.MessagingService;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
-import com.sanigest.notification.config.NotificationKafkaProperties;
-import com.sanigest.notification.validation.EventValidator;
-import com.sanigest.notification.service.InboxEventService;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.NotificationKafkaProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.messaging.consumer.CompanyInvitationKafkaConsumer;
+import com.sanigest.notification.messaging.validation.EventValidator;
 import com.sanigest.notification.metrics.InboxMetrics;
-import com.sanigest.notification.messaging.CompanyInvitationKafkaConsumer;
-import com.sanigest.notification.service.RejectedMessageService;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 import com.sanigest.notification.security.ConfiguredDecryptionKeyProvider;
 import com.sanigest.notification.security.DecryptedInvitationToken;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.security.InvitationTokenDecryptionService;
 import com.sanigest.notification.security.NotificationSecretResolver;
+import com.sanigest.notification.service.InboxEventService;
+import com.sanigest.notification.service.RejectedMessageService;
 import com.sanigest.notification.support.InvitationEventFixtures;
 import com.sanigest.notification.support.InvitationEventFixtures.Fixture;
 
@@ -126,12 +126,12 @@ class InvitationDecryptionKafkaIntegrationTest {
     @BeforeAll
     static void clients() {
         admin = Admin.create(Map.of(AdminClientConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers()));
-        var p = new Properties();
-        p.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
-        p.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
-        p.put(ProducerConfig.ACKS_CONFIG, "all");
-        producer = new KafkaProducer<>(p);
+        var properties = new Properties();
+        properties.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, KAFKA.getBootstrapServers());
+        properties.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        properties.put(ProducerConfig.ACKS_CONFIG, "all");
+        producer = new KafkaProducer<>(properties);
     }
 
     @AfterAll
@@ -147,16 +147,18 @@ class InvitationDecryptionKafkaIntegrationTest {
         topic = "company.invitation.delivery.v1." + suffix;
         group = "sanigest-notification-decryption-test-" + suffix;
         admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1))).all().get(30, TimeUnit.SECONDS);
-        var m = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group, kafkaProperties.clientProperties());
-        resources.add(m);
-        var c = new CompanyInvitationKafkaConsumer(m, validator, inbox, quarantine, metrics, topic, OPTIONS, clock);
-        resources.add(c::stop);
-        c.start();
+        var messaging = KafkaMessagingService.forConsumers(KAFKA.getBootstrapServers(), group,
+            kafkaProperties.clientProperties());
+        resources.add(messaging);
+        var consumer = new CompanyInvitationKafkaConsumer(messaging, validator, inbox, quarantine, metrics, topic,
+            OPTIONS, clock);
+        resources.add(consumer::stop);
+        consumer.start();
     }
 
     @AfterEach
     void tearDown() throws Exception {
-        for (var r : resources.reversed()) r.close();
+        for (var release : resources.reversed()) release.close();
     }
 
     @Test
@@ -168,28 +170,28 @@ class InvitationDecryptionKafkaIntegrationTest {
 
     @Test
     void tc01FullFlowRecoversTheTokenWhoseHashCompanyServiceStored() throws Exception {
-        Fixture f = fresh();
+        Fixture fixture = fresh();
         // What Company Service stores in company_invitations.token_hash (here, within the test).
-        String companyStoredHash = InvitationEventFixtures.sha256Hex(f.rawToken());
+        String companyStoredHash = InvitationEventFixtures.sha256Hex(fixture.rawToken());
 
-        send(f.json(), f.eventId());
+        send(fixture.json(), fixture.eventId());
         await("offset committed", () -> committed() == 1);
 
-        UUID notificationId = notificationId(f.eventId());
+        UUID notificationId = notificationId(fixture.eventId());
         // TC-03: the material read from PostgreSQL (jsonb) is exactly what was published.
         JsonNode stored = JSON.readTree(jdbc.queryForObject(
             "SELECT protected_data::text FROM notification_payloads WHERE notification_id = ?", String.class, notificationId));
-        var t = f.event().protectedToken();
-        assertEquals(t.algorithm(), stored.get("token").get("algorithm").stringValue());
-        assertEquals(t.keyId(), stored.get("token").get("keyId").stringValue());
-        assertEquals(t.nonce(), stored.get("token").get("nonce").stringValue());
-        assertEquals(t.ciphertext(), stored.get("token").get("ciphertext").stringValue());
-        assertEquals(f.event().data().expiresAt().toString(), stored.get("aad").get("expiresAt").stringValue());
+        var encryptedInvitationToken = fixture.event().protectedToken();
+        assertEquals(encryptedInvitationToken.algorithm(), stored.get("token").get("algorithm").stringValue());
+        assertEquals(encryptedInvitationToken.keyId(), stored.get("token").get("keyId").stringValue());
+        assertEquals(encryptedInvitationToken.nonce(), stored.get("token").get("nonce").stringValue());
+        assertEquals(encryptedInvitationToken.ciphertext(), stored.get("token").get("ciphertext").stringValue());
+        assertEquals(fixture.event().data().expiresAt().toString(), stored.get("aad").get("expiresAt").stringValue());
 
         try (DecryptedInvitationToken token = resolver.resolveInvitationToken(notificationId, null)) {
             assertEquals(companyStoredHash, InvitationEventFixtures.sha256Hex(read(token)));
         }
-        assertTokenNeverPersisted(f.rawToken());
+        assertTokenNeverPersisted(fixture.rawToken());
         assertEquals("PENDING", jdbc.queryForObject("SELECT status FROM notifications WHERE id = ?", String.class, notificationId),
             "decryption does not change statuses");
         verifyNoInteractions(mailSender);
@@ -199,13 +201,13 @@ class InvitationDecryptionKafkaIntegrationTest {
 
     @Test
     void tc02DuplicateEventKeepsTheOriginalPayloadAndMaterial() throws Exception {
-        Fixture f = fresh();
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh();
+        send(fixture.json(), fixture.eventId());
         await("first offset", () -> committed() == 1);
-        UUID notificationId = notificationId(f.eventId());
+        UUID notificationId = notificationId(fixture.eventId());
         var before = jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads");
 
-        send(f.json(), f.eventId());
+        send(fixture.json(), fixture.eventId());
         await("second offset", () -> committed() == 2);
 
         assertEquals(1, count("notifications"));
@@ -213,7 +215,7 @@ class InvitationDecryptionKafkaIntegrationTest {
         assertEquals(before, jdbc.queryForMap("SELECT protected_data::text AS d, version, updated_at FROM notification_payloads"),
             "the payload is not replaced");
         try (var token = resolver.resolveInvitationToken(notificationId, null)) {
-            assertEquals(f.rawToken(), read(token));
+            assertEquals(fixture.rawToken(), read(token));
         }
         verifyNoInteractions(mailSender);
     }
@@ -222,22 +224,23 @@ class InvitationDecryptionKafkaIntegrationTest {
 
     @Test
     void tc03TamperedButStructurallyValidCiphertextIsAcceptedByTheInboxAndRejectedByDecryption() throws Exception {
-        Fixture f = fresh();
-        String tampered = InvitationEventFixtures.mutate(f.json(), root -> {
+        Fixture fixture = fresh();
+        String tampered = InvitationEventFixtures.mutate(fixture.json(), root -> {
             var token = InvitationEventFixtures.token(root);
-            byte[] ct = Base64.getDecoder().decode(token.get("ciphertext").stringValue());
-            ct[0] ^= 1;
-            token.put("ciphertext", Base64.getEncoder().encodeToString(ct));
+            byte[] ciphertext = Base64.getDecoder().decode(token.get("ciphertext").stringValue());
+            ciphertext[0] ^= 1;
+            token.put("ciphertext", Base64.getEncoder().encodeToString(ciphertext));
         });
-        send(tampered, f.eventId());
+        send(tampered, fixture.eventId());
         await("offset committed", () -> committed() == 1);
         // The consumer's structural validation accepts it: it does not prove authenticity.
-        assertEquals("PROCESSED", jdbc.queryForObject("SELECT status FROM inbox_events WHERE event_id = ?", String.class, f.eventId()));
+        assertEquals("PROCESSED", jdbc.queryForObject("SELECT status FROM inbox_events WHERE event_id = ?",
+            String.class, fixture.eventId()));
 
-        var e = assertThrows(InvitationDecryptionException.class,
-            () -> resolver.resolveInvitationToken(notificationId(f.eventId()), null));
-        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, e.failure());
-        assertFalse(e.retryable());
+        var exception = assertThrows(InvitationDecryptionException.class,
+            () -> resolver.resolveInvitationToken(notificationId(fixture.eventId()), null));
+        assertEquals(DecryptionFailure.INVALID_AUTHENTICATION_TAG, exception.failure());
+        assertFalse(exception.retryable());
     }
 
     // ---------- §35 TC-04 ----------
@@ -257,15 +260,15 @@ class InvitationDecryptionKafkaIntegrationTest {
             () -> resolver.resolveInvitationToken(expiredId, null)).failure());
 
         // b) Valid on arrival, expired when decryption is attempted.
-        Fixture f = fresh();
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh();
+        send(fixture.json(), fixture.eventId());
         await("second offset", () -> committed() == 2);
         var later = new NotificationSecretResolver(notifications, payloads, transactionManager,
             new InvitationTokenDecryptionService(ConfiguredDecryptionKeyProvider.from(decryptionProperties),
                 new InvitationDecryptionMetrics(new SimpleMeterRegistry())),
-            Clock.fixed(f.event().data().expiresAt(), ZoneOffset.UTC));
+            Clock.fixed(fixture.event().data().expiresAt(), ZoneOffset.UTC));
         assertEquals(DecryptionFailure.INVITATION_EXPIRED, assertThrows(InvitationDecryptionException.class,
-            () -> later.resolveInvitationToken(notificationId(f.eventId()), null)).failure());
+            () -> later.resolveInvitationToken(notificationId(fixture.eventId()), null)).failure());
         verifyNoInteractions(mailSender);
     }
 
@@ -273,10 +276,10 @@ class InvitationDecryptionKafkaIntegrationTest {
 
     @Test
     void tc05AfterARestartWithTheSameKeysTheSecretIsStillRecoverable() throws Exception {
-        Fixture f = fresh();
-        send(f.json(), f.eventId());
+        Fixture fixture = fresh();
+        send(fixture.json(), fixture.eventId());
         await("offset committed", () -> committed() == 1);
-        UUID notificationId = notificationId(f.eventId());
+        UUID notificationId = notificationId(fixture.eventId());
 
         // Simulated restart of the component: new provider and resolver built from the same configuration (same
         // keys; nothing is generated on startup) on the same database.
@@ -285,7 +288,7 @@ class InvitationDecryptionKafkaIntegrationTest {
         var restarted = new NotificationSecretResolver(notifications, payloads, transactionManager,
             new InvitationTokenDecryptionService(restartedKeys, new InvitationDecryptionMetrics(new SimpleMeterRegistry())), clock);
         try (var token = restarted.resolveInvitationToken(notificationId, null)) {
-            assertEquals(f.rawToken(), read(token));
+            assertEquals(fixture.rawToken(), read(token));
         }
     }
 
@@ -304,8 +307,8 @@ class InvitationDecryptionKafkaIntegrationTest {
     private long committed() throws Exception {
         Map<TopicPartition, OffsetAndMetadata> offsets = admin.listConsumerGroupOffsets(group)
             .partitionsToOffsetAndMetadata().get(10, TimeUnit.SECONDS);
-        var o = offsets.get(new TopicPartition(topic, 0));
-        return o == null ? -1 : o.offset();
+        var offset = offsets.get(new TopicPartition(topic, 0));
+        return offset == null ? -1 : offset.offset();
     }
 
     private UUID notificationId(UUID eventId) {
@@ -326,7 +329,7 @@ class InvitationDecryptionKafkaIntegrationTest {
     }
 
     private static String read(DecryptedInvitationToken token) {
-        return token.withToken(c -> new StringBuilder().append(c).toString());
+        return token.withToken(characters -> new StringBuilder().append(characters).toString());
     }
 
     interface Check {

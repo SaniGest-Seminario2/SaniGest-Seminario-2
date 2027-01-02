@@ -4,9 +4,9 @@ import { http } from 'msw'
 import { Provider } from 'react-redux'
 import { MemoryRouter } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { makeStore } from '@/app/store'
-import { tokenReceived } from '@/features/auth/authSlice'
-import { companySelected } from '@/features/company/activeCompanySlice'
+import { makeStore } from '@/store/store'
+import { tokenReceived } from '@/store/slices/authSlice'
+import { companySelected } from '@/store/slices/activeCompanySlice'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
 import { Header } from './Header'
 import { APP_MODULES } from './modules'
@@ -20,7 +20,7 @@ function renderHeader(path = '/team/company', permissions = ['COMPANY_READ']) {
     permissionsHandler({ 1: permissions }),
     http.get(apiUrl('/users/me'), () => ok({ id: 'u1', firstName: 'Ana', lastName: 'Martínez', email: 'ana@example.com' })),
     http.get(apiUrl('/users/me/companies'), () => ok([{
-      companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: null,
+      companyId: 1, companyName: 'Empresa 1', membershipId: 'm-1', role: 'ADMIN', membershipStatus: 'ACTIVE', joinedAt: '2026-01-10T14:00:00Z',
     }])),
   )
   const store = makeStore()

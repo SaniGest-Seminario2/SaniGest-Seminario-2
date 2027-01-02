@@ -4,14 +4,14 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
-import com.sanigest.billing.enums.InvoiceStatus;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.integration.InvoiceMailing;
+import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.enums.status.InvoiceStatus;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.billing.dtos.InvoiceMailing;
-import com.sanigest.billing.dtos.InvoiceSender;
-import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.contract.billing.event.InvoiceIssuedEvent;
 
 import java.util.List;
 import java.util.Map;
@@ -37,7 +37,8 @@ class InvoiceMailOutboxIntegrationTest {
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final InvoiceMailing MAILING = new InvoiceMailing("compras@duarte.example",
-        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra", "131000009", false));
+        new InvoiceSender("Ferretería Central", "ventas@central.example", true, "Gracias por su compra", "131000009", false, null,
+            java.util.Set.of(), "en-US"));
 
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
@@ -82,6 +83,7 @@ class InvoiceMailOutboxIntegrationTest {
         assertEquals("131000009", data.companyTaxId());
         assertNull(data.electronic());
         assertNull(data.addedTaxes());
+        assertEquals("es-DO", data.language(), "a tax document, although the company works in English");
     }
 
     @Test

@@ -6,6 +6,7 @@ export default {
   description: 'Manage your organization and who can access it.',
   myCompany: 'My company',
   settings: 'Settings',
+  modules: 'Modules',
   receipts: 'Tax receipts',
   subscription: 'Subscription',
   users: 'Users',

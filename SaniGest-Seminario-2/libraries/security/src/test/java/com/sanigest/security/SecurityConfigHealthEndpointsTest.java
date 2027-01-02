@@ -140,21 +140,22 @@ class SecurityConfigHealthEndpointsTest {
     /** SaniGest rules (audience, type and subject) in addition to signature, issuer and validity. */
     @Test
     void tokensThatAreNotSaniGestAccessTokensAreRejected() throws Exception {
-        Instant exp = Instant.now().plusSeconds(300);
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.audience(List.of("account")).claim("azp", "sanigest-postman")))).statusCode(),
+        Instant expiresAt = Instant.now().plusSeconds(300);
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.audience(List.of("account")).claim("azp", "sanigest-postman")))).statusCode(),
             "aud=account even if azp is a SaniGest client");
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("aud"))))).statusCode(), "no audience");
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "ID")))).statusCode(), "ID token used as an access token");
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claim("typ", "Refresh")))).statusCode(), "refresh token used as an access token");
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.claims(m -> m.remove("sub"))))).statusCode(), "no subject");
-        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, exp,
-            c -> c.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf in the future");
-        assertEquals(401, send(withToken("/business", hmacToken(exp))).statusCode(), "HS256 algorithm not allowed");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.claims(claims -> claims.remove("aud"))))).statusCode(), "no audience");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.claim("typ", "ID")))).statusCode(), "ID token used as an access token");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.claim("typ", "Refresh")))).statusCode(), "refresh token used as an access token");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.claims(claims -> claims.remove("sub"))))).statusCode(), "no subject");
+        assertEquals(401, send(withToken("/business", token(TRUSTED_KEYS, ISSUER, expiresAt,
+            builder -> builder.notBefore(Instant.now().plusSeconds(600))))).statusCode(), "nbf in the future");
+        assertEquals(401, send(withToken("/business", hmacToken(expiresAt))).statusCode(),
+            "HS256 algorithm not allowed");
     }
 
     @Test
@@ -183,15 +184,15 @@ class SecurityConfigHealthEndpointsTest {
     }
 
     private static String token(KeyPair keys, String issuer, Instant expiresAt) {
-        return token(keys, issuer, expiresAt, c -> {});
+        return token(keys, issuer, expiresAt, builder -> {});
     }
 
     private static String token(KeyPair keys, String issuer, Instant expiresAt, Consumer<JwtClaimsSet.Builder> custom) {
-        var jwk = new RSAKey.Builder((RSAPublicKey) keys.getPublic())
+        var signingKey = new RSAKey.Builder((RSAPublicKey) keys.getPublic())
             .privateKey((RSAPrivateKey) keys.getPrivate())
             .keyID("test-key")
             .build();
-        var encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
+        var encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKey)));
         var claims = JwtClaimsSet.builder()
             .issuer(issuer)
             .subject("4f1c2b8e-0000-4000-8000-000000000001")
@@ -207,8 +208,8 @@ class SecurityConfigHealthEndpointsTest {
     /** Access token valid in everything but the algorithm: HMAC with a shared key (like a Keycloak refresh). */
     private static String hmacToken(Instant expiresAt) {
         byte[] secret = "0123456789abcdef0123456789abcdef".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        var jwk = new com.nimbusds.jose.jwk.OctetSequenceKey.Builder(secret).keyID("hmac").build();
-        JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(jwk)));
+        var secretKey = new com.nimbusds.jose.jwk.OctetSequenceKey.Builder(secret).keyID("hmac").build();
+        JwtEncoder encoder = new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(secretKey)));
         var claims = JwtClaimsSet.builder().issuer(ISSUER).subject("4f1c2b8e-0000-4000-8000-000000000001")
             .issuedAt(expiresAt.minusSeconds(900)).expiresAt(expiresAt).audience(List.of(AUDIENCE))
             .claim("typ", "Bearer").build();
@@ -221,8 +222,8 @@ class SecurityConfigHealthEndpointsTest {
             var generator = KeyPairGenerator.getInstance("RSA");
             generator.initialize(2048);
             return generator.generateKeyPair();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException(exception);
         }
     }
 

@@ -2,12 +2,12 @@ package com.sanigest.company.mappers;
 
 import static com.sanigest.company.mappers.CompanyInvitationGrpcMapper.toTimestamp;
 
-import com.sanigest.company.dtos.CompanySettingsValues;
-import com.sanigest.company.dtos.CompanySettingsView;
-import com.sanigest.company.dtos.UpdateCompanySettingsCommand;
-import com.sanigest.company.enums.FiscalReceiptType;
-import com.sanigest.company.enums.InvoicingMode;
-import com.sanigest.company.policy.CompanySettingsValidator;
+import com.sanigest.company.dtos.command.UpdateCompanySettingsCommand;
+import com.sanigest.company.dtos.view.CompanySettingsValues;
+import com.sanigest.company.dtos.view.CompanySettingsView;
+import com.sanigest.company.enums.type.FiscalReceiptType;
+import com.sanigest.company.enums.type.InvoicingMode;
+import com.sanigest.company.utils.validator.CompanySettingsValidator;
 import com.sanigest.contract.company.v1.CompanySettingsResponse;
 import com.sanigest.contract.company.v1.DocumentSettings;
 import com.sanigest.contract.company.v1.FinanceSettings;
@@ -15,9 +15,9 @@ import com.sanigest.contract.company.v1.FiscalSettings;
 import com.sanigest.contract.company.v1.GeneralSettings;
 import com.sanigest.contract.company.v1.InventorySettings;
 import com.sanigest.contract.company.v1.UpdateCompanySettingsRequest;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -39,7 +39,7 @@ import java.util.stream.Collectors;
 public final class CompanySettingsGrpcMapper {
 
     private static final Pattern RATE = Pattern.compile("\\d{1,3}(\\.\\d{1,2})?");
-    private static final String REQUIRED = "Es obligatorio";
+    private static final String REQUIRED = "required";
 
     private CompanySettingsGrpcMapper() {}
 
@@ -51,7 +51,7 @@ public final class CompanySettingsGrpcMapper {
             throw CommonErrors.invalidCompanyId();
         }
         if (request.getVersion() < 0) {
-            errors.put("version", "Debe ser un entero mayor o igual que 0");
+            errors.put("version", "integerAtLeast(min=0)");
         }
         for (var section : List.of(
                 Map.entry("general", request.hasGeneral()), Map.entry("fiscal", request.hasFiscal()),
@@ -59,34 +59,42 @@ public final class CompanySettingsGrpcMapper {
                 Map.entry("documents", request.hasDocuments()))) {
             if (!section.getValue()) errors.put(section.getKey(), REQUIRED);
         }
-        if (!errors.isEmpty()) throw invalid(errors);
+        if (!errors.isEmpty()) throw invalidSettings(errors);
 
-        var values = new CompanySettingsValues(general(request.getGeneral()), fiscal(request.getFiscal(), errors),
+        var values = new CompanySettingsValues(toGeneral(request.getGeneral()), toFiscal(request.getFiscal(), errors),
             new CompanySettingsValues.Finance(request.getFinance().getDefaultCreditTermDays()),
-            new CompanySettingsValues.Inventory(request.getInventory().getLowStockAlert()), documents(request.getDocuments()));
+            new CompanySettingsValues.Inventory(request.getInventory().getLowStockAlert(),
+                request.getInventory().getAllowNegativeStock(), request.getInventory().getExpiryAlertDaysList()),
+            toDocuments(request.getDocuments()));
         CompanySettingsValidator.validate(values, errors);
-        if (!errors.isEmpty()) throw invalid(errors);
+        if (!errors.isEmpty()) throw invalidSettings(errors);
         return new Update(request.getCompanyId(), new UpdateCompanySettingsCommand(request.getVersion(), values));
     }
 
     public static CompanySettingsResponse toResponse(CompanySettingsView view) {
-        var v = view.values();
-        var g = v.general();
-        var f = v.fiscal();
-        var d = v.documents();
+        var companySettingsValues = view.values();
+        var general = companySettingsValues.general();
+        var fiscal = companySettingsValues.fiscal();
+        var documents = companySettingsValues.documents();
         var builder = CompanySettingsResponse.newBuilder()
             .setCompanyId(view.companyId())
             .setVersion(view.version())
-            .setGeneral(GeneralSettings.newBuilder().setLanguage(g.language()).setTimezone(g.timezone())
-                .setFiscalYearStartMonth(g.fiscalYearStartMonth()).setQuantityDecimals(g.quantityDecimals()))
-            .setFiscal(FiscalSettings.newBuilder().setItbisRate(f.itbisRate().toPlainString())
-                .setInvoicingMode(f.invoicingMode().name())
-                .addAllEnabledReceiptTypes(f.enabledReceiptTypes().stream().map(Enum::name).toList()))
-            .setFinance(FinanceSettings.newBuilder().setDefaultCreditTermDays(v.finance().defaultCreditTermDays()))
-            .setInventory(InventorySettings.newBuilder().setLowStockAlert(v.inventory().lowStockAlert()))
-            .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName(d.invoiceDisplayName())
-                .setInvoiceFooter(d.invoiceFooter()).setQuotePrefix(d.quotePrefix()).setReceiptPrefix(d.receiptPrefix())
-                .setShowContact(d.showContact()).setEmailInvoiceOnIssue(d.emailInvoiceOnIssue()))
+            .setGeneral(GeneralSettings.newBuilder().setLanguage(general.language()).setTimezone(general.timezone())
+                .setFiscalYearStartMonth(general.fiscalYearStartMonth())
+                .setQuantityDecimals(general.quantityDecimals()))
+            .setFiscal(FiscalSettings.newBuilder().setItbisRate(fiscal.itbisRate().toPlainString())
+                .setInvoicingMode(fiscal.invoicingMode().name())
+                .addAllEnabledReceiptTypes(fiscal.enabledReceiptTypes().stream().map(Enum::name).toList()))
+            .setFinance(FinanceSettings.newBuilder()
+                .setDefaultCreditTermDays(companySettingsValues.finance().defaultCreditTermDays()))
+            .setInventory(InventorySettings.newBuilder()
+                .setLowStockAlert(companySettingsValues.inventory().lowStockAlert())
+                .setAllowNegativeStock(companySettingsValues.inventory().allowNegativeStock())
+                .addAllExpiryAlertDays(companySettingsValues.inventory().expiryAlertDays()))
+            .setDocuments(DocumentSettings.newBuilder().setInvoiceDisplayName(documents.invoiceDisplayName())
+                .setInvoiceFooter(documents.invoiceFooter()).setQuotePrefix(documents.quotePrefix())
+                .setReceiptPrefix(documents.receiptPrefix())
+                .setShowContact(documents.showContact()).setEmailInvoiceOnIssue(documents.emailInvoiceOnIssue()))
             .setUpdatedBy(view.updatedBy() == null ? "" : view.updatedBy().toString());
         if (view.updatedAt() != null) {
             builder.setUpdatedAt(toTimestamp(view.updatedAt()));
@@ -96,26 +104,27 @@ public final class CompanySettingsGrpcMapper {
 
     // ---------------------------------------------------------------- sections
 
-    private static CompanySettingsValues.General general(GeneralSettings g) {
-        return new CompanySettingsValues.General(g.getLanguage().strip(), g.getTimezone().strip(),
-            g.getFiscalYearStartMonth(), g.getQuantityDecimals());
+    private static CompanySettingsValues.General toGeneral(GeneralSettings generalSettings) {
+        return new CompanySettingsValues.General(generalSettings.getLanguage().strip(),
+            generalSettings.getTimezone().strip(),
+            generalSettings.getFiscalYearStartMonth(), generalSettings.getQuantityDecimals());
     }
 
-    private static CompanySettingsValues.Fiscal fiscal(FiscalSettings f, Map<String, String> errors) {
+    private static CompanySettingsValues.Fiscal toFiscal(FiscalSettings fiscalSettings, Map<String, String> errors) {
         BigDecimal rate = null;
-        String rawRate = f.getItbisRate().strip();
+        String rawRate = fiscalSettings.getItbisRate().strip();
         if (RATE.matcher(rawRate).matches()) {
             rate = new BigDecimal(rawRate);
         } else {
             errors.put("fiscal.itbisRate", CompanySettingsValidator.ITBIS_RATE_MESSAGE);
         }
-        var mode = parse(InvoicingMode.class, f.getInvoicingMode(), "fiscal.invoicingMode", errors);
+        var mode = parse(InvoicingMode.class, fiscalSettings.getInvoicingMode(), "fiscal.invoicingMode", errors);
         var receipts = new ArrayList<FiscalReceiptType>();
-        for (String raw : f.getEnabledReceiptTypesList()) {
+        for (String raw : fiscalSettings.getEnabledReceiptTypesList()) {
             var type = parse(FiscalReceiptType.class, raw, "fiscal.enabledReceiptTypes", errors);
             if (type == null) break;
             if (receipts.contains(type)) {
-                errors.putIfAbsent("fiscal.enabledReceiptTypes", "No repitas comprobantes");
+                errors.putIfAbsent("fiscal.enabledReceiptTypes", "receiptTypesRepeated");
                 break;
             }
             receipts.add(type);
@@ -123,10 +132,12 @@ public final class CompanySettingsGrpcMapper {
         return new CompanySettingsValues.Fiscal(rate, mode, receipts);
     }
 
-    private static CompanySettingsValues.Documents documents(DocumentSettings d) {
-        return new CompanySettingsValues.Documents(d.getInvoiceDisplayName().strip(), d.getInvoiceFooter().strip(),
-            d.getQuotePrefix().strip(), d.getReceiptPrefix().strip(), d.getShowContact(),
-            d.getEmailInvoiceOnIssue());
+    private static CompanySettingsValues.Documents toDocuments(DocumentSettings documentSettings) {
+        return new CompanySettingsValues.Documents(documentSettings.getInvoiceDisplayName().strip(),
+            documentSettings.getInvoiceFooter().strip(),
+            documentSettings.getQuotePrefix().strip(), documentSettings.getReceiptPrefix().strip(),
+            documentSettings.getShowContact(),
+            documentSettings.getEmailInvoiceOnIssue());
     }
 
     // ---------------------------------------------------------------- conversions
@@ -139,15 +150,15 @@ public final class CompanySettingsGrpcMapper {
         }
         try {
             return Enum.valueOf(type, value);
-        } catch (IllegalArgumentException e) {
-            errors.putIfAbsent(field, "Valor no permitido. Valores: " + Arrays.stream(type.getEnumConstants())
-                .map(Enum::name).collect(Collectors.joining(", ")));
+        } catch (IllegalArgumentException exception) {
+            errors.putIfAbsent(field, "valueNotAllowedList(values=" + Arrays.stream(type.getEnumConstants())
+                .map(Enum::name).collect(Collectors.joining(", ")) + ")");
             return null;
         }
     }
 
-    private static ServiceException invalid(Map<String, String> errors) {
+    private static ServiceException invalidSettings(Map<String, String> errors) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.entrySet().stream()
-            .map(e -> e.getKey() + ": " + e.getValue()).collect(Collectors.joining("; ")));
+            .map(entry -> entry.getKey() + ": " + entry.getValue()).collect(Collectors.joining("; ")));
     }
 }

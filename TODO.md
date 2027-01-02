@@ -58,13 +58,13 @@ Every task must meet all of these. The tasks below do not repeat them.
 - [ ] **Frontend:** a `VITE_FEATURE_*` flag for a new module, a guard and an entry in `layouts/modules.ts` if it has a menu; loading, empty and error states; works at phone width.
 - [ ] **Demo data:** `infrastructure/dev-seed/plan.py` produces realistic data for the new feature. Never fix demo data by hand in a database.
 - [ ] **Tests:** unit tests for policies, Testcontainers integration tests for services, Vitest for screens. Run Vitest from PowerShell, not Git Bash: `npx vitest run --maxWorkers=6`.
-- [ ] **Docs explain, they never decide.** No code, test, script or build may read a `.md` file or any documentation. The source of truth is code, a contract (`.proto`, event) or a data table. Describe the feature briefly in the README of the service that owns it.
+- [ ] **Docs explain, they never decide.** No code, test, script or build may read a `.md` file or any documentation. The source of truth is code, a contract (`.proto`, event) or a data table. Explain a rule in a comment next to the code, and how to use something in the README of the backend or the frontend: there are no `.md` files inside `src/`, `services/`, `libraries/` or `infrastructure/`.
 
 ### Checklist to add a new microservice
 
 Choose the stack in [Technology per service](#technology-per-service). Copy the closest existing service (`purchasing-service` for Java, `analytics-service` for Python) and touch all of these:
 
-- `services/<name>/` with its `Dockerfile` and README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/changed-areas.sh` and `ci.yml` if it is not
+- `services/<name>/` with its `Dockerfile`, and its line in the ports table of the backend's README; `pom.xml` (modules) if it is Java, or its own area in `.github/scripts/plan/changed-areas.sh` and `ci.yml` if it is not
 - `libraries/<name>-contract` (proto) and `libraries/<name>-event-contract` if it publishes events
 - `libraries/grpc-communication`: the reusable client
 - `config-data/<name>.yml` and the allowed callers in the YAML of the services it calls
@@ -74,7 +74,7 @@ Choose the stack in [Technology per service](#technology-per-service). Copy the 
 - `gateway-service`: gRPC client configuration and controllers
 - `services/gateway-service/src/test/.../e2e/E2EStack.java`
 
-Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payroll 8094 / 50060, document 8095 / 50061.
+Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payroll 8094 / 50060.
 
 ---
 
@@ -105,7 +105,7 @@ Next free ports (confirm in `compose.yml`): accounting 8093 / gRPC 50059, payrol
 | Fixed assets | accounting-service, package `assets` | Assets, depreciation, disposals | Missing |
 | Budgets and cost centers | accounting-service, package `budget` | Budgets, cost centers, budget vs. actual | Missing |
 | HR and payroll | **payroll-service** (new) | Employees, contracts, attendance, leave, payroll, TSS, IR-3, severance | Missing |
-| Documents | **document-service** (new) | PDF and Excel rendering, files, versions, retention | Missing |
+| Documents | **document-service** | PDF and Excel rendering, **files, versions, retention** | Exists; bold is new |
 | Notifications | notification-service | Emails, **in-app notifications, preferences** | Partial |
 | Analytics | analytics-service | Dashboard read models, forecast, alerts | Exists |
 | Assistant | assistant-service | Questions over company data | Exists |
@@ -125,15 +125,15 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Topic | Producer | Consumers | State |
 |---|---|---|---|
 | `billing.sales.v1` (`billing.sale.recorded`, `billing.sale.credited`) | billing | analytics, **accounting** | Exists; extended in `FND-02` |
-| `billing.customer-payments.v1` (`billing.customer-payment.registered`) | billing | accounting | New, `FND-02` |
-| `billing.money-movements.v1` (`billing.money-movement.recorded`, `.voided`) | billing | accounting | New, `FND-02` |
+| `billing.customer-payments.v1` (`billing.customer-payment.registered`) | billing | accounting | Published since `FND-02`; no consumer yet |
+| `billing.money-movements.v1` (`billing.money-movement.recorded`, `.voided`) | billing | accounting | Published since `FND-02`; no consumer yet |
 | `purchasing.purchases.v1` (`purchasing.purchase.recorded`, `purchasing.supplier-note.recorded`) | purchasing | analytics, **accounting** | Exists; extended in `FND-02` |
 | `purchasing.supplier-payments.v1` (`purchasing.supplier-payment.registered`, `purchasing.supplier-note.settled`) | purchasing | billing, **accounting** | Exists; extended in `FND-02` |
 | `inventory.stock-movements.v1` | billing, purchasing | catalog | Exists; extended in `INV-02` |
-| `inventory.valued-movements.v1` (`inventory.stock.valued`) | catalog | accounting | New, `INV-02` |
+| `inventory.valued-movements.v1` (`inventory.stock.valued`) | catalog | accounting | Published since `INV-02`; no consumer yet |
 | `catalog.product-costs.v1` | catalog | analytics | Exists |
 | `payroll.runs.v1` (`payroll.posted`, `payroll.paid`) | payroll | accounting, billing | New, `PAY-06` |
-| `audit.events.v1` | all | company | New, `FND-04` |
+| `audit.events.v1` (`audit.document.recorded`) | all | company | Since `FND-04`: published by billing, purchasing, catalog and customer; consumed by company |
 | `notifications.requests.v1` | all | notification | New, `NOT-01` |
 
 ---
@@ -145,7 +145,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Module | ✅ Exists | Missing → task |
 |---|---|---|
 | **A. CRM** | Personal and business customers, RNC/cédula, phones, email, address, category, status, purchase history, open invoices, Excel import | Credit limit → `CRM-01`; contacts and addresses, follow-ups → `CRM-02`; opportunities → `OPT-02` |
-| **B. Products** | Products, services, SKU, barcode, cost, price, margin, unit, taxed/exempt/0 %, active/inactive, min/max stock, import | Own categories and subcategories → `PRD-01`; variants → `PRD-02`; price lists → `PRD-03`; unit conversions → `PRD-04` |
+| **B. Products** | Products, services, SKU, barcode, cost, price, margin, unit, taxed/exempt/0 %, active/inactive, min/max stock, import, own categories, subcategories and brands | Variants → `PRD-02`; price lists → `PRD-03`; unit conversions → `PRD-04` |
 | **C. Sales** | Quotes, invoices, credit notes, collection receipts, discounts, cash and credit, payment methods, recurring invoices, printing, email, POS | Sales orders → `SAL-01`; debit notes → `SAL-02`; email a quote and draft notices → `SAL-03` |
 | **D. Purchasing** | Suppliers, supplier invoices, partial receptions, credit and debit notes, received e-CF, history | Requests and orders → `PUR-01`, `PUR-02`; landed cost → `PUR-03`; reorder → `PUR-04` |
 | **E. Inventory** | Stock per product, reservations, counts, adjustments, low-stock alert, quantity history | Warehouses and transfers → `INV-01`, `INV-03`; valued Kardex → `INV-02`; lots, expiry, serials → `INV-04`, `INV-05` |
@@ -161,7 +161,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | **P. Reports** | Income statement, cash flow, aging, sales, 606/607/608/IT-1 | Balance sheet, trial balance, journal, ledger, valued stock, expenses by category → `ACC-07`, `REP-01` |
 | **Extra modules** | POS, multi-company | The rest → phase 11 |
 | **Security** | Keycloak login, password recovery, RBAC with 8 roles, tenant isolation, MFA for platform admins | MFA for companies → `SEC-01`; custom roles → `SEC-02` |
-| **Audit** | Company, member, settings, closing and tax-filing actions | Business documents with before/after → `FND-04` |
+| **Audit** | Company, member, settings, closing and tax-filing actions; business documents with each value before and after; screen with filters and history of each record | Salaries hidden in the log → `PAY-01` |
 | **Documents, API, backups** | Attachment on manual movements | `DOC-*`, `API-*`, section 8 |
 
 ---
@@ -172,11 +172,11 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | New services: accounting, payroll and document. Inventory stays inside catalog-service as a separate package | Product lists filter and sort by stock, so splitting now would add a call or a copy to every list. Payroll is separate because its data is the most sensitive |
-| D2 | No separate tax-service for now. Each report is computed where its documents live; the gateway combines them, as the IT-1 already does | It works, and the rules are Dominican only. Review when a second country is chosen |
-| D3 | Inventory valuation: **perpetual moving average per company and product**, the same in all warehouses | Simple to explain, and transfers between warehouses do not change cost |
-| D4 | Only accounting-service computes financial statements once `ACC-07` ships. Analytics keeps the dashboard | Two sources for the same profit figure would disagree |
-| D5 | company-service stays the only authority for closed months. accounting-service adds fiscal years, not a second month closing | One closing date for every service |
+| [D1](SaniGest-Seminario-2/adr/0001-new-services-and-inventory-in-catalog.md) | New services: accounting, payroll and document. Inventory stays inside catalog-service as a separate package | Product lists filter and sort by stock, so splitting now would add a call or a copy to every list. Payroll is separate because its data is the most sensitive |
+| [D2](SaniGest-Seminario-2/adr/0002-no-tax-service.md) | No separate tax-service for now. Each report is computed where its documents live; the gateway combines them, as the IT-1 already does | It works, and the rules are Dominican only. Review when a second country is chosen |
+| [D3](SaniGest-Seminario-2/adr/0003-moving-average-per-company-and-product.md) | Inventory valuation: **perpetual moving average per company and product**, the same in all warehouses | Simple to explain, and transfers between warehouses do not change cost |
+| [D4](SaniGest-Seminario-2/adr/0004-financial-statements-only-in-accounting.md) | Only accounting-service computes financial statements once `ACC-07` ships. Analytics keeps the dashboard | Two sources for the same profit figure would disagree |
+| [D5](SaniGest-Seminario-2/adr/0005-one-authority-for-closed-months.md) | company-service stays the only authority for closed months. accounting-service adds fiscal years, not a second month closing | One closing date for every service |
 | D6 | Tax rules follow the DGII documents without waiting for an accountant. A different treatment requested by a company's accountant applies to that company only | User's rule. PDFs and XSDs are in `C:\Users\devjo\OneDrive\Documentos\dgii` |
 | D7 | Rates, brackets, caps and minimum wages are rows with `valid_from`, never constants. Each document stores the rate it used | A legal change must be data, not a deployment |
 | D8 | Accounting starts on a date chosen by the company, with an opening entry. Older documents are not posted | There are no customers yet, and it avoids a historical backfill |
@@ -184,10 +184,11 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | D10 | Two languages: Spanish for Spanish-speaking countries, English for all others | User's decision. See [Languages](#languages) |
 | D11 | Java for transactional services, Python for data, files and AI. No rewrite of what already works | See [Technology per service](#technology-per-service) |
 | D12 | Keep Keycloak for sign-in; do not move to Amazon Cognito. Roles and permissions stay in company-service with either one | A person can be OWNER of one company and CASHIER in another, which Cognito does not solve either. Keycloak runs on a laptop, in the end-to-end tests and on a customer's own server; Cognito does not, and it does not export passwords. Review if operating Keycloak takes real time every month |
+| D13 | Real emails go out through **Amazon SES, over standard SMTP**. Resend is plan B if AWS delays or rejects the account. Dev stays on Mailpit until there is a domain | Chosen by the user on 2026-12-30. SaniGest already runs on AWS and SES charges per email. With SMTP, changing provider is configuration, not code. See `OPS-04` |
 
 ### Open: ask the user
 
-- [ ] **O1. Server size.** The production memory limits already add up to about 7.8 GB on an 8 GB machine, before counting most databases. Removing Eureka (`STK-01`) brought it down to about 7.4 GB, but accounting, payroll and document-service add about 1.3 GB. *Recommended: move to 16 GB.* It blocks deploying phase 3, not building it.
+- [ ] **O1. Server size.** Measured (`STK-02`): the containers use about 6.2 GB together and their limits add up to about 11.6 GB, so they do not fit on the 8 GB machine. Accounting and payroll are still to be added. *Recommended: move to 16 GB, before the next deployment.* It blocks deploying phase 3, not building it.
 - [ ] **O2. Plans.** Which modules are Pro only? *Recommended: accounting and taxes in both plans; payroll, budgets, approvals, several warehouses and branches in Pro.* Until decided, everything new is in both.
 - [ ] **O3. Prices** of the plans: the current ones (RD$1,500 and RD$3,500) are provisional.
 - [ ] **O4. Accountant review.** A certified public accountant (CPA) should check the default chart of accounts, posting rules and payroll once phases 3 and 9 work, and before the first customer. It does not block development (D6).
@@ -195,7 +196,7 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 
 ### Languages
 
-**Rule:** Spanish for Spanish-speaking countries and English for every other country. These are the only two languages.
+**Rule:** Spanish for Spanish-speaking countries and English for every other country. For now there are only these two, but the system must accept more: a new language is new files, with no change in the code of the services.
 
 - **The company's country decides**, never the browser (`navigator.language` and `Accept-Language` are not used). Spanish: AR, BO, CL, CO, CR, CU, DO, EC, ES, GQ, GT, HN, MX, NI, PA, PE, PR, PY, SV, UY, VE. Any other code: English.
 - Language is not tax support. Only the Dominican Republic can register until another country is opened (section 9), but nothing new may assume Spanish.
@@ -212,6 +213,8 @@ Kafka keys are always `companyId`, except email topics, which use the document i
 | Names created by the system (accounts, categories, roles, movement types) | Stored as a **stable code** and translated when shown. If the company renames one, its text is shown |
 | Assistant | The user's |
 
+- **A company can change its language** in its settings (user's decision, 2026-12-31). Everything changes: screens, errors, emails and documents, for everyone who has not chosen their own language in Mi perfil. What is stored in the database stays as it was written.
+- **No service writes text for people in its code.** An error is a code with its data (`maxCharacters(max=150)`); an email or a document takes its text from a file per language. `ErrorSourcesTest` fails if there is a Spanish text in the Java code.
 - Never store a translated label as data, compare by it or put it in an event. Send the code.
 - A sentence with data is one key with variables, never joined pieces. Leave room in the design: Spanish is usually longer.
 - Dates stay `DD/MM/YYYY` and amounts `1,234.50` in both languages, as today. Review this when another country opens.
@@ -266,6 +269,14 @@ Each step has a condition. Do not take a step before its condition is met: every
 | **2. Ready for customers** | Before the first customer, when the user says so | The same EC2 with Docker Compose, PostgreSQL on Amazon RDS with automatic backups, and logs, metrics and alerts (`OPS-01`) |
 | **3. ECS Fargate** | An outage costs customers money, or one server is no longer enough after measuring | Several copies of each service and deployments without downtime. Needs step 2 and a decision on where Kafka and Keycloak run |
 | **4. Kubernetes** | At least one: a large customer requires installing it on their own servers; more than one cloud is needed; or someone is dedicated to operating it | EKS or the customer's cluster. The EKS control plane alone costs about 73 USD per month, before any machine |
+
+Other AWS services, reviewed on 2026-12-30 (prices are approximate: confirm them on the AWS page before contracting):
+
+| Service | Recommendation | Why |
+|---|---|---|
+| **RDS** (PostgreSQL) | Yes, in step 2 | Automatic backups, which do not exist today, and it frees memory on the server. One instance with one database per service: about 28 USD per month for a `db.t4g.small` with 30 GB, without a standby copy |
+| **API Gateway** | No | It does not replace `gateway-service`, which translates REST to gRPC, checks the session, limits requests and combines reports. It would add a cost and a hop |
+| **ElastiCache** (Redis) | Not before step 3 | Redis is only a cache here: if it goes down, the application keeps working. A shared cache makes sense with several copies of each service. From about 9 USD per month |
 
 Logs, metrics and traces, chosen by the user on 2026-12-30:
 
@@ -425,46 +436,60 @@ Copied to each company, which can then adapt it. Only accounts without children 
 - [x] **FIX-01 · No code depends on documentation** · S
   - The assistant tests read the role matrix from `docs/company-rbac.md`. They now read it from `CompanyRolePermissions.java`, the code that authorizes, and the special case for that file is gone from `changed-areas.sh`.
   - `docs/` was deleted on purpose and does not come back.
-- [ ] **FIX-04 · Remove references to the deleted `docs/`** · S
+- [x] **FIX-04 · Remove references to the deleted `docs/`** · S
   - About 300 comments and several READMEs still cite files that no longer exist. Remove the citation; if the comment does not make sense without it, write the reason in the comment itself.
   - `sanigest-frontend-seminario/docs/` still exists: leave its references alone.
+  - Done. Each citation was removed or now points to the code or contract that decides. Three migrations of analytics-service (`003`, `004` and `006`) keep theirs: an applied migration is not edited.
   - Done when: `git grep "docs/"` finds no path to a missing file.
-- [ ] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
-  - `README.md`, `SaniGest-Seminario-2/README.md`, `analytics-service/README.md`, `kafka-messaging/README.md`, `sanigest-frontend-seminario/README.md`, `docs/i18n.md`, `docs/api/*.md` and the remaining contracts.
-  - The architecture diagram in the root README lacks purchasing, catalog, billing, analytics and assistant.
+- [x] **FIX-02 · Translate the remaining Spanish `.md` files to English** · S
+  - Done. The READMEs, `docs/i18n.md` and `docs/api/*.md` are in English, and the diagram of the root README shows every service of `compose.yml`.
+  - The guides inside `src/`, `services/`, `libraries/` and `infrastructure/` were deleted instead: what was worth keeping is in the README of the backend, and what was pending, in [Small pending items](#small-pending-items).
+  - The JMeter plans, their script and its options still have Spanish names.
   - Done when: no `.md` file of the repository is in Spanish, the commands in each README work when copied, and the diagram shows every service of `compose.yml`.
-- [ ] **FIX-03 · Finish the English interface** · S
-  - Turn on `VITE_FEATURE_ENGLISH` after a full walkthrough in English. Required before production.
+- [x] **FIX-03 · Finish the English interface** · S
+  - Done. English is on by default, so every image is built with it. Every screen was opened with the 8 roles and, as owner, at phone width.
+  - The initial money accounts were stored with their name in Spanish: now they are a code, as the main warehouse, and each reader sees them in their language.
+  - The platform area, which asks for a second factor, was not opened by hand: `companyEnglish.test.tsx` checks it in English.
   - Done when: every screen has been opened in English with each of the 8 roles, no Spanish text remains except data and official terms, and the flag is on in every environment.
 
 ### Phase 1. Foundations for connected modules
 
-- [ ] **FND-01 · Architecture decision records** · S · Needs: none
+- [x] **FND-01 · Architecture decision records** · S · Needs: none
   - One short ADR for each of D1 to D5 (context, decision, consequences), in `SaniGest-Seminario-2/adr/0001-….md`. They explain; no code reads them.
   - Done when: the five files exist in English and section 4 links to them.
-- [ ] **LNG-02 · System names as codes** · M · billing-service, catalog-service, purchasing-service, frontend · Needs: none
-  - **Today:** `MovementPolicy.CATEGORIES` stores Spanish text in `manual_movements.category`, and `supplier_payment_movements.category` also holds Spanish. `ProductCategory` and `SupplierCategory` store a code but search by a Spanish label.
+- [x] **LNG-00 · Errors without a language in the services** · M · all services, frontend
+  - The services threw the error in Spanish, and the gateway recognized the sentence to find its code. Now they throw the code with its data, and the texts are only in the language files. What nobody sees on screen (403, 404 and 409, successes and startup errors) is in English.
+- [x] **LNG-02 · System names as codes** · M · billing-service, catalog-service, purchasing-service, frontend · Needs: none
+  - **Movements:** they store the codes below, plus one per expense and asset category of the purchases and the sales ones (`CUSTOMER_PAYMENT`, `CASH_SALE`, `CUSTOMER_REFUND`, `GOODS_PURCHASE`…, enum `MovementCategory`). The sentences nobody wrote ("Cobro de FAC-1") are a code and a number (`conceptCode`, `sourceNumber`). The names are in `texts/<list>_<language>.properties` of each service (`LanguageTexts`): the CSV and the search use them, and a frontend test requires them to be those of the screens.
+  - **Notice that the DGII does not answer:** the code `NOT_RESPONDING`. What the DGII writes stays as it arrives.
+  - **Author:** who has no name appears with their email. The rows that already say "Usuario" stay.
+  - **Footer:** a company starts with the one of its country's language (`texts/documents_<language>.properties`).
+  - **Country of a customer:** its ISO 3166-1 alpha-2 code. The migration recognizes the names in Spanish and English and stops with the ones it does not know.
   - **Codes for movements:** income `OWNER_CONTRIBUTION` (Aportación de socios), `LOAN_RECEIVED` (Préstamo recibido), `BANK_INTEREST` (Intereses bancarios), `OTHER_INCOME` (Otros ingresos); expense `OWNER_WITHDRAWAL` (Retiro de socios), `LOAN_REPAYMENT` (Amortización de préstamo), `BANK_FEES` (Comisiones bancarias), `TAX_PAYMENT` (Pago de impuestos), `OTHER_EXPENSE` (Otros egresos).
   - **Migration:** one `UPDATE` per value in both tables; then a CHECK with the codes. A text that is not in the list must stop the migration and be reported, not become "other".
-  - Update `CashFlowPolicy`, CSV export, reconciliation, `searchText`, analytics, the assistant and `dev-seed/plan.py`. The frontend translates; the CSV uses the reader's language.
   - Search finds a category by its name in either language, without accents.
   - Required before `FND-02`, `PRD-01`, `ACC-02` and `EXP-01`.
   - Done when: no table or event holds a translated category, cash flow gives the same totals before and after the migration, and searching "comisiones" and "bank fees" finds the same movements.
-- [ ] **FND-02 · Events with everything accounting needs** · L · billing-service, purchasing-service, analytics-service · Needs: LNG-02
+- [x] **FND-02 · Events with everything accounting needs** · L · billing-service, purchasing-service, analytics-service · Needs: LNG-02
   - **Today** (checked in the code on 2026-12-30): the envelope is `eventId`, `eventType`, `eventVersion`, `occurredAt`, `aggregateType`, `aggregateId`, `data`. Amounts are decimal text with 2 decimals and dates are `yyyy-MM-dd`.
   - `billing.sale.recorded`: add `paymentMethod`, `accountId` (both null on credit), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itbisRate`, `itbisExempt`.
-  - `billing.sale.credited`: add `balanceReduced`, `refunded`, `refundMethod`, `refundAccountId`, `restocked`, `itbisExcluded` (note issued after 30 days), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itemType`. `balanceReduced + refunded = total`.
-  - New `billing.customer-payment.registered` on `billing.customer-payments.v1`: `paymentId`, `companyId`, `number`, `invoiceId`, `invoiceNumber`, `customerId`, `paymentDate`, `amount` (what the balance goes down), `isrWithheld`, `itbisWithheld`, `received` (= amount − withheld), `method`, `accountId`, `createdBy`. When everything was withheld, `method` and `accountId` are null and `received` is `0.00`.
+  - `billing.sale.credited`: add `balanceReduced`, `refunded`, `refundMethod`, `refundAccountId`, `restocked`, `itbisExcluded` (note issued after 30 days), `legalTip`, `selectiveTax`, `otherTaxes`; per line `itemType`. `balanceReduced + refunded` is the total, except on an invoice where the customer withheld taxes: that money never came in, so it is not refunded, and the rest up to the total is the withheld part.
+  - New `billing.customer-payment.registered`, also for what the cash register collects, on `billing.customer-payments.v1`: `paymentId`, `companyId`, `number`, `invoiceId`, `invoiceNumber`, `customerId`, `paymentDate`, `amount` (what the balance goes down), `isrWithheld`, `itbisWithheld`, `received` (= amount − withheld), `method`, `accountId`, `createdBy`. When everything was withheld, `method` and `accountId` are null and `received` is `0.00`.
+    - Done, 1 of 3 (sales, credit notes and customer payments): the three bullets above.
   - New `billing.money-movement.recorded` and `billing.money-movement.voided` on `billing.money-movements.v1`: `movementId`, `companyId`, `number`, `type`, `category` (code, from `LNG-02`), `date`, `amount`, `accountId`, `destinationAccountId`, `method`, `createdBy`, and `taxType` when the category is `TAX_PAYMENT` (`ITBIS`, `IR17`, `IR3`, `TSS`, `ISR`, `OTHER`; the form asks for it). No concept, party or notes: they are free text. Only manual movements; collections, cash sales and refunds already travel in their own events.
+    - Done, 3 of 3. Tax payments from before the form asked for the tax have no `taxType`: accounting sends them to pending.
   - `purchasing.purchase.recorded`: add `itbisDeductible` (= itbis − itbisToCost), `itbisProportional` (part of the deductible one that is decided when filing), `itbisToCost`, `selectiveTax`, `otherTaxes`, `legalTip`. Keep `extraCost` for analytics.
   - `purchasing.supplier-note.recorded`: add `itbisDeductible`, `goodsReturned`, `assetCategory`.
   - `purchasing.supplier-payment.registered` and `purchasing.supplier-note.settled`: add `isrWithheld`, `itbisWithheld`, `gross`. **`amount` is the money that left the account, already without what was withheld** (`getPaidOut()`; in a cash purchase, total − withholding), so `gross = amount + isrWithheld + itbisWithheld`. Do not change its meaning: billing uses it as the movement's amount.
+    - Done, 2 of 3 (purchases): the last three bullets. A supplier payment withheld in full is rejected, so it never arrives with amount zero.
   - **Rules:** every new field is nullable and goes at the end of the record; keep the current `eventId` derivation; do not raise `eventVersion`. Old events mean "unknown", not zero: accounting sends them to pending if they matter.
   - **Topics:** the two new ones go in `kafka-init` with 3 partitions, key `companyId` and 30 days. `purchasing.supplier-payments.v1` stays at 7 days because it carries names; accounting must not store or log them.
   - **Order:** deploy consumers first (analytics, billing), then producers. Check that the Python consumer ignores unknown fields.
   - **Edge cases to test:** invoice with only services; mixed 18 %, 0 % and exempt lines; credit note with part balance and part refund; payment fully withheld; cash purchase with withholding; expense with ITBIS to cost; an event from before this task.
   - Done when: a contract test builds every row of the posting table in section 6 from one event, without calling another service, and an event stored before the change still deserializes in every consumer.
-- [ ] **FND-03 · Modules that each company turns on or off** · M · company-service, gateway, frontend · Needs: none
+    - `PostingTableContractTest` (billing-service) covers every row with a published event. Cash shifts, depreciation and payroll add theirs with `TRE-04`, `AST-02` and `PAY-06`.
+    - Goods returned to a supplier are two entries, one per event: the note goes against 5.2 and the stock leaves 1.1.04 against 5.2, which keeps the difference.
+- [x] **FND-03 · Modules that each company turns on or off** · M · company-service, gateway, frontend · Needs: none
   - **Data:** `company_modules (company_id, module, enabled, updated_by, updated_at)`, key `(company_id, module)`. No row means the default of the module.
   - **Modules:** always on: `CUSTOMERS`, `PRODUCTS`, `SALES`, `PURCHASES`, `CASH_AND_BANKS`, `TAXES`, `REPORTS`. Switchable: `POS`, `WAREHOUSES`, `ACCOUNTING`, `FIXED_ASSETS`, `BUDGETS`, `APPROVALS`, `PAYROLL`, `ASSISTANT` and those of phase 11. `FIXED_ASSETS` and `BUDGETS` need `ACCOUNTING`: turning on one turns on what it needs, and turning off `ACCOUNTING` warns about them.
   - **Rule:** a class `CompanyModulePermissions` in `policy/` says which permissions belong to each module. `GetMyPermissions` and `CheckPermissions` remove those of disabled modules, so every service obeys without changes. A permission shared by two modules stays while one is on. A module with no permission of its own (`POS`) only hides its screen.
@@ -473,8 +498,11 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Suggestions in onboarding** by `EconomicActivity`: `COMERCIO` → POS, warehouses; `SERVICIOS` → neither; `MANUFACTURA` → warehouses, assets; `OTRO` → none. Accounting always suggested. The user decides.
   - **Screen:** Empresa → Módulos (`/team/modules`): cards with name, what it does, switch and plan. The menu in `layouts/modules.ts` reads it.
   - Turning a module off hides it and never deletes data; the confirmation says so.
+  - Done: `CompanyModule` holds the defaults and what each module needs, and O2 is still open, so every module is in both plans. `ACCOUNTING`, `FIXED_ASSETS`, `BUDGETS`, `APPROVALS` and `PAYROLL` start off and the screen does not offer them: the task that builds one gives it its permissions in `CompanyModulePermissions` and its texts in `constants/company.ts`, and adds it to sign-up.
+  - Done: the assistant had no permission of its own, so `ASSISTANT_USE` was added (every role, also in read-only). `POS` and `WAREHOUSES` share theirs with sales and products: turning them off hides their screens (`RequireModule`), not their routes in the API.
+  - Checked with `ASSISTANT`, the only switchable module that exists with a service: off, its routes answer 403 to the owner. `ACC-01` repeats it with `ACCOUNTING`.
   - Done when: with `ACCOUNTING` off, its menu disappears, its routes answer 403 with any role, and turning it on again shows the same data plus what happened meanwhile.
-- [ ] **FND-04 · Audit log of business documents** · L · all services · Needs: none
+- [x] **FND-04 · Audit log of business documents** · L · all services · Needs: none
   - **Today:** `audit_events` in company-service is insert-only, with triggers, but only covers company, members, settings, closings and filings.
   - **Library** `libraries/audit-event-contract` with `DocumentAuditedEvent` and a helper that compares two snapshots and returns only what changed. Every service writes it with `libraries/outbox`, in the same transaction.
   - **Event** `audit.document.recorded` on `audit.events.v1` (key `companyId`, 7 days): `companyId`, `actorUserId` (null = system), `action`, `documentType`, `documentId`, `documentNumber`, `occurredAt`, `reason`, `changes: [{field, before, after}]`. `field` is a stable code, never a label. At most 50 changes and 500 characters per value.
@@ -485,57 +513,79 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **API:** `GET /companies/{companyId}/audit?from&to&actorUserId&documentType&documentId&action&page&size` (newest first, 50 per page, 100 maximum, range up to 366 days). New permission `AUDIT_READ` for OWNER, ADMIN and ACCOUNTANT, also in read-only. Names of people are looked up when reading; a removed user still shows.
   - **Screens:** Empresa → Auditoría (`/team/audit`) with those filters and detail before/after, and a "Historial" tab on invoices, quotes, purchases, products, customers and suppliers.
   - **Edge cases:** saving without changes records nothing; a duplicate event records nothing; two edits in the same second keep their order.
+  - Done, 1 of 4 (the base): the contract with `DocumentSnapshot` (compares, hides and masks), the table, the consumer with its quarantine, `AUDIT_READ` and `GET …/audit`. Also `omittedChanges`, so that a change over the 50 is counted and not lost in silence. Without days the query reads the last year, or everything when it asks for one document.
+  - Done, 2 of 4 (sales and collections): `DocumentAuditWriter` in `libraries/outbox` records the event in the transaction and ignores an edit without changes; each service only adds its snapshots and an outbox, as `AuditSnapshotMapper` and `DocumentAuditOutbox` do in billing-service. Invoices, opening balances, quotes, recurring invoices, credit notes, payments, manual movements and money accounts.
+  - Done, 3 of 4 (purchasing, catalog and customer): purchases, expenses, assets and opening balances, supplier notes and payments, suppliers; products, stock adjustments, transfers and warehouses; customers. customer-service has its own outbox now. The text of a line and the optional amounts are in the contract (`LineDescription`, `DocumentSnapshot.withLine`).
+  - For the screens: a reception is an `UPDATED` of its purchase, and a revaluation or a change of limits in a warehouse, one of its product. Besides `lines`, there are `received.<productId>` and `returned.<productId>`; a purchased line without a product is `lines.<description>`. In an adjustment, before is what the system said and after what was counted, without the lines that match. Customers and suppliers go by their name, cut at 60 characters.
+  - Not recorded: the answer to a received e-CF, which has no document type of its own, and the credit limit, which does not exist until `CRM-01`.
+  - For the screens: an operation that touches two documents leaves a record in each (a payment, in the receipt and in the invoice, as `PAID` with its balance before and after). A line of a document is one field, `lines.<productId>`, with its text `product | quantity x price | -discount% | +ITBIS% | lot, serials`; accounts and warehouses travel as their id (`paymentAccountId`, `warehouseId`) and the screen puts their name.
+  - Done, 4 of 4 (the screens): the `audit` module of the frontend. `changeTexts.ts` puts the name of each field and value; a test reads the services' snapshots and fails if a field has no name. In a product, the tab with the stock movements is now called "Movimientos", because "Historial" is the same tab in the six records. Printing an invoice, a quote or a supplier prints the record, whichever tab is open.
+  - Salaries: `PAY-01` decides how the log hides them from whoever lacks `PAYROLL_READ`; until then no document has one.
   - Done when: changing a **draft** invoice from RD$50,000 to RD$45,000 shows who, when, before and after; an **issued** invoice cannot be edited and its change appears as a credit note; a CASHIER gets 403; and `UPDATE` or `DELETE` on the table fails in the database.
-- [ ] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
+- [x] **LNG-01 · Company country and initial language** · M · company-service, user-service, frontend · Needs: none
   - **Data:** `companies.country char(2) NOT NULL`, ISO 3166-1 alpha-2. Existing ones are `DO`. It cannot change once the company has documents.
   - **Rule:** one pure function `languageOf(country)` in `libraries/validation`, with the list in [Languages](#languages); any other or unknown code gives `en-US`. The values stay `es-DO` and `en-US`, those already used by `general.language`.
-  - It sets the company's `general.language` on creation, and the language of new users and invitees who have not chosen one. A choice made by the user always wins.
+  - It sets the company's `general.language` on creation. Changing it later changes the application for every member who has not chosen a language; a choice made by the user always wins. For that, `users.locale` must be able to say "not chosen": today it always has a value.
   - **API:** `country` in `POST /companies` (required, only `DO` accepted for now, with its own error code) and in the company response.
   - **Screen:** sign-up shows the country first, with only the Dominican Republic available; province, RNC and tax fields depend on it. Read-only in Empresa.
+  - Done: the language is not stored on creation: it is that of the country until the company saves another one. `users.locale` was already nullable, so user-service needed no migration; `locale: null` goes back to the company's. The frontend gets it in `language` of `GET /users/me/companies`.
   - Done when: a test gives Spanish for each of the 21 listed countries and English for US, BR, HT, FR and an unknown code; and changing one's own language does not affect other users.
-- [ ] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
-  - Today what goes to a customer is always in Spanish. Use the company's language, except tax documents, which follow the tax authority. For Dominican companies nothing changes.
-  - `billing.invoice.issued` and `billing.collection.reminder` carry a nullable `language`; without it, Spanish. Subject, body, attachments and dates follow it.
-  - CI fails if an email or document template exists in only one language or uses different variables in each.
+- [x] **LNG-03 · Documents and emails by language** · M · notification-service, billing-service, frontend · Needs: LNG-01
+  - The texts of the emails that are not in the templates are in one file per language: `texts/emails_<language>.properties` (notification-service) and `texts/subscriptions_<language>.properties` (company-service). `LanguageTexts` does not load if a language lacks a text or its data (`{company}`).
+  - What goes to a customer uses the company's language, except the documents with an NCF, which follow the tax authority. For Dominican companies nothing changes.
+  - `billing.invoice.issued` and `billing.collection.reminder` carry a nullable `language`; without it, Spanish.
+  - On paper: quotes, cash receipts, purchases and movements in the company's language; invoices and credit notes in Spanish (`usePrintTranslator`).
+  - `EmailTemplatesTest` fails if an email template exists in only one language or uses different variables in each.
   - Done when: a company in English sends a reminder entirely in English, a Dominican one sends exactly the same as before, and an NCF invoice stays in Spanish in both.
 - [x] **STK-01 · Remove Eureka** · S
   - Done on 2026-12-30: the service, its client dependency and settings, the `depends_on` entries, the image and the CI references. Also the gateway's load balancer dependency, which nothing used. The whole stack starts and the end-to-end tests pass without it.
-- [ ] **STK-02 · Measure memory** · S · Needs: STK-01
+- [x] **STK-02 · Measure memory** · S · Needs: STK-01
   - Measure each container (`docker stats`, JVM heap and non-heap) after 10 minutes at rest and during 10 minutes of JMeter: 20 users who list, sell and collect. Use the demo data and the limits of `compose.prod.yml`.
   - Set each limit to the peak plus 25 %. Only if that is not enough, try one service as a GraalVM native image and compare memory, startup and build time before deciding.
   - Done when: a table in `SaniGest-Seminario-2/README.md` shows rest, peak and limit of each container, none passes 80 % of its limit, and O1 is updated with the result.
-- [ ] **STK-03 · Versioned migrations with Flyway** · M · all Java services · Needs: none
+  - Done on 2027-01-01: the table is in the README. Four services reached their limit, so the limits went up and the heap went down from 75 % to 50 % of the limit. GraalVM is not needed. Still to check: the final limits on the server, because the runs used slightly different ones.
+- [x] **STK-03 · Versioned migrations with Flyway** · M · all Java services · Needs: none
   - **Today:** Hibernate changes the tables at startup (`ddl-auto=update`) and `resources/db/*.sql` repeats on every start. Nobody can review or reproduce a change, and Hibernate never removes or converts anything. A ledger needs better.
   - **How:** migrations in `resources/db/migration/V1__baseline.sql`, `V2__….sql`. `V1` is the real schema (`pg_dump --schema-only`) of a database that already ran the current version, scripts included. Use `baselineOnMigrate` with version 1 for databases that exist, and `ddl-auto=validate` always.
   - `libraries/outbox` has its own `sanigest-outbox.sql`: each service copies it into its own migration.
   - **Order:** customer-service (one script), then user, notification, catalog, purchasing, company and billing. One PR per service. New services start with Flyway.
+  - **Progress:** [x] customer · [x] user · [x] notification · [x] catalog · [x] purchasing · [x] company · [x] billing.
+  - `customer-service` is the model: `V1__baseline.sql`, `before-flyway.sql` (frozen dump with rows) and `SchemaMigrationTest`. In the frozen dump write the enum CHECKs with `IN (...)`: PostgreSQL stores the text of a reloaded dump in another form, and the comparison would fail.
   - A merged migration is never edited: a mistake is fixed with another one. A migration that rewrites a large table says how long it takes.
   - Done when: for each service, a test creates the database from zero, another upgrades one with data without losing rows, both end with the same schema, and the service does not start if the schema does not match.
-- [ ] **STK-04 · Architecture tests** · S · Needs: none
+- [x] **STK-04 · Architecture tests** · S · Needs: none
   - ArchUnit in every Java service: `policy` does not depend on Spring, JPA, repositories or clients; `entity` classes do not appear in `grpc` signatures; controllers of the gateway do not call each other; `*Facade` does not open transactions; and `inventory`, `assets` and `budget` are only used through their interface (this is what keeps D1 true).
   - An equivalent import rule in the Python services (import-linter).
   - Existing violations: fix them if they are few; otherwise freeze them in a list that can only shrink.
   - Done when: adding a repository import to a `policy` class makes the build fail in CI.
-- [ ] **STK-05 · Property-based tests for money** · S · Needs: none
+  - Done: the Java rules are in `libraries/architecture-rules` and each service runs them with its `ArchitectureTest`; the Python ones are in each `pyproject.toml` and CI runs `lint-imports`. The violations were fixed: there is no list of frozen ones.
+  - For INV-01, FND-06 and ACC-01: the rest of the service only sees what is directly in the package `inventory`, `assets` or `budget`, and there only interfaces, records, enums and exceptions can be public. The implementation goes in subpackages.
+- [x] **STK-05 · Property-based tests for money** · S · Needs: none
   - jqwik in Java and Hypothesis in Python. They try thousands of random cases and find roundings that a hand-written example misses.
   - Properties: every entry balances; invoice lines add up to the total; several partial credit notes add up exactly to the invoice; a balance is never negative; Kardex quantity × average equals its value within rounding, and zero units are worth zero; repeating or reordering duplicate events does not change the result.
   - Start with `InvoiceCalculator`, `SaleTaxes.credited`, `PurchaseTaxes.ofNote` and payments. Then apply to `INV-02`, `ACC-04`, `AST-02` and `PAY-04`.
   - Done when: each property runs at least 1,000 cases in CI in under 30 seconds per service, and a failure prints the seed to repeat it.
-- [ ] **STK-06 · Frontend types generated from the API** · M · gateway, frontend · Needs: none
+  - Done: `MoneyPropertiesTest` in billing and purchasing, and `test_event_properties.py` in analytics. They found that several partial notes of a supplier did not add up to the ITBIS the invoice had taken to cost or left subject to proportionality (606, IT-1 and analytics); `PurchaseTaxes.ofNote` is fixed.
+  - Still to come, each with its task: Kardex with `INV-02`, balanced entries with `ACC-04`, and those of `AST-02` and `PAY-04`.
+- [x] **STK-06 · Frontend types generated from the API** · M · gateway, frontend · Needs: none
   - The gateway publishes its OpenAPI document at build time (not in production without a session) and the frontend generates its types from it; today they are written by hand in each feature.
   - Migrate feature by feature, starting with customers. The generated file is committed and never edited by hand.
   - It is also the base of `API-01`.
   - Done when: renaming a field in the gateway without regenerating makes CI fail, and no feature has hand-written response types.
+  - Done: `openapi.json` in the gateway comes from the controllers and their `@Returns`, and `schema.d.ts` in the frontend comes from it. `OpenApiDocumentTest` and a CI step fail if either is out of date, and every controller test checks the real response against the document. The gateway serves nothing new.
+  - After changing a response: `mvn test -pl services/gateway-service -Dtest=OpenApiDocumentTest -Dopenapi.write=true`, and then `npm run api:types` in the frontend.
+  - Still to come, with `API-01`: the request bodies (the document only says that they are an object). `CustomersSummary` stays hand-written because the gateway does not have that endpoint.
 - [ ] **STK-07 · Traces across services** · M · Needs: STK-02
   - OpenTelemetry from the gateway through gRPC, the outbox and Kafka, so that one sale can be followed to its journal entry. The outbox row stores the trace context, because it is published later and from another thread.
   - Local viewer as an optional Compose profile, off by default. No personal data or amounts in traces: ids and codes only.
   - No vendor library in the code: where traces go is configuration. In production they go to X-Ray (`OPS-03`).
   - Done when: issuing one invoice gives a single trace with gateway, billing, catalog's reservation, the outbox, Kafka and catalog's consumer; and with the exporter unavailable, sales continue without delay.
-- [ ] **STK-08 · Browser tests** · M · frontend · Needs: none
+- [x] **STK-08 · Browser tests** · M · frontend · Needs: none
   - Playwright for the operations that can never fail: sell, collect, buy, pay, issue a note and close the shift. In Spanish and English, on desktop (1366 px) and phone width (390 px).
   - They run against the full stack with the demo data, in their own workflow. Select by role and visible name, not by CSS class.
   - Done when: the 6 operations pass in the 4 combinations, 3 times in a row without retries, and a failure uploads video and trace.
-- [ ] **FND-06 · document-service: PDF and Excel** · M · new service, gateway · Needs: STK-04
+  - Done: `sanigest-frontend-seminario/browser-tests` (its README explains how to run them) and the workflow `browser-tests.yml`: every night, by hand and on the pull requests that touch them. They have their own user and company, which `dev-seed` creates with `DEV_SEED_HISTORY=false`.
+- [x] **FND-06 · document-service: PDF and Excel** · M · new service, gateway · Needs: STK-04
   - First part of the service, in Python, with the new microservice checklist. No storage yet (`DOC-01`).
   - **gRPC** `RenderDocument(company_id, template, language, format, data_json)` → stream of bytes with name and content type. Only internal services can call it. Templates: `invoice`, `quote`, `purchase-order`, `statement`, `report-table`. Limits: 5 MB of data, 200 pages, 30 seconds.
   - Whoever owns the data checks the permission and sends only what that role may see: this service does not know roles.
@@ -543,17 +593,28 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Excel: amounts as numbers and dates as dates, not text; a value that starts with `=`, `+`, `-` or `@` is written as text (formula injection).
   - Escape all data in templates and do not let a template load external addresses or local files.
   - Done when: the "Invoice" golden case comes out as PDF and `.xlsx` in both languages with total 108,324.00, a customer named `<script>` prints as text, and an external image in the data is not requested.
-- [ ] **FND-05 · Automated end-to-end scenario** · M · Needs: none
+  - Done: `services/document-service` (the backend's README explains how to call it) and `GET /companies/{companyId}/invoices/{invoiceId}/file?format=PDF|TICKET|XLSX` in the gateway. Tax invoices are always requested in Spanish.
+  - Still to come: the download buttons on the invoice screen, and the company's logo, which SaniGest does not store yet: the templates already accept it.
+- [x] **FND-05 · Automated end-to-end scenario** · M · Needs: none
   - Extend `SaniGestFullStackE2ETest` with the flow in section 5 and the golden figures that already apply: invoice, collection, 606, 607 and IT-1. It needs purchasing, catalog, billing and customer in `E2EStack` and in `e2e.yml`; today it only starts user, company, notification and gateway.
   - Watch the time: today it takes 6 to 7 minutes and its limit in CI is 45.
   - Every later phase adds its own assertions to this test.
   - Done when: steps 3 to 7 and 9 of section 5 pass with the golden figures, and a wrong amount makes it fail with a message that says which step.
+  - Done: `BusinessFlow` holds the steps and the figures, and `SaniGestFullStackE2ETest` runs them after its 21 scenarios. To run only the flow, with the images built: `mvn test -pl services/gateway-service "-Dtest=SaniGestFullStackE2ETest#flow*" -Dsanigest.e2e.images=true`. If a step fails, the following ones are skipped.
+  - It also covers the ITBIS that the customer withholds (30 %: 4,957.20), the invoice's email and the 606 and 607 files. It invoices with a traditional NCF: an e-CF does not go in the 607.
+  - The "Payable" golden case is not here: today the due date is typed by the user, so there is nothing to calculate.
 
 ### Phase 2. Inventory and catalog
 
-- [ ] **INV-01 · Inventory package and warehouses** · L · catalog-service, billing-service, purchasing-service, frontend · Needs: STK-03, STK-04
+- [x] **INV-01 · Inventory package and warehouses** · L · catalog-service, billing-service, purchasing-service, frontend · Needs: STK-03, STK-04
   - **Today:** one stock per product in `products.current_stock`, with `min_stock`, `max_stock` and `location` in the same row; reservations by product; `purchases.warehouse` is free text.
   - Move stock, movements, reservations and adjustments to the package `inventory`, with its own `InventoryService` in the proto. Keep the old RPCs until their callers move. Split it in PRs: package, tables and migration, events and callers, screens.
+    - Done, 1 of 4 (package): `InventoryService` is in `inventory.proto` and answers the four stock operations; the ones in `ProductService` forward to it. The gateway and billing still call the old ones: they move in part 3, which also removes the old ones.
+    - Done, 2 of 4 (tables and migration): `V2__warehouses.sql` in catalog-service. Everything goes to the default warehouse until part 3 brings `warehouseId`. `StockLevels` is the only code that changes units, and leaves `products.current_stock` as their sum. Different from the data below: `reserved` is not stored, because it would be wrong as soon as a reservation expires (it is the sum of the current ones); `branch_id` waits for `OPT-01`, which creates the branches; and `stock_adjustments` also gets `warehouse_id`. A warehouse without `name` is the system one: the screen translates it.
+    - Done, 3a (warehouses in the API): the operations below for warehouses and stock by warehouse; `warehouseId` in adjustments, in the reservation and in each line of the movement event; and the stock operations of `ProductService` are gone. With a single warehouse, the minimum, maximum and location of the product's record are the same data as those of the warehouse; with several, each warehouse has its own and those of the record are for the total.
+    - Done, 3b (documents): invoices, purchases, receptions and supplier returns accept `warehouseId`, check it with `GetWarehouse` (it only needs `PRODUCTS_READ`) and store the one used also when it is the default one, which can change. A credit note returns the goods to the warehouse of its invoice. A reception or a supplier return that does not say it uses the purchase's. Quotes and recurring invoices do not carry it: their invoice says it, or uses the default one.
+    - Done, 3c (negative stock): `inventory.allowNegativeStock` in the settings of Company Service, off by default. It travels with the permissions, and in each movement event as `allowNegative`, so the consumer does not have to ask. No constraint can tell companies apart: `V3__negative_stock.sql` removes them and `StockMovementService` stops the others at zero.
+    - Done, 4 of 4 (screens): Existencias and Almacenes, and the warehouse in invoices, POS, purchases, receptions, supplier returns, counts, adjustments and the history. The field only appears with two or more active warehouses. The POS remembers the last one used in that browser. `GET …/inventory/levels` also takes `productId`, and `allProducts` to list with 0 what has never been in the warehouse: counts need it. The demo company has a second warehouse, "Sucursal Naco".
   - **Data:** `warehouses (id, company_id, code, name, address, branch_id null, active, is_default, version)`, unique code and name per company, exactly one default. `stock_levels (company_id, product_id, warehouse_id, on_hand, reserved, min_stock, max_stock, location, version)`, key `(product_id, warehouse_id)`. `stock_reservations` and `stock_movements` get `warehouse_id`.
   - `products.current_stock` stays as the total, updated in the same transaction, because lists filter and sort by it.
   - **Migration:** each company gets "Almacén principal" (code `ALM-01`, system name translated) with its current stock, minimum, maximum and location; past movements and reservations point to it.
@@ -565,8 +626,13 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Screens:** Inventario → Existencias (`/inventory`), by product and by warehouse, and Almacenes (`/inventory/warehouses`). With a single warehouse, forms do not show the field.
   - **Tests:** two simultaneous sales of the last unit; sale from B with stock only in A; expired reservation; event from before this task (no warehouse); company A using a warehouse of company B.
   - Done when: the "Stock by warehouse" golden case passes, two simultaneous sales cannot sell the same unit, and for every product of the demo data the sum by warehouse equals the total before and after the migration.
-- [ ] **INV-02 · Valued Kardex with moving average** · L · catalog-service, billing-service, purchasing-service · Needs: INV-01, FND-02
+- [x] **INV-02 · Valued Kardex with moving average** · L · catalog-service, billing-service, purchasing-service · Needs: INV-01, FND-02
   - **Today:** `stock_movements` stores quantity and stock after, without cost. If more goes out than there is, `StockMovementService` leaves the stock at 0 but stores the full quantity, so the history does not add up: fix it here.
+  - In four PRs: event, valuation, API and revaluation, screen. It does not wait for `FND-02`: what the Kardex needs from billing and purchasing travels in its own event.
+    - Done, 1 of 4 (event): `documentDate`, `partId` and `partNumber`, and in each purchase line `cost`, the amount of all its units to the cent, **instead of `unitCost`**: a rounded unit cost does not add up to the invoice when the quantity is large or arrives in several receptions. `PurchaseCosts` splits it, and the parts always add up to the net amount plus the taxes that are not recovered. The unit cost is `cost / quantity`. A null cost means unknown, as in the events from before.
+    - Done, 2 of 4 (valuation): `V4__stock_valuation.sql`, the pure rule `InventoryValue` and `StockLedger`, the only way in which units move. The exit is `value × quantity out / quantity`, which is the average without rounding it first: with the rounded one a large quantity could leave a negative value. What went out beyond the stock is stored as what really moved, plus `missing`, which the history shows with a warning; the old rows are repaired. **Existing stock** gets a `REVALUATION` without units per warehouse, not an opening: the units are already in the history, and it must add up. The difference of what was owed is stored in `cost_difference`, for `ACC`. `TRANSFER_*` arrive with `INV-03`.
+    - Done, 3 of 4 (API and revaluation): `V5__stock_revaluations.sql`, `inventory.stock.valued`, `KardexReader`, `StockRevaluationService`. The Kardex goes by business date, so its balances are added up when reading; those stored are in order of arrival. `kind` hides rows without changing the balances. **With one warehouse the balance has no value**: the average is of the whole company. The CSV also requires `REPORTS_EXPORT`, like the others. Products to complete: `GET …/products?withoutCost=true` (stock worth 0.00). The event carries `costDifference`, for 5.2. What there already was in `V4` is not published: `ACC` takes its opening from `products.inventory_value`.
+    - Done, 4 of 4 (screen): Kardex tab of the product with filters by date, warehouse and kind, CSV, and "Corregir valor" for who can manage the stock and see the costs. Filter "Costo" in the list of products, for those to complete. The demo data includes one revaluation.
   - **Event** `inventory.stock.movement` on `inventory.stock-movements.v1`: add `documentDate` (accounting needs it; today only `occurredAt` travels), `partId` and `partNumber` (the reception or note), and per line `warehouseId` and, for purchases, `unitCost` = (net of the line + its share of non-deductible taxes) / quantity. The share is by net amount, and the last line takes the rounding.
   - **Data:** per product `inventory_value numeric(18,2)` and `average_cost numeric(18,6)`; per movement `unit_cost`, `value`, `quantity_after`, `value_after`, `average_after`, `document_date`, `part_id`, `warehouse_id`.
   - **Calculation**, with the product row locked and in order of arrival:
@@ -583,25 +649,36 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **Screen:** Kardex tab of the product: date, document (link), entry, exit, balance, unit cost, value. Hide costs without `PRODUCTS_COST_READ`, also in the CSV.
   - **Second golden case (rounding):** 3 units bought for 100.00 in total, sold one by one: exits of 33.33, 33.34 and 33.33; final value 0.00.
   - Done when: the "Moving average" golden case and the rounding one pass, redelivering or repeating an event changes nothing, and for every product the sum of its movements equals its stock and its value.
-- [ ] **INV-03 · Transfers between warehouses** · M · Needs: INV-02
+- [x] **INV-03 · Transfers between warehouses** · M · Needs: INV-02
+  - In two PRs: API and screen.
+    - Done, 1 of 2 (API): `V6__stock_transfers.sql`, `StockTransferService`. `products.current_stock` = its warehouses + `in_transit`. A transfer's movements are worth 0.00, so the history still adds up to the value, and the company's Kardex shows them without changing its balance. **What is lost goes back to the source and leaves with a `LOSS` adjustment there**: transfers always add up to zero, and only the loss is published for `ACC`. Each action carries the `version` that whoever does it saw. A warehouse with something on the way cannot be deactivated.
+    - Done, 2 of 2 (screen): Inventario → Transferencias, for who can manage the stock; those who only read reach it from Existencias. Sending is done from the page of a saved draft, not from the form. A draft may ask for more than there is, with a warning: sending it is what checks it. The product shows what is in transit, and its history links to the transfer.
   - **Data:** `stock_transfers (id, company_id, number, from_warehouse_id, to_warehouse_id, status, notes, sent_at, sent_by, received_at, version)` with lines (product, sent, received). Number `TRA-000001`.
   - **States:** `DRAFT` → `IN_TRANSIT` → `RECEIVED`, or `CANCELLED` before sending. Sending takes the goods out of the source; each reception puts them in the destination. Partial reception keeps it `IN_TRANSIT`; closing it with something missing requires a reason and creates an adjustment.
   - Goods in transit belong to no warehouse but still count in the company's quantity and value (D3), and cannot be sold. No journal entry, except for what was lost.
   - **API:** `GET/POST …/inventory/transfers`, `GET/PUT …/{id}`, `POST …/{id}/send`, `/receive`, `/close`, `/cancel`, with `Idempotency-Key`. `INVENTORY_MANAGE`.
   - **Screen:** Inventario → Transferencias: list by state, form that shows what is available in the source, and reception with "todo llegó".
   - Done when: from A 30 and B 15, sending 10 and receiving 8 leaves A 20, B 23 and 2 in transit; closing leaves a loss of 2 at average cost; and the company's value only changes by that loss.
-- [ ] **INV-04 · Lots and expiry dates** · M · Needs: INV-02
+- [x] **INV-04 · Lots and expiry dates** · M · Needs: INV-02
   - **Data:** `products.tracking` (`NONE`, `LOT`, `SERIAL`), and `stock_lots (id, company_id, product_id, warehouse_id, lot, expires_on, on_hand)`, unique by product, warehouse and lot. Tracking cannot change while there is stock.
   - Receptions ask for lot and expiry. Exits propose the lot that expires first (FEFO) and the user can change it; the POS takes it alone. The sum of the lots always equals the level of the warehouse. Cost stays by product, not by lot.
   - Block the sale of expired lots (company's date, not the server's). Taking them out is an adjustment with reason `EXPIRED`.
   - Alert 30, 15 and 7 days before expiry, configurable; until `NOT-01` exists, in the dashboard alerts.
+  - Done, 1 of 4 (catalog-service and API): `V7__stock_lots.sql`. `StockLedger` moves the lots together with the units: FEFO, the lots that the reservation set aside, and what a document took goes back to its lots. Counts and adjustments go lot by lot, with the reason `EXPIRED`; `GET …/inventory/lots`; and the lots of each movement in the history. Different from the data above: the expiry date is in `product_lots`, because it belongs to the lot and not to each warehouse; what enters without a lot goes to the lot `''`, so that a purchase that already happened is never rejected; and `SERIAL` waits for `INV-05`.
+  - Done, 2 of 4 (services and API): a reception has a line per lot, with its expiry date, and a purchase with products by lot cannot be recorded as already received; a line of an invoice or of a transfer can choose its lot (`V5__line_lots.sql` in billing, `V3__reception_lots.sql` in purchasing, `V8__stock_transfer_lots.sql` in catalog). The reservation takes the chosen lots first and rejects an expired one; a credit note goes back to the lot of its line. A supplier note does not choose: what is returned leaves from the lots the purchase brought.
+  - Done, 3 of 4 (screens): "Control by lot" in the product, the list of lots with its expiry filter (`/inventory/lots`), receptions with a row per lot, counts and adjustments lot by lot, the lot of a line in invoices and transfers, and the lots of each movement in the history. The levels of `GET …/inventory/levels` say the `tracking` of the product. The POS does not ask: what expires first leaves.
+  - Done, 4 of 4: the days before expiry are in the company settings (`V4__expiry_alert_days.sql` in company-service: 30, 15 and 7 by default, up to 5, empty for none). The dashboard has a card with the lots that expired or are about to, stronger the closer the date, only when there are any. The demo data has two products by lot, with a lot for each warning and one expired.
   - Done when: with lots that expire in March and May, a sale takes March first; an expired lot cannot be sold or reserved; and a return goes back to its lot.
-- [ ] **INV-05 · Serial numbers** · M · Needs: INV-02, INV-04
+- [x] **INV-05 · Serial numbers** · M · Needs: INV-02, INV-04
   - **Data:** `stock_serials (company_id, product_id, serial, status, warehouse_id, purchase_id, sale_id, customer_id, warranty_until)`, unique by company and product. States `IN_STOCK`, `SOLD`, `RETURNED_TO_SUPPLIER`, `LOST`.
   - Quantities are whole numbers, and the number of serials must match the quantity. Accept scanner and pasted list. The invoice prints them.
   - Search a serial: `GET …/inventory/serials?query=`, with its purchase, sale, customer and warranty.
+  - Done, 1 of 4 (catalog and API): `products.tracking` accepts `SERIAL`, with `warranty_months`; a serial is a lot of a single unit, so it uses the stock, the reservations and the history of the lots, and `stock_serials` (`V9__stock_serials.sql`) follows its movements. `GET …/inventory/serials`, and counts serial by serial. The stock event carries the customer.
+  - Done, 2 of 4 (documents and API): the lines of receptions, invoices, credit notes, supplier notes and transfers carry `serials`, one for each unit (`V6__line_serials.sql` in billing, `V4__line_serials.sql` in purchasing, `V10__stock_transfer_serials.sql` in catalog). A reception rejects one that is already in stock; an issued invoice reserves the ones it says, so none is sold twice; a credit note brings back the ones of its line; and a supplier note takes the ones the purchase brought. A purchase with serialized products cannot be recorded as already received.
+  - Done, 3 of 4 (screens): "Tracking" in the product (only the quantity, by lot or by serial number) with the months of warranty, and one field for all of them that takes a scanner, a pasted list or a click on the ones in stock. Receptions, invoices, the POS (scanning the serial adds that unit), credit notes, supplier notes, transfers, adjustments and counts; the serials of each document and movement; and `/inventory/serials`, which leads to the purchase, the sale, the customer and the warranty.
+  - Done, 4 of 4 (printing and demo data): the serials of each line on the receipt of the browser and in the three files of document-service (letter, ticket and Excel). The demo company buys five laptops and sells two.
   - Done when: a laptop's serial leads to its purchase, sale, customer and warranty; the same serial cannot be sold twice; and a credit note makes it available again.
-- [ ] **PRD-01 · Categories, subcategories and brands per company** · M · catalog-service, frontend · Needs: LNG-02, STK-03
+- [x] **PRD-01 · Categories, subcategories and brands per company** · M · catalog-service, frontend · Needs: LNG-02, STK-03
   - **Data:** `product_categories (id, company_id, system_code null, name null, parent_id, kind PRODUCT|SERVICE|BOTH, income_account_id, inventory_account_id, cost_account_id, active, version)`, two levels at most, unique name per parent without accents or case. `product_brands (id, company_id, name, active)`. `products.category_id` and `brand_id` replace the enum.
   - A category with `system_code` and without `name` is translated; when renamed, `name` wins. Seed the 8 of today (`OFFICE_SUPPLIES` … `OTHER`) for each company and map every product.
   - Default accounts are ids of accounting-service, without a foreign key, and are used by `ACC-03`.
@@ -610,13 +687,20 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - **API:** `GET/POST …/product-categories`, `PUT …/{id}`, and the same for `product-brands`. `PRODUCTS_READ` and `PRODUCTS_UPDATE`. Keep the old enum in the proto as deprecated until the frontend and assistant move.
   - Excel import accepts the name in either language and offers to create the missing ones in the preview. Keep the assistant working.
   - Done when: every product keeps an equivalent category after migrating, the import creates "Laptops" under "Tecnología", and two companies can have different trees.
-- [ ] **PRD-02 · Product variants** · L · Needs: PRD-01, INV-01
+  - Done: the three parts, with the screen Productos → Categorías y marcas (`/products/categories`). Companies created after the migration get the system's categories the first time they are used, with ids derived from the company.
+  - The API carries `categoryId` and `brandId` instead of `category`. The assistant never read the category, so the old enum of the proto has no readers left and can be removed.
+  - Left for later: the three account columns exist but the API does not show them until `ACC-02` and `ACC-03`, and changes to a category or a brand are not in the audit log; changes to an item's category and brand are.
+- [x] **PRD-02 · Product variants** · L · Needs: PRD-01, INV-01
   - A parent product defines up to 3 attributes (size, color) with their values; each variant is a sellable product (`parent_id`, `attributes jsonb`) with its own SKU, barcode, price, cost and stock. The parent has no stock and cannot be sold or bought.
   - Generate combinations in bulk (maximum 100), choosing which ones; price and cost inherited and editable. Unique by parent and combination.
   - Lists group variants under their parent ("5 variantes"); search by SKU or barcode goes straight to the variant. Reports can add up by parent.
   - A normal product can become the parent of variants only without stock or documents.
   - Done when: a T-shirt with 3 sizes and 2 colors creates 6 products, selling one lowers only its stock, and the parent never appears in the POS as sellable.
-- [ ] **PRD-03 · Price lists** · M · catalog-service, billing-service · Needs: PRD-01
+  - Done, with the screen `/products/:id/variants/new` and the tab "Variantes" of the item.
+  - `billing.sale.recorded` carries `parentId` and `parentName` per line (nullable), taken when the document is saved. The best sellers of the dashboard add up by parent with "Agrupar variantes"; variants sold before that stay apart.
+  - Left for later: the assistant ("productos más vendidos") still answers by variant.
+  - Category, brand, unit, tax, description and supplier are copied from the parent when creating a variant; changing them later in the parent does not change its variants. Its name and its deactivation do reach them.
+- [x] **PRD-03 · Price lists** · M · catalog-service, billing-service · Needs: PRD-01
   - **Data:** `price_lists (id, company_id, name, active, valid_from, valid_to)`; `price_list_items (list_id, product_id or category_id, fixed_price or percent, min_quantity)`; assignment to a customer or a customer category.
   - **Which price applies**, in this order: list of the customer, list of the category, base price. Inside a list: product before category, then the largest `min_quantity` reached. Dates by the document's date. Never add up two lists.
   - A pure function in `policy/`, with an RPC `ResolvePrices(customer, date, lines)` used by invoices, quotes, recurring invoices and POS, so the four agree.
@@ -624,10 +708,19 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Changing a price by hand requires the new permission `PRICES_OVERRIDE` (OWNER, ADMIN, BILLER) and leaves an audit entry with both prices. Warn when selling below cost, only to those with `PRODUCTS_COST_READ`.
   - **Screens:** Productos → Listas de precios, with Excel import, and the list in the customer record.
   - Done when: a customer with −10 % from 10 units pays 45,000 for 9 laptops and 40,500 each for 10, the POS and the invoice give the same price, and a SELLER cannot change it.
-- [ ] **PRD-04 · Unit conversions** · S · Needs: INV-02
+  - Done: the lists, their screen `/products/price-lists`, the list in the customer record, and one resolution (`SalePricePolicy`) for invoices, quotes, recurring invoices and POS. The line stores the price and the list.
+  - Done: a price set by hand in invoices, quotes and recurring invoices (`ManualPricePolicy`). The line keeps the price it replaces and the audit log has both. A SELLER can edit and issue a draft that already has one, but not set another.
+  - Done: the below-cost warning in those forms and in the POS, and the Excel import, where a price for the same thing from the same quantity replaces the one of the list.
+  - Left out: setting a price by hand in the POS, which shows its prices with ITBIS.
+  - A price for an item with variants applies to all of them, and a price for a category to its subcategories. The quantity of each item adds up in the whole document.
+- [x] **PRD-04 · Unit conversions** · S · Needs: INV-02
   - **Data:** `product_units (product_id, unit, factor numeric(16,6), barcode, for_purchase, for_sale)`; the base unit has factor 1. Several barcodes per product, each with its unit; a barcode belongs to one product of the company.
   - Stock, Kardex and reservations are always in the base unit. Documents store the unit, its quantity and the factor used; changing a factor does not alter the past. Cost per base unit = cost of the box / factor.
   - Done when: buying 2 boxes of 12 at 1,200.00 each adds 24 units at 100.00, selling 1 box subtracts 12, and scanning the box and the unit give different quantities.
+  - Done: the other units in the item record, the unit in the lines of invoices, quotes, recurring invoices and purchases, and the POS, which tells the box from the unit by their barcode. Costs, prices and price lists are those of the item's own unit; a box costs and is worth its factor times more.
+  - A unit has one size per item: boxes of 12 and of 24 of the same item need two units (`BOX` and `PACKAGE`).
+  - Barcodes that were already repeated stay as they are until somebody changes them.
+  - Left out: other units in the product import. Receipts of goods, returns to suppliers, adjustments, transfers and the minimum quantities of a price list are in the item's own unit. Crediting part of a box is written as a fraction of it (`0.0833` is 1 of 12).
 
 ### Phase 3. Accounting
 
@@ -667,6 +760,7 @@ All its routes hang from `/companies/{companyId}/accounting`, and its screens fr
   - **Amounts:** one line per account, adding up the document's lines. If rounding leaves a difference of up to 0.05 it goes to the largest line; a larger one is an error and goes to pending.
   - **Events and rules:** consume the 6 topics of the posting table. Unique key `(company_id, origin_type, origin_id, rule)` besides the `eventId`. The order between topics is not guaranteed: every rule must work without having seen another event.
   - **Pending:** reasons `ACCOUNT_NOT_MAPPED`, `MISSING_DATA` (old event), `MONTH_CLOSED`, `UNBALANCED`. It never stops the topic, is never dropped and never goes to a random account. Changing a rule retries on its own; there is also a button.
+  - **To decide:** the account for the part of a credit note that the customer had withheld (`total − balanceReduced − refunded`): it was debited to 1.1.08 or 1.1.09 on collection, and the event does not say how it splits between them. The same with a supplier credit note on a document with withholdings: the supplier returns only what it received, and the rest stays in 2.1.01 against 2.3.02 and 2.3.03.
   - Voiding a manual movement creates its reversal with the date of the movement (a movement of a closed month cannot be voided).
   - Ignore events dated before the company's `start_date`, and all of them while it has not started; count them so that the user sees how many.
   - **API:** `GET …/entries?from&to&accountId&originType&originId&kind&query&page&size`, `GET …/entries/{id}`, `GET …/pending`, `POST …/pending/{id}/retry`, `POST …/pending/retry-all`.
@@ -849,7 +943,7 @@ All its routes hang from `/companies/{companyId}/accounting`, and its screens fr
 
 ### Phase 8. Taxes
 
-Before each task, read the current DGII document and write its name and date in the README of the service. The due dates below are starting points to verify.
+Before each task, read the current DGII document and write its name and date in a comment next to the rule. The due dates below are starting points to verify.
 
 - [ ] **TAX-01 · Tax calendar** · S · company-service
   - Obligations by company: 606, 607, 608, 609, IT-1, IR-17, IR-3, TSS, IR-2 or IR-1, advance payments. They depend on the type of taxpayer and its activity.
@@ -990,20 +1084,32 @@ Each one needs `FND-03` and stays off by default. Build one only when a prospect
 | [ ] **OPT-12** | Rutas y entregas | Delivery routes, driver, status, proof of delivery | With SAL-01 | SAL-01 |
 | [ ] **OPT-13** | Consolidación multiempresa | Combined statements for an owner of several companies, with eliminations | accounting-service | ACC-07 |
 
+### Small pending items
+
+They have no phase yet. Take one when its module is being changed.
+
+- [ ] Void a customer payment and a supplier payment: today a mistake has no way back. Both need their reversal movement.
+- [ ] Statement of a supplier, like the customer's one (`AR-02`).
+- [ ] Export sales to CSV on the server (`GET /companies/{companyId}/sales/export`). Today the browser downloads page by page, up to 5,000 rows.
+- [ ] Customer search without accents: "vasquez" does not find "Vásquez". It needs a normalized column in customer-service.
+- [ ] Summary of the customers list (`GET /companies/{companyId}/customers/summary`): its indicators only exist in the frontend's mock.
+- [ ] Decide whether card payments distinguish credit from debit: today there is only `CARD`.
+- [ ] Load into analytics the invoices and purchases from before its events existed. Only needed if a company has any.
+
 ---
 
 ## 8. Parallel track: environments, paperwork and production
 
 ### Current state
 
-- Dev was last deployed on 2026-12-25 and is more than 30 PRs behind `main`.
+- Dev was last deployed on 2026-12-30. The server is off.
 - The EC2 is **off** (about 6 USD a month fixed; about 0.10 USD more per hour while on). GitHub → Actions → **Power** → `start` / `stop`. It takes 7 to 10 minutes to start.
 - To deploy: PR to `main`, then PR from `main` to `release-dev`. **Merging the second one turns on the EC2.** Always ask the user first.
 
 | Stage | When | What is real |
 |---|---|---|
 | 1. Dev updated | Now | The application. Everything external is simulated |
-| 2. Dev connected | As each procedure below is finished | Real emails; Azul and e-CF in test mode |
+| 2. Dev connected | As each procedure below is finished | Real emails (`OPS-04`); Azul and e-CF in test mode |
 | 3. Production, only us | Before the first customer | Everything, with a company of ours, few and small transactions, and the accountant informed |
 | 4. First customer | When stage 3 goes well | Everything |
 
@@ -1012,8 +1118,8 @@ There is no UAT for now: dev does that job. After stage 4, a stable copy to revi
 ### Update and test dev
 
 - [x] Merge PR #235 (menu by task, permissions and cash shift).
-- [ ] Raise billing's memory: it reached 90 % of its 512 MB limit when loading the data. See O1.
-- [ ] Deploy to dev (ask first).
+- [x] Raise billing's memory: it reached 90 % of its 512 MB limit when loading the data. Done with `STK-02`; deploying it needs O1.
+- [x] Deploy to dev (2026-12-30). Ask first each time.
 - [ ] Change the owner user's password: the site is public and the current one is easy to guess.
 - [ ] Decide whether to reload the demo data. First check whether dev has anything worth keeping.
 - [ ] Go through every module between two people, in Spanish and in English. At least:
@@ -1035,7 +1141,8 @@ There is no UAT for now: dev does that job. After stage 4, a stable copy to revi
 
 ### Procedures that depend on third parties (the user, start now)
 
-- [ ] **Buy a domain.** Needed for real emails.
+- [ ] **Buy a domain.** Needed for real emails (`OPS-04`) and for the public address.
+- [ ] **Ask AWS to take SES out of its test mode**, once the domain is verified (`OPS-04`). The answer can take several days.
 - [ ] **Join Azul** to charge subscriptions by card. Ask about its test environment.
 - [ ] **Choose a certified e-CF provider.** With our own software there are 14 steps; with a provider, far fewer. Ask about its test environment before contracting. Each customer company is certified with its own digital certificate.
 - [ ] **Ask the DGII before contracting** ((809) 689-3444 or informacion@dgii.gov.do): "Si nuestro software emite e-CF a través de un proveedor ya autorizado, ¿necesitamos también la autorización de Proveedor de Servicios?".
@@ -1058,7 +1165,16 @@ Do not harden for production until the user says so. All of these are required b
 - [ ] Recovery plan: how to rebuild everything on a new machine, practiced once.
 - [ ] A fast and tested way to go back to the previous version.
 - [ ] Production environment and `release-prod` branch.
-- [ ] Real emails with Amazon SES, also for Keycloak.
+- [ ] **OPS-04 · Real emails with Amazon SES** · M · Needs: a domain
+  - **Today:** all emails end in Mailpit. `MailDeliveryMode` only has `CAPTURE`, which accepts only local servers, without password or TLS. Keycloak sends its own emails, also to Mailpit.
+  - **Cost:** about 0.10 to 0.16 USD per 1,000 emails, depending on the plan. Nothing to pay yet. Confirm it on the AWS page before contracting.
+  - [ ] **1. Domain (user and Terraform).** Verify it in SES and publish its SPF, DKIM and DMARC records. Without them the emails go to spam.
+  - [ ] **2. Leave the test mode (user).** Until AWS approves it, SES only writes to verified addresses: 200 emails per day at most, 1 per second. AWS asks what is sent and how bounces and complaints are handled, so have step 4 designed first. If it delays or rejects the request, use Resend.
+  - [ ] **3. Real sending in notification-service.** A new, explicit mode next to `CAPTURE`: server, user and password from secrets, STARTTLS required, and a sender of our own domain. The service does not start if anything is missing. `CAPTURE` keeps its limits, so dev can never write to a real person by mistake.
+  - [ ] **4. Bounces and complaints.** Receive the SES notices, keep a list of addresses not to write to again, and check it before each email. The person who sent the invitation sees that it did not arrive.
+  - [ ] **5. Keycloak.** Its emails (password recovery, address verification) through the same account, with its own SMTP password.
+  - Laptops and automated tests stay on Mailpit.
+  - Done when: an invitation and a password recovery reach a Gmail and an Outlook inbox, not spam, with SPF, DKIM and DMARC passing; and a bounced address, tested with the SES simulator, receives no second email.
 - [ ] Azul integration, first in its test environment. e-CF: `ECF-01`.
 - [ ] Decide what happens to companies with an expired trial when real payments go live: they would become read only.
 - [ ] `SUPPORT_EMAIL` with the real address.
@@ -1091,4 +1207,5 @@ Do not harden for production until the user says so. All of these are required b
 The priority is the Dominican Republic. Do not build multi-country support until the second country is chosen.
 
 - From now on: keep Dominican tax and labor rules together and store rates as data.
-- [ ] When the second country is chosen: add the country to each company and separate by country taxes, numbering, e-invoicing, reports, chart of accounts, payroll, identity document, currency and time zone. The language already follows the country (`LNG-01`).
+- **The modules of the DGII are only for Dominican companies** (user's rule, 2026-12-31): 606, 607, 608, IT-1, filed returns, receipt ranges and electronic invoices received. company-service grants `DGII_MODULES` only to companies with country `DO`; each of those operations requires it besides its own permission, and the screens hide them. Every new module of the DGII (IR-17, IR-3, IT-1 improvements, tax calendar, e-CF) must require it too.
+- [ ] When the second country is chosen: separate by country taxes, numbering (issuing an invoice still takes an NCF, and the fiscal settings offer its receipts and ITBIS rates), e-invoicing, reports, chart of accounts, payroll, identity document, currency and time zone. The language already follows the country (`LNG-01`).

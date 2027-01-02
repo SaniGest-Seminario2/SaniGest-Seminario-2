@@ -5,10 +5,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyInvitation;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.CompanyType;
-import com.sanigest.company.enums.EconomicActivity;
-import com.sanigest.company.enums.InvitationStatus;
+import com.sanigest.company.enums.category.EconomicActivity;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.type.CompanyType;
 import com.sanigest.company.security.InvitationTokenGenerator;
 
 import java.sql.Timestamp;
@@ -23,8 +23,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
-import javax.sql.DataSource;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -32,12 +30,10 @@ import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,11 +46,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Invitations against a real PostgreSQL: the partial unique index and the CHECK constraints are specific to
- * PostgreSQL and db/company-invitations.sql creates them after Hibernate's DDL (same as in production).
+ * PostgreSQL and the Flyway migrations create them (same as in production).
  * Without @DataJpaTest's test transaction: each operation is really committed.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -76,7 +72,6 @@ class CompanyInvitationRepositoryTest {
     @Autowired private CompanyRepository companies;
     @Autowired private CompanyInvitationRepository invitations;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private DataSource dataSource;
     @Autowired private PlatformTransactionManager transactionManager;
 
     // --- TC-01 ---
@@ -150,8 +145,8 @@ class CompanyInvitationRepositoryTest {
 
         var duplicated = new CompanyInvitation(company("TC03-B"), "b@example.com", CompanyRole.VIEWER,
             hash, INVITER, now, now.plus(Duration.ofHours(48)));
-        var e = assertThrows(DataIntegrityViolationException.class, () -> invitations.saveAndFlush(duplicated));
-        assertViolates(e, "uk_company_invitations_token_hash");
+        var exception = assertThrows(DataIntegrityViolationException.class, () -> invitations.saveAndFlush(duplicated));
+        assertViolates(exception, "uk_company_invitations_token_hash");
     }
 
     // --- TC-04 ---
@@ -161,9 +156,9 @@ class CompanyInvitationRepositoryTest {
         var company = company("TC04");
         invitations.saveAndFlush(invitation(company, "duplicado@example.com"));
 
-        var e = assertThrows(DataIntegrityViolationException.class,
+        var exception = assertThrows(DataIntegrityViolationException.class,
             () -> invitations.saveAndFlush(invitation(company, " DUPLICADO@Example.com")));
-        assertViolates(e, "uk_company_invitations_pending_email");
+        assertViolates(exception, "uk_company_invitations_pending_email");
         assertEquals(1, countInvitations(company, "duplicado@example.com"));
     }
 
@@ -255,9 +250,9 @@ class CompanyInvitationRepositoryTest {
 
     @Test
     void tc09_foreignKeyRejectsUnknownCompany() {
-        var e = assertThrows(DataIntegrityViolationException.class,
+        var exception = assertThrows(DataIntegrityViolationException.class,
             () -> insertRaw(999_999L, "PENDING", "VIEWER", now.plus(Duration.ofHours(1)), null, null));
-        assertViolates(e, "fk_company_invitations_company");
+        assertViolates(exception, "fk_company_invitations_company");
     }
 
     // --- TC-10 ---
@@ -304,7 +299,8 @@ class CompanyInvitationRepositoryTest {
 
         // Expired pending ones, in bounded batches.
         var overdueIds = invitations.findByStatusAndExpiresAtLessThanEqual(InvitationStatus.PENDING, now, PageRequest.of(0, 100))
-            .stream().filter(i -> i.getCompany().getId().equals(company.getId())).map(CompanyInvitation::getId).toList();
+            .stream().filter(companyInvitation -> companyInvitation.getCompany().getId().equals(company.getId()))
+            .map(CompanyInvitation::getId).toList();
         assertEquals(List.of(overdue.getId()), overdueIds);
         assertTrue(invitations.findByStatusAndExpiresAtLessThanEqual(InvitationStatus.PENDING, now, PageRequest.of(0, 1)).size() <= 1);
     }
@@ -315,23 +311,23 @@ class CompanyInvitationRepositoryTest {
     void tc11_concurrentPendingInvitationsAllowAtMostOne() throws Exception {
         var company = company("TC11");
         var email = "carrera@example.com";
-        var tx = new TransactionTemplate(transactionManager);
+        var transactions = new TransactionTemplate(transactionManager);
         var executor = Executors.newSingleThreadExecutor();
         try {
-            Future<?> competitor = tx.execute(status -> {
+            Future<?> competitor = transactions.execute(status -> {
                 // Transaction 1: inserts and keeps the transaction open.
                 invitations.saveAndFlush(invitation(company, email));
                 // Transaction 2, on another thread and another connection: blocked by the unique index.
                 Future<?> future = executor.submit(() -> new TransactionTemplate(transactionManager)
-                    .executeWithoutResult(s -> invitations.saveAndFlush(invitation(company, email))));
+                    .executeWithoutResult(transaction -> invitations.saveAndFlush(invitation(company, email))));
                 awaitBlockedTransaction();
                 return future;
             });
 
             // When transaction 1 commits, 2 fails because of the constraint.
-            var e = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
-            assertInstanceOf(DataIntegrityViolationException.class, e.getCause());
-            assertViolates(e.getCause(), "uk_company_invitations_pending_email");
+            var exception = assertThrows(ExecutionException.class, () -> competitor.get(30, TimeUnit.SECONDS));
+            assertInstanceOf(DataIntegrityViolationException.class, exception.getCause());
+            assertViolates(exception.getCause(), "uk_company_invitations_pending_email");
             assertEquals(1, countInvitations(company, email));
         } finally {
             executor.shutdownNow();
@@ -359,7 +355,11 @@ class CompanyInvitationRepositoryTest {
             "ck_company_invitations_expiration",
             "ck_company_invitations_token_hash_format",
             "ck_company_invitations_accepted_fields",
-            "ck_company_invitations_revoked_fields")), constraints::toString);
+            "ck_company_invitations_revoked_fields",
+            "ck_company_invitations_declined_fields",
+            "ck_company_invitations_resend",
+            "ck_company_invitations_status",
+            "ck_company_invitations_role")), constraints::toString);
 
         var indexes = Set.copyOf(jdbc.queryForList(
             "SELECT indexname FROM pg_indexes WHERE tablename = 'company_invitations'", String.class));
@@ -391,26 +391,11 @@ class CompanyInvitationRepositoryTest {
         insertRaw(companyId, "PENDING", "VIEWER", future, null, null);
     }
 
-    @Test
-    void constraintsScriptIsIdempotent() throws Exception {
-        try (var connection = dataSource.getConnection()) {
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
-            ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/company-invitations.sql"));
-        }
-        // 5 original ones + ck_company_invitations_resend + _declined_fields + _status and _role (they replace Hibernate's
-        // CHECKs).
-        assertEquals(9, jdbc.queryForObject(
-            "SELECT count(*) FROM pg_constraint WHERE conrelid = 'company_invitations'::regclass AND conname LIKE 'ck_company_invitations_%'",
-            Integer.class));
-        assertEquals(1, jdbc.queryForObject(
-            "SELECT count(*) FROM pg_indexes WHERE indexname = 'uk_company_invitations_pending_email'", Integer.class));
-    }
-
     // --- Utilities ---
 
     private Company company(String name) {
         return companies.saveAndFlush(new Company(name, name + " SRL", "123456789", CompanyType.PERSONA_JURIDICA,
-            EconomicActivity.SERVICIOS, "contacto@example.com", "Santo Domingo", "Santo Domingo Este", "DOP",
+            EconomicActivity.SERVICIOS, "contacto@example.com", "DO", "Santo Domingo", "Santo Domingo Este", "DOP",
             "Calle principal 1", UUID.randomUUID()));
     }
 
@@ -453,12 +438,12 @@ class CompanyInvitationRepositoryTest {
         return Timestamp.from(instant);
     }
 
-    private static void assertViolates(Throwable e, String constraint) {
-        for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t.getMessage() != null && t.getMessage().contains(constraint)) {
+    private static void assertViolates(Throwable throwable, String constraint) {
+        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null && cause.getMessage().contains(constraint)) {
                 return;
             }
         }
-        fail("Expected a violation of " + constraint + ": " + e);
+        fail("Expected a violation of " + constraint + ": " + throwable);
     }
 }

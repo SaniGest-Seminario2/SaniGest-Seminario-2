@@ -1,0 +1,46 @@
+.attribute {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 12px 16px;
+  align-items: start;
+}
+.attribute > button {
+  margin-top: 30px;
+}
+.attributes {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+.attributes > .attribute {
+  width: 100%;
+}
+.combinations {
+  display: grid;
+  gap: 10px;
+}
+.combinations p {
+  margin: 0;
+}
+.input {
+  width: 130px;
+}
+.amount {
+  width: 110px;
+  text-align: right;
+}
+.error {
+  margin: 4px 0 0;
+  max-width: 180px;
+  font-size: var(--font-size-xs);
+  color: var(--color-error);
+}
+@media (max-width: 800px) {
+  .attribute {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .attribute > button {
+    margin-top: 0;
+    justify-self: start;
+  }
+}

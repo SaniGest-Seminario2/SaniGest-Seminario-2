@@ -4,14 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.contract.customer.v1.CreateCustomerRequest;
 import com.sanigest.contract.customer.v1.CustomerType;
-import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.validation.Validation;
 
@@ -33,7 +33,7 @@ class CustomerGrpcMapperTest {
         assertEquals("Juan Pérez", command.fullName());
         assertEquals("juan@example.com", command.email());
         assertNull(command.province());
-        assertEquals(CreateCustomerCommand.DEFAULT_COUNTRY, command.country());
+        assertEquals("DO", command.country());
         assertEquals(FiscalReceiptType.FINAL_CONSUMER, command.fiscalReceiptType());
         assertEquals(PaymentTerm.CASH, command.paymentTerm());
         assertEquals(CustomerCategory.REGULAR, command.category());
@@ -42,14 +42,26 @@ class CustomerGrpcMapperTest {
 
     @Test
     void reportsAllShapeErrors() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(0).setEmail("no-es-correo").setPrimaryPhone("abc").build()));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().contains("companyId: Debe ser un identificador positivo"), e.getMessage());
-        assertTrue(e.getMessage().contains("customerType: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("fullName: Es obligatorio"), e.getMessage());
-        assertTrue(e.getMessage().contains("email: Debe ser un correo electrónico válido"), e.getMessage());
-        assertTrue(e.getMessage().contains("primaryPhone: Debe ser un teléfono válido"), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().contains("companyId: positiveId"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("customerType: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("fullName: required"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("email: invalidEmail"), exception.getMessage());
+        assertTrue(exception.getMessage().contains("primaryPhone: invalidPhone"), exception.getMessage());
+    }
+
+    @Test
+    void theCountryIsAnIsoCode() {
+        var request = CreateCustomerRequest.newBuilder().setCompanyId(1)
+            .setCustomerType(CustomerType.CUSTOMER_TYPE_INDIVIDUAL).setFullName("Juan");
+        assertEquals("US", mapper.toCommand(request.setCountry(" US ").build()).country());
+        for (String country : new String[] {"República Dominicana", "do", "XX", "USA"}) {
+            var exception = assertThrows(ServiceException.class,
+                () -> mapper.toCommand(request.setCountry(country).build()));
+            assertEquals("country: valueNotAllowed", exception.getMessage());
+        }
     }
 
     @Test
@@ -64,9 +76,9 @@ class CustomerGrpcMapperTest {
 
     @Test
     void unknownEnumValueIsAValidationError() {
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommand(CreateCustomerRequest.newBuilder()
             .setCompanyId(1).setCustomerTypeValue(99).setFullName("Juan").build()));
-        assertTrue(e.getMessage().startsWith("customerType: valor inválido"), e.getMessage());
+        assertTrue(exception.getMessage().startsWith("customerType: invalidValue"), exception.getMessage());
     }
 
     @Test
@@ -78,13 +90,13 @@ class CustomerGrpcMapperTest {
         assertEquals(10, mapper.toCommands(request.build()).get(0).companyId());
 
         request.addRows(row.toBuilder().clearFullName());
-        var e = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
-        assertEquals("rows[1].fullName: Es obligatorio", e.getMessage());
+        var exception = assertThrows(ServiceException.class, () -> mapper.toCommands(request.build()));
+        assertEquals("rows[1].fullName: required", exception.getMessage());
     }
 
     @Test
     void responseUsesPrefixedEnumsAndEmptyStringsForMissingValues() {
-        var command = new CreateCustomerCommand(10, com.sanigest.customer.enums.CustomerType.LEGAL_ENTITY,
+        var command = new CreateCustomerCommand(10, com.sanigest.customer.enums.type.CustomerType.LEGAL_ENTITY,
             "Distribuidora SRL", "401007551", null, null, null, null, null, null, "República Dominicana",
             FiscalReceiptType.TAX_CREDIT, PaymentTerm.BOTH, CustomerCategory.CORPORATE, CustomerStatus.INACTIVE, null);
         UUID actor = UUID.randomUUID();

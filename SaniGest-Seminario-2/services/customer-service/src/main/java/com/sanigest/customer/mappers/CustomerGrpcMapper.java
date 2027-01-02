@@ -13,24 +13,24 @@ import com.sanigest.contract.customer.v1.ImportCustomersResponse;
 import com.sanigest.contract.customer.v1.ListCustomersRequest;
 import com.sanigest.contract.customer.v1.ListCustomersResponse;
 import com.sanigest.contract.customer.v1.UpdateCustomerRequest;
-import com.sanigest.customer.dtos.CustomerPage;
-import com.sanigest.customer.dtos.CustomerQuery;
-import com.sanigest.customer.dtos.ImportResult;
-import com.sanigest.customer.dtos.UpdateCustomerCommand;
-import com.sanigest.customer.enums.CustomerSort;
-import com.sanigest.customer.service.CustomerService;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.customer.dtos.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.CreateCustomerCommand;
+import com.sanigest.customer.dtos.command.UpdateCustomerCommand;
+import com.sanigest.customer.dtos.page.CustomerPage;
+import com.sanigest.customer.dtos.query.CustomerQuery;
+import com.sanigest.customer.dtos.result.ImportResult;
 import com.sanigest.customer.entity.Customer;
-import com.sanigest.customer.enums.CustomerCategory;
-import com.sanigest.customer.enums.CustomerStatus;
-import com.sanigest.customer.enums.CustomerType;
-import com.sanigest.customer.enums.FiscalReceiptType;
-import com.sanigest.customer.enums.PaymentTerm;
-import com.sanigest.customer.utils.EmailNormalizer;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ImportRows;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.customer.enums.category.CustomerCategory;
+import com.sanigest.customer.enums.sort.CustomerSort;
+import com.sanigest.customer.enums.status.CustomerStatus;
+import com.sanigest.customer.enums.type.CustomerType;
+import com.sanigest.customer.enums.type.FiscalReceiptType;
+import com.sanigest.customer.enums.type.PaymentTerm;
+import com.sanigest.customer.exceptions.CustomerErrors;
+import com.sanigest.customer.utils.text.EmailNormalizer;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.validation.ValidationErrors;
 
 import jakarta.validation.Validator;
@@ -38,11 +38,12 @@ import jakarta.validation.Validator;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import static com.sanigest.customer.utils.Texts.blankToNull;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
 /**
  * Translates between the gRPC contract and the domain. It validates the <b>form</b> (Bean Validation and enums) and
@@ -52,6 +53,8 @@ import static com.sanigest.customer.utils.Texts.blankToNull;
  */
 @Component
 public class CustomerGrpcMapper {
+
+    private static final Set<String> COUNTRIES = Set.of(Locale.getISOCountries());
 
     private final Validator validator;
 
@@ -63,13 +66,14 @@ public class CustomerGrpcMapper {
     public CreateCustomerCommand toCommand(CreateCustomerRequest request) {
         var errors = new ValidationErrors();
         String country = blankToNull(request.getCountry());
+        if (country != null && !COUNTRIES.contains(country)) errors.reject("country", "valueNotAllowed");
         var command = new CreateCustomerCommand(
             request.getCompanyId(),
             toDomain(CustomerType.class, request.getCustomerType(), "CUSTOMER_TYPE_", null, "customerType", errors),
             blankToNull(request.getFullName()),
             blankToNull(request.getTaxId()),
             blankToNull(request.getPrimaryPhone()),
-            EmailNormalizer.canonical(blankToNull(request.getEmail())),
+            EmailNormalizer.toCanonical(blankToNull(request.getEmail())),
             blankToNull(request.getSecondaryPhone()),
             blankToNull(request.getAddress()),
             blankToNull(request.getProvince()),
@@ -108,14 +112,14 @@ public class CustomerGrpcMapper {
     public void validate(FindCustomersRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         if (request.getTaxIdsCount() > ImportRows.MAX || request.getFullNamesCount() > ImportRows.MAX) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: Debe tener como máximo " + ImportRows.MAX + " elementos");
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "rows: maxItems(max=" + ImportRows.MAX + ")");
         }
     }
 
     public FindCustomersResponse toResponse(List<Customer> matches) {
         var response = FindCustomersResponse.newBuilder();
-        matches.forEach(c -> response.addCustomers(CustomerMatch.newBuilder().setId(c.getId().toString())
-            .setFullName(c.getFullName()).setTaxId(c.getTaxId() == null ? "" : c.getTaxId())));
+        matches.forEach(customer -> response.addCustomers(CustomerMatch.newBuilder().setId(customer.getId().toString())
+            .setFullName(customer.getFullName()).setTaxId(customer.getTaxId() == null ? "" : customer.getTaxId())));
         return response.build();
     }
 
@@ -150,8 +154,8 @@ public class CustomerGrpcMapper {
             .setNotes(orEmpty(customer.getNotes()))
             .setCreatedBy(customer.getCreatedBy().toString())
             .setVersion(customer.getVersion());
-        if (customer.getCreatedAt() != null) builder.setCreatedAt(timestamp(customer.getCreatedAt()));
-        if (customer.getUpdatedAt() != null) builder.setUpdatedAt(timestamp(customer.getUpdatedAt()));
+        if (customer.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(customer.getCreatedAt()));
+        if (customer.getUpdatedAt() != null) builder.setUpdatedAt(toTimestamp(customer.getUpdatedAt()));
         return builder.build();
     }
 
@@ -166,7 +170,7 @@ public class CustomerGrpcMapper {
         } catch (IllegalArgumentException | NullPointerException ignored) {
             // invalid
         }
-        throw new ServiceException(ErrorCode.NOT_FOUND, CustomerService.NOT_FOUND);
+        throw new ServiceException(ErrorCode.NOT_FOUND, CustomerErrors.NOT_FOUND);
     }
 
     /** @throws ServiceException INVALID_ARGUMENT with {@code campo: mensaje; ...} */
@@ -174,15 +178,15 @@ public class CustomerGrpcMapper {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         if (request.getPage() < 0 || request.getPage() > CustomerQuery.MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + CustomerQuery.MAX_PAGE);
+            errors.reject("page", "between(min=0|max=" + CustomerQuery.MAX_PAGE + ")");
         }
         int size = request.getSize() == 0 ? CustomerQuery.DEFAULT_SIZE : request.getSize();
         if (size < 1 || size > CustomerQuery.MAX_SIZE) {
-            errors.reject("size", "Debe estar entre 1 y " + CustomerQuery.MAX_SIZE);
+            errors.reject("size", "between(min=1|max=" + CustomerQuery.MAX_SIZE + ")");
         }
         String text = request.getQuery().strip();
         if (text.length() > CustomerQuery.MAX_TEXT) {
-            errors.reject("query", "Debe tener como máximo " + CustomerQuery.MAX_TEXT + " caracteres");
+            errors.reject("query", "maxCharacters(max=" + CustomerQuery.MAX_TEXT + ")");
         }
         var query = new CustomerQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(CustomerStatus.class, request.getStatus(), "CUSTOMER_STATUS_", null, "status", errors),
@@ -229,7 +233,7 @@ public class CustomerGrpcMapper {
         return value == null ? "" : value;
     }
 
-    private static Timestamp timestamp(Instant instant) {
+    private static Timestamp toTimestamp(Instant instant) {
         return Timestamp.newBuilder().setSeconds(instant.getEpochSecond()).setNanos(instant.getNano()).build();
     }
 }

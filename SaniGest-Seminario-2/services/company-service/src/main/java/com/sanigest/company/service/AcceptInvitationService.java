@@ -1,23 +1,26 @@
 package com.sanigest.company.service;
 
-import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
-import com.sanigest.company.dtos.AcceptCompanyInvitationCommand;
-import com.sanigest.company.dtos.AcceptedCompanyInvitation;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.command.AcceptCompanyInvitationCommand;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
+import com.sanigest.company.dtos.view.AcceptedCompanyInvitation;
 import com.sanigest.company.entity.CompanyInvitation;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.InvitationStatus;
-import com.sanigest.company.enums.MembershipStatus;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.status.InvitationStatus;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.company.exceptions.InvitationErrors;
 import com.sanigest.company.exceptions.InvitationStateException;
 import com.sanigest.company.exceptions.InvitationStateException.Reason;
+import com.sanigest.company.messaging.outbox.InvitationDeliveryOutbox;
 import com.sanigest.company.repository.CompanyInvitationRepository;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.security.InvitationTokenGenerator;
-import com.sanigest.company.utils.EmailNormalizer;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.utils.facade.CompanyInvitationFacade;
+import com.sanigest.company.utils.text.EmailNormalizer;
+import com.sanigest.contract.company.event.CompanyInvitationClosedEvent;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -41,7 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
  *   <li>The actor's verified email equal to the invitation's <b>and</b>, if presented, the right token (constant
  *       time). If the invitation does not exist, the token does not match or the recipient is another one, the error is
  *       the same
- *       ({@link #INVALID_INVITATION}): nothing about the invitation is revealed before this check.</li>
+ *       ({@link InvitationErrors#INVALID_INVITATION}): nothing about the invitation is revealed before this check.</li>
  *   <li>Status: ACCEPTED by this same user ⇒ idempotent repetition (no writes). Revoked or
  *       expired ⇒ {@link InvitationStateException}.</li>
  *   <li>Previous membership in the company, read with {@code FOR UPDATE} (it serializes with suspending/removing):
@@ -59,29 +62,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class AcceptInvitationService {
 
-    /** Single message for a nonexistent invitation, a wrong token or a different recipient. */
-    static final String INVALID_INVITATION = "La invitación no es válida o no corresponde a tu cuenta";
-    static final String ALREADY_MEMBER = "Ya es miembro de esta empresa";
-    static final String MEMBERSHIP_NOT_ACTIVE = "Su membresía en esta empresa no está activa";
-    static final String ALREADY_ACCEPTED = "La invitación ya fue aceptada";
-    static final String CONCURRENT_CHANGE = "La invitación fue modificada por otra operación; inténtalo de nuevo";
-
     private static final Logger log = LoggerFactory.getLogger(AcceptInvitationService.class);
 
     private final CompanyInvitationRepository invitations;
     private final CompanyMembershipRepository memberships;
-    private final SubscriptionAccess subscriptions;
+    private final SubscriptionAccessService subscriptions;
     private final InvitationTokenGenerator tokenGenerator;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final InvitationDeliveryOutbox deliveryOutbox;
     private final Clock clock;
 
     public AcceptInvitationService(
         CompanyInvitationRepository invitations,
         CompanyMembershipRepository memberships,
-        SubscriptionAccess subscriptions,
+        SubscriptionAccessService subscriptions,
         InvitationTokenGenerator tokenGenerator,
-        AuditTrail audit,
+        AuditService audit,
         InvitationDeliveryOutbox deliveryOutbox,
         Clock clock
     ) {
@@ -102,27 +98,27 @@ public class AcceptInvitationService {
             CurrentUserIdentity currentUser) {
         requireVerifiedActor(currentUser);
         if (command == null) {
-            throw invalid("La solicitud de aceptación es obligatoria");
+            throw invalidArgument("acceptRequestRequired");
         }
         // Format before touching the database. The received token is never transformed.
         if (command.token() != null && !InvitationTokenGenerator.isWellFormedToken(command.token())) {
-            throw invalid("El token de invitación es inválido");
+            throw invalidArgument("invalidInvitationToken");
         }
         UUID userId = currentUser.userId();
-        String recipient = EmailNormalizer.canonical(currentUser.email());
+        String recipient = EmailNormalizer.toCanonical(currentUser.email());
 
         CompanyInvitation invitation = invitations.findByIdForUpdate(command.invitationId())
-            .orElseThrow(AcceptInvitationService::invalidInvitation);
+            .orElseThrow(InvitationErrors::invalidInvitation);
         // Both checks before looking at the status; same error so as not to reveal which one failed.
         boolean tokenMatches = command.token() == null
             || tokenGenerator.matches(command.token(), invitation.getTokenHash());
         if (!tokenMatches || !invitation.getEmail().equals(recipient)) {
-            throw invalidInvitation();
+            throw InvitationErrors.invalidInvitation();
         }
 
         Long companyId = invitation.getCompany().getId();
         if (invitation.getStatus() == InvitationStatus.ACCEPTED) {
-            return replay(invitation, companyId, userId);
+            return replayAcceptance(invitation, companyId, userId);
         }
         Instant now = clock.instant();
         requireAcceptable(invitation, now);
@@ -131,8 +127,8 @@ public class AcceptInvitationService {
         if (existing.isPresent() && existing.get().getStatus() != MembershipStatus.INACTIVE) {
             // An invitation can neither change a membership's role nor bypass a suspension.
             throw existing.get().getStatus() == MembershipStatus.ACTIVE
-                ? new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_MEMBER)
-                : new ServiceException(ErrorCode.PERMISSION_DENIED, MEMBERSHIP_NOT_ACTIVE);
+                ? new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_MEMBER)
+                : new ServiceException(ErrorCode.PERMISSION_DENIED, InvitationErrors.MEMBERSHIP_NOT_ACTIVE);
         }
 
         subscriptions.requireSeatToActivate(companyId, invitation.getRole());
@@ -149,8 +145,8 @@ public class AcceptInvitationService {
         }
         try {
             invitations.saveAndFlush(invitation);
-        } catch (OptimisticLockingFailureException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        } catch (OptimisticLockingFailureException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
         deliveryOutbox.appendClosed(invitation, CompanyInvitationClosedEvent.Reason.ACCEPTED, now);
         audit.record(AuditAction.INVITATION_ACCEPTED, userId, companyId, userId, "INVITATION", invitation.getId(),
@@ -171,12 +167,12 @@ public class AcceptInvitationService {
      * <b>current</b> status is returned without writing anything (the original response may have been lost).
      * Otherwise, conflict.
      */
-    private AcceptedCompanyInvitation replay(CompanyInvitation invitation, Long companyId, UUID userId) {
+    private AcceptedCompanyInvitation replayAcceptance(CompanyInvitation invitation, Long companyId, UUID userId) {
         if (!userId.equals(invitation.getAcceptedBy())) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACCEPTED);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_ACCEPTED);
         }
         CompanyMembership membership = memberships.findByCompanyIdAndUserId(companyId, userId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_ACCEPTED));
+            .orElseThrow(() -> new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_ACCEPTED));
         log.info("Repeated acceptance without effects: invitationId={}, companyId={}, membershipStatus={}",
             invitation.getId(), companyId, membership.getStatus());
         return new AcceptedCompanyInvitation(invitation.getId(), membership.getId(), companyId, userId,
@@ -186,8 +182,8 @@ public class AcceptInvitationService {
     private CompanyMembership saveMembership(CompanyMembership membership) {
         try {
             return memberships.saveAndFlush(membership);
-        } catch (OptimisticLockingFailureException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
+        } catch (OptimisticLockingFailureException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
         }
     }
 
@@ -213,14 +209,15 @@ public class AcceptInvitationService {
     private CompanyMembership insertMembership(CompanyMembership membership) {
         try {
             return memberships.saveAndFlush(membership);
-        } catch (OptimisticLockingFailureException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, CONCURRENT_CHANGE);
-        } catch (DataIntegrityViolationException e) {
-            if (CompanyInvitationService.violates(e, CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)) {
+        } catch (OptimisticLockingFailureException exception) {
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.CONCURRENT_CHANGE);
+        } catch (DataIntegrityViolationException exception) {
+            if (CompanyInvitationService.violatesConstraint(exception,
+                CompanyMembership.COMPANY_USER_UNIQUE_CONSTRAINT)) {
                 // Another transaction created this user's membership in the company between the read and the INSERT.
-                throw new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_MEMBER);
+                throw new ServiceException(ErrorCode.ALREADY_EXISTS, InvitationErrors.ALREADY_MEMBER);
             }
-            throw e;
+            throw exception;
         }
     }
 
@@ -234,11 +231,7 @@ public class AcceptInvitationService {
         }
     }
 
-    private static ServiceException invalidInvitation() {
-        return new ServiceException(ErrorCode.PERMISSION_DENIED, INVALID_INVITATION);
-    }
-
-    private static ServiceException invalid(String message) {
+    private static ServiceException invalidArgument(String message) {
         return new ServiceException(ErrorCode.INVALID_ARGUMENT, message);
     }
 }

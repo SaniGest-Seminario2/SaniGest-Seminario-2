@@ -2,12 +2,12 @@ package com.sanigest.purchasing.policy;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.purchasing.dtos.CashPayment;
-import com.sanigest.purchasing.dtos.ReceptionLineCommand;
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.entity.AddedTaxes;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
+import com.sanigest.purchasing.dtos.command.CashPayment;
+import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -27,7 +27,7 @@ class SupplierNotePolicyTest {
         var errors = new ValidationErrors();
         SupplierNotePolicy.validate(new RegisterSupplierNoteCommand(10, ID, 0, kind, ncf, LocalDate.of(2026, 3, 10),
             "Dañada", new BigDecimal(goods), BigDecimal.ZERO, new BigDecimal(itbis), AddedTaxes.NONE, List.of(returned),
-            settlement, ID),
+            settlement, ID, null, false),
             errors);
         return errors.hasErrors() ? errors.details() : "";
     }
@@ -36,11 +36,11 @@ class SupplierNotePolicyTest {
     void theNcfMustBeOfTheSeriesOfItsKind() {
         for (String ncf : List.of("B0400000001", "E340000000001")) {
             assertEquals("", errors(SupplierNoteKind.CREDIT, ncf, "100", "18", NONE));
-            assertTrue(errors(SupplierNoteKind.DEBIT, ncf, "100", "18", NONE).startsWith("ncf: Debe empezar con "));
+            assertTrue(errors(SupplierNoteKind.DEBIT, ncf, "100", "18", NONE).startsWith("ncf: ncfPrefix("));
         }
         assertEquals("", errors(SupplierNoteKind.DEBIT, "B0300000001", "100", "18", NONE));
         assertTrue(errors(SupplierNoteKind.CREDIT, "B0100000001", "100", "18", NONE).startsWith("ncf: "));
-        assertTrue(errors(SupplierNoteKind.CREDIT, "B04", "100", "18", NONE).startsWith("ncf: Formato"));
+        assertTrue(errors(SupplierNoteKind.CREDIT, "B04", "100", "18", NONE).startsWith("ncf: invalid"));
     }
 
     @Test

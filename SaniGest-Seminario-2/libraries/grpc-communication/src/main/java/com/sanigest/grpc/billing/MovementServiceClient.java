@@ -5,6 +5,7 @@ import com.sanigest.contract.billing.v1.AttachSupportRequest;
 import com.sanigest.contract.billing.v1.CashFlowRequest;
 import com.sanigest.contract.billing.v1.CashFlowResponse;
 import com.sanigest.contract.billing.v1.CreateMoneyAccountRequest;
+import com.sanigest.contract.billing.v1.ExportMovementsRequest;
 import com.sanigest.contract.billing.v1.GetMovementRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesRequest;
 import com.sanigest.contract.billing.v1.ListAccountBalancesResponse;
@@ -90,7 +91,7 @@ public class MovementServiceClient {
         stub(authorization).withMaxInboundMessageSize(MAX_FILE_MESSAGE_BYTES).getSupport(request, observer);
     }
 
-    public void exportMovements(ListMovementsRequest request, String authorization,
+    public void exportMovements(ExportMovementsRequest request, String authorization,
             StreamObserver<MovementExport> observer) {
         stub(authorization).withMaxInboundMessageSize(MAX_FILE_MESSAGE_BYTES).exportMovements(request, observer);
     }

@@ -2,10 +2,10 @@ package com.sanigest.company.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import com.sanigest.company.security.InvitationEncryptionKeyProvider;
 import com.sanigest.contract.company.event.CompanyInvitationCreatedEvent;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
-import com.sanigest.company.security.InvitationEncryptionKeyProvider;
 
 /**
  * Test utilities that reproduce what the authorized consumer will do: read the payload with the same
@@ -25,8 +25,8 @@ public final class InvitationOutboxTestSupport {
     public static CompanyInvitationCreatedEvent readAsConsumer(String payload) {
         try {
             return CONSUMER_MAPPER.readValue(payload, CompanyInvitationCreatedEvent.class);
-        } catch (Exception e) {
-            throw new AssertionError("The payload is not readable by the consumer", e);
+        } catch (Exception exception) {
+            throw new AssertionError("The payload is not readable by the consumer", exception);
         }
     }
 

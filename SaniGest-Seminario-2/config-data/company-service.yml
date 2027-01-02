@@ -6,15 +6,13 @@ spring:
     username: ${COMPANY_DB_USERNAME:company}
     password: ${COMPANY_DB_PASSWORD}
   jpa:
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${COMPANY_DDL_AUTO:update}
-    # Runs the SQL scripts after Hibernate updates the schema.
-    defer-datasource-initialization: true
-  sql:
-    init:
-      # Partial indexes and CHECKs for company_invitations and outbox_events (idempotent).
-      mode: always
-      schema-locations: classpath:db/company-invitations.sql,classpath:db/company-memberships.sql,classpath:db/audit-events.sql,classpath:db/outbox-events.sql,classpath:db/outbox-publisher.sql,classpath:db/company-settings.sql,classpath:db/subscriptions.sql,classpath:db/platform.sql,classpath:db/month-closings.sql,classpath:db/tax-filings.sql
+      ddl-auto: validate
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
   security:
     oauth2:
       resourceserver:
@@ -58,7 +56,7 @@ company:
     encryption:
       key-id: ${INVITATION_ENCRYPTION_KEY_ID:invitation-key-v1}
       key: ${INVITATION_ENCRYPTION_KEY:}
-  # Subscriptions (docs/subscriptions.md). With gateway "none" nobody can pay, so nobody is blocked either.
+  # Subscriptions. With gateway "none" nobody can pay, so nobody is blocked either.
   # "simulated" is for development only (compose.override.yml).
   subscription:
     gateway: ${COMPANY_PAYMENT_GATEWAY:none}
@@ -75,36 +73,33 @@ company:
     # PROVISIONAL prices in DOP: decide before charging.
     basic-price: ${SUBSCRIPTION_BASIC_PRICE:1500.00}
     pro-price: ${SUBSCRIPTION_PRO_PRICE:3500.00}
-  outbox:
-    topics:
-      invitation-delivery: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
-      subscription-notifications: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
-    # Outbox Publisher (at-least-once). lease-duration >= 2 x publish-timeout and publish-timeout >
-    # kafka.producer.max-block + delivery-timeout; validated at startup.
-    publisher:
-      enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
-      poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
-      batch-size: ${OUTBOX_BATCH_SIZE:50}
-      max-concurrency: ${OUTBOX_MAX_CONCURRENCY:5}
-      lease-duration: ${OUTBOX_LEASE_DURATION:2m}
-      publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
-      max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
-      initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
-      max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
-      shutdown-timeout: ${OUTBOX_SHUTDOWN_TIMEOUT:5s}
-  # Kafka producer (kafka-messaging). acks=all and enable.idempotence=true are fixed in the code.
-  # Development: PLAINTEXT without authentication. Production: TLS/SASL through company.kafka.properties
-  # with secrets.
+  events:
+    invitation-delivery-topic: ${COMPANY_INVITATION_DELIVERY_TOPIC:company.invitation.delivery.v1}
+    subscription-notifications-topic: ${COMPANY_SUBSCRIPTION_NOTIFICATIONS_TOPIC:company.subscription-notifications.v1}
+
+  # Audit of the documents of every service. Kafka is not part of readiness: the consumer retries on its own thread and
+  # document_audit_events deduplicates.
+  kafka:
+    enabled: ${COMPANY_KAFKA_ENABLED:true}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    group-id: ${COMPANY_KAFKA_GROUP_ID:sanigest-company-service-v1}
+    audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
+
+# Transactional Outbox (libraries/outbox): emails about invitations and the subscription to Notification Service.
+# Without a broker the events wait in outbox_events and are published later (at-least-once). publish-timeout >
+# kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
+# TLS/SASL, when needed, through sanigest.outbox.kafka.properties with secrets.
+sanigest.outbox:
+  enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
+  batch-size: ${OUTBOX_BATCH_SIZE:50}
+  lease-duration: ${OUTBOX_LEASE_DURATION:2m}
+  publish-timeout: ${OUTBOX_PUBLISH_TIMEOUT:15s}
+  max-attempts: ${OUTBOX_MAX_ATTEMPTS:10}
+  initial-backoff: ${OUTBOX_INITIAL_BACKOFF:5s}
+  max-backoff: ${OUTBOX_MAX_BACKOFF:30m}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    client-id: ${KAFKA_CLIENT_ID:company-service}
-    close-timeout: ${KAFKA_CLOSE_TIMEOUT:5s}
-    producer:
-      request-timeout: ${KAFKA_REQUEST_TIMEOUT:5s}
-      delivery-timeout: ${KAFKA_DELIVERY_TIMEOUT:10s}
-      max-block: ${KAFKA_MAX_BLOCK:3s}
-      retry-backoff: ${KAFKA_RETRY_BACKOFF:200ms}
-      max-in-flight: ${KAFKA_MAX_IN_FLIGHT:5}
 
 user:
   grpc:
@@ -116,7 +111,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by default;
+    # Services that may call this one over gRPC and which methods. Denies by default;
     # every operation is delegated (it also requires the user's JWT), except those of *AutomationService.
     service-auth:
       audience: ${COMPANY_SERVICE_AUDIENCE:sanigest-company-service}
@@ -166,7 +161,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

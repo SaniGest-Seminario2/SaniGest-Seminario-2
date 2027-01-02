@@ -27,7 +27,7 @@ export function formatDateTime(value: string | Date | null | undefined): string 
   if (Number.isNaN(date.getTime())) return NO_DATE
   // It is built from the parts: the separator between date and time and the spaces of "p. m." (sometimes
   // non-breaking) change among engines and ICU versions.
-  const parts = Object.fromEntries(dateTime.formatToParts(date).map((p) => [p.type, p.value]))
+  const parts = Object.fromEntries(dateTime.formatToParts(date).map((dateTimeFormatPart) => [dateTimeFormatPart.type, dateTimeFormatPart.value]))
   const period = (parts.dayPeriod ?? '').replace(/\s/g, ' ')
   return `${parts.day}/${parts.month}/${parts.year} ${parts.hour}:${parts.minute} ${period}`.trim()
 }
@@ -39,6 +39,6 @@ export function formatDate(value: string | Date | null | undefined): string {
   if (value === null || value === undefined || value === '') return NO_DATE
   const date = value instanceof Date ? value : new Date(value)
   if (Number.isNaN(date.getTime())) return NO_DATE
-  const parts = Object.fromEntries(dateOnly.formatToParts(date).map((p) => [p.type, p.value]))
+  const parts = Object.fromEntries(dateOnly.formatToParts(date).map((dateTimeFormatPart) => [dateTimeFormatPart.type, dateTimeFormatPart.value]))
   return `${parts.day}/${parts.month}/${parts.year}`
 }

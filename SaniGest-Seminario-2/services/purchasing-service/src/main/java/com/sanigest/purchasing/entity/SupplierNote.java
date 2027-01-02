@@ -1,9 +1,11 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.dtos.RegisterSupplierNoteCommand;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
+import com.sanigest.purchasing.dtos.command.RegisterSupplierNoteCommand;
+import com.sanigest.purchasing.entity.embeddable.AddedTaxes;
+import com.sanigest.purchasing.entity.embeddable.PurchaseReceptionLine;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -99,13 +101,17 @@ public class SupplierNote {
     @Column(name = "payment_reference", updatable = false, length = 50)
     private String paymentReference;
 
+    /** Catalog Service warehouse; {@code null} as {@code V2__purchase_warehouse.sql} says. */
+    @Column(name = "warehouse_id", updatable = false)
+    private UUID warehouseId;
+
     /** Goods returned to the supplier; empty if the note returns nothing. */
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "supplier_note_lines", joinColumns = @JoinColumn(name = "note_id"))
     @OrderColumn(name = "line_index")
     private List<PurchaseReceptionLine> returned = new ArrayList<>();
 
-    /** Record key; unique per company (index in db/supplier-notes.sql). */
+    /** Record key; unique per company ({@code uk_supplier_notes_company_idempotency_key}). */
     @Column(name = "idempotency_key", nullable = false, updatable = false)
     private UUID idempotencyKey;
 
@@ -134,17 +140,18 @@ public class SupplierNote {
         note.ncf = command.ncf();
         note.noteDate = command.noteDate();
         note.reason = command.reason();
-        note.goodsAmount = PurchaseCalculator.round2(command.goodsAmount());
-        note.servicesAmount = PurchaseCalculator.round2(command.servicesAmount());
-        note.itbis = PurchaseCalculator.round2(command.itbis());
+        note.goodsAmount = PurchaseCalculator.roundToCents(command.goodsAmount());
+        note.servicesAmount = PurchaseCalculator.roundToCents(command.servicesAmount());
+        note.itbis = PurchaseCalculator.roundToCents(command.itbis());
         note.taxes = command.taxes();
-        note.total = PurchaseCalculator.round2(command.total());
-        note.settled = PurchaseCalculator.round2(settled);
+        note.total = PurchaseCalculator.roundToCents(command.total());
+        note.settled = PurchaseCalculator.roundToCents(settled);
         if (settled.signum() > 0) {
             note.paymentMethod = command.settlement().method();
             note.paymentAccountId = command.settlement().accountId();
             note.paymentReference = command.settlement().reference();
         }
+        note.warehouseId = returned.isEmpty() ? null : command.warehouseId();
         note.returned.addAll(returned);
         note.idempotencyKey = command.idempotencyKey();
         note.createdBy = Objects.requireNonNull(createdBy, "createdBy");
@@ -177,6 +184,7 @@ public class SupplierNote {
     public UUID getPaymentAccountId() { return paymentAccountId; }
     public String getPaymentReference() { return paymentReference; }
     public List<PurchaseReceptionLine> getReturned() { return Collections.unmodifiableList(returned); }
+    public UUID getWarehouseId() { return warehouseId; }
     public UUID getIdempotencyKey() { return idempotencyKey; }
     public UUID getCreatedBy() { return createdBy; }
     public String getCreatedByName() { return createdByName; }

@@ -21,6 +21,7 @@ export default {
   phoneHint: 'Opcional. Déjalo vacío para quitarlo.',
   phoneUpdated: 'Teléfono actualizado',
   language: 'Idioma',
+  companyLanguage: 'El de la empresa',
   languageNote: 'Solo cambia tu cuenta. Los comprobantes y reportes fiscales siguen en español.',
   languageBlocked: 'Tu idioma se guardó, pero este navegador no permite aplicarlo. Revisa que admita datos de sitios.',
 

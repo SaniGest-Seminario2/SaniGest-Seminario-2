@@ -6,6 +6,9 @@ import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
 import com.sanigest.contract.company.event.InvitationTokenCryptoException;
 import com.sanigest.contract.company.event.InvitationTokenFormat;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 import java.time.Duration;
 import java.util.Arrays;
@@ -14,9 +17,6 @@ import java.util.Objects;
 import javax.crypto.SecretKey;
 
 import org.springframework.stereotype.Component;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /**
  * Recovers an invitation's original token from the material Company Service encrypted.
@@ -57,11 +57,11 @@ public class InvitationTokenDecryptionService {
         long start = System.nanoTime();
         try {
             DecryptedInvitationToken token = doDecrypt(protectedToken, context);
-            metrics.success(Duration.ofNanos(System.nanoTime() - start));
+            metrics.recordSuccess(Duration.ofNanos(System.nanoTime() - start));
             return token;
-        } catch (InvitationDecryptionException e) {
-            metrics.failure(e.failure(), Duration.ofNanos(System.nanoTime() - start));
-            throw e;
+        } catch (InvitationDecryptionException exception) {
+            metrics.recordFailure(exception.failure(), Duration.ofNanos(System.nanoTime() - start));
+            throw exception;
         }
     }
 
@@ -76,8 +76,8 @@ public class InvitationTokenDecryptionService {
         }
         try {
             InvitationTokenCipher.requireWellFormed(protectedToken);
-        } catch (InvitationTokenCryptoException e) {
-            throw new InvitationDecryptionException(map(e.reason()));
+        } catch (InvitationTokenCryptoException exception) {
+            throw new InvitationDecryptionException(map(exception.reason()));
         }
 
         SecretKey key = keys.resolveDecryptionKey(protectedToken.keyId());
@@ -85,8 +85,8 @@ public class InvitationTokenDecryptionService {
         byte[] plaintext;
         try {
             plaintext = InvitationTokenCipher.decryptToBytes(key, protectedToken, context);
-        } catch (InvitationTokenCryptoException e) {
-            throw new InvitationDecryptionException(map(e.reason()));
+        } catch (InvitationTokenCryptoException exception) {
+            throw new InvitationDecryptionException(map(exception.reason()));
         }
         if (!InvitationTokenFormat.isWellFormed(plaintext)) {
             Arrays.fill(plaintext, (byte) 0);

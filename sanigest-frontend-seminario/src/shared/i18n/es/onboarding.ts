@@ -1,6 +1,7 @@
 export default {
   registerTitle: 'Registra tu empresa',
   registerSubtitle: 'Completa los datos básicos de tu negocio.',
+  countryHint: 'De él dependen los impuestos, los comprobantes y el idioma inicial.',
   registerForbidden: 'Tu correo debe estar verificado y tu cuenta activa para crear una empresa.',
   registerUncertain: 'No pudimos confirmar si la empresa se creó. Revisa tus empresas antes de intentarlo otra vez.',
   nameExample: 'Ej.: Ferretería El Progreso',
@@ -11,6 +12,8 @@ export default {
   companyEmail: 'Correo de empresa',
   emailExample: 'info@tuempresa.com.do',
   currency: 'Moneda: DOP — Peso dominicano.',
+  modulesTitle: '¿Qué vas a usar?',
+  modulesHint: 'Te sugerimos estos módulos según tu actividad. Puedes cambiarlos después en Empresa y equipo.',
   registering: 'Registrando…',
   registerCompany: 'Registrar empresa',
   welcome: '¡Bienvenido a SaniGest!',

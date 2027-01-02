@@ -6,7 +6,7 @@ option java_multiple_files = true;
 import "google/protobuf/timestamp.proto";
 
 // A company's suppliers (purchasing domain). Every operation is delegated: the actor comes from the forwarded JWT
-// and authorization is evaluated in Company Service (CheckPermissions) for company_id. See docs/supplier-api.md.
+// and authorization is evaluated in Company Service (CheckPermissions) for company_id.
 service SupplierService {
   // Registers a supplier in the company. Requires SUPPLIERS_CREATE. The document (RNC or national ID) is optional and
   // unique per

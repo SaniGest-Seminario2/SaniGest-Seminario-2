@@ -36,7 +36,7 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
              AND m.voidedAt IS NULL
         WHERE a.companyId = :companyId
         GROUP BY a.id""")
-    List<AccountFlow> flows(long companyId, LocalDate from, LocalDate to);
+    List<AccountFlow> findFlows(long companyId, LocalDate from, LocalDate to);
 
     interface AccountFlow {
         UUID getAccountId();
@@ -47,10 +47,9 @@ public interface MoneyAccountRepository extends JpaRepository<MoneyAccount, UUID
     /** Initial accounts of a company. Two simultaneous first queries do not duplicate them. */
     @Modifying
     @Query(nativeQuery = true, value = """
-        INSERT INTO money_accounts (id, company_id, code, name, type, active, created_at)
-        SELECT gen_random_uuid(), :companyId, d.code, d.name, d.type, TRUE, now()
-        FROM (VALUES ('GENERAL_CASH', 'Caja general', 'CASH'), ('PETTY_CASH', 'Caja chica', 'CASH'),
-                     ('CARDS_RECEIVABLE', 'Tarjetas por liquidar', 'CARD')) AS d (code, name, type)
+        INSERT INTO money_accounts (id, company_id, code, type, active, created_at)
+        SELECT gen_random_uuid(), :companyId, d.code, d.type, TRUE, now()
+        FROM (VALUES ('GENERAL_CASH', 'CASH'), ('PETTY_CASH', 'CASH'), ('CARDS_RECEIVABLE', 'CARD')) AS d (code, type)
         ON CONFLICT DO NOTHING""")
     void insertDefaults(long companyId);
 }

@@ -1,9 +1,9 @@
 package com.sanigest.company.entity;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.MembershipStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import jakarta.persistence.*;
 
@@ -88,7 +88,7 @@ public class CompanyMembership {
     /** Changes the role of a membership that is not INACTIVE. OWNER is neither assigned nor removed here. */
     public void changeRole(CompanyRole newRole) {
         Objects.requireNonNull(newRole, "newRole");
-        requireNot(MembershipStatus.INACTIVE, "La membresía no está activa en la empresa");
+        requireNot(MembershipStatus.INACTIVE, "The membership is not active in the company");
         if (newRole == CompanyRole.OWNER || role == CompanyRole.OWNER) {
             throw new IllegalStateException("The OWNER role only changes through an ownership transfer");
         }
@@ -98,7 +98,7 @@ public class CompanyMembership {
     /** ACTIVE → SUSPENDED. */
     public void suspend() {
         if (status != MembershipStatus.ACTIVE) {
-            throw invalidTransition("Solo se puede suspender una membresía activa");
+            throw invalidTransition("Only an active membership can be suspended");
         }
         requireNotOwner();
         this.status = MembershipStatus.SUSPENDED;
@@ -107,14 +107,14 @@ public class CompanyMembership {
     /** SUSPENDED → ACTIVE. */
     public void reactivate() {
         if (status != MembershipStatus.SUSPENDED) {
-            throw invalidTransition("Solo se puede reactivar una membresía suspendida");
+            throw invalidTransition("Only a suspended membership can be reactivated");
         }
         this.status = MembershipStatus.ACTIVE;
     }
 
     /** ACTIVE | SUSPENDED → INACTIVE (soft removal). */
     public void remove() {
-        requireNot(MembershipStatus.INACTIVE, "La membresía ya fue dada de baja");
+        requireNot(MembershipStatus.INACTIVE, "The membership was already removed");
         requireNotOwner();
         this.status = MembershipStatus.INACTIVE;
     }
@@ -123,7 +123,7 @@ public class CompanyMembership {
     public void rejoin(CompanyRole invitationRole) {
         Objects.requireNonNull(invitationRole, "invitationRole");
         if (status != MembershipStatus.INACTIVE) {
-            throw invalidTransition("Solo se reincorpora una membresía dada de baja");
+            throw invalidTransition("Only a removed membership can be reinstated");
         }
         if (invitationRole == CompanyRole.OWNER) {
             throw new IllegalStateException("The OWNER role is not assigned through invitations");
@@ -143,7 +143,7 @@ public class CompanyMembership {
     /** Ownership transfer: an ACTIVE member (not OWNER) becomes OWNER. */
     public void promoteToOwner() {
         if (status != MembershipStatus.ACTIVE) {
-            throw invalidTransition("El nuevo propietario debe tener una membresía activa");
+            throw invalidTransition("The new owner must have an active membership");
         }
         if (role == CompanyRole.OWNER) {
             throw new IllegalStateException("The member is already OWNER");

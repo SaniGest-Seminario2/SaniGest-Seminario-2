@@ -1,6 +1,6 @@
 name: CI
 
-# Compiles and tests what changes. The other workflows are described in SaniGest-Seminario-2/docs/ci.md.
+# Compiles and tests what changes. Each of the other workflows says at the top what it is for.
 on:
   pull_request:
     branches: [main, release-dev]
@@ -20,8 +20,9 @@ env:
   PY_COLORS: "1"
   MAVEN_ARGS: -B -ntp -Dstyle.color=always
 
-# The protection of the main branch requires exact job names ("Syntax and compilation", "Unit tests"...): do
-# not rename them or move them to a reusable workflow (GitHub would prepend the name of the calling job).
+# The protection of the main branch requires these exact job names: "Syntax and compilation", "Unit tests", "Frontend",
+# "Analytics service", "Assistant service" and "Document service". No other workflow may use them. Do not rename them or
+# move them to a reusable workflow (GitHub would prepend the name of the calling job).
 #
 # A skipped job counts as passed for branch protection. That is why the conditions are "!= 'false'": if
 # "Changes" fails, its output is empty and everything runs.
@@ -34,6 +35,7 @@ jobs:
       java: ${{ steps.areas.outputs.java }}
       analytics: ${{ steps.areas.outputs.analytics }}
       assistant: ${{ steps.areas.outputs.assistant }}
+      document: ${{ steps.areas.outputs.document }}
       frontend: ${{ steps.areas.outputs.frontend }}
     steps:
       - name: Check out the repository
@@ -44,7 +46,7 @@ jobs:
 
       - name: Detect the changed areas
         id: areas
-        run: bash .github/scripts/changed-areas.sh
+        run: bash .github/scripts/plan/changed-areas.sh
 
   syntax:
     name: Syntax and compilation
@@ -111,7 +113,7 @@ jobs:
       - name: Pull the Testcontainers images
         run: |
           read -ra images <<< "$IMAGES"
-          bash ../.github/scripts/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
+          bash ../.github/scripts/setup/pull-images.sh testcontainers/ryuk:0.14.0 "${images[@]}"
 
       # The repository's libraries are installed without repeating their tests: the "rest" group runs them.
       - name: Install the internal libraries
@@ -125,7 +127,7 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           NAME: ${{ matrix.name }}
-        run: python3 ../.github/scripts/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
+        run: python3 ../.github/scripts/report/test_report.py "Java tests · $NAME" "**/target/surefire-reports/TEST-*.xml"
 
       - name: Upload the test reports
         if: ${{ !cancelled() }}
@@ -155,7 +157,7 @@ jobs:
           JAVA: ${{ needs.changes.outputs.java }}
           RESULT: ${{ needs.test-group.result }}
         run: |
-          source .github/scripts/log.sh
+          source .github/scripts/lib/log.sh
           if [ "$RESULT" = success ]; then
             log_ok "All test groups passed"
           elif [ "$RESULT" = skipped ] && [ "$JAVA" = false ]; then
@@ -201,6 +203,29 @@ jobs:
         with:
           service: assistant-service
 
+  document:
+    name: Document service
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.document != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The same ones as in its Dockerfile.
+      - name: Install the text libraries and the font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-inter
+
+      - name: Lint and test
+        uses: ./.github/actions/python-service
+        with:
+          service: document-service
+
   frontend:
     name: Frontend
     needs: changes
@@ -216,15 +241,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "22"
-          cache: npm
-          cache-dependency-path: sanigest-frontend-seminario/package-lock.json
+      - name: Set up Node.js and the dependencies
+        uses: ./.github/actions/setup-node
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Check that the API types are up to date
+        run: |
+          npm run api:types
+          if ! git diff --exit-code --stat -- src/types/schema.d.ts; then
+            echo "::error::schema.d.ts does not match the gateway's openapi.json: run 'npm run api:types' and commit it."
+            exit 1
+          fi
 
       - name: Lint
         run: npm run lint
@@ -245,4 +271,4 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           REPORT: ${{ runner.temp }}/frontend.xml
-        run: python3 ../.github/scripts/test_report.py "Frontend" "$REPORT"
+        run: python3 ../.github/scripts/report/test_report.py "Frontend" "$REPORT"

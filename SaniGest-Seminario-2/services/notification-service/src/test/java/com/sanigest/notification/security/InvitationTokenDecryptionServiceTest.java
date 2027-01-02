@@ -7,7 +7,10 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.contract.company.event.EncryptedInvitationToken;
 import com.sanigest.contract.company.event.InvitationEncryptionContext;
 import com.sanigest.contract.company.event.InvitationTokenCipher;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
+import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 import com.sanigest.notification.support.InvitationEventFixtures;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -26,9 +29,6 @@ import javax.crypto.spec.SecretKeySpec;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
-import com.sanigest.notification.metrics.InvitationDecryptionMetrics;
 
 /**
  * §30 (AES-GCM) and §31 (tampering with the AAD). The material is produced with the shared encryption Company
@@ -63,9 +63,9 @@ class InvitationTokenDecryptionServiceTest {
 
     @Test
     void tc01Tc02DecryptsExactlyTheOriginalToken() {
-        try (var t = service.decrypt(encrypted, CONTEXT)) {
-            assertEquals(token, read(t));
-            assertEquals(43, t.length());
+        try (var rawToken = service.decrypt(encrypted, CONTEXT)) {
+            assertEquals(token, read(rawToken));
+            assertEquals(43, rawToken.length());
         }
         assertEquals(1.0, registry.counter("sanigest.notification.decryption.success").count());
         assertEquals(1, registry.find("sanigest.notification.decryption.duration").tag("result", "SUCCESS").timer().count());
@@ -76,22 +76,22 @@ class InvitationTokenDecryptionServiceTest {
         // Same vector as InvitationTokenDecryptionContractTest (company-event-contract).
         var keys = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, "kat-key",
             "QEFCQ0RFRkdISUpLTE1OT1BRUlNUVVZXWFlaW1xdXl8=", ""));
-        var kat = new InvitationTokenDecryptionService(keys, new InvitationDecryptionMetrics(registry));
+        var decryption = new InvitationTokenDecryptionService(keys, new InvitationDecryptionMetrics(registry));
         var context = new InvitationEncryptionContext(UUID.fromString("00000000-0000-0000-0000-000000000001"),
             UUID.fromString("00000000-0000-0000-0000-000000000002"), 10L, "usuario@example.com",
             "company.invitation.created", 1, "CASHIER", Instant.parse("2026-12-15T20:00:00Z"));
         var material = new EncryptedInvitationToken("AES-256-GCM", "kat-key", "oKGio6Slpqeoqaqr",
             "prZfR9G59x8vDXmy5Ix+ldhfhvOmGLR9mOq6/NyFH9UP8i0IqWJrxdAf30ds6nTQORN25oyIfcS1vFM=");
-        try (var t = kat.decrypt(material, context)) {
-            assertEquals("q9Yx3Rk2Vb8Lm0Nc7Hs4Jw1Pz6Tf5Ga-Ue_Ki2Od8Ew", read(t));
+        try (var rawToken = decryption.decrypt(material, context)) {
+            assertEquals("q9Yx3Rk2Vb8Lm0Nc7Hs4Jw1Pz6Tf5Ga-Ue_Ki2Od8Ew", read(rawToken));
         }
     }
 
     @Test
     void tc03RejectsAWrongKeyForTheSameKeyId() {
         var wrong = ConfiguredDecryptionKeyProvider.from(new InvitationDecryptionProperties(true, KEY_ID, base64(testKey(1)), ""));
-        var s = new InvitationTokenDecryptionService(wrong, new InvitationDecryptionMetrics(registry));
-        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> s.decrypt(encrypted, CONTEXT));
+        var decryption = new InvitationTokenDecryptionService(wrong, new InvitationDecryptionMetrics(registry));
+        assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> decryption.decrypt(encrypted, CONTEXT));
     }
 
     @Test
@@ -104,19 +104,19 @@ class InvitationTokenDecryptionServiceTest {
 
     @Test
     void tc05Tc06Tc07Tc16TamperedTruncatedOrTagModifiedCiphertextYieldsNothing() {
-        byte[] ct = Base64.getDecoder().decode(encrypted.ciphertext());
-        for (int i = 0; i < ct.length; i++) {
-            byte[] tampered = ct.clone();
+        byte[] ciphertext = Base64.getDecoder().decode(encrypted.ciphertext());
+        for (int i = 0; i < ciphertext.length; i++) {
+            byte[] tampered = ciphertext.clone();
             tampered[i] ^= 0x01;
             // Each byte of the body and each byte of the tag (the last 16).
             assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG,
                 () -> service.decrypt(withCiphertext(b64(tampered)), CONTEXT));
         }
-        byte[] truncated = java.util.Arrays.copyOf(ct, ct.length - 1);
+        byte[] truncated = java.util.Arrays.copyOf(ciphertext, ciphertext.length - 1);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(withCiphertext(b64(truncated)), CONTEXT));
-        byte[] onlyTag = java.util.Arrays.copyOfRange(ct, ct.length - 16, ct.length);
+        byte[] onlyTag = java.util.Arrays.copyOfRange(ciphertext, ciphertext.length - 16, ciphertext.length);
         assertFailure(DecryptionFailure.INVALID_CIPHERTEXT, () -> service.decrypt(withCiphertext(b64(onlyTag)), CONTEXT));
-        byte[] extended = java.util.Arrays.copyOf(ct, ct.length + 1);
+        byte[] extended = java.util.Arrays.copyOf(ciphertext, ciphertext.length + 1);
         assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(withCiphertext(b64(extended)), CONTEXT));
         assertEquals(0.0, registry.counter("sanigest.notification.decryption.success").count(), "no result");
     }
@@ -145,8 +145,9 @@ class InvitationTokenDecryptionServiceTest {
     @Test
     void tc13UnknownKeyIdFails() {
         var other = InvitationTokenCipher.encrypt("invitation-key-v9", KEY, token, CONTEXT, RANDOM);
-        var e = assertFailure(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND, () -> service.decrypt(other, CONTEXT));
-        assertTrue(e.retryable());
+        var exception = assertFailure(DecryptionFailure.DECRYPTION_KEY_NOT_FOUND,
+            () -> service.decrypt(other, CONTEXT));
+        assertTrue(exception.retryable());
         assertFailure(DecryptionFailure.INVALID_KEY_ID,
             () -> service.decrypt(new EncryptedInvitationToken("AES-256-GCM", "../k", encrypted.nonce(), encrypted.ciphertext()), CONTEXT));
     }
@@ -165,8 +166,8 @@ class InvitationTokenDecryptionServiceTest {
         DecryptionKeyProvider hmac = keyId -> new SecretKeySpec(new byte[32], "HmacSHA256");
         DecryptionKeyProvider aes128 = keyId -> new SecretKeySpec(new byte[16], "AES");
         for (var keys : new DecryptionKeyProvider[] {hmac, aes128}) {
-            var s = new InvitationTokenDecryptionService(keys, new InvitationDecryptionMetrics(registry));
-            assertFailure(DecryptionFailure.INVALID_DECRYPTION_KEY, () -> s.decrypt(encrypted, CONTEXT));
+            var decryption = new InvitationTokenDecryptionService(keys, new InvitationDecryptionMetrics(registry));
+            assertFailure(DecryptionFailure.INVALID_DECRYPTION_KEY, () -> decryption.decrypt(encrypted, CONTEXT));
         }
     }
 
@@ -187,28 +188,30 @@ class InvitationTokenDecryptionServiceTest {
             for (int i = 0; i < 200; i++) {
                 final boolean tamper = i % 5 == 0;
                 tasks.add(() -> {
-                    String t = InvitationEventFixtures.newToken();
+                    String rawToken = InvitationEventFixtures.newToken();
                     var context = new InvitationEncryptionContext(UUID.randomUUID(), UUID.randomUUID(), 3L,
                         "x@example.com", "company.invitation.created", 1, "VIEWER", Instant.parse("2027-01-01T00:00:00Z"));
-                    var m = InvitationTokenCipher.encrypt(KEY_ID, KEY, t, context, RANDOM);
+                    var encryptedInvitationToken =
+                        InvitationTokenCipher.encrypt(KEY_ID, KEY, rawToken, context, RANDOM);
                     if (tamper) {
-                        byte[] ct = Base64.getDecoder().decode(m.ciphertext());
-                        ct[3] ^= 1;
-                        var bad = new EncryptedInvitationToken(m.algorithm(), m.keyId(), m.nonce(), b64(ct));
+                        byte[] ciphertext = Base64.getDecoder().decode(encryptedInvitationToken.ciphertext());
+                        ciphertext[3] ^= 1;
+                        var bad = new EncryptedInvitationToken(encryptedInvitationToken.algorithm(),
+                            encryptedInvitationToken.keyId(), encryptedInvitationToken.nonce(), b64(ciphertext));
                         try {
                             service.decrypt(bad, context);
                             return false;
-                        } catch (InvitationDecryptionException e) {
-                            return e.failure() == DecryptionFailure.INVALID_AUTHENTICATION_TAG;
+                        } catch (InvitationDecryptionException exception) {
+                            return exception.failure() == DecryptionFailure.INVALID_AUTHENTICATION_TAG;
                         }
                     }
-                    try (var d = service.decrypt(m, context)) {
-                        return t.equals(read(d));
+                    try (var decryptedInvitationToken = service.decrypt(encryptedInvitationToken, context)) {
+                        return rawToken.equals(read(decryptedInvitationToken));
                     }
                 });
             }
-            for (var f : executor.invokeAll(tasks)) {
-                assertTrue(f.get());
+            for (var future : executor.invokeAll(tasks)) {
+                assertTrue(future.get());
             }
         } finally {
             executor.shutdownNow();
@@ -219,22 +222,47 @@ class InvitationTokenDecryptionServiceTest {
 
     @Test
     void anyChangeInAnAuthenticatedFieldFailsAuthentication() {
-        var c = CONTEXT;
+        var context = CONTEXT;
         java.util.Map<String, InvitationEncryptionContext> altered = new java.util.LinkedHashMap<>();
-        altered.put("eventId", ctx(c, b -> new InvitationEncryptionContext(UUID.randomUUID(), b.invitationId(), b.companyId(), b.recipientEmail(), b.eventType(), b.eventVersion(), b.role(), b.expiresAt())));
-        altered.put("invitationId", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), UUID.randomUUID(), b.companyId(), b.recipientEmail(), b.eventType(), b.eventVersion(), b.role(), b.expiresAt())));
-        altered.put("companyId 10→20", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), 20L, b.recipientEmail(), b.eventType(), b.eventVersion(), b.role(), b.expiresAt())));
-        altered.put("recipientEmail", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), b.companyId(), "otro@example.com", b.eventType(), b.eventVersion(), b.role(), b.expiresAt())));
-        altered.put("recipientEmail mayúsculas", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), b.companyId(), "Destino@example.com", b.eventType(), b.eventVersion(), b.role(), b.expiresAt())));
-        altered.put("role", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), b.companyId(), b.recipientEmail(), b.eventType(), b.eventVersion(), "ADMIN", b.expiresAt())));
-        altered.put("expiresAt +1ns", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), b.companyId(), b.recipientEmail(), b.eventType(), b.eventVersion(), b.role(), b.expiresAt().plusNanos(1))));
-        altered.put("expiresAt truncado a µs", ctx(c, b -> new InvitationEncryptionContext(b.eventId(), b.invitationId(), b.companyId(), b.recipientEmail(), b.eventType(), b.eventVersion(), b.role(), b.expiresAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS))));
+        altered.put("eventId", ctx(context,
+            original -> new InvitationEncryptionContext(UUID.randomUUID(), original.invitationId(),
+                original.companyId(), original.recipientEmail(), original.eventType(), original.eventVersion(),
+                original.role(), original.expiresAt())));
+        altered.put("invitationId", ctx(context,
+            original -> new InvitationEncryptionContext(original.eventId(), UUID.randomUUID(), original.companyId(),
+                original.recipientEmail(), original.eventType(), original.eventVersion(), original.role(),
+                original.expiresAt())));
+        altered.put("companyId 10→20",
+            ctx(context, original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(), 20L,
+                original.recipientEmail(), original.eventType(), original.eventVersion(), original.role(),
+                original.expiresAt())));
+        altered.put("recipientEmail", ctx(context,
+            original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(),
+                original.companyId(), "otro@example.com", original.eventType(), original.eventVersion(),
+                original.role(), original.expiresAt())));
+        altered.put("recipientEmail mayúsculas",
+            ctx(context, original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(),
+                original.companyId(), "Destino@example.com", original.eventType(), original.eventVersion(),
+                original.role(), original.expiresAt())));
+        altered.put("role", ctx(context,
+            original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(),
+                original.companyId(), original.recipientEmail(), original.eventType(), original.eventVersion(), "ADMIN",
+                original.expiresAt())));
+        altered.put("expiresAt +1ns", ctx(context,
+            original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(),
+                original.companyId(), original.recipientEmail(), original.eventType(), original.eventVersion(),
+                original.role(), original.expiresAt().plusNanos(1))));
+        altered.put("expiresAt truncado a µs",
+            ctx(context, original -> new InvitationEncryptionContext(original.eventId(), original.invitationId(),
+                original.companyId(), original.recipientEmail(), original.eventType(), original.eventVersion(),
+                original.role(), original.expiresAt().truncatedTo(java.time.temporal.ChronoUnit.MICROS))));
         for (var entry : altered.entrySet()) {
             assertFailure(DecryptionFailure.INVALID_AUTHENTICATION_TAG, () -> service.decrypt(encrypted, entry.getValue()), entry.getKey());
         }
         // Different eventType and eventVersion are rejected earlier, as a context foreign to the contract.
-        var v2 = new InvitationEncryptionContext(c.eventId(), c.invitationId(), c.companyId(), c.recipientEmail(), c.eventType(), 2, c.role(), c.expiresAt());
-        assertFailure(DecryptionFailure.INVALID_ENCRYPTION_CONTEXT, () -> service.decrypt(encrypted, v2));
+        var secondVersion = new InvitationEncryptionContext(context.eventId(), context.invitationId(),
+            context.companyId(), context.recipientEmail(), context.eventType(), 2, context.role(), context.expiresAt());
+        assertFailure(DecryptionFailure.INVALID_ENCRYPTION_CONTEXT, () -> service.decrypt(encrypted, secondVersion));
     }
 
     @Test
@@ -261,22 +289,22 @@ class InvitationTokenDecryptionServiceTest {
     private InvitationDecryptionException assertFailure(DecryptionFailure expected, org.junit.jupiter.api.function.Executable call,
                                                         String message) {
         double before = failures(expected);
-        var e = assertThrows(InvitationDecryptionException.class, call, message);
-        assertEquals(expected, e.failure(), message);
-        assertFalse(e.getMessage().contains(token), "the message does not contain the token");
-        assertFalse(e.getMessage().contains(encrypted.ciphertext()));
-        assertNull(e.getCause());
+        var exception = assertThrows(InvitationDecryptionException.class, call, message);
+        assertEquals(expected, exception.failure(), message);
+        assertFalse(exception.getMessage().contains(token), "the message does not contain the token");
+        assertFalse(exception.getMessage().contains(encrypted.ciphertext()));
+        assertNull(exception.getCause());
         assertEquals(before + 1, failures(expected), "failure metric by reason");
-        return e;
+        return exception;
     }
 
     private double failures(DecryptionFailure reason) {
-        var c = registry.find("sanigest.notification.decryption.failure").tag("reason", reason.name()).counter();
-        return c == null ? 0 : c.count();
+        var counter = registry.find("sanigest.notification.decryption.failure").tag("reason", reason.name()).counter();
+        return counter == null ? 0 : counter.count();
     }
 
-    static String read(DecryptedInvitationToken t) {
-        return t.withToken(chars -> new StringBuilder().append(chars).toString());
+    static String read(DecryptedInvitationToken rawToken) {
+        return rawToken.withToken(chars -> new StringBuilder().append(chars).toString());
     }
 
     private static InvitationEncryptionContext ctx(InvitationEncryptionContext base, UnaryOperator<InvitationEncryptionContext> change) {

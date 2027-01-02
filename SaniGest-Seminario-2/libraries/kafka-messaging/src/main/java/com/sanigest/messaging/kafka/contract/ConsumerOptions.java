@@ -22,10 +22,10 @@ public record ConsumerOptions(
     Duration closeTimeout
 ) {
     public ConsumerOptions {
-        positive(pollTimeout, "pollTimeout");
-        positive(initialBackoff, "initialBackoff");
-        positive(maxBackoff, "maxBackoff");
-        positive(closeTimeout, "closeTimeout");
+        requirePositive(pollTimeout, "pollTimeout");
+        requirePositive(initialBackoff, "initialBackoff");
+        requirePositive(maxBackoff, "maxBackoff");
+        requirePositive(closeTimeout, "closeTimeout");
         if (maxBackoff.compareTo(initialBackoff) < 0) {
             throw new IllegalArgumentException("maxBackoff must be greater than or equal to initialBackoff");
         }
@@ -40,7 +40,7 @@ public record ConsumerOptions(
             Duration.ofSeconds(10));
     }
 
-    private static void positive(Duration value, String name) {
+    private static void requirePositive(Duration value, String name) {
         Objects.requireNonNull(value, name);
         if (value.isZero() || value.isNegative()) {
             throw new IllegalArgumentException(name + " must be positive");

@@ -1,5 +1,5 @@
 import { translator } from '@/shared/i18n'
-import type { SelectOption } from '@/shared/ui'
+import type { SelectOption } from './uiTypes'
 
 const t = translator('common')
 

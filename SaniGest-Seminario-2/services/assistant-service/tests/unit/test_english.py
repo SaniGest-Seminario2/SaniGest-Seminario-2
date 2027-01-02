@@ -7,10 +7,11 @@ from pathlib import Path
 import pytest
 
 from app.assistant import agent as agent_module
-from app.assistant import catalog, english, help_guide, tools
+from app.assistant import tools
 from app.assistant.agent import NO_PERMISSION, Agent
-from app.assistant.english import translate
-from app.assistant.prompt import system_prompt
+from app.assistant.texts import catalog, english, help_guide
+from app.assistant.texts.english import translate
+from app.assistant.texts.prompt import system_prompt
 from app.clients.backends import Caller
 from app.config.settings import Settings
 from tests.fakes import FakeBackends, FakeModel, access, reply, text, use
@@ -20,16 +21,25 @@ MONTH = {"desde": "2026-12-01", "hasta": "2026-12-24"}
 
 
 def fixed_texts() -> set[str]:
-    suggestions = [s for t in catalog.TOPICS for s in t.suggestions]
-    links = re.findall(r'Link\("([^"]+)"', Path(tools.__file__).read_text(encoding="utf-8"))
-    return {*(t.name for t in catalog.TOPICS), catalog.HELP_NAME, *(s.label for s in suggestions),
-            *(s.text for s in suggestions), *(a.question for a in help_guide.ARTICLES), *links,
-            *agent_module._EXPLAINED.values(), agent_module._UNSUPPORTED, agent_module._UNREADABLE}
+    suggestions = [suggestion for topic in catalog.TOPICS for suggestion in topic.suggestions]
+    sources = (source.read_text(encoding="utf-8") for source in Path(tools.__file__).parent.glob("*.py"))
+    links = [link for source in sources for link in re.findall(r'Link\("([^"]+)"', source)]
+    return {
+        *(topic.name for topic in catalog.TOPICS),
+        catalog.HELP_NAME,
+        *(suggestion.label for suggestion in suggestions),
+        *(suggestion.text for suggestion in suggestions),
+        *(article.question for article in help_guide.ARTICLES),
+        *links,
+        *agent_module._EXPLAINED.values(),
+        agent_module._UNSUPPORTED,
+        agent_module._UNREADABLE,
+    }
 
 
 def test_every_fixed_text_is_translated_and_none_is_left_over():
     assert set(english.TEXTS) == fixed_texts()
-    assert set(english.ARTICLES) == {a.id for a in help_guide.ARTICLES}
+    assert set(english.ARTICLES) == {article.id for article in help_guide.ARTICLES}
 
 
 def test_incomplete_suggestions_keep_the_space_where_the_user_types():
@@ -80,7 +90,9 @@ async def test_denials_and_refusals_in_english():
 
 
 def test_only_the_language_rules_change():
-    spanish, translated = (system_prompt(access("CASHIER"), TODAY, e).splitlines() for e in (False, True))
+    spanish, translated = (
+        system_prompt(access("CASHIER"), TODAY, english_mode).splitlines() for english_mode in (False, True)
+    )
     changed = [line for line in translated[:len(spanish)] if line not in spanish]
     assert len(changed) == 2 and "January 5, 2027" in changed[1]
     assert translated[-1] == "- Answer only in English."

@@ -10,12 +10,12 @@ import "google/protobuf/timestamp.proto";
 service UserService {
   rpc BootstrapUser(BootstrapUserRequest) returns (UserResponse);
   rpc GetCurrentUser(GetCurrentUserRequest) returns (UserResponse);
-  // SaniGest's own contact data. Name and email belong to Keycloak. See docs/user-profile.md.
+  // SaniGest's own contact data. Name and email belong to Keycloak.
   rpc UpdateCurrentUser(UpdateCurrentUserRequest) returns (UserResponse);
   // Checks the current password and saves the new one in Keycloak; SaniGest does not store it.
   rpc ChangePassword(ChangePasswordRequest) returns (ChangePasswordResponse);
   // Service to service only (company-service): the caller already authorized the user over those IDs. It is not
-  // exposed on the gateway. See docs/company-members-list.md.
+  // exposed on the gateway.
   rpc GetUserProfiles(GetUserProfilesRequest) returns (GetUserProfilesResponse);
 }
 
@@ -27,7 +27,7 @@ message GetCurrentUserRequest {}
 message UpdateCurrentUserRequest {
   // An absent field does not change.
   optional string phone = 1;                  // empty = remove the phone number
-  optional string locale = 2;                 // "es-DO" or "en-US"
+  optional string locale = 2;                 // "es-DO" or "en-US"; empty = the company's
 }
 
 // SECRET: cleartext passwords. Do not log.
@@ -46,7 +46,7 @@ message UserResponse {
   optional string phone = 5;
   optional string avatar_url = 6;
   bool email_verified = 7;
-  string locale = 8;                          // interface language; empty if they have not chosen yet
+  string locale = 8;                          // interface language; empty = the company's (they have not chosen one)
   string timezone = 9;
   UserStatus status = 10;
   google.protobuf.Timestamp created_at = 11;

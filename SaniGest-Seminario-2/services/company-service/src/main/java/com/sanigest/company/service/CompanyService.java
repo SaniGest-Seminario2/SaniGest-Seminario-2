@@ -1,10 +1,10 @@
 package com.sanigest.company.service;
 
-import com.sanigest.company.dtos.CompanyRequest;
+import com.sanigest.company.dtos.command.CreateCompanyCommand;
 import com.sanigest.company.entity.Company;
 import com.sanigest.company.entity.CompanyMembership;
-import com.sanigest.company.enums.AuditAction;
-import com.sanigest.company.enums.CompanyRole;
+import com.sanigest.company.enums.action.AuditAction;
+import com.sanigest.company.enums.permission.CompanyRole;
 import com.sanigest.company.repository.CompanyMembershipRepository;
 import com.sanigest.company.repository.CompanyRepository;
 
@@ -18,30 +18,35 @@ import org.springframework.transaction.annotation.Transactional;
 public class CompanyService {
     private final CompanyRepository repository;
     private final CompanyMembershipRepository memberships;
-    private final AuditTrail audit;
+    private final AuditService audit;
     private final SubscriptionService subscriptions;
+    private final CompanyModuleService modules;
 
-    public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships, AuditTrail audit,
-            SubscriptionService subscriptions) {
+    public CompanyService(CompanyRepository repository, CompanyMembershipRepository memberships, AuditService audit,
+            SubscriptionService subscriptions, CompanyModuleService modules) {
         this.subscriptions = subscriptions;
         this.repository = repository;
         this.memberships = memberships;
         this.audit = audit;
+        this.modules = modules;
     }
 
     /**
-     * Creates the company, its creator's OWNER membership (ACTIVE) and its free trial in a single local
-     * transaction. {@code ownerId} is the internal UUID resolved by User Service before invoking this method:
+     * Creates the company, its creator's OWNER membership (ACTIVE), its free trial and the modules chosen in a single
+     * local transaction. {@code ownerId} is the internal UUID resolved by User Service before invoking this method:
      * no remote calls are made here.
      */
     @Transactional
-    public Company create(CompanyRequest request, UUID ownerId) {
+    public Company create(CreateCompanyCommand command, UUID ownerId) {
         Objects.requireNonNull(ownerId, "ownerId");
-        var company = repository.save(new Company(request.name(), request.legalName(), request.taxId(), request.companyType(), request.economicActivity(), request.email(), request.province(), request.municipality(), request.currency(), request.address(), ownerId));
+        var company = repository.save(new Company(command.name(), command.legalName(), command.taxId(),
+            command.companyType(), command.economicActivity(), command.email(), command.country(), command.province(),
+            command.municipality(), command.currency(), command.address(), ownerId));
         var owner = memberships.save(new CompanyMembership(company, ownerId, CompanyRole.OWNER));
         audit.record(AuditAction.COMPANY_CREATED, ownerId, company.getId(), ownerId, "MEMBERSHIP", owner.getId(),
             "role=OWNER");
         subscriptions.startTrial(company);
+        modules.choose(company.getId(), ownerId, command.modules());
         return company;
     }
 }

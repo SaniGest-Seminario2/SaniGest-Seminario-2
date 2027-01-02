@@ -1,11 +1,16 @@
 package com.sanigest.notification.config;
 
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationMailProperties;
+import com.sanigest.notification.policy.NotificationRetryPolicy;
+
 import java.time.Duration;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.mail.autoconfigure.MailProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
@@ -34,6 +39,11 @@ public class NotificationDeliveryConfiguration {
         }
     }
 
+    @Bean
+    public NotificationRetryPolicy notificationRetryPolicy(NotificationDeliveryProperties delivery) {
+        return new NotificationRetryPolicy(delivery);
+    }
+
     /** Sum of the SMTP timeouts in milliseconds ({@link MailConfiguration} already requires them to be positive). */
     static Duration smtpWorstCase(MailProperties mail) {
         long total = 0;
@@ -41,7 +51,7 @@ public class NotificationDeliveryConfiguration {
             String value = mail.getProperties().get(key);
             try {
                 total += value == null ? 0 : Math.max(0, Long.parseLong(value.strip()));
-            } catch (NumberFormatException e) {
+            } catch (NumberFormatException exception) {
                 // MailConfiguration rejects the value on startup.
             }
         }

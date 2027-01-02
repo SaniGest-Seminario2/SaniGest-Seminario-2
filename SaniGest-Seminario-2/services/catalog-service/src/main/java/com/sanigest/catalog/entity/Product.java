@@ -1,17 +1,25 @@
 package com.sanigest.catalog.entity;
 
-import com.sanigest.catalog.dtos.CreateProductCommand;
-import com.sanigest.catalog.enums.ProductCategory;
-import com.sanigest.catalog.enums.ProductStatus;
-import com.sanigest.catalog.enums.ProductType;
-import com.sanigest.catalog.enums.ProductUnit;
-import com.sanigest.catalog.enums.StockStatus;
+import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.dtos.view.ProductAttribute;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
+import com.sanigest.catalog.enums.status.ProductStatus;
+import com.sanigest.catalog.enums.status.StockStatus;
+import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
+import com.sanigest.catalog.utils.calculator.ProductPricing;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -20,8 +28,16 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
+
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * A company's item (product or service). It always belongs to a single {@code companyId}: every query must filter by it.
@@ -40,6 +56,14 @@ public class Product {
     @Column(name = "company_id", nullable = false, updatable = false)
     private long companyId;
 
+    /** Of a variant; {@code null} in the rest. */
+    @Column(name = "parent_id", updatable = false)
+    private UUID parentId;
+
+    /** {@code null} in an item that is neither a parent nor a variant. */
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<ProductAttribute> attributes;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, updatable = false, length = 20)
     private ProductType type;
@@ -50,9 +74,12 @@ public class Product {
     @Column(nullable = false, length = 50)
     private String sku;
 
-    @Enumerated(EnumType.STRING)
-    @Column(length = 40)
-    private ProductCategory category;
+    /** {@code null} only in items from before it was required. */
+    @Column(name = "category_id")
+    private UUID categoryId;
+
+    @Column(name = "brand_id")
+    private UUID brandId;
 
     @Column(length = 50)
     private String barcode;
@@ -60,6 +87,13 @@ public class Product {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ProductUnit unit;
+
+    /** Besides {@code unit}. They are read with the item: the list shows them and the documents need them. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "product_units", joinColumns = @JoinColumn(name = "product_id"))
+    @OrderBy("factor, unit")
+    private List<UnitConversion> units = new ArrayList<>();
 
     @Column(length = 1000)
     private String description;
@@ -73,15 +107,32 @@ public class Product {
     @Column(name = "tax_rate", nullable = false, precision = 5, scale = 2)
     private BigDecimal taxRate;
 
-    /** It accepts nulls only to add the column to a table with rows: db/products.sql fills them in. */
-    @Column(name = "tax_exempt")
+    @Column(name = "tax_exempt", nullable = false)
     private Boolean taxExempt;
 
     @Column(name = "track_inventory", nullable = false)
     private boolean trackInventory;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private ProductTracking tracking = ProductTracking.NONE;
+
+    @Column(name = "warranty_months")
+    private Integer warrantyMonths;
+
     @Column(name = "current_stock", precision = 16, scale = 4)
     private BigDecimal currentStock;
+
+    /** Part of {@code currentStock} that is between two warehouses. */
+    @Column(name = "in_transit", nullable = false, insertable = false, updatable = false, precision = 16, scale = 4)
+    private BigDecimal inTransit;
+
+    /** What the stock is worth. Like the units, it is set on creation and later it changes with the movements. */
+    @Column(name = "inventory_value", nullable = false, updatable = false, precision = 30, scale = 2)
+    private BigDecimal inventoryValue;
+
+    @Column(name = "average_cost", nullable = false, updatable = false, precision = 30, scale = 6)
+    private BigDecimal averageCost;
 
     @Column(name = "min_stock", precision = 16, scale = 4)
     private BigDecimal minStock;
@@ -129,6 +180,9 @@ public class Product {
         product.createdBy = Objects.requireNonNull(createdBy, "createdBy");
         product.currentStock = command.initialStock();
         product.assign(command, sku);
+        boolean stocked = product.currentStock != null && product.currentStock.signum() > 0;
+        product.inventoryValue = stocked ? ProductPricing.stockValue(product.currentStock, product.cost) : BigDecimal.ZERO;
+        product.averageCost = stocked ? product.cost : BigDecimal.ZERO;
         return product;
     }
 
@@ -143,18 +197,54 @@ public class Product {
         assign(values, newSku);
     }
 
+    /** Call it before saving it for the first time. */
+    public void becomeVariantOf(UUID parent, List<ProductAttribute> combination) {
+        parentId = Objects.requireNonNull(parent, "parent");
+        attributes = List.copyOf(combination);
+    }
+
+    /** From now on it stands for its variants: it is not stocked, sold or bought. {@code VariantPolicy} already checked it. */
+    public void becomeParent(List<ProductAttribute> definition) {
+        if (parentId != null) throw new IllegalStateException("A variant cannot have variants");
+        attributes = List.copyOf(definition);
+        trackInventory = false;
+        tracking = ProductTracking.NONE;
+        warrantyMonths = null;
+        currentStock = null;
+        minStock = null;
+        maxStock = null;
+        location = null;
+        availableForSale = false;
+        availableForPurchase = false;
+    }
+
+    /** What a variant takes from its parent when that one is edited. */
+    public void followParent(String newName, boolean deactivated) {
+        name = Objects.requireNonNull(newName, "name");
+        if (deactivated) status = ProductStatus.INACTIVE;
+    }
+
     private void assign(CreateProductCommand values, String newSku) {
         name = values.name();
         sku = Objects.requireNonNull(newSku, "sku");
-        category = values.category();
+        categoryId = values.categoryId();
+        brandId = values.brandId();
         barcode = values.barcode();
         unit = Objects.requireNonNull(values.unit(), "unit");
+        // Only if they are others: replacing the content raises the version.
+        if (!Set.copyOf(units).equals(Set.copyOf(values.units()))) {
+            units.clear();
+            units.addAll(values.units());
+        }
         description = values.description();
         cost = Objects.requireNonNull(values.cost(), "cost");
         price = Objects.requireNonNull(values.price(), "price");
         taxRate = Objects.requireNonNull(values.taxRate(), "taxRate");
         taxExempt = values.taxExempt();
         trackInventory = values.trackInventory();
+        if (!trackInventory) tracking = ProductTracking.NONE;
+        else if (values.tracking() != null) tracking = values.tracking();
+        warrantyMonths = tracking == ProductTracking.SERIAL ? values.warrantyMonths() : null;
         // Turning tracking on starts at 0; turning it off (only without stock) leaves it with none.
         if (!trackInventory) currentStock = null;
         else if (currentStock == null) currentStock = BigDecimal.ZERO;
@@ -191,19 +281,34 @@ public class Product {
 
     public UUID getId() { return id; }
     public long getCompanyId() { return companyId; }
+    public UUID getParentId() { return parentId; }
+    /** Empty in an item that is neither a parent nor a variant. */
+    public List<ProductAttribute> getAttributes() { return attributes == null ? List.of() : attributes; }
+    public boolean hasVariants() { return parentId == null && attributes != null; }
     public ProductType getType() { return type; }
     public String getName() { return name; }
     public String getSku() { return sku; }
-    public ProductCategory getCategory() { return category; }
+    public UUID getCategoryId() { return categoryId; }
+    /** {@code null} without a brand. */
+    public UUID getBrandId() { return brandId; }
     public String getBarcode() { return barcode; }
+    /** The one its stock is counted in. */
     public ProductUnit getUnit() { return unit; }
+    /** The others in which it is bought or sold. */
+    public List<UnitConversion> getUnits() { return List.copyOf(units); }
     public String getDescription() { return description; }
     public BigDecimal getCost() { return cost; }
     public BigDecimal getPrice() { return price; }
     public BigDecimal getTaxRate() { return taxRate; }
     public boolean isTaxExempt() { return Boolean.TRUE.equals(taxExempt); }
     public boolean isTrackInventory() { return trackInventory; }
+    public ProductTracking getTracking() { return tracking; }
+    /** {@code null} without a warranty. */
+    public Integer getWarrantyMonths() { return warrantyMonths; }
     public BigDecimal getCurrentStock() { return currentStock; }
+    /** Zero in one just created. */
+    public BigDecimal getInTransit() { return inTransit == null ? BigDecimal.ZERO : inTransit; }
+    public BigDecimal getInventoryValue() { return inventoryValue; }
     public BigDecimal getMinStock() { return minStock; }
     public BigDecimal getMaxStock() { return maxStock; }
     public String getLocation() { return location; }

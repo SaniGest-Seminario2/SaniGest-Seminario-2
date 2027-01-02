@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router'
-import { SubscriptionBanner } from '@/features/subscription/SubscriptionBanner'
+import { SubscriptionBanner } from '@/components/subscription/SubscriptionBanner'
 import { Header } from './Header'
 import { APP_MODULES, type AppModule } from './modules'
 import { Sidebar } from './Sidebar'
@@ -59,7 +59,7 @@ export function AppLayout({ modules = APP_MODULES, area = 'company' }: AppLayout
       <Sidebar id={sidebarId} modules={modules} home={area === 'company' ? undefined : `/${area}`} open={menuOpen} onNavigate={() => setMenuOpen(false)} />
       {menuOpen && <button type="button" className={styles.scrim} aria-label={t('closeMenu')} onClick={closeMenu} />}
       <div className={styles.workspace}>
-        <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((v) => !v)}
+        <Header modules={modules} area={area} sidebarId={sidebarId} menuOpen={menuOpen} onToggleMenu={() => setMenuOpen((previous) => !previous)}
           menuButtonRef={menuButtonRef} />
         <main className={styles.main}>
           {area === 'company' && <SubscriptionBanner />}

@@ -34,7 +34,7 @@ jobs:
       # False positives: .gitleaks.toml (rules) and .gitleaksignore (specific findings).
       - name: Gitleaks
         run: |
-          source .github/scripts/log.sh
+          source .github/scripts/lib/log.sh
           if docker run --rm -v "$PWD:/repo:ro" -w /repo ghcr.io/gitleaks/gitleaks:v8.30.1 \
               git . --verbose --redact --no-banner; then
             log_ok "No secrets in the history"

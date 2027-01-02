@@ -3,10 +3,10 @@ package com.sanigest.company.entity;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.mock;
 
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.company.enums.MembershipStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.company.enums.status.MembershipStatus;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.UUID;
 
@@ -20,22 +20,22 @@ class CompanyMembershipTest {
 
     @Test
     void activeMemberCanBeSuspendedReactivatedAndRemoved() {
-        var m = member(CompanyRole.CASHIER);
+        var membership = member(CompanyRole.CASHIER);
 
-        m.suspend();
-        assertEquals(MembershipStatus.SUSPENDED, m.getStatus());
-        m.reactivate();
-        assertEquals(MembershipStatus.ACTIVE, m.getStatus());
-        m.remove();
-        assertEquals(MembershipStatus.INACTIVE, m.getStatus());
+        membership.suspend();
+        assertEquals(MembershipStatus.SUSPENDED, membership.getStatus());
+        membership.reactivate();
+        assertEquals(MembershipStatus.ACTIVE, membership.getStatus());
+        membership.remove();
+        assertEquals(MembershipStatus.INACTIVE, membership.getStatus());
     }
 
     @Test
     void suspendedMemberCanBeRemoved() {
-        var m = member(CompanyRole.VIEWER);
-        m.suspend();
-        m.remove();
-        assertEquals(MembershipStatus.INACTIVE, m.getStatus());
+        var membership = member(CompanyRole.VIEWER);
+        membership.suspend();
+        membership.remove();
+        assertEquals(MembershipStatus.INACTIVE, membership.getStatus());
     }
 
     @Test
@@ -84,22 +84,23 @@ class CompanyMembershipTest {
 
     @Test
     void roleChangeKeepsTheStatusOfASuspendedMember() {
-        var m = member(CompanyRole.CASHIER);
-        m.suspend();
-        m.changeRole(CompanyRole.BILLER);
-        assertEquals(CompanyRole.BILLER, m.getRole());
-        assertEquals(MembershipStatus.SUSPENDED, m.getStatus(), "Changing the role does not lift a suspension");
+        var membership = member(CompanyRole.CASHIER);
+        membership.suspend();
+        membership.changeRole(CompanyRole.BILLER);
+        assertEquals(CompanyRole.BILLER, membership.getRole());
+        assertEquals(MembershipStatus.SUSPENDED, membership.getStatus(),
+            "Changing the role does not lift a suspension");
     }
 
     @Test
     void onlyARemovedMemberRejoinsAndTakesTheInvitationRole() {
-        var m = member(CompanyRole.VIEWER);
-        assertInvalid(() -> m.rejoin(CompanyRole.CASHIER));
+        var membership = member(CompanyRole.VIEWER);
+        assertInvalid(() -> membership.rejoin(CompanyRole.CASHIER));
 
-        m.remove();
-        m.rejoin(CompanyRole.ACCOUNTANT);
-        assertEquals(MembershipStatus.ACTIVE, m.getStatus());
-        assertEquals(CompanyRole.ACCOUNTANT, m.getRole());
+        membership.remove();
+        membership.rejoin(CompanyRole.ACCOUNTANT);
+        assertEquals(MembershipStatus.ACTIVE, membership.getStatus());
+        assertEquals(CompanyRole.ACCOUNTANT, membership.getRole());
     }
 
     @Test
@@ -127,8 +128,8 @@ class CompanyMembershipTest {
 
     @Test
     void toStringHasNoPersonalData() {
-        var m = member(CompanyRole.VIEWER);
-        assertFalse(m.toString().contains(USER.toString()));
+        var membership = member(CompanyRole.VIEWER);
+        assertFalse(membership.toString().contains(USER.toString()));
     }
 
     private static CompanyMembership member(CompanyRole role) {
@@ -136,7 +137,7 @@ class CompanyMembershipTest {
     }
 
     private static void assertInvalid(Executable call) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
     }
 }

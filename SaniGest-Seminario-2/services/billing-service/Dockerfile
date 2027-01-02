@@ -35,12 +35,18 @@ COPY libraries/analytics-contract ./libraries/analytics-contract
 RUN mvn -B -ntp -f libraries/analytics-contract/pom.xml install -DskipTests
 COPY libraries/assistant-contract ./libraries/assistant-contract
 RUN mvn -B -ntp -f libraries/assistant-contract/pom.xml install -DskipTests
+COPY libraries/document-contract ./libraries/document-contract
+RUN mvn -B -ntp -f libraries/document-contract/pom.xml install -DskipTests
 
 COPY libraries/grpc-communication ./libraries/grpc-communication
 RUN mvn -B -ntp -f libraries/grpc-communication/pom.xml install -DskipTests
 
 COPY libraries/cache ./libraries/cache
 RUN mvn -B -ntp -f libraries/cache/pom.xml install -DskipTests
+COPY libraries/authorization ./libraries/authorization
+RUN mvn -B -ntp -f libraries/authorization/pom.xml install -DskipTests
+COPY libraries/paging ./libraries/paging
+RUN mvn -B -ntp -f libraries/paging/pom.xml install -DskipTests
 
 COPY libraries/kafka-messaging ./libraries/kafka-messaging
 RUN mvn -B -ntp -f libraries/kafka-messaging/pom.xml install -DskipTests
@@ -52,8 +58,13 @@ RUN mvn -B -ntp -f libraries/billing-event-contract/pom.xml install -DskipTests
 COPY libraries/purchasing-event-contract ./libraries/purchasing-event-contract
 RUN mvn -B -ntp -f libraries/purchasing-event-contract/pom.xml install -DskipTests
 
+COPY libraries/audit-event-contract ./libraries/audit-event-contract
+RUN mvn -B -ntp -f libraries/audit-event-contract/pom.xml install -DskipTests
 COPY libraries/outbox ./libraries/outbox
 RUN mvn -B -ntp -f libraries/outbox/pom.xml install -DskipTests
+
+COPY libraries/architecture-rules ./libraries/architecture-rules
+RUN mvn -B -ntp -f libraries/architecture-rules/pom.xml install -DskipTests
 
 WORKDIR /workspace/services/billing-service
 
@@ -78,4 +89,5 @@ USER 10001:10001
 
 EXPOSE 8089 50056
 
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "/app/application.jar"]
+# Half of the limit: metaspace, threads and code need as much again (README, "Memory of each container").
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=50.0", "-jar", "/app/application.jar"]

@@ -48,6 +48,7 @@ vars.put("RNC_EMPRESA", rnc())</stringProp></JSR223Sampler>
   "companyType": "PERSONA_JURIDICA",
   "economicActivity": "COMERCIO",
   "email": "jmeter@jmeter.sanigest.local",
+  "country": "DO",
   "province": "Santo Domingo",
   "municipality": "Santo Domingo Este",
   "currency": "DOP",
@@ -280,11 +281,21 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
 </hashTree>
 </hashTree>
 <GenericController guiclass="LogicControllerGui" testclass="GenericController" testname="Productos" enabled="true"></GenericController>
-<hashTree><HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Crear producto" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
+<hashTree><HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Categorías de la empresa" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">false</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp><stringProp name="HTTPSampler.path">/companies/${__P(empresa.jmeter)}/product-categories</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.follow_redirects">false</boolProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp></HTTPSamplerProxy>
+<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras" enabled="true"><collectionProp name="HeaderManager.headers"><elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${__P(tok.demo@sanigest.local)}</stringProp></elementProp></collectionProp></HeaderManager>
+<hashTree></hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="HTTP 200" enabled="true"><collectionProp name="Asserion.test_strings"><stringProp name="c">200</stringProp></collectionProp><stringProp name="Assertion.custom_message"></stringProp><stringProp name="Assertion.test_field">Assertion.response_code</stringProp><boolProp name="Assertion.assume_success">true</boolProp><intProp name="Assertion.test_type">1</intProp></ResponseAssertion>
+<hashTree></hashTree>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar CATEGORIA_CONSULTORIA" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">CATEGORIA_CONSULTORIA</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.data[?(@.systemCode=='CONSULTING')].id</stringProp><stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NONE</stringProp></JSONPostProcessor>
+<hashTree></hashTree>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar CATEGORIA_TECNOLOGIA" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">CATEGORIA_TECNOLOGIA</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.data[?(@.systemCode=='TECHNOLOGY')].id</stringProp><stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NONE</stringProp></JSONPostProcessor>
+<hashTree></hashTree>
+</hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Crear producto" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "PRODUCT",
   "name": "JMETER_Producto ${RUN}",
   "sku": "JM-${RUN}",
-  "category": "TECHNOLOGY",
+  "categoryId": "${CATEGORIA_TECNOLOGIA}",
   "unit": "UNIT",
   "cost": "100.00",
   "price": "150.00",
@@ -316,7 +327,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
 <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Crear servicio" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "SERVICE",
   "name": "JMETER_Servicio ${RUN}",
-  "category": "CONSULTING",
+  "categoryId": "${CATEGORIA_CONSULTORIA}",
   "unit": "HOUR",
   "cost": "10.00",
   "price": "100.00",
@@ -337,7 +348,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
   "type": "PRODUCT",
   "name": "JMETER_Producto ${RUN}",
   "sku": "JM-${RUN}",
-  "category": "TECHNOLOGY",
+  "categoryId": "${CATEGORIA_TECNOLOGIA}",
   "unit": "UNIT",
   "cost": "100.00",
   "price": "150.00",
@@ -357,7 +368,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
 <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Servicio con inventario" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "SERVICE",
   "name": "JMETER_Servicio ${RUN}",
-  "category": "CONSULTING",
+  "categoryId": "${CATEGORIA_CONSULTORIA}",
   "unit": "HOUR",
   "cost": "10.00",
   "price": "100.00",
@@ -376,7 +387,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
 <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Precio cero" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "SERVICE",
   "name": "JMETER_Servicio ${RUN}",
-  "category": "CONSULTING",
+  "categoryId": "${CATEGORIA_CONSULTORIA}",
   "unit": "HOUR",
   "cost": "10.00",
   "price": "0.00",
@@ -395,7 +406,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
   "type": "PRODUCT",
   "name": "JMETER_Producto ${RUN} editado",
   "sku": "JM-${RUN}",
-  "category": "TECHNOLOGY",
+  "categoryId": "${CATEGORIA_TECNOLOGIA}",
   "unit": "UNIT",
   "cost": "100.00",
   "price": "150.00",
@@ -418,7 +429,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
   "type": "PRODUCT",
   "name": "JMETER_viejo",
   "sku": "JM-${RUN}",
-  "category": "TECHNOLOGY",
+  "categoryId": "${CATEGORIA_TECNOLOGIA}",
   "unit": "UNIT",
   "cost": "100.00",
   "price": "150.00",
@@ -1415,7 +1426,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
 <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Facturador crea producto" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "SERVICE",
   "name": "JMETER_prohibido",
-  "category": "CONSULTING",
+  "categoryId": "${CATEGORIA_CONSULTORIA}",
   "unit": "HOUR",
   "cost": "10.00",
   "price": "100.00",
@@ -1483,7 +1494,7 @@ vars.put("NCF1", "B01" + String.format("%08d", r.nextInt(100000000))); vars.put(
   "type": "PRODUCT",
   "name": "JMETER_Escaso ${RUN}",
   "sku": "JE-${RUN}",
-  "category": "TECHNOLOGY",
+  "categoryId": "${CATEGORIA_TECNOLOGIA}",
   "unit": "UNIT",
   "cost": "100.00",
   "price": "150.00",

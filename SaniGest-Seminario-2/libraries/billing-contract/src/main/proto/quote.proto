@@ -7,7 +7,7 @@ import "google/protobuf/timestamp.proto";
 import "invoice.proto";
 
 // A company's quotes. Delegated operations, with the invoice permissions: INVOICES_READ (reading) and
-// INVOICES_CREATE (writing). See docs/quote-api.md.
+// INVOICES_CREATE (writing).
 //
 // A quote has no NCF, moves neither stock nor money and does not count towards the plan limit. Amounts and dates
 // travel as in invoice.proto.

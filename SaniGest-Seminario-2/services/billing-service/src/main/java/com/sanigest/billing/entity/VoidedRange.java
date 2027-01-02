@@ -1,7 +1,7 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.enums.ElectronicStatus;
-import com.sanigest.billing.enums.VoidType;
+import com.sanigest.billing.enums.status.ElectronicStatus;
+import com.sanigest.billing.enums.type.VoidType;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

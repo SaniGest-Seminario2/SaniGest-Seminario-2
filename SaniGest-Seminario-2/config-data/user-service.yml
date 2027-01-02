@@ -9,16 +9,14 @@ spring:
 
   jpa:
     open-in-view: false
-    # The db/ scripts depend on the tables Hibernate creates.
-    defer-datasource-initialization: true
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${USER_DDL_AUTO:update}
+      ddl-auto: validate
 
-  # Constraints that Hibernate does not express (append-only identity audit). Idempotent scripts.
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/identity-audit-events.sql
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
   security:
     oauth2:
@@ -58,7 +56,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${USER_SERVICE_AUDIENCE:sanigest-user-service}
@@ -88,7 +86,7 @@ sanigest:
           methods:
             - sanigest.user.v1.UserService/GetCurrentUser
 
-  # Password change (docs/user-profile.md): its own client with manage-users. Without USER_SERVICE_CLIENT_SECRET
+  # Password change: its own client with manage-users. Without USER_SERVICE_CLIENT_SECRET
   # the service does not start.
   keycloak:
     server-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8080}
@@ -97,7 +95,7 @@ sanigest:
     client-secret: ${USER_SERVICE_CLIENT_SECRET}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}

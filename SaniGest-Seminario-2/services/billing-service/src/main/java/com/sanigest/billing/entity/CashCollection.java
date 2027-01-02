@@ -1,6 +1,6 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.enums.PaymentMethod;
+import com.sanigest.billing.enums.type.PaymentMethod;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;

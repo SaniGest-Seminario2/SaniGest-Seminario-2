@@ -8,7 +8,7 @@ import "invoice.proto";
 // The DGII's formats 607 (sales) and 608 (voided receipts) for a month, and the sales of the IT-1. The 607 and the 608, only traditional receipts (series B): the
 // DGII already has the electronic ones. Delegated calls: the actor comes from the forwarded JWT. Requires REPORTS_READ,
 // INVOICES_READ and PAYMENTS_READ (what customers withheld), and COMPANY_READ for the company's RNC; the files,
-// also REPORTS_EXPORT. See docs/tax-report-607-608.md and docs/tax-report-it1.md.
+// also REPORTS_EXPORT.
 //
 // Money as a decimal string with 2 decimals; dates YYYY-MM-DD; the month, YYYY-MM.
 service SalesTaxReportService {

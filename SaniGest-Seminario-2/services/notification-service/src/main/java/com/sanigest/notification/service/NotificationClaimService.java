@@ -1,8 +1,11 @@
 package com.sanigest.notification.service;
 
-import com.sanigest.notification.config.NotificationDeliveryProperties;
+import com.sanigest.notification.config.properties.NotificationDeliveryProperties;
+import com.sanigest.notification.dtos.ClaimedNotification;
 import com.sanigest.notification.entity.Notification;
-import com.sanigest.notification.enums.NotificationStatus;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
+import com.sanigest.notification.policy.NotificationRetryPolicy;
 import com.sanigest.notification.repository.NotificationPayloadRepository;
 import com.sanigest.notification.repository.NotificationRepository;
 
@@ -17,9 +20,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.sanigest.notification.dtos.ClaimedNotification;
-import com.sanigest.notification.metrics.NotificationDeliveryMetrics;
-import com.sanigest.notification.policy.NotificationRetryPolicy;
 
 /**
  * Claims notifications and recovers abandoned claims, each operation in a short transaction that ends <b>before</b> any
@@ -77,7 +77,7 @@ public class NotificationClaimService {
             workerId, now, now.plus(properties.leaseDuration()), properties.maxAttempts(), limit);
         if (!claimed.isEmpty()) {
             int reclaimed = (int) claimed.stream().filter(ClaimedNotification::reclaimedAfterLeaseExpiry).count();
-            metrics.claimed(claimed.size());
+            metrics.recordClaimed(claimed.size());
             metrics.leaseExpired("RECLAIMED", reclaimed);
             if (reclaimed > 0) {
                 log.warn("Delivery: {} notifications recovered after their lease expired before starting SMTP", reclaimed);
@@ -115,10 +115,10 @@ public class NotificationClaimService {
         metrics.leaseExpired("REQUEUED", requeued);
         metrics.leaseExpired("UNKNOWN", unknown);
         metrics.leaseExpired("FAILED", failedStale);
-        metrics.expired("RECOVERY", expired.size());
+        metrics.recordExpired("RECOVERY", expired.size());
         metrics.payloadCleanup(cleared);
         for (NotificationStatus previous : failed) {
-            metrics.failed(previous == NotificationStatus.PROCESSING ? "LEASE_EXPIRED_MAX_ATTEMPTS"
+            metrics.recordFailure(previous == NotificationStatus.PROCESSING ? "LEASE_EXPIRED_MAX_ATTEMPTS"
                 : NotificationRetryPolicy.MAX_ATTEMPTS_EXCEEDED);
         }
         if (unknown > 0) {

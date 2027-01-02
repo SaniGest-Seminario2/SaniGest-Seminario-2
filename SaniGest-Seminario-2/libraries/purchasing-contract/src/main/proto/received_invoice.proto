@@ -7,8 +7,8 @@ import "google/protobuf/timestamp.proto";
 import "supplier.proto";
 import "purchase.proto";
 
-// Electronic invoices (E31) that suppliers issue to the company and their commercial approval. See
-// docs/received-invoice-api.md. Delegated operations: reading requires PURCHASES_READ; answering and simulating,
+// Electronic invoices (E31) that suppliers issue to the company and their commercial approval.
+// Delegated operations: reading requires PURCHASES_READ; answering and simulating,
 // PURCHASES_CREATE.
 //
 // The purchase is recorded with PurchaseService/CreatePurchase; here it is recognized by the supplier's RNC and the

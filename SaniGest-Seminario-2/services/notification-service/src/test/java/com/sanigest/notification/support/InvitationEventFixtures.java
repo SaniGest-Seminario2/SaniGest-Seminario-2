@@ -70,16 +70,16 @@ public final class InvitationEventFixtures {
     public static String sha256Hex(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.US_ASCII)));
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+        } catch (Exception exception) {
+            throw new IllegalStateException(exception);
         }
     }
 
     /** TEST ONLY AES key with bytes {@code start..start+31}. */
     public static SecretKey testKey(int start) {
-        byte[] b = new byte[32];
-        for (int i = 0; i < b.length; i++) b[i] = (byte) (start + i);
-        return new SecretKeySpec(b, "AES");
+        byte[] randomBytes = new byte[32];
+        for (int i = 0; i < randomBytes.length; i++) randomBytes[i] = (byte) (start + i);
+        return new SecretKeySpec(randomBytes, "AES");
     }
 
     public static String base64(SecretKey key) {

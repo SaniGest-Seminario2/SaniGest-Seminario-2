@@ -1,8 +1,9 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.StatementRow;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.dtos.command.StatementRow;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ public final class StatementPolicy {
     public static final int MAX_DESCRIPTION = 200;
     /** More identical lines than the rows that fit in a file is a caller error. */
     static final int MAX_OCCURRENCE = 2000;
-    static final String NOT_ZERO = "Debe ser distinto de 0";
+    static final String NOT_ZERO = "notZero";
 
     private StatementPolicy() {}
 
@@ -24,8 +25,8 @@ public final class StatementPolicy {
      */
     public static StatementRow apply(StatementRow row, LocalDate today) {
         var errors = new ValidationErrors();
-        String description = collapse(row.description());
-        String reference = collapse(row.reference());
+        String description = collapseSpaces(row.description());
+        String reference = collapseSpaces(row.reference());
         int occurrence = row.occurrence() == 0 ? 1 : row.occurrence();
         if (row.date() == null) errors.reject("date", PaymentPolicy.REQUIRED);
         else if (row.date().isAfter(today)) errors.reject("date", PaymentPolicy.DATE_IN_FUTURE);
@@ -35,18 +36,19 @@ public final class StatementPolicy {
         if (row.amount() == null) errors.reject("amount", PaymentPolicy.REQUIRED);
         else if (row.amount().signum() == 0) errors.reject("amount", NOT_ZERO);
         else if (row.amount().stripTrailingZeros().scale() > 2) errors.reject("amount", PaymentPolicy.AMOUNT_DECIMALS);
-        else if (row.amount().abs().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "Excede el máximo permitido");
-        if (occurrence < 1 || occurrence > MAX_OCCURRENCE) errors.reject("occurrence", "Debe estar entre 1 y " + MAX_OCCURRENCE);
+        else if (row.amount().abs().compareTo(InvoicePolicy.MAX_AMOUNT) >= 0) errors.reject("amount", "overMaximum");
+        if (occurrence < 1 || occurrence > MAX_OCCURRENCE) errors.reject("occurrence", "between(min=1|max=" + MAX_OCCURRENCE + ")");
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
-        return new StatementRow(row.date(), description, reference, InvoiceCalculator.round2(row.amount()), occurrence);
+        return new StatementRow(row.date(), description, reference, InvoiceCalculator.roundToCents(row.amount()),
+            occurrence);
     }
 
     /** The same text may arrive with different space padding depending on how the file was downloaded. */
-    private static String collapse(String text) {
+    private static String collapseSpaces(String text) {
         return text == null ? "" : text.replaceAll("[\\s\\u00A0]+", " ").strip();
     }
 
     private static void maxLength(String field, String value, int max, ValidationErrors errors) {
-        if (value.length() > max) errors.reject(field, "Debe tener como máximo " + max + " caracteres");
+        if (value.length() > max) errors.reject(field, "maxCharacters(max=" + max + ")");
     }
 }

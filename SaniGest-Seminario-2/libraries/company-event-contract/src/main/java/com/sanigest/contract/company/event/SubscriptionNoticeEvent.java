@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Email notice about a company's subscription to SaniGest: expiries, payments and declines (docs/subscriptions.md).
+ * Email notice about a company's subscription to SaniGest: expiries, payments and declines.
  *
  * <p>It is published to {@value #DEFAULT_TOPIC} with the company's id as the partition key. Company Service decides when
  * each notice is due and records it only once; Notification Service only turns it into an email. It carries a snapshot

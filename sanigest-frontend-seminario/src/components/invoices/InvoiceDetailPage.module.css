@@ -1,0 +1,150 @@
+/* An invoice's record, with the mockup's `#ficha-compra` classes: `.factura-panel`, `.factura-seccion`,
+   `.factura-totales` and `.modal-acciones` (styles/main.css), and its print CSS. */
+.panel {
+  padding: 24px 28px 28px;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.header h2 {
+  margin: 0;
+  font-size: 22px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Only on the printed one: on screen it is already known which company one is in. */
+.issuer {
+  display: none;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 8px 0 20px;
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+}
+.electronic {
+  margin-bottom: 20px;
+}
+.electronic > .screenOnly {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+}
+/* Also on the printed one: nobody must mistake it for a real invoice. */
+.simulated {
+  margin: 0 0 12px;
+  padding: 8px 12px;
+  border: 2px dashed currentcolor;
+  color: var(--color-error-text);
+  font-weight: 700;
+  text-align: center;
+}
+.seal {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.seal dl {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+}
+.seal dt {
+  color: var(--color-text-soft);
+  font-size: var(--font-size-sm);
+}
+.seal dd {
+  margin: 0;
+}
+.content {
+  line-height: 1.7;
+  min-height: 70px;
+}
+.content > p {
+  margin: 0;
+}
+.lines {
+  margin-top: 20px;
+}
+.totals {
+  max-width: 420px;
+  margin: 16px 0 0 auto;
+  padding: 8px 18px;
+  border-radius: var(--radius);
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border-soft);
+  font-variant-numeric: tabular-nums;
+}
+.totals > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+}
+.totals dd {
+  margin: 0;
+}
+.total {
+  border-top: 1px solid var(--color-border);
+  font-size: 20px;
+  font-weight: 700;
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+  flex-wrap: wrap;
+}
+.priceList {
+  display: block;
+}
+
+@media (max-width: 600px) {
+  .panel {
+    padding: 16px;
+  }
+}
+/* When printing: without page header or buttons (AppLayout hides the menu and the bar). */
+@media print {
+  .screenOnly {
+    display: none !important;
+  }
+  .issuer {
+    display: grid;
+    gap: 2px;
+    margin-bottom: 16px;
+  }
+  .issuer strong {
+    font-size: 20px;
+  }
+  .documentTitle {
+    margin: 12px 0 0;
+    font-size: 18px;
+    font-weight: 700;
+  }
+  .panel {
+    display: flex;
+    flex-direction: column;
+    border: 0;
+    box-shadow: none;
+    padding: 0;
+  }
+  /* The DGII asks for the QR at the bottom left; the test notice stays at the top. */
+  .electronic {
+    display: contents;
+  }
+  .seal {
+    order: 1;
+    break-inside: avoid;
+  }
+}

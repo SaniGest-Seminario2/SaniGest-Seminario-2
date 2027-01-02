@@ -9,16 +9,14 @@ spring:
 
   jpa:
     open-in-view: false
-    # The db/ scripts depend on the tables Hibernate creates.
-    defer-datasource-initialization: true
+    # Flyway owns the schema; if it does not match the entities, the service does not start.
     hibernate:
-      ddl-auto: ${PURCHASING_DDL_AUTO:update}
+      ddl-auto: validate
 
-  # Partial unique indexes, CHECKs and the per-company sequence number that Hibernate does not express. Idempotent scripts.
-  sql:
-    init:
-      mode: always
-      schema-locations: classpath:db/suppliers.sql,classpath:db/purchases.sql,classpath:db/payables.sql,classpath:db/withholdings.sql,classpath:db/supplier-notes.sql,classpath:db/received-invoices.sql,classpath:db/sanigest-outbox.sql
+  # Migrations in db/migration. A database from before Flyway is marked as version 1 without running it.
+  flyway:
+    baseline-on-migrate: true
+    baseline-version: 1
 
   security:
     oauth2:
@@ -50,7 +48,7 @@ management:
 purchasing:
   grpc:
     port: ${PURCHASING_GRPC_PORT:50054}
-  # Suppliers' electronic invoices (docs/received-invoice-api.md): none or simulated (development only).
+  # Suppliers' electronic invoices: none or simulated (development only).
   electronic:
     provider: ${ECF_PROVIDER:none}
     poll-interval: ${ECF_POLL_INTERVAL:3s}
@@ -77,7 +75,7 @@ sanigest:
   security:
     jwt:
       audience: ${SANIGEST_API_AUDIENCE:sanigest-api}
-    # Services that may call this one over gRPC and which methods (docs/service-to-service-auth.md). Denies by
+    # Services that may call this one over gRPC and which methods. Denies by
     # default; every operation is delegated (it also requires the user's JWT).
     service-auth:
       audience: ${PURCHASING_SERVICE_AUDIENCE:sanigest-purchasing-service}
@@ -90,10 +88,11 @@ sanigest:
             - sanigest.purchasing.v1.PayableService/*
             - sanigest.purchasing.v1.ReceivedInvoiceService/*
             - sanigest.purchasing.v1.PurchaseTaxReportService/*
-        # An item's main supplier: only the record, with the delegated user's SUPPLIERS_READ permission.
+        # An item's main supplier (only the record, with the delegated user's SUPPLIERS_READ permission) and whether a purchase mentions it.
         - client-id: sanigest-catalog-service
           methods:
             - sanigest.purchasing.v1.SupplierService/GetSupplier
+            - sanigest.purchasing.v1.ProductUsageService/CheckProductUsage
     # This service's own client credentials (confidential Keycloak client, not shared).
     # The secret has no default value: without PURCHASING_SERVICE_CLIENT_SECRET the service does not start.
     service-client:
@@ -102,7 +101,7 @@ sanigest:
       token-uri: ${KEYCLOAK_TOKEN_URI:http://localhost:8080/realms/sanigest/protocol/openid-connect/token}
 
 # gRPC transport (OBS-SEC-001). PLAINTEXT only on the local Docker network; with the prod profile the service does
-# not start without TLS. PEM certificates mounted as secrets (docs/grpc-tls.md); never in the repository.
+# not start without TLS. PEM certificates mounted as secrets; never in the repository.
   grpc:
     tls:
       mode: ${GRPC_TLS_MODE:PLAINTEXT}
@@ -124,7 +123,7 @@ spring.data.redis:
 management.health.redis.enabled: false
 
 # Actor identity (issuer, sub) -> internal UUID. The TTL is how long a suspension takes to have effect here.
-purchasing.current-user-cache:
+sanigest.current-user-cache:
   ttl: ${PURCHASING_CURRENT_USER_CACHE_TTL:60s}
 
 # Transactional Outbox (libraries/outbox): stock movements to Catalog Service. Kafka is not part of
@@ -132,6 +131,8 @@ purchasing.current-user-cache:
 # kafka.max-block + kafka.delivery-timeout and lease-duration >= 2 x publish-timeout (validated at startup).
 sanigest.outbox:
   enabled: ${OUTBOX_PUBLISHER_ENABLED:true}
+  # Audit of the documents, to Company Service.
+  audit-topic: ${AUDIT_EVENTS_TOPIC:audit.events.v1}
   poll-interval: ${OUTBOX_POLL_INTERVAL:2s}
   batch-size: ${OUTBOX_BATCH_SIZE:50}
   lease-duration: ${OUTBOX_LEASE_DURATION:2m}

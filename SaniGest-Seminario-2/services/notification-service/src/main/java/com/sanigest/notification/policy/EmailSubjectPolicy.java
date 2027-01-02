@@ -1,7 +1,7 @@
 package com.sanigest.notification.policy;
 
 import java.util.regex.Pattern;
-import com.sanigest.notification.enums.RenderingFailure;
+import com.sanigest.notification.enums.failure.RenderingFailure;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
 
 /**

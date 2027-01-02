@@ -1,12 +1,12 @@
 package com.sanigest.company.policy;
 
-import static com.sanigest.company.enums.CompanyRole.*;
+import static com.sanigest.company.enums.permission.CompanyRole.*;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.company.dtos.CompanyAccess;
-import com.sanigest.company.enums.CompanyRole;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.company.dtos.view.CompanyAccess;
+import com.sanigest.company.enums.permission.CompanyRole;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.util.EnumSet;
 import java.util.UUID;
@@ -72,8 +72,9 @@ class MembershipManagementPolicyTest {
         assertDenied(() -> policy.requireRoleChange(access(ADMIN), TARGET, ADMIN, VIEWER),
             MembershipManagementPolicy.NOT_MANAGEABLE);
         // OWNER is never assigned through a role change: it is a transfer.
-        var e = assertThrows(ServiceException.class, () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
+        var exception = assertThrows(ServiceException.class,
+            () -> policy.requireRoleChange(access(OWNER), TARGET, ADMIN, OWNER));
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         assertDenied(() -> policy.requireRoleChange(access(OWNER), TARGET, OWNER, ADMIN),
             MembershipManagementPolicy.OWNER_PROTECTED);
     }
@@ -102,10 +103,10 @@ class MembershipManagementPolicyTest {
     }
 
     private static void assertDenied(Executable call, String message) {
-        var e = assertThrows(ServiceException.class, call);
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        var exception = assertThrows(ServiceException.class, call);
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         if (message != null) {
-            assertEquals(message, e.getMessage());
+            assertEquals(message, exception.getMessage());
         }
     }
 }

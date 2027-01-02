@@ -49,7 +49,7 @@ public class InvitationObsolescenceRepository {
     public void lock(UUID invitationId) {
         jdbc.sql("SELECT pg_advisory_xact_lock(hashtextextended(:key, 0))")
             .param("key", "invitation:" + invitationId)
-            .query((rs, n) -> 1).list();
+            .query((resultSet, rowNumber) -> 1).list();
     }
 
     /** @return {@code true} if this event recorded the close; {@code false} if it was already recorded */
@@ -63,15 +63,15 @@ public class InvitationObsolescenceRepository {
             .param("invitationId", invitationId)
             .param("companyId", companyId)
             .param("reason", reason)
-            .param("closedAt", ts(closedAt))
+            .param("closedAt", toUtc(closedAt))
             .param("sourceEventId", sourceEventId)
-            .param("now", ts(now))
+            .param("now", toUtc(now))
             .update() == 1;
     }
 
     public boolean isClosed(UUID invitationId) {
         return jdbc.sql("SELECT 1 FROM invitation_closures WHERE invitation_id = :id")
-            .param("id", invitationId).query((rs, n) -> 1).optional().isPresent();
+            .param("id", invitationId).query((resultSet, rowNumber) -> 1).optional().isPresent();
     }
 
     /** Most recent validity already recorded for the invitation (any status), if there is one. */
@@ -81,7 +81,7 @@ public class InvitationObsolescenceRepository {
                 WHERE type = 'COMPANY_INVITATION' AND reference_id = :referenceId
                 """)
             .param("referenceId", invitationId.toString())
-            .query((rs, n) -> rs.getObject(1, OffsetDateTime.class))
+            .query((resultSet, rowNumber) -> resultSet.getObject(1, OffsetDateTime.class))
             .list().stream()
             .filter(Objects::nonNull)
             .map(OffsetDateTime::toInstant)
@@ -93,7 +93,7 @@ public class InvitationObsolescenceRepository {
         return jdbc.sql(CANCEL)
             .param("referenceId", invitationId.toString())
             .param("code", code)
-            .param("now", ts(now))
+            .param("now", toUtc(now))
             .update();
     }
 
@@ -102,12 +102,12 @@ public class InvitationObsolescenceRepository {
         return jdbc.sql(CANCEL + " AND expires_at < :expiresAt")
             .param("referenceId", invitationId.toString())
             .param("code", SUPERSEDED)
-            .param("expiresAt", ts(expiresAt))
-            .param("now", ts(now))
+            .param("expiresAt", toUtc(expiresAt))
+            .param("now", toUtc(now))
             .update();
     }
 
-    private static OffsetDateTime ts(Instant instant) {
+    private static OffsetDateTime toUtc(Instant instant) {
         return instant.truncatedTo(ChronoUnit.MICROS).atOffset(ZoneOffset.UTC);
     }
 }

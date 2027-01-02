@@ -44,7 +44,7 @@ public final class GrpcClient implements AutoCloseable {
         channel.shutdown();
         try {
             if (!channel.awaitTermination(5, TimeUnit.SECONDS)) channel.shutdownNow();
-        } catch (InterruptedException e) {
+        } catch (InterruptedException exception) {
             channel.shutdownNow();
             Thread.currentThread().interrupt();
         }

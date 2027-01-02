@@ -36,8 +36,8 @@ class GrpcTransportCredentialsTest {
     private static final String METHOD = "sanigest.user.v1.UserService/GetCurrentUser";
 
     @TempDir
-    static Path dir;
-    static EphemeralPki pki;
+    static Path directory;
+    static EphemeralPki ephemeralPki;
     static EphemeralPki rogue;
     static Path[] server;
     static Path[] otherHost;
@@ -49,11 +49,11 @@ class GrpcTransportCredentialsTest {
 
     @BeforeAll
     static void pki() throws Exception {
-        pki = new EphemeralPki(dir, "sanigest-test-ca");
-        rogue = new EphemeralPki(dir, "rogue-ca");
-        server = pki.issue("user-service", "dns:localhost,ip:127.0.0.1");
-        otherHost = pki.issue("other-host", "dns:other.internal");
-        client = pki.issue("company-service", "dns:company-service");
+        ephemeralPki = new EphemeralPki(directory, "sanigest-test-ca");
+        rogue = new EphemeralPki(directory, "rogue-ca");
+        server = ephemeralPki.issue("user-service", "dns:localhost,ip:127.0.0.1");
+        otherHost = ephemeralPki.issue("other-host", "dns:other.internal");
+        client = ephemeralPki.issue("company-service", "dns:company-service");
         rogueClient = rogue.issue("impostor", "dns:company-service");
     }
 
@@ -65,38 +65,41 @@ class GrpcTransportCredentialsTest {
 
     @Test
     void tlsWithATrustedCaAndMatchingHostnameWorks() throws Exception {
-        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], pki.caCertificate()));
-        assertEquals("ok", call(GrpcTransportCredentials.channel(
-            new GrpcTlsProperties(Mode.TLS, null, null, pki.caCertificate()))));
+        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], ephemeralPki.caCertificate()));
+        assertEquals("ok", call(GrpcTransportCredentials.channelCredentials(
+            new GrpcTlsProperties(Mode.TLS, null, null, ephemeralPki.caCertificate()))));
     }
 
     @Test
     void anUntrustedCaIsRejected() throws Exception {
-        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], pki.caCertificate()));
-        assertUnavailable(GrpcTransportCredentials.channel(new GrpcTlsProperties(Mode.TLS, null, null, rogue.caCertificate())));
+        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], ephemeralPki.caCertificate()));
+        assertUnavailable(GrpcTransportCredentials.channelCredentials(new GrpcTlsProperties(Mode.TLS, null, null,
+            rogue.caCertificate())));
     }
 
     @Test
     void aCertificateForAnotherHostnameIsRejected() throws Exception {
-        start(new GrpcTlsProperties(Mode.TLS, otherHost[0], otherHost[1], pki.caCertificate()));
-        assertUnavailable(GrpcTransportCredentials.channel(new GrpcTlsProperties(Mode.TLS, null, null, pki.caCertificate())));
+        start(new GrpcTlsProperties(Mode.TLS, otherHost[0], otherHost[1], ephemeralPki.caCertificate()));
+        assertUnavailable(GrpcTransportCredentials.channelCredentials(new GrpcTlsProperties(Mode.TLS, null, null,
+            ephemeralPki.caCertificate())));
     }
 
     @Test
     void aPlaintextClientCannotTalkToATlsServer() throws Exception {
-        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], pki.caCertificate()));
+        start(new GrpcTlsProperties(Mode.TLS, server[0], server[1], ephemeralPki.caCertificate()));
         assertUnavailable(InsecureChannelCredentials.create());
     }
 
     @Test
     void mutualTlsRequiresAClientCertificateSignedByTheTrustedCa() throws Exception {
-        start(new GrpcTlsProperties(Mode.MUTUAL_TLS, server[0], server[1], pki.caCertificate()));
+        start(new GrpcTlsProperties(Mode.MUTUAL_TLS, server[0], server[1], ephemeralPki.caCertificate()));
 
-        assertEquals("ok", call(GrpcTransportCredentials.channel(
-            new GrpcTlsProperties(Mode.MUTUAL_TLS, client[0], client[1], pki.caCertificate()))));
-        assertUnavailable(GrpcTransportCredentials.channel(new GrpcTlsProperties(Mode.TLS, null, null, pki.caCertificate())));
-        assertUnavailable(GrpcTransportCredentials.channel(
-            new GrpcTlsProperties(Mode.MUTUAL_TLS, rogueClient[0], rogueClient[1], pki.caCertificate())));
+        assertEquals("ok", call(GrpcTransportCredentials.channelCredentials(
+            new GrpcTlsProperties(Mode.MUTUAL_TLS, client[0], client[1], ephemeralPki.caCertificate()))));
+        assertUnavailable(GrpcTransportCredentials.channelCredentials(new GrpcTlsProperties(Mode.TLS, null, null,
+            ephemeralPki.caCertificate())));
+        assertUnavailable(GrpcTransportCredentials.channelCredentials(
+            new GrpcTlsProperties(Mode.MUTUAL_TLS, rogueClient[0], rogueClient[1], ephemeralPki.caCertificate())));
     }
 
     @Test
@@ -111,7 +114,7 @@ class GrpcTransportCredentialsTest {
         assertThrows(IllegalStateException.class,
             () -> GrpcTransportCredentials.requireSecureOutsideDevelopment(GrpcTlsProperties.plaintext(), production));
         assertDoesNotThrow(() -> GrpcTransportCredentials.requireSecureOutsideDevelopment(
-            new GrpcTlsProperties(Mode.TLS, server[0], server[1], pki.caCertificate()), prod));
+            new GrpcTlsProperties(Mode.TLS, server[0], server[1], ephemeralPki.caCertificate()), prod));
         assertDoesNotThrow(() -> GrpcTransportCredentials.requireSecureOutsideDevelopment(
             GrpcTlsProperties.plaintext(), new MockEnvironment()));
     }
@@ -120,11 +123,12 @@ class GrpcTransportCredentialsTest {
     void invalidConfigurationsFailAtStartupWithoutRevealingPaths() {
         assertThrows(IllegalArgumentException.class, () -> new GrpcTlsProperties(Mode.TLS, null, null, null));
         assertThrows(IllegalArgumentException.class,
-            () -> new GrpcTlsProperties(Mode.MUTUAL_TLS, null, null, pki.caCertificate()));
+            () -> new GrpcTlsProperties(Mode.MUTUAL_TLS, null, null, ephemeralPki.caCertificate()));
         assertThrows(IllegalArgumentException.class,
-            () -> GrpcTransportCredentials.server(new GrpcTlsProperties(Mode.TLS, null, null, pki.caCertificate())));
-        var missing = assertThrows(IllegalStateException.class, () -> GrpcTransportCredentials.channel(
-            new GrpcTlsProperties(Mode.TLS, null, null, dir.resolve("no-existe.pem"))));
+            () -> GrpcTransportCredentials.serverCredentials(new GrpcTlsProperties(Mode.TLS, null, null,
+                ephemeralPki.caCertificate())));
+        var missing = assertThrows(IllegalStateException.class, () -> GrpcTransportCredentials.channelCredentials(
+            new GrpcTlsProperties(Mode.TLS, null, null, directory.resolve("no-existe.pem"))));
         assertFalse(missing.getMessage().contains("no-existe"));
         assertEquals(Mode.PLAINTEXT, new GrpcTlsProperties(Mode.PLAINTEXT, Path.of(""), Path.of(""), Path.of(""))
             .mode(), "Empty ${VAR:} paths are treated as absent");
@@ -132,11 +136,13 @@ class GrpcTransportCredentialsTest {
 
     private void start(GrpcTlsProperties tls) throws Exception {
         var definition = ServerServiceDefinition.builder("sanigest.user.v1.UserService")
-            .addMethod(unary(METHOD), ServerCalls.asyncUnaryCall((String r, io.grpc.stub.StreamObserver<String> o) -> {
-                o.onNext("ok");
-                o.onCompleted();
+            .addMethod(unary(METHOD), ServerCalls.asyncUnaryCall((String request,
+                io.grpc.stub.StreamObserver<String> streamObserver) -> {
+                streamObserver.onNext("ok");
+                streamObserver.onCompleted();
             })).build();
-        running = Grpc.newServerBuilderForPort(0, GrpcTransportCredentials.server(tls)).addService(definition).build().start();
+        running = Grpc.newServerBuilderForPort(0, GrpcTransportCredentials.serverCredentials(tls))
+            .addService(definition).build().start();
     }
 
     private String call(ChannelCredentials credentials) {
@@ -146,8 +152,8 @@ class GrpcTransportCredentialsTest {
     }
 
     private void assertUnavailable(ChannelCredentials credentials) {
-        var e = assertThrows(StatusRuntimeException.class, () -> call(credentials));
-        assertEquals(Status.Code.UNAVAILABLE, e.getStatus().getCode(), String.valueOf(e.getStatus()));
+        var exception = assertThrows(StatusRuntimeException.class, () -> call(credentials));
+        assertEquals(Status.Code.UNAVAILABLE, exception.getStatus().getCode(), String.valueOf(exception.getStatus()));
         channel.shutdownNow();
         channel = null;
     }

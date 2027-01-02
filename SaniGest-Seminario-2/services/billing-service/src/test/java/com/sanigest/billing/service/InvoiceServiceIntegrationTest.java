@@ -4,22 +4,24 @@ import static com.sanigest.billing.support.Invoices.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.billing.config.PostgreSqlTestConfig;
-import com.sanigest.billing.dtos.CreateInvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceQuery;
-import com.sanigest.billing.dtos.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
+import com.sanigest.billing.dtos.query.InvoiceQuery;
 import com.sanigest.billing.entity.Invoice;
-import com.sanigest.billing.enums.InvoiceListStatus;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceSort;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentStatus;
-import com.sanigest.billing.enums.ProductType;
+import com.sanigest.billing.enums.filter.InvoiceListStatus;
+import com.sanigest.billing.enums.sort.InvoiceSort;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.ProductType;
+import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.repository.InvoiceRepository;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
 import com.sanigest.billing.support.Invoices;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -32,7 +34,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Real persistence in PostgreSQL with Hibernate's schema plus db/invoices.sql. */
+/** Real persistence in PostgreSQL with the schema of the Flyway migrations. */
 @SpringBootTest(properties = {
     "spring.security.oauth2.resourceserver.jwt.issuer-uri=http://127.0.0.1:1/realms/sanigest",
     "spring.security.oauth2.resourceserver.jwt.jwk-set-uri=http://127.0.0.1:1/realms/sanigest/protocol/openid-connect/certs"
@@ -42,11 +44,11 @@ class InvoiceServiceIntegrationTest {
 
     private static final UUID ACTOR = UUID.fromString("16e6b328-d953-4ebc-a277-c301a0ac182d");
 
-    @Autowired private com.sanigest.billing.repository.NcfSequence ncfRanges;
+    @Autowired private com.sanigest.billing.repository.sequence.NcfSequence ncfRanges;
     @Autowired private InvoiceService service;
     @Autowired private InvoiceRepository repository;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private com.sanigest.billing.repository.InvoiceQuota quota;
+    @Autowired private com.sanigest.billing.repository.InvoiceQuotaRepository quota;
 
     @BeforeEach
     void clean() {
@@ -77,9 +79,9 @@ class InvoiceServiceIntegrationTest {
 
     @Test
     void anIssuedInvoiceKeepsItsIssuerAndADraftHasNone() {
-        var issuer = new com.sanigest.billing.dtos.InvoiceIssuer("Ferretería Central", "131000009", false,
-            new com.sanigest.billing.entity.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago", "ventas@central.example"));
-        var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.CatalogItem("Resma", ProductType.PRODUCT,
+        var issuer = new com.sanigest.billing.dtos.integration.InvoiceIssuer("Ferretería Central", "131000009", false,
+            new com.sanigest.billing.entity.embeddable.IssuerDetails("Ferretería Central SRL", "Av. Duarte 1", "Santiago", "Santiago", "ventas@central.example"));
+        var items = java.util.Map.of(Invoices.PRODUCT, new com.sanigest.billing.dtos.integration.CatalogItem("Resma", ProductType.PRODUCT,
             true, null, new BigDecimal("1000.00"), "BOX"), Invoices.SERVICE, ITEMS.get(Invoices.SERVICE));
         ncfRanges.setRange(10, "B02", 1, 100, LocalDate.parse("2027-12-31"));
         var draft = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.DRAFT), UUID.randomUUID(), 0, null),
@@ -100,14 +102,14 @@ class InvoiceServiceIntegrationTest {
     @Test
     void aCashInvoiceKeepsItsPaymentAndTheAccountMustBeActiveInTheCompany() {
         var invoice = service.get(10, create(cash(10, InvoiceStatus.ISSUED)).getId());
-        assertEquals(com.sanigest.billing.enums.PaymentMethod.CASH, invoice.getPaymentMethod());
+        assertEquals(com.sanigest.billing.enums.type.PaymentMethod.CASH, invoice.getPaymentMethod());
         assertEquals(Invoices.account(10), invoice.getPaymentAccountId());
 
         jdbc.update("UPDATE money_accounts SET active = FALSE WHERE company_id = 11");
         try {
-            var e = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
-            assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-            assertEquals("paymentAccount: La cuenta está inactiva", e.getMessage());
+            var exception = assertThrows(ServiceException.class, () -> create(cash(11, InvoiceStatus.ISSUED)));
+            assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+            assertEquals("paymentAccount: accountInactive", exception.getMessage());
         } finally {
             jdbc.update("UPDATE money_accounts SET active = TRUE WHERE company_id = 11");
         }
@@ -144,7 +146,7 @@ class InvoiceServiceIntegrationTest {
                         service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED), UUID.randomUUID(), 4),
                             WITH_TAX_ID, ITEMS, ACTOR);
                         return true;
-                    } catch (ServiceException e) {
+                    } catch (ServiceException exception) {
                         return false;
                     }
                 }));
@@ -217,7 +219,7 @@ class InvoiceServiceIntegrationTest {
                     start.await();
                     try {
                         return service.create(command, WITH_TAX_ID, ITEMS, ACTOR);
-                    } catch (DuplicateIdempotencyKeyException e) {
+                    } catch (DuplicateIdempotencyKeyException exception) {
                         return service.findByIdempotencyKey(10, command.idempotencyKey()).orElseThrow();
                     }
                 }));
@@ -242,21 +244,23 @@ class InvoiceServiceIntegrationTest {
 
         assertEquals("B0200000001", issued.getNcf());
         assertEquals("FAC-000001", issued.getNumber());
-        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+        var exception = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateInvoiceCommand(draft.getId(),
             issued.getVersion(), cash(10, InvoiceStatus.ISSUED)), WITH_TAX_ID, ITEMS, ACTOR));
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceService.ALREADY_ISSUED, e.getMessage());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(InvoiceErrors.ALREADY_ISSUED, exception.getMessage());
     }
 
     @Test
     void aStaleVersionIsAConflict() {
         var draft = create(cash(10, InvoiceStatus.DRAFT));
 
-        var e = assertThrows(ServiceException.class, () -> service.update(new UpdateInvoiceCommand(draft.getId(),
+        var exception = assertThrows(ServiceException.class,
+            () -> service.update(new UpdateInvoiceCommand(draft.getId(),
             draft.getVersion() + 1, cash(10, InvoiceStatus.DRAFT)), WITH_TAX_ID, ITEMS, ACTOR));
 
-        assertEquals(ErrorCode.ALREADY_EXISTS, e.getCode());
-        assertEquals(InvoiceService.VERSION_CONFLICT, e.getMessage());
+        assertEquals(ErrorCode.ALREADY_EXISTS, exception.getCode());
+        assertEquals(InvoiceErrors.VERSION_CONFLICT, exception.getMessage());
     }
 
     @Test
@@ -275,10 +279,10 @@ class InvoiceServiceIntegrationTest {
     void withoutAnAuthorizedRangeOnlyDraftsAreSaved() {
         jdbc.update("DELETE FROM ncf_sequences");
 
-        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+        var exception = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: Carga el rango B02"), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().startsWith("receiptType: rangeRequired(series=B02)"), exception.getMessage());
         assertEquals(0, repository.count());
         assertNull(create(cash(10, InvoiceStatus.DRAFT)).getNcf());
     }
@@ -287,10 +291,10 @@ class InvoiceServiceIntegrationTest {
     void anExhaustedSeriesRejectsTheIssueAndConsumesNothing() {
         jdbc.update("UPDATE ncf_sequences SET last_value = 5, range_end = 5 WHERE company_id = 10 AND series = 'B02'");
 
-        var e = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
+        var exception = assertThrows(ServiceException.class, () -> create(cash(10, InvoiceStatus.ISSUED)));
 
-        assertEquals(ErrorCode.INVALID_ARGUMENT, e.getCode());
-        assertTrue(e.getMessage().startsWith("receiptType: "), e.getMessage());
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertTrue(exception.getMessage().startsWith("receiptType: "), exception.getMessage());
         assertEquals(5L, jdbc.queryForObject("SELECT last_value FROM ncf_sequences WHERE company_id = 10 AND series = 'B02'",
             Long.class));
         assertEquals(0, repository.count());

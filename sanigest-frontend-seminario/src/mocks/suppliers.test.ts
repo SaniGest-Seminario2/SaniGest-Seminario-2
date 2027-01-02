@@ -1,8 +1,8 @@
 import { http } from 'msw'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { apiUrl, server } from '@/test/server'
-import type { SupplierListItem } from '@/features/suppliers/model/types'
-import type { Page } from '@/shared/api'
+import type { SupplierListItem } from '@/types/suppliers'
+import type { Page } from '@/types/api'
 import { createSuppliersHandlers, resetSuppliersMock, SEED_EXTRA, validateCreateSupplier } from './suppliers'
 
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
@@ -11,7 +11,7 @@ afterAll(() => server.close())
 
 const VALID = { name: 'Sol', taxId: '401007551', category: 'MAINTENANCE' }
 
-const post = (companyId: number, body: unknown, auth = 'Bearer t') => fetch(apiUrl(`/companies/${companyId}/suppliers`), {
+const postRecord = (companyId: number, body: unknown, auth = 'Bearer t') => fetch(apiUrl(`/companies/${companyId}/suppliers`), {
   method: 'POST', headers: { 'Content-Type': 'application/json', ...(auth ? { Authorization: auth } : {}) }, body: JSON.stringify(body),
 })
 
@@ -31,15 +31,15 @@ describe('suppliers mock', () => {
 
   it('201 with default values, 409 with the document repeated in the same company, 401 without a token', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
-    const created = await post(1, VALID)
+    const created = await postRecord(1, VALID)
     expect(created.status).toBe(201)
     const body = await created.json() as { message: string; data: Record<string, unknown> }
     expect(body.message).toBe('Proveedor registrado correctamente')
     expect(body.data).toMatchObject({ name: 'Sol', taxId: '401007551', supplyType: 'BOTH', paymentTerm: 'CASH', status: 'ACTIVE', companyId: 1 })
-    expect((await post(1, { ...VALID, name: 'Otro' })).status).toBe(409)
-    expect((await post(2, { ...VALID, name: 'Otro' })).status).toBe(201)
-    expect((await post(1, { name: 'Sin token' }, '')).status).toBe(401)
-    const invalid = await post(1, { ...VALID, paymentTerm: 'BOTH' })
+    expect((await postRecord(1, { ...VALID, name: 'Otro' })).status).toBe(409)
+    expect((await postRecord(2, { ...VALID, name: 'Otro' })).status).toBe(201)
+    expect((await postRecord(1, { name: 'Sin token' }, '')).status).toBe(401)
+    const invalid = await postRecord(1, { ...VALID, paymentTerm: 'BOTH' })
     expect(invalid.status).toBe(400)
     expect((await invalid.json() as { data: string }).data).toBe('creditTermDays: Es obligatorio cuando la condición de pago es a crédito; phone: Con crédito, indica un teléfono o un correo')
     // Without a handler for another route: it does not intercept it.
@@ -49,75 +49,75 @@ describe('suppliers mock', () => {
 
 type ListBody = { success: boolean; message: string; data: Page<SupplierListItem> }
 
-async function list(companyId: number, query = ''): Promise<ListBody['data']> {
+async function listRecords(companyId: number, query = ''): Promise<ListBody['data']> {
   const response = await fetch(apiUrl(`/companies/${companyId}/suppliers${query}`), { headers: { Authorization: 'Bearer t' } })
   expect(response.status).toBe(200)
   return ((await response.json()) as ListBody).data
 }
 
-const names = (page: Page<SupplierListItem>) => page.items.map((s) => s.name)
+const namesOf = (page: Page<SupplierListItem>) => page.items.map((supplier) => supplier.name)
 const TOTAL = 3 + SEED_EXTRA
 
 describe('suppliers mock: list', () => {
   it('starts with the mockup rows and deterministic data (inactive, without contact or balance)', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
-    const all = await list(1, '?size=100')
+    const all = await listRecords(1, '?size=100')
     expect(all.totalElements).toBe(TOTAL)
-    const ofi = all.items.find((s) => s.name === 'OfiCentro Dominicana')
-    expect(ofi).toMatchObject({ contactName: 'Laura Méndez', phone: '(809) 555-0118', outstandingBalance: '21450.00', status: 'ACTIVE' })
-    expect(all.items.some((s) => s.status === 'INACTIVE')).toBe(true)
-    expect(all.items.some((s) => s.contactName === null)).toBe(true)
-    expect(all.items.some((s) => s.phone === null)).toBe(true)
-    expect(all.items.some((s) => s.outstandingBalance === null)).toBe(true)
+    const supplier = all.items.find((currentSupplier) => currentSupplier.name === 'OfiCentro Dominicana')
+    expect(supplier).toMatchObject({ contactName: 'Laura Méndez', phone: '(809) 555-0118', outstandingBalance: '21450.00', status: 'ACTIVE' })
+    expect(all.items.some((currentSupplier) => currentSupplier.status === 'INACTIVE')).toBe(true)
+    expect(all.items.some((currentSupplier) => currentSupplier.contactName === null)).toBe(true)
+    expect(all.items.some((currentSupplier) => currentSupplier.phone === null)).toBe(true)
+    expect(all.items.some((currentSupplier) => currentSupplier.outstandingBalance === null)).toBe(true)
     resetSuppliersMock()
-    expect(await list(1, '?size=100')).toEqual(all)
+    expect(await listRecords(1, '?size=100')).toEqual(all)
   })
 
   it('searches by name, contact, phone, document without dashes and category', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
-    expect(names(await list(1, '?q=oficentro'))).toEqual(['OfiCentro Dominicana'])
-    expect(names(await list(1, '?q=rafael'))).toEqual(['Servicios Técnicos del Este'])
-    expect(names(await list(1, '?q=555-0133'))).toEqual(['Comercial La Duarte'])
-    const all = await list(1, '?size=100')
+    expect(namesOf(await listRecords(1, '?q=oficentro'))).toEqual(['OfiCentro Dominicana'])
+    expect(namesOf(await listRecords(1, '?q=rafael'))).toEqual(['Servicios Técnicos del Este'])
+    expect(namesOf(await listRecords(1, '?q=555-0133'))).toEqual(['Comercial La Duarte'])
+    const all = await listRecords(1, '?size=100')
     const taxId = all.items[0].taxId as string
     const dashed = `${taxId.slice(0, 1)}-${taxId.slice(1, 3)}-${taxId.slice(3)}`
-    expect((await list(1, `?q=${encodeURIComponent(dashed)}`)).items.map((s) => s.taxId)).toEqual([taxId])
-    const maintenance = await list(1, '?q=mantenimiento&size=100')
-    expect(maintenance.totalElements).toBe(all.items.filter((s) => s.category === 'MAINTENANCE').length)
-    expect(maintenance.items.every((s) => s.category === 'MAINTENANCE')).toBe(true)
+    expect((await listRecords(1, `?q=${encodeURIComponent(dashed)}`)).items.map((supplier) => supplier.taxId)).toEqual([taxId])
+    const maintenance = await listRecords(1, '?q=mantenimiento&size=100')
+    expect(maintenance.totalElements).toBe(all.items.filter((supplier) => supplier.category === 'MAINTENANCE').length)
+    expect(maintenance.items.every((supplier) => supplier.category === 'MAINTENANCE')).toBe(true)
     // Ignoring accents, like the server.
-    expect((await list(1, '?q=tecnologicos&size=100')).items.every((s) => s.category === 'TECHNOLOGY_EQUIPMENT')).toBe(true)
+    expect((await listRecords(1, '?q=tecnologicos&size=100')).items.every((supplier) => supplier.category === 'TECHNOLOGY_EQUIPMENT')).toBe(true)
   })
 
   it('filters by status, sorts and paginates', async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
-    const inactive = await list(1, '?status=INACTIVE&size=100')
+    const inactive = await listRecords(1, '?status=INACTIVE&size=100')
     expect(inactive.totalElements).toBeGreaterThan(0)
-    expect(inactive.items.every((s) => s.status === 'INACTIVE')).toBe(true)
-    const active = await list(1, '?status=ACTIVE&size=100')
+    expect(inactive.items.every((supplier) => supplier.status === 'INACTIVE')).toBe(true)
+    const active = await listRecords(1, '?status=ACTIVE&size=100')
     expect(active.totalElements + inactive.totalElements).toBe(TOTAL)
 
-    const byName = names(await list(1, '?size=100'))
-    expect(byName).toEqual([...byName].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase(), 'es')))
-    expect(names(await list(1, '?sort=createdAt,desc&size=1'))[0]).not.toBe('OfiCentro Dominicana')
-    expect(names(await list(1, '?sort=createdAt,desc&size=100')).at(-1)).toBe('OfiCentro Dominicana')
+    const byName = namesOf(await listRecords(1, '?size=100'))
+    expect(byName).toEqual([...byName].sort((left, right) => left.toLowerCase().localeCompare(right.toLowerCase(), 'es')))
+    expect(namesOf(await listRecords(1, '?sort=createdAt,desc&size=1'))[0]).not.toBe('OfiCentro Dominicana')
+    expect(namesOf(await listRecords(1, '?sort=createdAt,desc&size=100')).at(-1)).toBe('OfiCentro Dominicana')
 
-    const first = await list(1, '?size=10')
-    const last = await list(1, '?size=10&page=2')
+    const first = await listRecords(1, '?size=10')
+    const last = await listRecords(1, '?size=10&page=2')
     expect(first).toMatchObject({ page: 0, size: 10, totalElements: TOTAL, totalPages: Math.ceil(TOTAL / 10) })
     expect(first.items).toHaveLength(10)
     expect(last.items).toHaveLength(TOTAL - 20)
-    expect(byName.slice(20, 30)).toEqual(names(last))
+    expect(byName.slice(20, 30)).toEqual(namesOf(last))
   })
 
   it("the created supplier appears in its company's list and not in another's", async () => {
     server.use(...createSuppliersHandlers({ latencyMs: 0 }))
-    expect((await post(1, { ...VALID, name: 'Zeta Proveedora' })).status).toBe(201)
-    expect((await list(1, '?q=zeta')).items).toEqual([expect.objectContaining({
+    expect((await postRecord(1, { ...VALID, name: 'Zeta Proveedora' })).status).toBe(201)
+    expect((await listRecords(1, '?q=zeta')).items).toEqual([expect.objectContaining({
       name: 'Zeta Proveedora', taxId: '401007551', contactName: null, outstandingBalance: null, status: 'ACTIVE',
     })])
-    expect((await list(1, '?size=100')).totalElements).toBe(TOTAL + 1)
-    expect((await list(2, '?q=zeta')).totalElements).toBe(0)
+    expect((await listRecords(1, '?size=100')).totalElements).toBe(TOTAL + 1)
+    expect((await listRecords(2, '?q=zeta')).totalElements).toBe(0)
   })
 
   it('400 with invalid parameters and 401 without a token', async () => {

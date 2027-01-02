@@ -6,22 +6,24 @@ import static org.mockito.Mockito.when;
 
 import com.sanigest.company.CompanyServiceApplication;
 import com.sanigest.company.client.CurrentUserResolver;
+import com.sanigest.company.client.provider.SimulatedPaymentGateway;
 import com.sanigest.company.config.SubscriptionConfig;
-import com.sanigest.company.dtos.CurrentUserIdentity;
+import com.sanigest.company.dtos.integration.CurrentUserIdentity;
 import com.sanigest.company.entity.CompanySubscription;
-import com.sanigest.company.enums.CompanyPermission;
-import com.sanigest.company.enums.SubscriptionPlan;
-import com.sanigest.company.enums.SubscriptionStatus;
-import com.sanigest.company.payment.SimulatedPaymentGateway;
+import com.sanigest.company.enums.permission.CompanyPermission;
+import com.sanigest.company.enums.status.SubscriptionStatus;
+import com.sanigest.company.enums.type.SubscriptionPlan;
+import com.sanigest.company.messaging.outbox.SubscriptionNoticeOutbox;
 import com.sanigest.company.repository.CompanySubscriptionRepository;
 import com.sanigest.company.repository.PlatformRepository;
 import com.sanigest.company.service.*;
 import com.sanigest.company.support.MutableClock;
 import com.sanigest.contract.company.v1.*;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.company.PlatformServiceClient;
+import com.sanigest.outbox.config.OutboxAutoConfiguration;
 import com.sanigest.security.grpc.GrpcAuthenticationInterceptor;
 
 import io.grpc.InsecureChannelCredentials;
@@ -47,6 +49,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationPackage;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -65,13 +68,16 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /** Platform panel over gRPC with a real PostgreSQL: who gets in, what they see and what is recorded. */
 @Testcontainers
-@DataJpaTest(properties = {"spring.jpa.hibernate.ddl-auto=create-drop", "company.subscription.gateway=simulated"})
+@DataJpaTest(properties = "company.subscription.gateway=simulated")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
-@Import({PlatformPanel.class, PlatformRepository.class, CompanyActivity.class, SubscriptionConfig.class,
-    SubscriptionService.class, SubscriptionBilling.class, SubscriptionAccess.class, SimulatedPaymentGateway.class,
-    CompanyService.class, CompanyAuthorizationService.class, AuditTrail.class, SubscriptionNotices.class,
-    OutboxEventService.class, com.sanigest.company.mappers.OutboxPayloadSerializer.class,
+@ImportAutoConfiguration(OutboxAutoConfiguration.class)
+@Import({PlatformAdministrationService.class, PlatformRepository.class, CompanyActivityService.class,
+    com.sanigest.company.repository.CompanyActivityRepository.class, SubscriptionConfig.class,
+    SubscriptionService.class, SubscriptionBillingService.class, SubscriptionAccessService.class,
+    SimulatedPaymentGateway.class,
+    com.sanigest.company.service.CompanyModuleService.class,
+    CompanyService.class, CompanyAuthorizationService.class, AuditService.class, SubscriptionNoticeOutbox.class,
     PlatformGrpcIntegrationTest.Beans.class})
 @DirtiesContext
 class PlatformGrpcIntegrationTest {
@@ -98,14 +104,14 @@ class PlatformGrpcIntegrationTest {
     private static final Map<String, Object> ADMIN = Map.of("roles", List.of("PLATFORM_ADMIN"));
     private static int nextTaxId = 200_000_000;
 
-    @Autowired private PlatformPanel panel;
+    @Autowired private PlatformAdministrationService administration;
     @Autowired private PlatformRepository repository;
     @Autowired private CompanyService companies;
-    @Autowired private SubscriptionBilling billing;
+    @Autowired private SubscriptionBillingService billing;
     @Autowired private SubscriptionService subscriptions;
     @Autowired private CompanySubscriptionRepository subscriptionRows;
     @Autowired private com.sanigest.company.service.CompanyAuthorizationService authorization;
-    @Autowired private CompanyActivity activity;
+    @Autowired private CompanyActivityService activity;
     @Autowired private MutableClock clock;
     @Autowired private JdbcTemplate jdbc;
 
@@ -128,7 +134,8 @@ class PlatformGrpcIntegrationTest {
         var resolver = mock(CurrentUserResolver.class);
         when(resolver.resolve()).thenReturn(new CurrentUserIdentity(ACTOR, "paula@sanigest.test", true));
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(
-            new PlatformGrpcService(panel, resolver), new GrpcAuthenticationInterceptor(PlatformGrpcIntegrationTest::jwt)))
+            new PlatformGrpcService(administration, resolver),
+            new GrpcAuthenticationInterceptor(PlatformGrpcIntegrationTest::jwt)))
             .start();
         channel = new GrpcClient("localhost:" + server.port(), InsecureChannelCredentials.create());
         client = new PlatformServiceClient(channel, Duration.ofSeconds(10));
@@ -186,7 +193,8 @@ class PlatformGrpcIntegrationTest {
         assertEquals(1, detail.getPaymentsCount());
         assertFalse(detail.getPayments(0).getApproved());
         var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance());
-        var opened = log.getAccessesList().stream().filter(a -> a.getAction().equals("COMPANY_OPENED")).toList();
+        var opened = log.getAccessesList().stream()
+            .filter(platformAccess -> platformAccess.getAction().equals("COMPANY_OPENED")).toList();
         assertEquals(2, opened.size(), "Each opening is recorded, even for the same company");
         assertEquals("paula@sanigest.test", opened.getFirst().getActorEmail());
         assertEquals("Comercial Uno", opened.getFirst().getCompanyName());
@@ -256,14 +264,14 @@ class PlatformGrpcIntegrationTest {
 
     @Test
     void companiesAreSearchedAndFilteredWithTheirUsage() {
-        long uno = company("Comercial Uno");
+        long firstCompanyId = company("Comercial Uno");
         company("Ferretería 100%");
-        pay(uno, "BASIC", "APPROVED");
-        subscriptions.useAssistantQuestion(uno, OWNER);
-        activity.used(uno);
+        pay(firstCompanyId, "BASIC", "APPROVED");
+        subscriptions.useAssistantQuestion(firstCompanyId, OWNER);
+        activity.recordUse(firstCompanyId);
 
         var found = onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("COMERCIAL uno").build());
-        assertEquals(uno, found.getCompanyId());
+        assertEquals(firstCompanyId, found.getCompanyId());
         assertEquals("BASIC", found.getPlan());
         assertEquals(1, found.getActiveUsers());
         assertEquals(3, found.getMaxUsers());
@@ -272,11 +280,13 @@ class PlatformGrpcIntegrationTest {
 
         String taxId = found.getTaxId();
         String dashed = taxId.substring(0, 1) + "-" + taxId.substring(1, 3) + "-" + taxId.substring(3);
-        assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery(dashed).build()).getCompanyId());
+        assertEquals(firstCompanyId, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery(dashed).build())
+            .getCompanyId());
         assertEquals("Ferretería 100%",
             onlyCompany(ListPlatformCompaniesRequest.newBuilder().setQuery("%").build()).getName(), "% is text, not a wildcard");
         assertFalse(onlyCompany(ListPlatformCompaniesRequest.newBuilder().setStatus("TRIAL").build()).hasLastActivity());
-        assertEquals(uno, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setPlan("BASIC").build()).getCompanyId());
+        assertEquals(firstCompanyId, onlyCompany(ListPlatformCompaniesRequest.newBuilder().setPlan("BASIC").build())
+            .getCompanyId());
 
         var page = call(client::listPlatformCompanies, ListPlatformCompaniesRequest.newBuilder().setPage(1).setSize(1).build());
         assertEquals("Ferretería 100%", page.getCompanies(0).getName());
@@ -349,7 +359,7 @@ class PlatformGrpcIntegrationTest {
         assertEquals(List.of(), names("CANCELLATION"));
         assertEquals("0.00", call(client::getPlatformSummary, GetPlatformSummaryRequest.getDefaultInstance()).getExpectedMonthly());
         var log = call(client::listPlatformAccesses, ListPlatformAccessesRequest.getDefaultInstance()).getAccessesList()
-            .stream().filter(a -> a.getAction().equals("COMPLIMENTARY_GRANTED")).toList();
+            .stream().filter(platformAccess -> platformAccess.getAction().equals("COMPLIMENTARY_GRANTED")).toList();
         assertEquals(1, log.size(), "Repeating it neither changes nor records anything");
         assertEquals("Empresa propia", log.getFirst().getReason());
     }
@@ -534,7 +544,8 @@ class PlatformGrpcIntegrationTest {
         pay(id, "BASIC", "APPROVED");
 
         var all = call(client::listPlatformPayments, ListPlatformPaymentsRequest.getDefaultInstance());
-        assertEquals(List.of(true, false), all.getPaymentsList().stream().map(p -> p.getPayment().getApproved()).toList());
+        assertEquals(List.of(true, false),
+            all.getPaymentsList().stream().map(platformPayment -> platformPayment.getPayment().getApproved()).toList());
         var declined = call(client::listPlatformPayments, ListPlatformPaymentsRequest.newBuilder().setResult("DECLINED").build());
         assertEquals(1, declined.getPage().getTotalElements());
         assertEquals("Comercial Uno", declined.getPayments(0).getCompanyName());
@@ -546,21 +557,21 @@ class PlatformGrpcIntegrationTest {
     @Test
     void activityIsWrittenAtMostOncePerIntervalAndNeverFails() {
         long id = company("Comercial Uno");
-        activity.used(id);
+        activity.recordUse(id);
         clock.advance(Duration.ofMinutes(9));
-        activity.used(id);
+        activity.recordUse(id);
         assertEquals(START.getEpochSecond(), lastUsed(id));
         clock.advance(Duration.ofMinutes(1));
-        activity.used(id);
+        activity.recordUse(id);
         assertEquals(START.plusSeconds(600).getEpochSecond(), lastUsed(id));
-        assertDoesNotThrow(() -> activity.used(id + 1000), "A deleted company does not break the operation");
+        assertDoesNotThrow(() -> activity.recordUse(id + 1000), "A deleted company does not break the operation");
     }
 
     private long company(String name) {
-        return companies.create(new com.sanigest.company.dtos.CompanyRequest(name, name + " SRL",
-            String.valueOf(nextTaxId++), com.sanigest.company.enums.CompanyType.PERSONA_JURIDICA,
-            com.sanigest.company.enums.EconomicActivity.COMERCIO, "contacto@uno.test", "Santo Domingo", "Santo Domingo Este",
-            "DOP", "Calle 1"), OWNER).getId();
+        return companies.create(new com.sanigest.company.dtos.command.CreateCompanyCommand(name, name + " SRL",
+            String.valueOf(nextTaxId++), com.sanigest.company.enums.type.CompanyType.PERSONA_JURIDICA,
+            com.sanigest.company.enums.category.EconomicActivity.COMERCIO, "contacto@uno.test", "DO", "Santo Domingo", "Santo Domingo Este",
+            "DOP", "Calle 1", java.util.Map.of()), OWNER).getId();
     }
 
     private void pay(long id, String plan, String result) {
@@ -569,7 +580,8 @@ class PlatformGrpcIntegrationTest {
     }
 
     private SubscriptionStatus status(long id) {
-        return subscriptionRows.findById(id).map((CompanySubscription s) -> s.status(clock.instant())).orElseThrow();
+        return subscriptionRows.findById(id)
+            .map((CompanySubscription subscription) -> subscription.status(clock.instant())).orElseThrow();
     }
 
     private long lastUsed(long id) {
@@ -597,22 +609,22 @@ class PlatformGrpcIntegrationTest {
         void invoke(Q request, String authorization, StreamObserver<R> observer);
     }
 
-    private static <Q, R> R call(Rpc<Q, R> rpc, Q request) {
+    private static <Q, R> R call(Rpc<Q, R> call, Q request) {
         try {
-            return send("admin-otp", rpc, request).get(10, TimeUnit.SECONDS);
-        } catch (Exception e) {
-            throw new AssertionError(e);
+            return send("admin-otp", call, request).get(10, TimeUnit.SECONDS);
+        } catch (Exception exception) {
+            throw new AssertionError(exception);
         }
     }
 
-    private static <Q, R> Status failure(String token, Rpc<Q, R> rpc, Q request) {
-        var error = assertThrows(ExecutionException.class, () -> send(token, rpc, request).get(10, TimeUnit.SECONDS));
+    private static <Q, R> Status failure(String token, Rpc<Q, R> call, Q request) {
+        var error = assertThrows(ExecutionException.class, () -> send(token, call, request).get(10, TimeUnit.SECONDS));
         return assertInstanceOf(StatusRuntimeException.class, error.getCause()).getStatus();
     }
 
-    private static <Q, R> CompletableFuture<R> send(String token, Rpc<Q, R> rpc, Q request) {
+    private static <Q, R> CompletableFuture<R> send(String token, Rpc<Q, R> call, Q request) {
         var result = new CompletableFuture<R>();
-        rpc.invoke(request, "Bearer " + token, new StreamObserver<>() {
+        call.invoke(request, "Bearer " + token, new StreamObserver<>() {
             @Override public void onNext(R value) { result.complete(value); }
             @Override public void onError(Throwable error) { result.completeExceptionally(error); }
             @Override public void onCompleted() {}

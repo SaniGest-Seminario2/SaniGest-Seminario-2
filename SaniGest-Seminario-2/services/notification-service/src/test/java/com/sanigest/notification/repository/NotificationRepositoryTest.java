@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 
 import com.sanigest.notification.NotificationServiceApplication;
 import com.sanigest.notification.entity.Notification;
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.notification.enums.NotificationStatus;
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.enums.status.NotificationStatus;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.notification.enums.type.NotificationType;
 
 import jakarta.persistence.EntityManagerFactory;
 
@@ -39,11 +39,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
- * notifications against a real PostgreSQL 17, with Hibernate's schema and the constraints of
- * db/notifications.sql. Without a test transaction: each operation commits as in production.
+ * notifications against a real PostgreSQL 17, with the schema of the Flyway migrations.
+ * Without a test transaction: each operation commits as in production.
  */
 @Testcontainers
-@DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Transactional(propagation = Propagation.NOT_SUPPORTED)
 @DirtiesContext
@@ -63,11 +63,21 @@ class NotificationRepositoryTest {
 
     @Autowired private NotificationRepository repository;
     @Autowired private JdbcTemplate jdbc;
-    @Autowired private EntityManagerFactory emf;
+    @Autowired private EntityManagerFactory entityManagerFactory;
 
     @BeforeEach
     void clean() {
         jdbc.update("DELETE FROM notifications");
+    }
+
+    /** Without a migration that extends the rule, the rows of a new type would be rejected (PERSISTENCE_REJECTED). */
+    @Test
+    void theDatabaseAcceptsEveryNotificationType() {
+        String rule = jdbc.queryForObject(
+            "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_type_check'", String.class);
+        for (NotificationType type : NotificationType.values()) {
+            assertTrue(rule.contains("'" + type.name() + "'"), "missing " + type + " in notifications_type_check");
+        }
     }
 
     private static Notification.Draft draft(UUID eventId, String recipient) {
@@ -111,8 +121,9 @@ class NotificationRepositoryTest {
         save(eventId, "ana@example.com", now);
 
         // Same address with other capitalization: after normalizing it is the same delivery.
-        var e = assertThrows(DataIntegrityViolationException.class, () -> save(eventId, "ANA@example.com ", now));
-        assertTrue(e.getMostSpecificCause().getMessage().contains("uk_notifications_source_delivery"));
+        var exception = assertThrows(DataIntegrityViolationException.class,
+            () -> save(eventId, "ANA@example.com ", now));
+        assertTrue(exception.getMostSpecificCause().getMessage().contains("uk_notifications_source_delivery"));
         assertEquals(1, repository.findBySourceEventIdOrderByCreatedAtAscIdAsc(eventId).size());
     }
 
@@ -182,38 +193,50 @@ class NotificationRepositoryTest {
 
         var indexes = jdbc.queryForList("SELECT indexname || ' ' || indexdef FROM pg_indexes WHERE tablename = 'notifications'",
             String.class);
-        assertTrue(indexes.stream().anyMatch(i -> i.startsWith("uk_notifications_source_delivery CREATE UNIQUE INDEX")
-            && i.contains("(source_event_id, type, channel, recipient)")), indexes::toString);
-        assertTrue(indexes.stream().anyMatch(i -> i.startsWith("idx_notifications_pending ")
-            && i.contains("(next_attempt_at, created_at, id)") && i.contains("WHERE ((status)::text = 'PENDING'::text)")));
-        assertTrue(indexes.stream().anyMatch(i -> i.startsWith("idx_notifications_processing_lease ")
-            && i.contains("(locked_until)") && i.contains("'PROCESSING'")));
-        assertEquals(1, indexes.stream().filter(i -> i.contains("(source_event_id")).count(), "no duplicate index");
+        assertTrue(indexes.stream().anyMatch(index ->
+            index.startsWith("uk_notifications_source_delivery CREATE UNIQUE INDEX")
+            && index.contains("(source_event_id, type, channel, recipient)")), indexes::toString);
+        assertTrue(indexes.stream().anyMatch(index -> index.startsWith("idx_notifications_pending ")
+            && index.contains("(next_attempt_at, created_at, id)")
+            && index.contains("WHERE ((status)::text = 'PENDING'::text)")));
+        assertTrue(indexes.stream().anyMatch(index -> index.startsWith("idx_notifications_processing_lease ")
+            && index.contains("(locked_until)") && index.contains("'PROCESSING'")));
+        assertEquals(1, indexes.stream().filter(index -> index.contains("(source_event_id")).count(),
+            "no duplicate index");
 
-        var t = Timestamp.from(now);
+        var expiresAt = Timestamp.from(now);
         var later = Timestamp.from(now.plusSeconds(60));
         var earlier = Timestamp.from(now.minusSeconds(60));
         // Valid insertion through SQL: the reference for the invalid cases.
-        assertDoesNotThrow(() -> insert("PENDING", 0, 1, t, t, null, null, null, null, later));
+        assertDoesNotThrow(() -> insert("PENDING", 0, 1, expiresAt, expiresAt, null, null, null, null, later));
 
-        assertViolation("ck_notifications_attempts", () -> insert("PENDING", -1, 1, t, t, null, null, null, null, later));
-        assertViolation("ck_notifications_template_version", () -> insert("PENDING", 0, 0, t, t, null, null, null, null, later));
-        assertViolation("ck_notifications_dates", () -> insert("PENDING", 0, 1, t, earlier, null, null, null, null, later));
-        assertViolation("ck_notifications_dates", () -> insert("PENDING", 0, 1, t, t, null, null, null, null, earlier));
-        assertViolation("ck_notifications_sent", () -> insert("SENT", 1, 1, t, t, null, null, null, null, later));
-        assertViolation("ck_notifications_sent", () -> insert("PENDING", 0, 1, t, t, later, null, null, null, later));
-        assertViolation("ck_notifications_claim", () -> insert("PROCESSING", 1, 1, t, t, null, "worker", later, null, later));
-        assertViolation("ck_notifications_claim", () -> insert("PENDING", 0, 1, t, t, null, null, null, UUID.randomUUID(), later));
+        assertViolation("ck_notifications_attempts",
+            () -> insert("PENDING", -1, 1, expiresAt, expiresAt, null, null, null, null, later));
+        assertViolation("ck_notifications_template_version",
+            () -> insert("PENDING", 0, 0, expiresAt, expiresAt, null, null, null, null, later));
+        assertViolation("ck_notifications_dates",
+            () -> insert("PENDING", 0, 1, expiresAt, earlier, null, null, null, null, later));
+        assertViolation("ck_notifications_dates",
+            () -> insert("PENDING", 0, 1, expiresAt, expiresAt, null, null, null, null, earlier));
+        assertViolation("ck_notifications_sent",
+            () -> insert("SENT", 1, 1, expiresAt, expiresAt, null, null, null, null, later));
+        assertViolation("ck_notifications_sent",
+            () -> insert("PENDING", 0, 1, expiresAt, expiresAt, later, null, null, null, later));
+        assertViolation("ck_notifications_claim",
+            () -> insert("PROCESSING", 1, 1, expiresAt, expiresAt, null, "worker", later, null, later));
+        assertViolation("ck_notifications_claim",
+            () -> insert("PENDING", 0, 1, expiresAt, expiresAt, null, null, null, UUID.randomUUID(), later));
         assertViolation("ck_notifications_claimed_attempts",
-            () -> insert("PROCESSING", 0, 1, t, t, null, "worker", later, UUID.randomUUID(), later));
-        assertDoesNotThrow(() -> insert("PROCESSING", 1, 1, t, t, null, "worker", later, UUID.randomUUID(), later));
-        assertDoesNotThrow(() -> insert("SENT", 1, 1, t, t, later, null, null, null, later));
+            () -> insert("PROCESSING", 0, 1, expiresAt, expiresAt, null, "worker", later, UUID.randomUUID(), later));
+        assertDoesNotThrow(() -> insert("PROCESSING", 1, 1, expiresAt, expiresAt, null, "worker", later,
+            UUID.randomUUID(), later));
+        assertDoesNotThrow(() -> insert("SENT", 1, 1, expiresAt, expiresAt, later, null, null, null, later));
 
         assertThrows(DataIntegrityViolationException.class, () -> jdbc.update(
             "INSERT INTO notifications (id, source_event_id, source_service, type, channel, recipient, template_key, "
                 + "template_version, status, attempts, next_attempt_at, created_at, updated_at, version) "
                 + "VALUES (?, NULL, 'company-service', 'COMPANY_INVITATION', 'EMAIL', 'x@example.com', 'k', 1, 'PENDING', 0, ?, ?, ?, 0)",
-            UUID.randomUUID(), t, t, t), "source_event_id is NOT NULL");
+            UUID.randomUUID(), expiresAt, expiresAt, expiresAt), "source_event_id is NOT NULL");
     }
 
     private void insert(String status, int attempts, int templateVersion, Timestamp created, Timestamp updated,
@@ -228,29 +251,30 @@ class NotificationRepositoryTest {
     }
 
     private static void assertViolation(String constraint, Runnable action) {
-        var e = assertThrows(DataIntegrityViolationException.class, action::run);
-        assertTrue(e.getMostSpecificCause().getMessage().contains(constraint),
-            () -> "expected " + constraint + ": " + e.getMostSpecificCause().getMessage());
+        var exception = assertThrows(DataIntegrityViolationException.class, action::run);
+        assertTrue(exception.getMostSpecificCause().getMessage().contains(constraint),
+            () -> "expected " + constraint + ": " + exception.getMostSpecificCause().getMessage());
     }
 
     @Test
     void tc06_optimisticLockingDetectsConcurrentModification() {
         var id = save(UUID.randomUUID(), "ana@example.com", now).getId();
 
-        try (var first = emf.createEntityManager(); var second = emf.createEntityManager()) {
-            var a = first.find(Notification.class, id);
-            var b = second.find(Notification.class, id);
-            assertEquals(0L, a.getVersion());
-            assertEquals(0L, b.getVersion());
+        try (var first = entityManagerFactory.createEntityManager(); var second = entityManagerFactory.createEntityManager()) {
+            var firstNotification = first.find(Notification.class, id);
+            var secondNotification = second.find(Notification.class, id);
+            assertEquals(0L, firstNotification.getVersion());
+            assertEquals(0L, secondNotification.getVersion());
 
             first.getTransaction().begin();
-            a.cancel(now.plusSeconds(1));
+            firstNotification.cancel(now.plusSeconds(1));
             first.getTransaction().commit();
 
             second.getTransaction().begin();
-            b.cancel(now.plusSeconds(2));
-            var e = assertThrows(jakarta.persistence.RollbackException.class, () -> second.getTransaction().commit());
-            assertInstanceOf(jakarta.persistence.OptimisticLockException.class, e.getCause());
+            secondNotification.cancel(now.plusSeconds(2));
+            var exception = assertThrows(jakarta.persistence.RollbackException.class,
+                () -> second.getTransaction().commit());
+            assertInstanceOf(jakarta.persistence.OptimisticLockException.class, exception.getCause());
         }
 
         var stored = repository.findById(id).orElseThrow();
@@ -276,11 +300,14 @@ class NotificationRepositoryTest {
         assertEquals("notification_service", jdbc.queryForObject("SELECT current_user", String.class));
         var tables = jdbc.queryForList(
             "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public' ORDER BY table_name", String.class);
-        assertEquals(List.of("inbox_events", "invitation_closures", "notification_payloads", "notifications",
+        assertEquals(List.of("flyway_schema_history", "inbox_events", "invitation_closures", "notification_payloads",
+                "notifications",
                 "rejected_kafka_messages"), tables,
             "only the service's own tables exist (no Company Service tables)");
-        var mapped = emf.getMetamodel().getEntities().stream().map(e -> e.getJavaType().getName()).sorted().toList();
-        assertTrue(mapped.stream().allMatch(n -> n.startsWith("com.sanigest.notification.")), "no entities from other services");
+        var mapped = entityManagerFactory.getMetamodel().getEntities().stream()
+            .map(entityType -> entityType.getJavaType().getName()).sorted().toList();
+        assertTrue(mapped.stream().allMatch(className -> className.startsWith("com.sanigest.notification.")),
+            "no entities from other services");
         assertEquals(4, mapped.size(), mapped.toString());
     }
 

@@ -1,6 +1,6 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.StatementRow;
+import com.sanigest.billing.dtos.command.StatementRow;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,7 +15,7 @@ import java.util.UUID;
 
 /**
  * Line of a bank's statement, exactly as the company imported it. It is not a movement: it does not count in any balance.
- * Unique per account, date, amount, texts and {@code occurrence} (db/reconciliation.sql).
+ * Unique per account, date, amount, texts and {@code occurrence} ({@code uk_bank_statement_lines}).
  */
 @Entity
 @Table(name = "bank_statement_lines")

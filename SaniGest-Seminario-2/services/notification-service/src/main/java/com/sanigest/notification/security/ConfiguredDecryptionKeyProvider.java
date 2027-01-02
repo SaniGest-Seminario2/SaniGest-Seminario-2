@@ -1,7 +1,9 @@
 package com.sanigest.notification.security;
 
 import com.sanigest.contract.company.event.InvitationTokenCipher;
-import com.sanigest.notification.config.InvitationDecryptionProperties;
+import com.sanigest.notification.config.properties.InvitationDecryptionProperties;
+import com.sanigest.notification.enums.failure.DecryptionFailure;
+import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 import java.util.Arrays;
 import java.util.Base64;
@@ -14,13 +16,11 @@ import java.util.regex.Pattern;
 
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
-import com.sanigest.notification.enums.DecryptionFailure;
-import com.sanigest.notification.exceptions.InvitationDecryptionException;
 
 /**
  * Decryption keys taken from the configuration ({@link InvitationDecryptionProperties}): the key Company Service
  * uses now and, during a rotation, the earlier ones still authorized. Suitable for local development; in
- * production it must be replaced by a secrets manager (see docs/notification-invitation-decryption.md).
+ * production it must be replaced by a secrets manager.
  * <p>
  * States ({@link #state()}):
  * <ul>
@@ -67,8 +67,8 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
             keys.put(current, parseKey(properties.key(), "INVITATION_ENCRYPTION_KEY"));
             parsePrevious(properties.previousKeys(), keys);
             return new ConfiguredDecryptionKeyProvider(State.AVAILABLE, null, current, keys);
-        } catch (KeyConfigurationException e) {
-            return new ConfiguredDecryptionKeyProvider(State.MISCONFIGURED, e.getMessage(), null, Map.of());
+        } catch (KeyConfigurationException exception) {
+            return new ConfiguredDecryptionKeyProvider(State.MISCONFIGURED, exception.getMessage(), null, Map.of());
         }
     }
 
@@ -149,7 +149,7 @@ public final class ConfiguredDecryptionKeyProvider implements DecryptionKeyProvi
         byte[] material;
         try {
             material = Base64.getDecoder().decode(encoded.strip());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException exception) {
             // Without the value or the cause: they could contain part of the key.
             throw new KeyConfigurationException(variable + " is not valid Base64");
         }

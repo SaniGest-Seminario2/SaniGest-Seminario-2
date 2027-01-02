@@ -48,6 +48,7 @@ vars.put("RNC_EMPRESA", rnc())</stringProp></JSR223Sampler>
   "companyType": "PERSONA_JURIDICA",
   "economicActivity": "COMERCIO",
   "email": "jmeter@jmeter.sanigest.local",
+  "country": "DO",
   "province": "Santo Domingo",
   "municipality": "Santo Domingo Este",
   "currency": "DOP",
@@ -137,10 +138,18 @@ props.put("empresa.demo", vars.get("E_DEMO")); props.put("empresa.jmeter", vars.
 <JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar CUENTA" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">CUENTA</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.data[?(@.active==true)].id</stringProp><stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NONE</stringProp></JSONPostProcessor>
 <hashTree></hashTree>
 </hashTree>
+<HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Categorías de la empresa" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">false</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"></collectionProp></elementProp><stringProp name="HTTPSampler.path">/companies/${__P(empresa.jmeter)}/product-categories</stringProp><stringProp name="HTTPSampler.method">GET</stringProp><boolProp name="HTTPSampler.follow_redirects">false</boolProp><boolProp name="HTTPSampler.use_keepalive">true</boolProp><stringProp name="HTTPSampler.contentEncoding">UTF-8</stringProp></HTTPSamplerProxy>
+<hashTree><HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="Cabeceras" enabled="true"><collectionProp name="HeaderManager.headers"><elementProp name="" elementType="Header"><stringProp name="Header.name">Authorization</stringProp><stringProp name="Header.value">Bearer ${__P(tok.demo@sanigest.local)}</stringProp></elementProp></collectionProp></HeaderManager>
+<hashTree></hashTree>
+<ResponseAssertion guiclass="AssertionGui" testclass="ResponseAssertion" testname="HTTP 200" enabled="true"><collectionProp name="Asserion.test_strings"><stringProp name="c">200</stringProp></collectionProp><stringProp name="Assertion.custom_message"></stringProp><stringProp name="Assertion.test_field">Assertion.response_code</stringProp><boolProp name="Assertion.assume_success">true</boolProp><intProp name="Assertion.test_type">1</intProp></ResponseAssertion>
+<hashTree></hashTree>
+<JSONPostProcessor guiclass="JSONPostProcessorGui" testclass="JSONPostProcessor" testname="Guardar CATEGORIA_CONSULTORIA" enabled="true"><stringProp name="JSONPostProcessor.referenceNames">CATEGORIA_CONSULTORIA</stringProp><stringProp name="JSONPostProcessor.jsonPathExprs">$.data[?(@.systemCode=='CONSULTING')].id</stringProp><stringProp name="JSONPostProcessor.match_numbers">1</stringProp><stringProp name="JSONPostProcessor.defaultValues">NONE</stringProp></JSONPostProcessor>
+<hashTree></hashTree>
+</hashTree>
 <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Crear servicio" enabled="true"><boolProp name="HTTPSampler.postBodyRaw">true</boolProp><elementProp name="HTTPsampler.Arguments" elementType="Arguments"><collectionProp name="Arguments.arguments"><elementProp name="" elementType="HTTPArgument"><boolProp name="HTTPArgument.always_encode">false</boolProp><stringProp name="Argument.value">{
   "type": "SERVICE",
   "name": "JMETER_Servicio ${RUN}",
-  "category": "CONSULTING",
+  "categoryId": "${CATEGORIA_CONSULTORIA}",
   "unit": "HOUR",
   "cost": "10.00",
   "price": "100.00",

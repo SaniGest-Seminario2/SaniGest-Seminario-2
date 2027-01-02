@@ -1,21 +1,25 @@
 package com.sanigest.purchasing.entity;
 
-import com.sanigest.purchasing.dtos.OpeningPayable;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchaseLineCommand;
-import com.sanigest.purchasing.enums.AssetCategory;
-import com.sanigest.purchasing.enums.CostType;
-import com.sanigest.purchasing.enums.ExpenseCategory;
-import com.sanigest.purchasing.enums.PaymentCondition;
-import com.sanigest.purchasing.enums.PaymentStatus;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.PurchaseType;
-import com.sanigest.purchasing.enums.ReceiptType;
-import com.sanigest.purchasing.enums.ReceptionStatus;
-import com.sanigest.purchasing.enums.SupplierNoteKind;
-import com.sanigest.purchasing.enums.SupplierPaymentMethod;
-import com.sanigest.purchasing.policy.PurchaseCalculator;
-import com.sanigest.purchasing.utils.SearchText;
+import com.sanigest.purchasing.dtos.command.OpeningPayable;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
+import com.sanigest.purchasing.entity.embeddable.PurchaseLine;
+import com.sanigest.purchasing.entity.embeddable.PurchaseTaxes;
+import com.sanigest.purchasing.entity.embeddable.Withholding;
+import com.sanigest.purchasing.enums.category.AssetCategory;
+import com.sanigest.purchasing.enums.category.ExpenseCategory;
+import com.sanigest.purchasing.enums.status.PaymentStatus;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.ReceptionStatus;
+import com.sanigest.purchasing.enums.type.CostType;
+import com.sanigest.purchasing.enums.type.PaymentCondition;
+import com.sanigest.purchasing.enums.type.PurchaseType;
+import com.sanigest.purchasing.enums.type.ReceiptType;
+import com.sanigest.purchasing.enums.type.SupplierNoteKind;
+import com.sanigest.purchasing.enums.type.SupplierPaymentMethod;
+import com.sanigest.purchasing.utils.calculator.PurchaseCalculator;
+import com.sanigest.purchasing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -131,8 +135,13 @@ public class Purchase {
     @Column(name = "reception_status", length = 20)
     private ReceptionStatus receptionStatus;
 
+    /** Typed by hand: only a note. */
     @Column(length = 100)
     private String warehouse;
+
+    /** Catalog Service warehouse; {@code null} as {@code V2__purchase_warehouse.sql} says. */
+    @Column(name = "warehouse_id")
+    private UUID warehouseId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "asset_category", length = 30)
@@ -151,7 +160,7 @@ public class Purchase {
     @Column(name = "expense_itbis_rate", precision = 5, scale = 2)
     private BigDecimal expenseItbisRate;
 
-    /** The 606's expense type; earlier records take the usual one in db/purchases.sql. */
+    /** The 606's expense type; never {@code null} in the table ({@code ck_purchases_dgii}). */
     @Enumerated(EnumType.STRING)
     @Column(name = "cost_type", length = 30)
     private CostType costType;
@@ -209,7 +218,7 @@ public class Purchase {
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Creation key; unique per company (partial index in db/purchases.sql). */
+    /** Creation key; unique per company ({@code uk_purchases_company_idempotency_key}). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 
@@ -231,10 +240,10 @@ public class Purchase {
      * Creates a draft or a registered document from a command already validated by
      * {@code PurchasePolicy}.
      *
-     * @param productNames name of each product of the lines (purchases), already checked in the catalog
+     * @param products each product of the lines (purchases), already checked in the catalog
      */
     public static Purchase create(PurchaseCommand command, String number, String supplierName,
-            Map<UUID, String> productNames, UUID idempotencyKey, UUID createdBy) {
+            Map<UUID, CatalogProduct> products, UUID idempotencyKey, UUID createdBy) {
         Objects.requireNonNull(command, "command");
         var purchase = new Purchase();
         purchase.id = UUID.randomUUID();
@@ -242,7 +251,7 @@ public class Purchase {
         purchase.number = Objects.requireNonNull(number, "number");
         purchase.idempotencyKey = idempotencyKey;
         purchase.createdBy = Objects.requireNonNull(createdBy, "createdBy");
-        purchase.assign(command, supplierName, productNames);
+        purchase.assign(command, supplierName, products);
         return purchase;
     }
 
@@ -250,14 +259,14 @@ public class Purchase {
      * Replaces everything editable in a draft, including the type. The company, the number, the author and the
      * creation date do not change. Hibernate raises the version only if some value is different.
      */
-    public void update(PurchaseCommand values, String supplierName, Map<UUID, String> productNames) {
+    public void update(PurchaseCommand values, String supplierName, Map<UUID, CatalogProduct> products) {
         if (values.companyId() != companyId) {
             throw new IllegalArgumentException("A record cannot change company");
         }
         if (status != PurchaseStatus.DRAFT) {
             throw new IllegalStateException("A registered record is immutable");
         }
-        assign(values, supplierName, productNames);
+        assign(values, supplierName, products);
     }
 
     /** What was already owed to a supplier ({@link PurchaseStatus#OPENING_BALANCE}), already validated by {@code OpeningPayablePolicy}. */
@@ -290,34 +299,38 @@ public class Purchase {
         return purchase;
     }
 
-    private void assign(PurchaseCommand c, String supplierName, Map<UUID, String> productNames) {
-        type = Objects.requireNonNull(c.type(), "type");
-        status = Objects.requireNonNull(c.status(), "status");
-        supplierId = Objects.requireNonNull(c.supplierId(), "supplierId");
+    private void assign(PurchaseCommand command, String supplierName, Map<UUID, CatalogProduct> products) {
+        type = Objects.requireNonNull(command.type(), "type");
+        status = Objects.requireNonNull(command.status(), "status");
+        supplierId = Objects.requireNonNull(command.supplierId(), "supplierId");
         this.supplierName = Objects.requireNonNull(supplierName, "supplierName");
-        documentDate = Objects.requireNonNull(c.documentDate(), "documentDate");
-        supplierInvoiceNumber = c.supplierInvoiceNumber();
-        receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
-        ncf = c.ncf();
-        paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
-        dueDate = c.dueDate();
-        notes = c.notes();
-        paymentMethod = c.cashPayment().method();
-        paymentAccountId = c.cashPayment().accountId();
-        paymentReference = c.cashPayment().reference();
-        receptionStatus = c.receptionStatus();
-        warehouse = c.warehouse();
-        assetCategory = c.assetCategory();
+        documentDate = Objects.requireNonNull(command.documentDate(), "documentDate");
+        supplierInvoiceNumber = command.supplierInvoiceNumber();
+        receiptType = Objects.requireNonNull(command.receiptType(), "receiptType");
+        ncf = command.ncf();
+        paymentCondition = Objects.requireNonNull(command.paymentCondition(), "paymentCondition");
+        dueDate = command.dueDate();
+        notes = command.notes();
+        paymentMethod = command.cashPayment().method();
+        paymentAccountId = command.cashPayment().accountId();
+        paymentReference = command.cashPayment().reference();
+        receptionStatus = command.receptionStatus();
+        warehouse = command.warehouse();
+        warehouseId = command.warehouseId();
+        assetCategory = command.assetCategory();
 
         var newLines = new ArrayList<PurchaseLine>();
-        for (PurchaseLineCommand line : c.lines()) {
-            var amounts = PurchaseCalculator.line(line.quantity(), line.unitCost(), line.discountPercent(),
+        for (PurchaseLineCommand line : command.lines()) {
+            var amounts = PurchaseCalculator.calculateLine(line.quantity(), line.unitCost(), line.discountPercent(),
                 line.itbisRate());
-            String productName = line.productId() == null ? null
-                : Objects.requireNonNull(productNames.get(line.productId()), "productName");
-            newLines.add(new PurchaseLine(line.productId(), productName, line.description(), line.quantity(),
-                PurchaseCalculator.round2(line.unitCost()), PurchaseCalculator.round2(line.discountPercent()),
-                PurchaseCalculator.round2(line.itbisRate()), amounts.subtotal(), amounts.discount(), amounts.itbis(),
+            var product = line.productId() == null ? null : Objects.requireNonNull(products.get(line.productId()), "product");
+            newLines.add(new PurchaseLine(line.productId(), product == null ? null : product.name(),
+                product == null ? null : product.categoryId(), line.description(), line.quantity(),
+                product == null || line.unit() != null ? line.unit() : product.unit(), line.unitFactor(),
+                PurchaseCalculator.roundToCents(line.unitCost()),
+                PurchaseCalculator.roundToCents(line.discountPercent()),
+                PurchaseCalculator.roundToCents(line.itbisRate()), amounts.subtotal(), amounts.discount(),
+                amounts.itbis(),
                 amounts.total()));
         }
         // Replace the content (not the list) so that Hibernate tracks the collection.
@@ -326,30 +339,31 @@ public class Purchase {
         lineCount = lines.size();
 
         PurchaseCalculator.Amounts amounts;
-        var expense = c.expense();
+        var expense = command.expense();
         if (expense != null) {
             expenseCategory = expense.category();
             expenseConcept = expense.concept();
-            expenseAmount = PurchaseCalculator.round2(expense.amount());
-            expenseItbisRate = PurchaseCalculator.round2(expense.itbisRate());
-            amounts = PurchaseCalculator.expense(expense.amount(), expense.itbisRate());
+            expenseAmount = PurchaseCalculator.roundToCents(expense.amount());
+            expenseItbisRate = PurchaseCalculator.roundToCents(expense.itbisRate());
+            amounts = PurchaseCalculator.calculateExpense(expense.amount(), expense.itbisRate());
             concept = expense.concept();
         } else {
             expenseCategory = null;
             expenseConcept = null;
             expenseAmount = null;
             expenseItbisRate = null;
-            amounts = PurchaseCalculator.sum(newLines.stream().map(l -> new PurchaseCalculator.Amounts(
-                l.getSubtotal(), l.getDiscount(), l.getItbis(), l.getTotal())).toList());
+            amounts = PurchaseCalculator.sum(newLines.stream().map(purchaseLine -> new PurchaseCalculator.Amounts(
+                purchaseLine.getSubtotal(), purchaseLine.getDiscount(), purchaseLine.getItbis(),
+                purchaseLine.getTotal())).toList());
             concept = newLines.isEmpty() ? "" : newLines.getFirst().label();
         }
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        taxes = c.taxes();
+        taxes = command.taxes();
         total = amounts.total().add(taxes.added());
-        costType = c.costType() != null ? c.costType() : CostType.defaultFor(type, expenseCategory);
-        servicesAmount = c.servicesAmount() != null ? PurchaseCalculator.round2(c.servicesAmount())
+        costType = command.costType() != null ? command.costType() : CostType.defaultFor(type, expenseCategory);
+        servicesAmount = command.servicesAmount() != null ? PurchaseCalculator.roundToCents(command.servicesAmount())
             : type == PurchaseType.EXPENSE ? getNetAmount() : PurchaseCalculator.ZERO;
 
         // Initial balance; the payments move it (applyPayment). A draft creates no obligation.
@@ -396,7 +410,7 @@ public class Purchase {
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
             throw new IllegalArgumentException("The payment must be greater than 0 and not exceed the balance");
         }
-        balance = PurchaseCalculator.round2(balance.subtract(amount));
+        balance = PurchaseCalculator.roundToCents(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
         addWithheld(withholding);
     }
@@ -435,12 +449,12 @@ public class Purchase {
         BigDecimal toBalance;
         if (kind == SupplierNoteKind.CREDIT) {
             toBalance = amount.min(balance);
-            credited = PurchaseCalculator.round2(getCredited().add(amount));
-            balance = PurchaseCalculator.round2(balance.subtract(toBalance));
+            credited = PurchaseCalculator.roundToCents(getCredited().add(amount));
+            balance = PurchaseCalculator.roundToCents(balance.subtract(toBalance));
         } else {
             toBalance = isPayable() ? amount : BigDecimal.ZERO;
-            debited = PurchaseCalculator.round2(getDebited().add(amount));
-            balance = PurchaseCalculator.round2(balance.add(toBalance));
+            debited = PurchaseCalculator.roundToCents(getDebited().add(amount));
+            balance = PurchaseCalculator.roundToCents(balance.add(toBalance));
         }
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
@@ -509,6 +523,7 @@ public class Purchase {
     public List<PurchaseLine> getLines() { return Collections.unmodifiableList(lines); }
     public ReceptionStatus getReceptionStatus() { return receptionStatus; }
     public String getWarehouse() { return warehouse; }
+    public UUID getWarehouseId() { return warehouseId; }
     public AssetCategory getAssetCategory() { return assetCategory; }
     public ExpenseCategory getExpenseCategory() { return expenseCategory; }
     public String getExpenseConcept() { return expenseConcept; }

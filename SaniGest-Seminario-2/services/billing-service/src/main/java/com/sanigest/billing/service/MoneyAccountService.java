@@ -1,22 +1,32 @@
 package com.sanigest.billing.service;
 
-import com.sanigest.billing.dtos.AccountBalance;
-import com.sanigest.billing.dtos.SaveMoneyAccountCommand;
-import com.sanigest.billing.dtos.StartingBalanceCommand;
+import com.sanigest.billing.dtos.command.SaveMoneyAccountCommand;
+import com.sanigest.billing.dtos.command.StartingBalanceCommand;
+import com.sanigest.billing.dtos.summary.AccountBalance;
 import com.sanigest.billing.entity.MoneyAccount;
+import com.sanigest.billing.enums.category.MoneyAccountName;
+import com.sanigest.billing.exceptions.MoneyAccountErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
+import com.sanigest.billing.mappers.AuditSnapshotMapper;
+import com.sanigest.billing.messaging.outbox.DocumentAuditOutbox;
 import com.sanigest.billing.repository.MoneyAccountRepository;
 import com.sanigest.billing.repository.MoneyAccountRepository.AccountFlow;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.billing.utils.facade.MovementFacade;
+import com.sanigest.billing.utils.text.MovementTexts;
+import com.sanigest.contract.audit.event.DocumentAuditedEvent.Action;
+import com.sanigest.contract.audit.event.DocumentSnapshot;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 import java.text.Collator;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -29,42 +39,52 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class MoneyAccountService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "La cuenta no existe en la empresa";
-    static final String DUPLICATE_NAME = "Ya existe una cuenta con ese nombre";
-    static final String UNKNOWN = "La cuenta no existe";
-    static final String INACTIVE = "La cuenta está inactiva";
     /** Limits that PostgreSQL accepts and no movement reaches. */
     private static final LocalDate FIRST_DAY = LocalDate.of(1, 1, 1);
     private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
 
     private final MoneyAccountRepository accounts;
+    private final DocumentAuditOutbox auditOutbox;
 
-    public MoneyAccountService(MoneyAccountRepository accounts) {
+    public MoneyAccountService(MoneyAccountRepository accounts, DocumentAuditOutbox auditOutbox) {
         this.accounts = accounts;
+        this.auditOutbox = auditOutbox;
     }
 
-    /** Active and inactive, by name. A company without accounts gets the initial ones. */
+    /**
+     * Active and inactive: first the initial ones the company has not named, then by name. A company without
+     * accounts gets the initial ones.
+     */
     @Transactional
     public List<MoneyAccount> list(long companyId) {
         ensureDefaults(companyId);
         var byName = Collator.getInstance(Locale.of("es", "DO"));
         return accounts.findByCompanyId(companyId).stream()
-            .sorted(Comparator.comparing(MoneyAccount::getName, byName)).toList();
+            .sorted(Comparator.comparing(MoneyAccount::getNameCode, Comparator.nullsLast(Comparator.naturalOrder()))
+                .thenComparing(MoneyAccount::getName, Comparator.nullsFirst(byName))).toList();
     }
 
     @Transactional
-    public MoneyAccount create(SaveMoneyAccountCommand command) {
+    public MoneyAccount create(SaveMoneyAccountCommand command, UUID actorId) {
         ensureDefaults(command.companyId());
-        return save(MoneyAccount.create(command.companyId(), command.name(), command.type()));
+        requireFreeName(command, null);
+        var account = save(MoneyAccount.create(command.companyId(), command.name(), command.type()));
+        auditOutbox.append(Action.CREATED, DocumentSnapshot.empty(), account, actorId);
+        return account;
     }
 
     @Transactional
-    public MoneyAccount update(SaveMoneyAccountCommand command) {
+    public MoneyAccount update(SaveMoneyAccountCommand command, UUID actorId) {
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
-            .orElseThrow(MoneyAccountService::notFound);
+            .orElseThrow(MoneyAccountErrors::notFound);
+        var nameCode = MoneyAccountName.of(account.getCode()).orElse(null);
+        if (command.name() == null && nameCode == null) throw invalidArgument("name", PaymentPolicy.REQUIRED);
+        requireFreeName(command, nameCode);
+        var before = AuditSnapshotMapper.of(account);
         account.update(command.name(), command.type(), command.active());
-        return save(account);
+        var saved = save(account);
+        auditOutbox.append(Action.UPDATED, before, saved, actorId);
+        return saved;
     }
 
     /** Sets or corrects the opening balance and returns the account with its current balance. */
@@ -75,18 +95,20 @@ public class MoneyAccountService {
     }
 
     @Transactional
-    public AccountBalance startWith(StartingBalanceCommand command, LocalDate today) {
-        if (command.date().isAfter(today)) throw invalid("date", PaymentPolicy.DATE_IN_FUTURE);
+    public AccountBalance startWith(StartingBalanceCommand command, LocalDate today, UUID actorId) {
+        if (command.date().isAfter(today)) throw invalidArgument("date", PaymentPolicy.DATE_IN_FUTURE);
         var account = accounts.findByCompanyIdAndId(command.companyId(), command.accountId())
-            .orElseThrow(MoneyAccountService::notFound);
+            .orElseThrow(MoneyAccountErrors::notFound);
+        var before = AuditSnapshotMapper.of(account);
         account.startWith(command.amount(), command.date());
         accounts.flush();
+        auditOutbox.append(Action.UPDATED, before, account, actorId);
         return compute(List.of(account), command.companyId(), null, null).getFirst();
     }
 
     /** All the accounts, by name, with their balances in the period. {@code null} = no limit. */
     @Transactional
-    public List<AccountBalance> balances(long companyId, LocalDate from, LocalDate to) {
+    public List<AccountBalance> calculateBalances(long companyId, LocalDate from, LocalDate to) {
         return compute(list(companyId), companyId, from, to);
     }
 
@@ -98,7 +120,7 @@ public class MoneyAccountService {
 
     private List<AccountBalance> compute(List<MoneyAccount> all, long companyId, LocalDate from, LocalDate to) {
         LocalDate until = to == null ? LAST_DAY : to;
-        Map<UUID, AccountFlow> flows = accounts.flows(companyId, from == null ? FIRST_DAY : from, until).stream()
+        Map<UUID, AccountFlow> flows = accounts.findFlows(companyId, from == null ? FIRST_DAY : from, until).stream()
             .collect(Collectors.toMap(AccountFlow::getAccountId, Function.identity()));
         return all.stream().map(account -> {
             if (account.getStartingDate() == null || account.getStartingDate().isAfter(until)) {
@@ -115,27 +137,48 @@ public class MoneyAccountService {
     /** Checks that a new movement's account belongs to the company and is active. */
     @Transactional(readOnly = true)
     public void requireActive(long companyId, UUID accountId, String field) {
-        var account = accounts.findByCompanyIdAndId(companyId, accountId).orElseThrow(() -> invalid(field, UNKNOWN));
-        if (!account.isActive()) throw invalid(field, INACTIVE);
+        var account = accounts.findByCompanyIdAndId(companyId, accountId)
+            .orElseThrow(() -> invalidArgument(field, MoneyAccountErrors.UNKNOWN));
+        if (!account.isActive()) throw invalidArgument(field, MoneyAccountErrors.INACTIVE);
     }
 
     private void ensureDefaults(long companyId) {
         if (!accounts.existsByCompanyId(companyId)) accounts.insertDefaults(companyId);
     }
 
+    /**
+     * The unique index does not see the names of the initial accounts, which are not stored. It runs before changing the
+     * account: the query would write it.
+     *
+     * @param nameCode the one the account has if the command brings no name
+     */
+    private void requireFreeName(SaveMoneyAccountCommand command, MoneyAccountName nameCode) {
+        var names = foldedNamesOf(command.name(), nameCode);
+        boolean repeated = accounts.findByCompanyId(command.companyId()).stream()
+            .filter(other -> !other.getId().equals(command.accountId()))
+            .anyMatch(other -> !Collections.disjoint(names, foldedNamesOf(other.getName(), other.getNameCode())));
+        if (repeated) throw duplicateName();
+    }
+
     private MoneyAccount save(MoneyAccount account) {
         try {
             return accounts.saveAndFlush(account);
-        } catch (DataIntegrityViolationException e) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, DUPLICATE_NAME);
+        } catch (DataIntegrityViolationException exception) {
+            throw duplicateName();
         }
     }
 
-    private static ServiceException invalid(String field, String message) {
-        return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
+    /** What its readers see, in every language. */
+    private static Set<String> foldedNamesOf(String name, MoneyAccountName nameCode) {
+        var names = name == null ? MovementTexts.accountNames(nameCode) : List.of(name);
+        return names.stream().map(text -> text.toLowerCase(Locale.ROOT)).collect(Collectors.toSet());
     }
 
-    public static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
+    private static ServiceException duplicateName() {
+        return new ServiceException(ErrorCode.ALREADY_EXISTS, MoneyAccountErrors.DUPLICATE_NAME);
+    }
+
+    private static ServiceException invalidArgument(String field, String message) {
+        return new ServiceException(ErrorCode.INVALID_ARGUMENT, field + ": " + message);
     }
 }

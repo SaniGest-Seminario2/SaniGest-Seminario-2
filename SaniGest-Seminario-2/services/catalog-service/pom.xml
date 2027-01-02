@@ -74,6 +74,16 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-config</artifactId>
         </dependency>
+        <!-- Schema: versioned migrations in resources/db/migration. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-database-postgresql</artifactId>
+            <scope>runtime</scope>
+        </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
@@ -92,6 +102,11 @@
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>purchasing-contract</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>billing-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
         <dependency>
@@ -129,6 +144,16 @@
             <artifactId>cache</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>authorization</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>paging</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
         <!-- Kafka consumer of stock movements (Billing and Purchasing Service). -->
         <dependency>
             <groupId>com.sanigest</groupId>
@@ -144,6 +169,11 @@
         <dependency>
             <groupId>com.sanigest</groupId>
             <artifactId>outbox</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>audit-event-contract</artifactId>
             <version>0.1.0-SNAPSHOT</version>
         </dependency>
         <!-- JPA integration testing -->
@@ -168,6 +198,19 @@
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.sanigest</groupId>
+            <artifactId>architecture-rules</artifactId>
+            <version>0.1.0-SNAPSHOT</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Property-based tests: thousands of random cases per rule. -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>1.10.2</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

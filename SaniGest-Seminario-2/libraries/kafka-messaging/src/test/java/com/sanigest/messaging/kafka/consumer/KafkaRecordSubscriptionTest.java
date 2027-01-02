@@ -59,17 +59,18 @@ class KafkaRecordSubscriptionTest {
         subscription.start();
     }
 
-    private void add(TopicPartition tp, long offset, String value) {
+    private void add(TopicPartition topicPartition, long offset, String value) {
         var headers = new RecordHeaders();
         headers.add("event-id", ("id-" + offset).getBytes(StandardCharsets.UTF_8));
-        consumer.schedulePollTask(() -> consumer.addRecord(new ConsumerRecord<>(TOPIC, tp.partition(), offset,
+        consumer.schedulePollTask(() ->
+            consumer.addRecord(new ConsumerRecord<>(TOPIC, topicPartition.partition(), offset,
             1_700_000_000_000L, TimestampType.CREATE_TIME, -1, -1, "key-" + offset, value, headers, Optional.empty())));
     }
 
-    private Long committed(TopicPartition tp) {
+    private Long committed(TopicPartition topicPartition) {
         OffsetAndMetadata offset;
         synchronized (consumer) {
-            offset = consumer.committed(Set.of(tp)).get(tp);
+            offset = consumer.committed(Set.of(topicPartition)).get(topicPartition);
         }
         return offset == null ? null : offset.offset();
     }
@@ -140,10 +141,10 @@ class KafkaRecordSubscriptionTest {
         assertEquals(List.of(0L, 0L, 1L), seen);
     }
 
-    private void addBatch(TopicPartition tp, String... values) {
+    private void addBatch(TopicPartition topicPartition, String... values) {
         consumer.schedulePollTask(() -> {
             for (int i = 0; i < values.length; i++) {
-                consumer.addRecord(new ConsumerRecord<>(TOPIC, tp.partition(), i, "k", values[i]));
+                consumer.addRecord(new ConsumerRecord<>(TOPIC, topicPartition.partition(), i, "k", values[i]));
             }
         });
     }
@@ -186,8 +187,8 @@ class KafkaRecordSubscriptionTest {
         failing.schedulePollTask(() -> failing.addRecord(new ConsumerRecord<>(TOPIC, 0, 0, "k", "v")));
         await(() -> {
             synchronized (failing) {
-                var c = failing.committed(Set.of(P0)).get(P0);
-                return c != null && c.offset() == 1;
+                var offsetAndMetadata = failing.committed(Set.of(P0)).get(P0);
+                return offsetAndMetadata != null && offsetAndMetadata.offset() == 1;
             }
         });
         assertEquals(2, calls.get(), "the handler must be idempotent: it is invoked again");
@@ -221,7 +222,7 @@ class KafkaRecordSubscriptionTest {
             @Override
             public synchronized void commitSync(Map<TopicPartition, OffsetAndMetadata> offsets) {
                 super.commitSync(offsets);
-                offsets.values().forEach(o -> commits.add(o.offset()));
+                offsets.values().forEach(offset -> commits.add(offset.offset()));
             }
         };
         subscription = new KafkaRecordSubscription(TOPIC, FAST, record -> {
@@ -273,14 +274,15 @@ class KafkaRecordSubscriptionTest {
 
     @Test
     void backoffGrowsExponentiallyWithJitterAndIsCapped() {
-        try (var s = new KafkaRecordSubscription(TOPIC, new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
+        try (var kafkaRecordSubscription = new KafkaRecordSubscription(TOPIC,
+            new ConsumerOptions(Duration.ofMillis(10), Duration.ofSeconds(1),
             Duration.ofSeconds(30), 3, Duration.ofSeconds(1)), record -> {}, () -> consumer, () -> {})) {
             for (int i = 0; i < 50; i++) {
-                long first = s.backoff(1).toMillis();
+                long first = kafkaRecordSubscription.backoffDelay(1).toMillis();
                 assertTrue(first >= 500 && first <= 1000, "attempt 1: " + first);
-                long third = s.backoff(3).toMillis();
+                long third = kafkaRecordSubscription.backoffDelay(3).toMillis();
                 assertTrue(third >= 2000 && third <= 4000, "attempt 3: " + third);
-                long capped = s.backoff(100).toMillis();
+                long capped = kafkaRecordSubscription.backoffDelay(100).toMillis();
                 assertTrue(capped >= 15_000 && capped <= 30_000, "cap: " + capped);
             }
         }
@@ -294,13 +296,25 @@ class KafkaRecordSubscriptionTest {
             assertInstanceOf(IllegalStateException.class, error.getCause());
         }
         try (MessagingService other = new MessagingService() {
-            public java.util.concurrent.CompletionStage<Void> publish(String t, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
-            public java.util.concurrent.CompletionStage<Void> publish(String t, String k, com.sanigest.messaging.kafka.contract.DomainEvent e) { return null; }
-            public java.util.concurrent.CompletionStage<Void> publishSerialized(String t, String k, String i, String j) { return null; }
-            public <T extends com.sanigest.messaging.kafka.contract.DomainEvent> com.sanigest.messaging.kafka.contract.Subscription subscribe(String t, Class<T> c, com.sanigest.messaging.kafka.contract.EventHandler<T> h) { return null; }
+            public java.util.concurrent.CompletionStage<Void> publish(String topic,
+                com.sanigest.messaging.kafka.contract.DomainEvent domainEvent) {
+                return null;
+            }
+            public java.util.concurrent.CompletionStage<Void> publish(String topic, String key,
+                com.sanigest.messaging.kafka.contract.DomainEvent domainEvent) {
+                return null;
+            }
+            public java.util.concurrent.CompletionStage<Void> publishSerialized(String topic, String key,
+                String eventId, String payload) {
+                return null;
+            }
+            public <T extends com.sanigest.messaging.kafka.contract.DomainEvent> com.sanigest.messaging.kafka.contract.Subscription subscribe(String topic, Class<T> eventType, com.sanigest.messaging.kafka.contract.EventHandler<T> eventHandler) {
+                return null;
+            }
             public void close() {}
         }) {
-            assertThrows(UnsupportedOperationException.class, () -> other.subscribeRecords("t", FAST, r -> {}));
+            assertThrows(UnsupportedOperationException.class,
+                () -> other.subscribeRecords("t", FAST, incomingRecord -> {}));
         }
     }
 

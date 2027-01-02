@@ -1,46 +1,50 @@
 package com.sanigest.billing.mappers;
 
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.date;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.decimal;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.money;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDate;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseDecimal;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.formatMoney;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.orEmpty;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.paymentStatus;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.proto;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toProto;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.throwIfInvalid;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.timestamp;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toTimestamp;
 import static com.sanigest.billing.mappers.InvoiceGrpcMapper.toDomain;
-import static com.sanigest.billing.mappers.InvoiceGrpcMapper.uuid;
-import static com.sanigest.billing.utils.Texts.blankToNull;
+import static com.sanigest.billing.mappers.InvoiceGrpcMapper.parseUuid;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
-import com.sanigest.billing.config.BusinessCalendar;
-import com.sanigest.billing.dtos.AgingBalances;
-import com.sanigest.billing.dtos.CustomerAgingPage;
-import com.sanigest.billing.dtos.CustomerBalance;
-import com.sanigest.billing.dtos.ImportResult;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.dtos.PaymentResult;
-import com.sanigest.billing.dtos.ReceivableDetail;
-import com.sanigest.billing.dtos.ReceivablePage;
-import com.sanigest.billing.dtos.ReceivableQuery;
-import com.sanigest.billing.dtos.ReceivableTotals;
-import com.sanigest.billing.dtos.RegisterPaymentCommand;
-import com.sanigest.billing.dtos.ReminderSchedule;
-import com.sanigest.billing.dtos.SentReminder;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.command.RegisterPaymentCommand;
+import com.sanigest.billing.dtos.page.CustomerAgingPage;
+import com.sanigest.billing.dtos.page.ReceivablePage;
+import com.sanigest.billing.dtos.query.CustomerPaymentsQuery;
+import com.sanigest.billing.dtos.query.ReceivableQuery;
+import com.sanigest.billing.dtos.result.ImportResult;
+import com.sanigest.billing.dtos.result.PaymentResult;
+import com.sanigest.billing.dtos.summary.AgingBalances;
+import com.sanigest.billing.dtos.summary.CustomerBalance;
+import com.sanigest.billing.dtos.summary.ReceivableTotals;
+import com.sanigest.billing.dtos.view.CustomerPayment;
+import com.sanigest.billing.dtos.view.ReceivableDetail;
+import com.sanigest.billing.dtos.view.ReminderSchedule;
+import com.sanigest.billing.dtos.view.SentReminder;
 import com.sanigest.billing.entity.Invoice;
 import com.sanigest.billing.entity.Payment;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.ReceivableAging;
-import com.sanigest.billing.enums.ReceivableSort;
-import com.sanigest.billing.enums.ReceivableStatusFilter;
+import com.sanigest.billing.enums.filter.ReceivableAging;
+import com.sanigest.billing.enums.filter.ReceivableStatusFilter;
+import com.sanigest.billing.enums.sort.ReceivableSort;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.exceptions.ReceivableErrors;
 import com.sanigest.billing.policy.PaymentPolicy;
-import com.sanigest.billing.service.ReceivableService;
+import com.sanigest.billing.utils.time.BusinessCalendar;
+import com.sanigest.contract.billing.v1.AgingAmounts;
+import com.sanigest.contract.billing.v1.CustomerAgingRow;
 import com.sanigest.contract.billing.v1.CustomerBalancesResponse;
 import com.sanigest.contract.billing.v1.GetCustomerBalancesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesRequest;
 import com.sanigest.contract.billing.v1.ImportOpeningReceivablesResponse;
 import com.sanigest.contract.billing.v1.InvoicePageInfo;
-import com.sanigest.contract.billing.v1.AgingAmounts;
-import com.sanigest.contract.billing.v1.CustomerAgingRow;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsRequest;
+import com.sanigest.contract.billing.v1.ListCustomerPaymentsResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerRequest;
 import com.sanigest.contract.billing.v1.ListReceivablesByCustomerResponse;
 import com.sanigest.contract.billing.v1.ListReceivablesRequest;
@@ -51,10 +55,11 @@ import com.sanigest.contract.billing.v1.RegisterPaymentRequest;
 import com.sanigest.contract.billing.v1.RegisterPaymentResponse;
 import com.sanigest.contract.billing.v1.ReminderScheduleResponse;
 import com.sanigest.contract.billing.v1.SendCollectionReminderResponse;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ImportRows;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
+import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
 import java.time.LocalDate;
@@ -87,17 +92,13 @@ public class ReceivableGrpcMapper {
     public ReceivableQuery toQuery(ListReceivablesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
-        if (request.getPage() < 0 || request.getPage() > MAX_PAGE) {
-            errors.reject("page", "Debe estar entre 0 y " + MAX_PAGE);
-        }
-        int size = request.getSize() == 0 ? DEFAULT_SIZE : request.getSize();
-        if (size < 1 || size > MAX_SIZE) errors.reject("size", "Debe estar entre 1 y " + MAX_SIZE);
+        int size = validatePage(request.getPage(), request.getSize(), errors);
         String text = request.getQuery().strip();
-        if (text.length() > MAX_TEXT) errors.reject("query", "Debe tener como máximo " + MAX_TEXT + " caracteres");
-        LocalDate from = date(request.getFrom(), "from", errors);
-        LocalDate to = date(request.getTo(), "to", errors);
-        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "Debe ser anterior o igual a to");
-        UUID customerId = uuid(request.getCustomerId(), "customerId", errors);
+        if (text.length() > MAX_TEXT) errors.reject("query", "maxCharacters(max=" + MAX_TEXT + ")");
+        LocalDate from = parseDate(request.getFrom(), "from", errors);
+        LocalDate to = parseDate(request.getTo(), "to", errors);
+        if (from != null && to != null && from.isAfter(to)) errors.reject("from", "fromAfterTo");
+        UUID customerId = parseUuid(request.getCustomerId(), "customerId", errors);
         var query = new ReceivableQuery(request.getCompanyId(), request.getPage(), size, text,
             toDomain(ReceivableStatusFilter.class, request.getStatus(), STATUS_FILTER, null, "status", errors),
             toDomain(ReceivableAging.class, request.getAging(), AGING, null, "aging", errors),
@@ -108,19 +109,37 @@ public class ReceivableGrpcMapper {
         return query;
     }
 
+    public CustomerPaymentsQuery toQuery(ListCustomerPaymentsRequest request) {
+        if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
+        var errors = new ValidationErrors();
+        int size = validatePage(request.getPage(), request.getSize(), errors);
+        UUID customerId = parseUuid(request.getCustomerId(), "customerId", errors);
+        if (request.getCustomerId().isBlank()) errors.reject("customerId", "required");
+        throwIfInvalid(errors);
+        return new CustomerPaymentsQuery(request.getCompanyId(), customerId, request.getPage(), size);
+    }
+
+    /** @return the size of the page, the default one if it did not come */
+    private static int validatePage(int page, int requestedSize, ValidationErrors errors) {
+        if (page < 0 || page > MAX_PAGE) errors.reject("page", "between(min=0|max=" + MAX_PAGE + ")");
+        int size = requestedSize == 0 ? DEFAULT_SIZE : requestedSize;
+        if (size < 1 || size > MAX_SIZE) errors.reject("size", "between(min=1|max=" + MAX_SIZE + ")");
+        return size;
+    }
+
     /** Between 1 and {@code MAX_SIZE} customers: those of one page of the list. */
     public List<UUID> toCustomerIds(GetCustomerBalancesRequest request) {
         if (request.getCompanyId() <= 0) throw CommonErrors.invalidCompanyId();
         var errors = new ValidationErrors();
         int count = request.getCustomerIdsCount();
         if (count < 1 || count > MAX_SIZE) {
-            errors.reject("customerIds", "Debe tener entre 1 y " + MAX_SIZE + " elementos");
+            errors.reject("customerIds", "itemsBetween(min=1|max=" + MAX_SIZE + ")");
             throwIfInvalid(errors);
         }
         var ids = new ArrayList<UUID>();
         for (String value : request.getCustomerIdsList()) {
-            UUID id = uuid(value, "customerIds", errors);
-            if (id == null && !errors.hasErrors()) errors.reject("customerIds", "Debe ser un UUID válido");
+            UUID id = parseUuid(value, "customerIds", errors);
+            if (id == null && !errors.hasErrors()) errors.reject("customerIds", "invalidUuid");
             if (errors.hasErrors()) break;
             ids.add(id);
         }
@@ -130,9 +149,10 @@ public class ReceivableGrpcMapper {
 
     public CustomerBalancesResponse toBalancesResponse(List<CustomerBalance> balances) {
         var response = CustomerBalancesResponse.newBuilder();
-        for (var b : balances) {
+        for (var customerBalance : balances) {
             response.addBalances(com.sanigest.contract.billing.v1.CustomerBalance.newBuilder()
-                .setCustomerId(b.customerId().toString()).setOutstanding(money(b.outstanding())));
+                .setCustomerId(customerBalance.customerId().toString())
+                .setOutstanding(formatMoney(customerBalance.outstanding())));
         }
         return response.build();
     }
@@ -143,16 +163,16 @@ public class ReceivableGrpcMapper {
         UUID invoiceId = toInvoiceId(request.getInvoiceId());
         var errors = new ValidationErrors();
         var command = new RegisterPaymentCommand(request.getCompanyId(), invoiceId,
-            decimal(request.getAmount(), "amount", errors),
-            date(request.getPaymentDate(), "paymentDate", errors),
+            parseDecimal(request.getAmount(), "amount", errors),
+            parseDate(request.getPaymentDate(), "paymentDate", errors),
             toDomain(PaymentMethod.class, request.getMethod(), METHOD, null, "method", errors),
-            uuid(request.getAccountId(), "account", errors),
+            parseUuid(request.getAccountId(), "account", errors),
             blankToNull(request.getReference()),
             blankToNull(request.getNotes()),
             request.getInvoiceVersion(),
-            uuid(request.getIdempotencyKey(), "idempotencyKey", errors),
-            decimal(request.getIsrWithheld(), "isrWithheld", errors),
-            decimal(request.getItbisWithheld(), "itbisWithheld", errors));
+            parseUuid(request.getIdempotencyKey(), "idempotencyKey", errors),
+            parseDecimal(request.getIsrWithheld(), "isrWithheld", errors),
+            parseDecimal(request.getItbisWithheld(), "itbisWithheld", errors));
         PaymentPolicy.validate(command, errors);
         throwIfInvalid(errors);
         return command;
@@ -164,8 +184,8 @@ public class ReceivableGrpcMapper {
         return ImportRows.map(request.getRowsList(), row -> {
             var errors = new ValidationErrors();
             var opening = new OpeningReceivable(row.getCustomerTaxId(), row.getCustomerName(), row.getNumber(),
-                date(row.getIssueDate(), "issueDate", errors), date(row.getDueDate(), "dueDate", errors),
-                decimal(row.getBalance(), "balance", errors), decimal(row.getItbis(), "itbis", errors));
+                parseDate(row.getIssueDate(), "issueDate", errors), parseDate(row.getDueDate(), "dueDate", errors),
+                parseDecimal(row.getBalance(), "balance", errors), parseDecimal(row.getItbis(), "itbis", errors));
             throwIfInvalid(errors);
             return opening;
         });
@@ -179,8 +199,8 @@ public class ReceivableGrpcMapper {
     /** An id that is not a canonical UUID does not identify any receivable: NOT_FOUND. */
     public UUID toInvoiceId(String value) {
         var errors = new ValidationErrors();
-        UUID id = value == null || value.isBlank() ? null : uuid(value, "invoiceId", errors);
-        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivableService.NOT_FOUND);
+        UUID id = value == null || value.isBlank() ? null : parseUuid(value, "invoiceId", errors);
+        if (id == null || errors.hasErrors()) throw new ServiceException(ErrorCode.NOT_FOUND, ReceivableErrors.NOT_FOUND);
         return id;
     }
 
@@ -195,68 +215,81 @@ public class ReceivableGrpcMapper {
         var response = ListReceivablesByCustomerResponse.newBuilder()
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
                 .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
-            .setSummary(amounts(result.totals()))
+            .setSummary(toAmounts(result.totals()))
             .setAsOf(result.asOf().toString());
         page.items().forEach(row -> response.addCustomers(CustomerAgingRow.newBuilder()
             .setCustomerId(row.customerId().toString()).setCustomerName(row.customerName())
-            .setAmounts(amounts(row.balances()))));
+            .setAmounts(toAmounts(row.balances()))));
         return response.build();
     }
 
-    private static AgingAmounts amounts(AgingBalances b) {
-        return AgingAmounts.newBuilder().setOutstanding(money(b.outstanding())).setOverdue(money(b.overdue()))
-            .setCurrent(money(b.current())).setD130(money(b.d1To30())).setD3160(money(b.d31To60()))
-            .setD6190(money(b.d61To90())).setD90Plus(money(b.d90Plus())).build();
+    private static AgingAmounts toAmounts(AgingBalances agingBalances) {
+        return AgingAmounts.newBuilder().setOutstanding(formatMoney(agingBalances.outstanding()))
+            .setOverdue(formatMoney(agingBalances.overdue()))
+            .setCurrent(formatMoney(agingBalances.current())).setD130(formatMoney(agingBalances.d1To30()))
+            .setD3160(formatMoney(agingBalances.d31To60()))
+            .setD6190(formatMoney(agingBalances.d61To90())).setD90Plus(formatMoney(agingBalances.d90Plus())).build();
     }
 
-    public ReceivableSummary toSummary(Invoice i, LocalDate today) {
+    public ReceivableSummary toSummary(Invoice invoice, LocalDate today) {
         return ReceivableSummary.newBuilder()
-            .setInvoiceId(i.getId().toString())
-            .setInvoiceNumber(i.getNumber())
-            .setNcf(orEmpty(i.getNcf()))
-            .setCustomerId(i.getCustomerId().toString())
-            .setCustomerName(i.getCustomerName())
-            .setIssueDate(i.getIssueDate().toString())
-            .setDueDate(i.getDueDate().toString())
-            .setTotal(money(i.getTotal()))
-            .setCollected(money(i.getCollected()))
-            .setCredited(money(i.getCredited()))
-            .setIsrWithheld(money(i.getIsrWithheld()))
-            .setItbisWithheld(money(i.getItbisWithheld()))
-            .setBalance(money(i.getBalance()))
-            .setPaymentStatus(paymentStatus(i))
-            .setOpeningBalance(i.isOpeningBalance())
-            .setDaysOverdue(i.getBalance().signum() > 0 ? BusinessCalendar.daysOverdue(i.getDueDate(), today) : 0)
+            .setInvoiceId(invoice.getId().toString())
+            .setInvoiceNumber(invoice.getNumber())
+            .setNcf(orEmpty(invoice.getNcf()))
+            .setCustomerId(invoice.getCustomerId().toString())
+            .setCustomerName(invoice.getCustomerName())
+            .setIssueDate(invoice.getIssueDate().toString())
+            .setDueDate(invoice.getDueDate().toString())
+            .setTotal(formatMoney(invoice.getTotal()))
+            .setCollected(formatMoney(invoice.getCollected()))
+            .setCredited(formatMoney(invoice.getCredited()))
+            .setIsrWithheld(formatMoney(invoice.getIsrWithheld()))
+            .setItbisWithheld(formatMoney(invoice.getItbisWithheld()))
+            .setBalance(formatMoney(invoice.getBalance()))
+            .setPaymentStatus(paymentStatus(invoice))
+            .setOpeningBalance(invoice.isOpeningBalance())
+            .setDaysOverdue(invoice.getBalance()
+                .signum() > 0 ? BusinessCalendar.daysOverdue(invoice.getDueDate(), today) : 0)
             .build();
     }
 
     public ListReceivablesResponse toListResponse(ReceivablePage<ReceivableSummary> result) {
         var page = result.page();
-        ReceivableTotals t = result.totals();
+        ReceivableTotals receivableTotals = result.totals();
         return ListReceivablesResponse.newBuilder()
             .addAllReceivables(page.items())
             .setPage(InvoicePageInfo.newBuilder().setPage(page.page()).setSize(page.size())
                 .setTotalElements(page.totalElements()).setTotalPages(page.totalPages()))
             .setSummary(com.sanigest.contract.billing.v1.ReceivableTotals.newBuilder()
-                .setOutstanding(money(t.outstanding()))
-                .setOverdue(money(t.overdue()))
-                .setCurrent(money(t.current()))
-                .setD130(money(t.d1To30()))
-                .setD3160(money(t.d31To60()))
-                .setD6190(money(t.d61To90()))
-                .setD90Plus(money(t.d90Plus()))
-                .setCollectedInRange(money(t.collectedInRange())))
+                .setOutstanding(formatMoney(receivableTotals.outstanding()))
+                .setOverdue(formatMoney(receivableTotals.overdue()))
+                .setCurrent(formatMoney(receivableTotals.current()))
+                .setD130(formatMoney(receivableTotals.d1To30()))
+                .setD3160(formatMoney(receivableTotals.d31To60()))
+                .setD6190(formatMoney(receivableTotals.d61To90()))
+                .setD90Plus(formatMoney(receivableTotals.d90Plus()))
+                .setCollectedInRange(formatMoney(receivableTotals.collectedInRange())))
             .build();
+    }
+
+    public ListCustomerPaymentsResponse toResponse(PageResult<CustomerPayment> result) {
+        var response = ListCustomerPaymentsResponse.newBuilder()
+            .setPage(InvoicePageInfo.newBuilder().setPage(result.page()).setSize(result.size())
+                .setTotalElements(result.totalElements()).setTotalPages(result.totalPages()));
+        result.items().forEach(item -> response.addPayments(com.sanigest.contract.billing.v1.CustomerPayment.newBuilder()
+            .setPayment(toPayment(item.payment())).setInvoiceId(item.payment().getInvoiceId().toString())
+            .setInvoiceNumber(item.invoiceNumber())));
+        return response.build();
     }
 
     public ReceivableResponse toResponse(ReceivableDetail detail) {
         var builder = ReceivableResponse.newBuilder()
             .setReceivable(toSummary(detail.invoice(), detail.today()))
             .setInvoiceVersion(detail.invoice().getVersion())
-            .setIsrWithholdable(money(detail.withholdable().isr()))
-            .setItbisWithholdable(money(detail.withholdable().itbis()));
+            .setIsrWithholdable(formatMoney(detail.withholdable().isr()))
+            .setItbisWithholdable(formatMoney(detail.withholdable().itbis()));
         if (detail.lastReminderOn() != null) builder.setLastReminderOn(detail.lastReminderOn().toString());
-        detail.payments().forEach(p -> builder.addPayments(payment(p)));
+        detail.payments().forEach(payment -> builder.addPayments(toPayment(payment)));
         return builder.build();
     }
 
@@ -266,37 +299,39 @@ public class ReceivableGrpcMapper {
 
     public SendCollectionReminderResponse toResponse(SentReminder sent) {
         return SendCollectionReminderResponse.newBuilder().setRecipientEmail(sent.recipientEmail())
-            .setDocuments(sent.documents()).setTotal(money(sent.total())).setSentOn(sent.sentOn().toString()).build();
+            .setDocuments(sent.documents()).setTotal(formatMoney(sent.total())).setSentOn(sent.sentOn().toString())
+            .build();
     }
 
     public RegisterPaymentResponse toResponse(PaymentResult result) {
         var invoice = result.invoice();
         return RegisterPaymentResponse.newBuilder()
-            .setPayment(payment(result.payment()))
-            .setBalance(money(invoice.getBalance()))
+            .setPayment(toPayment(result.payment()))
+            .setBalance(formatMoney(invoice.getBalance()))
             .setPaymentStatus(paymentStatus(invoice))
             .setInvoiceVersion(invoice.getVersion())
-            .setIsrWithheld(money(invoice.getIsrWithheld()))
-            .setItbisWithheld(money(invoice.getItbisWithheld()))
+            .setIsrWithheld(formatMoney(invoice.getIsrWithheld()))
+            .setItbisWithheld(formatMoney(invoice.getItbisWithheld()))
             .build();
     }
 
-    private static com.sanigest.contract.billing.v1.Payment payment(Payment p) {
+    private static com.sanigest.contract.billing.v1.Payment toPayment(Payment payment) {
         var builder = com.sanigest.contract.billing.v1.Payment.newBuilder()
-            .setId(p.getId().toString())
-            .setNumber(p.getNumber())
-            .setAmount(money(p.getAmount()))
-            .setPaymentDate(p.getPaymentDate().toString())
-            .setIsrWithheld(money(p.getIsrWithheld()))
-            .setItbisWithheld(money(p.getItbisWithheld()))
-            .setReceived(money(p.getReceived()))
-            .setReference(orEmpty(p.getReference()))
-            .setNotes(orEmpty(p.getNotes()))
-            .setCreatedBy(p.getCreatedByName());
-        if (p.getMethod() != null) {
-            builder.setMethod(proto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD, p.getMethod()));
+            .setId(payment.getId().toString())
+            .setNumber(payment.getNumber())
+            .setAmount(formatMoney(payment.getAmount()))
+            .setPaymentDate(payment.getPaymentDate().toString())
+            .setIsrWithheld(formatMoney(payment.getIsrWithheld()))
+            .setItbisWithheld(formatMoney(payment.getItbisWithheld()))
+            .setReceived(formatMoney(payment.getReceived()))
+            .setReference(orEmpty(payment.getReference()))
+            .setNotes(orEmpty(payment.getNotes()))
+            .setCreatedBy(payment.getCreatedByName());
+        if (payment.getMethod() != null) {
+            builder.setMethod(toProto(com.sanigest.contract.billing.v1.PaymentMethod.class, METHOD,
+                payment.getMethod()));
         }
-        if (p.getCreatedAt() != null) builder.setCreatedAt(timestamp(p.getCreatedAt()));
+        if (payment.getCreatedAt() != null) builder.setCreatedAt(toTimestamp(payment.getCreatedAt()));
         return builder.build();
     }
 

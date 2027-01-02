@@ -47,6 +47,7 @@ public record InvoiceIssuedEvent(
      * @param companyTaxId   the company's RNC or national ID; {@code null} in events from before it was sent
      * @param electronic     DGII seal; {@code null} if the invoice is not electronic
      * @param addedTaxes     legal tip, selective tax and other taxes, within {@code total}; {@code null} if it has none
+     * @param language       the one to write to the customer in ({@code en-US}); {@code null} in the events from before it: Spanish
      */
     public record Data(
         UUID invoiceId,
@@ -67,7 +68,8 @@ public record InvoiceIssuedEvent(
         String invoiceFooter,
         String companyTaxId,
         Electronic electronic,
-        String addedTaxes
+        String addedTaxes,
+        String language
     ) {
         public Data {
             Objects.requireNonNull(invoiceId, "invoiceId");

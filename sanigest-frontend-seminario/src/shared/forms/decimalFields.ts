@@ -19,19 +19,19 @@ export const DATE_MESSAGE = t('invalidDate')
 /** Same texts as the server's 400. */
 export const AMOUNT_POSITIVE = t('amountPositive')
 export const DATE_IN_FUTURE = t('dateInFuture')
-export const decimalsMessage = (n: number) =>
-  n === 0 ? t('wholeNumber') : t('maxDecimals', { count: n })
+export const decimalsMessage = (count: number) =>
+  count === 0 ? t('wholeNumber') : t('maxDecimals', { count })
 
 const PERCENT = /^\d{1,3}(?:\.\d{1,2})?$/
 
 export const isPercent = (value: string) => PERCENT.test(value) && toCents(value) <= 10_000n
 
-export const moneyField = () => z.string().refine((v) => NORMALIZED_MONEY.test(v), MONEY_MESSAGE)
+export const moneyField = () => z.string().refine((value) => NORMALIZED_MONEY.test(value), MONEY_MESSAGE)
 export const percentField = () => z.string().trim().refine(isPercent, PERCENT_MESSAGE)
-export const quantityField = (decimals: number) => z.string().trim().superRefine((value, ctx) => {
+export const quantityField = (decimals: number) => z.string().trim().superRefine((value, context) => {
   const normalized = normalizeQuantity(value)
-  if (normalized === null || /^0(?:\.0*)?$/.test(normalized)) ctx.addIssue({ code: 'custom', message: QUANTITY_MESSAGE })
-  else if (quantityScale(normalized) > decimals) ctx.addIssue({ code: 'custom', message: decimalsMessage(decimals) })
+  if (normalized === null || /^0(?:\.0*)?$/.test(normalized)) context.addIssue({ code: 'custom', message: QUANTITY_MESSAGE })
+  else if (quantityScale(normalized) > decimals) context.addIssue({ code: 'custom', message: decimalsMessage(decimals) })
 })
 
 /** `"10"` → `"10.00"`: percentages and rates travel with 2 decimals. */

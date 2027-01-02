@@ -6,9 +6,10 @@ import static com.sanigest.notification.templates.TemplateTestSupport.ES_DO;
 import static com.sanigest.notification.templates.TemplateTestSupport.variables;
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.sanigest.notification.enums.NotificationType;
+import com.sanigest.notification.dtos.TemplateIdentifier;
+import com.sanigest.notification.enums.failure.RenderingFailure;
+import com.sanigest.notification.enums.type.NotificationType;
 import com.sanigest.notification.exceptions.NotificationRenderingException;
-import com.sanigest.notification.enums.RenderingFailure;
 
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import com.sanigest.notification.dtos.TemplateIdentifier;
 
 /** §32. Real templates from the classpath; without external services or waits. */
 class NotificationTemplateEngineTest {
@@ -89,9 +89,8 @@ class NotificationTemplateEngineTest {
         assertEquals(1, french.version());
         assertEquals(Locale.US, catalog.identify(NotificationType.COMPANY_INVITATION, "company-invitation", 1, Locale.US).locale());
         assertEquals(Locale.US, catalog.identify(NotificationType.SUBSCRIPTION_NOTICE, "subscription-notice", 1, Locale.US).locale());
-        // What a company's customer receives always goes out in Spanish.
-        assertEquals("es", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
-        assertEquals("es", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
+        assertEquals("en", catalog.identify(NotificationType.INVOICE_ISSUED, "invoice-issued", 1, Locale.US).language());
+        assertEquals("en", catalog.identify(NotificationType.COLLECTION_REMINDER, "collection-reminder", 1, Locale.US).language());
     }
 
     // ---------- 6-8: nonexistent template, version or key ----------
@@ -99,10 +98,12 @@ class NotificationTemplateEngineTest {
     @Test
     void tc06MissingTemplateResourceFailsAndNeverYieldsAnEmptyEmail() {
         var catalogV2 = TemplateTestSupport.catalogWith(Set.of(1, 2), Set.of("es"));
-        var e2 = TemplateTestSupport.engine(catalogV2, registry);
-        var v2 = new TemplateIdentifier("company-invitation", 2, ES_DO);
-        assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND, () -> e2.renderHtml(v2, variables("X")));
-        assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND, () -> e2.renderText(v2, variables("X")));
+        var secondEngine = TemplateTestSupport.engine(catalogV2, registry);
+        var templateIdentifier = new TemplateIdentifier("company-invitation", 2, ES_DO);
+        assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND,
+            () -> secondEngine.renderHtml(templateIdentifier, variables("X")));
+        assertFailure(RenderingFailure.TEMPLATE_NOT_FOUND,
+            () -> secondEngine.renderText(templateIdentifier, variables("X")));
         assertEquals(2.0, registry.get("sanigest.notification.template.not_found").tag("templateKey", "company-invitation")
             .counter().count());
         // Startup detects the missing resource.
@@ -191,15 +192,16 @@ class NotificationTemplateEngineTest {
 
     @Test
     void tc14TheUnderlyingResolversOnlyServeTheirOwnFormatUnderTheTemplateRoot() {
-        ClassLoader cl = getClass().getClassLoader();
+        ClassLoader classLoader = getClass().getClassLoader();
         var html = com.sanigest.notification.config.NotificationTemplateConfiguration.engine(
-            org.thymeleaf.templatemode.TemplateMode.HTML, "*.html", false, cl);
-        var ctx = new org.thymeleaf.context.Context(ES_DO);
+            org.thymeleaf.templatemode.TemplateMode.HTML, "*.html", false, classLoader);
+        var context = new org.thymeleaf.context.Context(ES_DO);
         // Text template requested from the HTML engine, resources outside the root and the service's configuration: nothing
         // resolves.
         for (String name : new String[] {"company-invitation/v1/es/email.txt", "../application.yml",
-            "../../application.yml", "../../db/notifications.sql"}) {
-            assertThrows(org.thymeleaf.exceptions.TemplateInputException.class, () -> html.process(name, ctx), name);
+            "../../application.yml", "../../db/migration/V1__baseline.sql"}) {
+            assertThrows(org.thymeleaf.exceptions.TemplateInputException.class, () -> html.process(name, context),
+                name);
         }
     }
 
@@ -220,13 +222,14 @@ class NotificationTemplateEngineTest {
             assertFalse(type.contains("mail") || type.contains("Repository") || type.contains("SecretResolver")
                 || type.contains("LinkBuilder"), type);
         }
-        assertTrue(Arrays.stream(NotificationTemplateEngine.class.getDeclaredConstructors()).allMatch(c ->
-            Arrays.stream(c.getParameterTypes()).noneMatch(t -> t.getName().startsWith("org.springframework.mail"))));
+        assertTrue(Arrays.stream(NotificationTemplateEngine.class.getDeclaredConstructors()).allMatch(constructor ->
+            Arrays.stream(constructor.getParameterTypes())
+                .noneMatch(parameterType -> parameterType.getName().startsWith("org.springframework.mail"))));
     }
 
     private static void assertFailure(RenderingFailure expected, org.junit.jupiter.api.function.Executable call) {
-        var e = assertThrows(NotificationRenderingException.class, call);
-        assertEquals(expected, e.failure());
-        assertNull(e.getCause());
+        var exception = assertThrows(NotificationRenderingException.class, call);
+        assertEquals(expected, exception.failure());
+        assertNull(exception.getCause());
     }
 }

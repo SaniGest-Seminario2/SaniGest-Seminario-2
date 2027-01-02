@@ -1,7 +1,7 @@
 package com.sanigest.company.exceptions;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 
 /**
  * Invalid status transition of an invitation. The message is safe for the client: it never includes
@@ -14,11 +14,11 @@ import com.sanigest.errors.ServiceException;
 public class InvitationStateException extends ServiceException {
 
     public enum Reason {
-        ALREADY_ACCEPTED("La invitación ya fue aceptada"),
-        REVOKED("La invitación fue revocada"),
-        EXPIRED("La invitación expiró"),
-        DECLINED("La invitación fue rechazada"),
-        NOT_EXPIRED("La invitación todavía está vigente");
+        ALREADY_ACCEPTED("The invitation was already accepted"),
+        REVOKED("The invitation was revoked"),
+        EXPIRED("The invitation expired"),
+        DECLINED("The invitation was declined"),
+        NOT_EXPIRED("The invitation is still valid");
 
         private final String message;
 

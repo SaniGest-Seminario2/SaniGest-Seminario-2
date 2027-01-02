@@ -4,11 +4,12 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-import com.sanigest.billing.client.CurrentUserResolver;
-import com.sanigest.billing.repository.InvoiceQuota;
+import com.sanigest.authorization.client.CurrentUserResolver;
+import com.sanigest.billing.repository.InvoiceQuotaRepository;
+import com.sanigest.billing.utils.facade.PlatformUsageFacade;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesRequest;
 import com.sanigest.contract.billing.v1.CountIssuedInvoicesResponse;
-import com.sanigest.errors.CommonErrors;
+import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.grpc.GrpcClient;
 import com.sanigest.grpc.GrpcServer;
 import com.sanigest.grpc.billing.PlatformUsageServiceClient;
@@ -36,7 +37,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
 
 class PlatformUsageGrpcServiceTest {
 
-    private final InvoiceQuota quota = mock(InvoiceQuota.class);
+    private final InvoiceQuotaRepository quota = mock(InvoiceQuotaRepository.class);
     private final CurrentUserResolver currentUser = mock(CurrentUserResolver.class);
     private GrpcServer server;
     private GrpcClient channel;
@@ -44,7 +45,7 @@ class PlatformUsageGrpcServiceTest {
     @BeforeEach
     void start() throws Exception {
         server = new GrpcServer(0, InsecureServerCredentials.create(), ServerInterceptors.intercept(
-            new PlatformUsageGrpcService(quota, currentUser), new GrpcAuthenticationInterceptor(token -> {
+            new PlatformUsageGrpcService(new PlatformUsageFacade(quota, currentUser)), new GrpcAuthenticationInterceptor(token -> {
                 var jwt = Jwt.withTokenValue(token).header("alg", "RS256").subject("s").issuer("http://keycloak.test");
                 if (token.startsWith("admin")) jwt.claim("realm_access", Map.of("roles", List.of("PLATFORM_ADMIN")));
                 if (token.endsWith("otp")) jwt.claim("amr", List.of("otp"));

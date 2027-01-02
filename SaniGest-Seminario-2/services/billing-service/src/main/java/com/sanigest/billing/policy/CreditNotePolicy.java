@@ -1,6 +1,6 @@
 package com.sanigest.billing.policy;
 
-import com.sanigest.billing.dtos.CreateCreditNoteCommand;
+import com.sanigest.billing.dtos.command.CreateCreditNoteCommand;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.HashSet;
@@ -12,30 +12,31 @@ import java.util.HashSet;
 public final class CreditNotePolicy {
 
     public static final int MAX_REASON = 500;
-    static final String REPEATED = "La línea está repetida";
+    static final String REPEATED = "lineRepeated";
 
     private CreditNotePolicy() {}
 
-    public static void validate(CreateCreditNoteCommand c, ValidationErrors errors) {
-        if (c.reason() == null) errors.reject("reason", PaymentPolicy.REQUIRED);
-        else if (c.reason().length() > MAX_REASON) {
-            errors.reject("reason", "Debe tener como máximo " + MAX_REASON + " caracteres");
+    public static void validate(CreateCreditNoteCommand command, ValidationErrors errors) {
+        if (command.reason() == null) errors.reject("reason", PaymentPolicy.REQUIRED);
+        else if (command.reason().length() > MAX_REASON) {
+            errors.reject("reason", "maxCharacters(max=" + MAX_REASON + ")");
         }
-        if (c.invoiceVersion() < 0) errors.reject("invoiceVersion", "No puede ser negativa");
-        if (c.idempotencyKey() == null) errors.reject("idempotencyKey", PaymentPolicy.REQUIRED);
-        if (c.lines().isEmpty() || c.lines().size() > InvoicePolicy.MAX_LINES) {
-            errors.reject("lines", "Debe tener entre 1 y " + InvoicePolicy.MAX_LINES + " líneas");
+        if (command.invoiceVersion() < 0) errors.reject("invoiceVersion", "notNegativeFeminine");
+        if (command.idempotencyKey() == null) errors.reject("idempotencyKey", PaymentPolicy.REQUIRED);
+        if (command.lines().isEmpty() || command.lines().size() > InvoicePolicy.MAX_LINES) {
+            errors.reject("lines", "linesBetween(min=1|max=" + InvoicePolicy.MAX_LINES + ")");
         }
         var seen = new HashSet<Integer>();
-        for (int i = 0; i < c.lines().size(); i++) {
-            var line = c.lines().get(i);
+        for (int i = 0; i < command.lines().size(); i++) {
+            var line = command.lines().get(i);
             if (!seen.add(line.invoiceLine())) errors.reject("lines[" + i + "].line", REPEATED);
-            InvoicePolicy.positive(line.quantity(), "lines[" + i + "].quantity", errors);
+            InvoicePolicy.validatePositive(line.quantity(), "lines[" + i + "].quantity", errors);
         }
-        String reference = c.refund().reference();
+        String reference = command.refund().reference();
         if (reference != null && reference.length() > PaymentPolicy.MAX_REFERENCE) {
-            errors.reject("refundReference", "Debe tener como máximo " + PaymentPolicy.MAX_REFERENCE + " caracteres");
-        } else if (c.refund().method() != null && c.refund().method().requiresReference() && reference == null) {
+            errors.reject("refundReference", "maxCharacters(max=" + PaymentPolicy.MAX_REFERENCE + ")");
+        } else if (command.refund().method() != null && command.refund().method()
+            .requiresReference() && reference == null) {
             errors.reject("refundReference", PaymentPolicy.REFERENCE_REQUIRED);
         }
     }

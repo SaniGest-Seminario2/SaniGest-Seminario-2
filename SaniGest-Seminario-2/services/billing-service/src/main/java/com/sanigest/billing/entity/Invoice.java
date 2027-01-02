@@ -1,18 +1,21 @@
 package com.sanigest.billing.entity;
 
-import com.sanigest.billing.dtos.CatalogItem;
-import com.sanigest.billing.dtos.InvoiceCommand;
-import com.sanigest.billing.dtos.InvoiceCustomer;
-import com.sanigest.billing.dtos.InvoiceIssuer;
-import com.sanigest.billing.dtos.OpeningReceivable;
-import com.sanigest.billing.enums.IncomeType;
-import com.sanigest.billing.enums.InvoiceReceiptType;
-import com.sanigest.billing.enums.InvoiceStatus;
-import com.sanigest.billing.enums.PaymentCondition;
-import com.sanigest.billing.enums.PaymentMethod;
-import com.sanigest.billing.enums.PaymentStatus;
-import com.sanigest.billing.policy.InvoiceCalculator;
-import com.sanigest.billing.utils.SearchText;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.OpeningReceivable;
+import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.InvoiceIssuer;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
+import com.sanigest.billing.entity.embeddable.IssuerDetails;
+import com.sanigest.billing.entity.embeddable.SaleTaxes;
+import com.sanigest.billing.enums.status.InvoiceStatus;
+import com.sanigest.billing.enums.status.PaymentStatus;
+import com.sanigest.billing.enums.type.IncomeType;
+import com.sanigest.billing.enums.type.InvoiceReceiptType;
+import com.sanigest.billing.enums.type.PaymentCondition;
+import com.sanigest.billing.enums.type.PaymentMethod;
+import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.billing.utils.text.SearchText;
 
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -115,6 +118,10 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(length = 1000)
     private String notes;
 
+    /** Catalog Service warehouse the goods leave from; {@code null} as {@code V2__invoice_warehouse.sql} says. */
+    @Column(name = "warehouse_id")
+    private UUID warehouseId;
+
     /** How a cash sale was collected; {@code null} on credit and in those issued before it was requested. */
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", length = 20)
@@ -190,7 +197,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     @Column(name = "search_text", nullable = false, columnDefinition = "text")
     private String searchText;
 
-    /** Creation key; unique per company (partial index in db/invoices.sql). */
+    /** Creation key; unique per company ({@code uk_invoices_company_idempotency_key}). */
     @Column(name = "idempotency_key", updatable = false)
     private UUID idempotencyKey;
 
@@ -279,25 +286,27 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         return invoice;
     }
 
-    private void assign(InvoiceCommand c, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
-        status = Objects.requireNonNull(c.status(), "status");
+    private void assign(InvoiceCommand command, String ncf, InvoiceCustomer customer, Map<UUID, CatalogItem> products) {
+        status = Objects.requireNonNull(command.status(), "status");
         if ((status == InvoiceStatus.ISSUED) != (ncf != null)) {
             throw new IllegalArgumentException("Only an issued invoice has an NCF");
         }
         this.ncf = ncf;
-        receiptType = Objects.requireNonNull(c.receiptType(), "receiptType");
-        customerId = Objects.requireNonNull(c.customerId(), "customerId");
+        receiptType = Objects.requireNonNull(command.receiptType(), "receiptType");
+        customerId = Objects.requireNonNull(command.customerId(), "customerId");
         customerName = Objects.requireNonNull(customer, "customer").name();
         customerTaxId = customer.taxId();
-        paymentCondition = Objects.requireNonNull(c.paymentCondition(), "paymentCondition");
-        issueDate = Objects.requireNonNull(c.issueDate(), "issueDate");
-        dueDate = c.dueDate();
-        notes = c.notes();
-        paymentMethod = c.cashPayment().method();
-        paymentAccountId = c.cashPayment().accountId();
-        paymentReference = c.cashPayment().reference();
+        paymentCondition = Objects.requireNonNull(command.paymentCondition(), "paymentCondition");
+        issueDate = Objects.requireNonNull(command.issueDate(), "issueDate");
+        dueDate = command.dueDate();
+        notes = command.notes();
+        warehouseId = command.warehouseId();
+        paymentMethod = command.cashPayment().method();
+        paymentAccountId = command.cashPayment().accountId();
+        paymentReference = command.cashPayment().reference();
 
-        var newLines = c.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId()))).toList();
+        var newLines = command.lines().stream().map(line -> InvoiceLine.of(line, products.get(line.productId())))
+            .toList();
         // Replace the content (not the list) so that Hibernate tracks the collection.
         lines.clear();
         lines.addAll(newLines);
@@ -306,8 +315,8 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         subtotal = amounts.subtotal();
         discount = amounts.discount();
         itbis = amounts.itbis();
-        taxes = c.taxes();
-        incomeType = c.incomeType();
+        taxes = command.taxes();
+        incomeType = command.incomeType();
         total = amounts.total().add(taxes.added());
 
         // Initial balance; collections move it (applyPayment). A draft does not generate a receivable.
@@ -392,7 +401,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         if (amount == null || amount.signum() <= 0 || amount.compareTo(balance) > 0) {
             throw new IllegalArgumentException("The collection must be greater than 0 and not exceed the balance");
         }
-        balance = InvoiceCalculator.round2(balance.subtract(amount));
+        balance = InvoiceCalculator.roundToCents(balance.subtract(amount));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID : PaymentStatus.PARTIAL;
     }
 
@@ -419,12 +428,12 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
         BigDecimal received = getCollected().subtract(getIsrWithheld()).subtract(getItbisWithheld())
             .max(InvoiceCalculator.ZERO);
         BigDecimal applied = amount.min(balance);
-        credited = InvoiceCalculator.round2(getCredited().add(amount));
-        balance = InvoiceCalculator.round2(balance.subtract(applied));
+        credited = InvoiceCalculator.roundToCents(getCredited().add(amount));
+        balance = InvoiceCalculator.roundToCents(balance.subtract(applied));
         paymentStatus = balance.signum() == 0 ? PaymentStatus.PAID
             : balance.compareTo(getNetTotal()) == 0 ? PaymentStatus.PENDING : PaymentStatus.PARTIAL;
         // What the customer withheld never came in: it is not refunded to them.
-        return InvoiceCalculator.round2(amount.subtract(applied).min(received));
+        return InvoiceCalculator.roundToCents(amount.subtract(applied).min(received));
     }
 
     /** PostgreSQL stores microseconds: truncating prevents a write's response from differing from the GET's. */
@@ -461,6 +470,7 @@ public class Invoice implements Persistable<UUID>, FiscalDocument {
     public LocalDate getIssueDate() { return issueDate; }
     public LocalDate getDueDate() { return dueDate; }
     public String getNotes() { return notes; }
+    public UUID getWarehouseId() { return warehouseId; }
     public PaymentMethod getPaymentMethod() { return paymentMethod; }
     public UUID getPaymentAccountId() { return paymentAccountId; }
     public String getPaymentReference() { return paymentReference; }

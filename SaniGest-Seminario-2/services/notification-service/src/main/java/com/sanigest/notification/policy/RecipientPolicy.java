@@ -1,7 +1,7 @@
 package com.sanigest.notification.policy;
 
-import com.sanigest.notification.enums.NotificationChannel;
-import com.sanigest.validation.ValidEmail;
+import com.sanigest.notification.enums.type.NotificationChannel;
+import com.sanigest.validation.constraint.ValidEmail;
 
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -39,11 +39,11 @@ public final class RecipientPolicy {
             throw new IllegalArgumentException("recipient is required");
         }
         return switch (channel) {
-            case EMAIL -> email(recipient);
+            case EMAIL -> requireEmail(recipient);
         };
     }
 
-    private static String email(String recipient) {
+    private static String requireEmail(String recipient) {
         String normalized = recipient.strip().toLowerCase(Locale.ROOT);
         if (normalized.length() > EMAIL_MAX_LENGTH) {
             throw new IllegalArgumentException("recipient excede " + EMAIL_MAX_LENGTH + " caracteres");

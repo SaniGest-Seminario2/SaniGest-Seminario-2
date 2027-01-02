@@ -6,8 +6,8 @@ import static org.mockito.Mockito.*;
 import com.sanigest.company.support.InMemoryCacheService;
 import com.sanigest.contract.user.v1.UserResponse;
 import com.sanigest.contract.user.v1.UserStatus;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 
 import java.time.Duration;
@@ -57,9 +57,9 @@ class CurrentUserResolverCacheTest {
 
         var resolver = resolver("t1", SUBJECT);
         assertThrows(ServiceException.class, resolver::resolve);
-        var e = assertThrows(ServiceException.class, resolver::resolve);
+        var exception = assertThrows(ServiceException.class, resolver::resolve);
 
-        assertEquals(ErrorCode.PERMISSION_DENIED, e.getCode());
+        assertEquals(ErrorCode.PERMISSION_DENIED, exception.getCode());
         assertTrue(cache.values.isEmpty());
         verify(client, times(2)).getCurrentUser(anyString());
     }

@@ -5,7 +5,7 @@ option java_multiple_files = true;
 
 // Business assistant: answers natural-language questions with the data the user can already see. Every operation is
 // delegated: the forwarded JWT reaches each service queried and the permissions are evaluated in Company Service
-// (CheckPermissions). Read-only: there is no operation that modifies data. See docs/assistant-api.md.
+// (CheckPermissions). Read-only: there is no operation that modifies data.
 service AssistantService {
   // What this user may ask, according to their current permissions. It does not call the AI model.
   rpc GetCapabilities(GetCapabilitiesRequest) returns (CapabilitiesResponse);

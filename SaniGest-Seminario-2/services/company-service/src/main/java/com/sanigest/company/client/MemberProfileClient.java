@@ -1,11 +1,11 @@
 package com.sanigest.company.client;
 
-import com.sanigest.company.dtos.MemberProfile;
+import com.sanigest.company.dtos.integration.MemberProfile;
 import com.sanigest.contract.user.v1.GetUserProfilesRequest;
 import com.sanigest.contract.user.v1.UserProfile;
-import com.sanigest.errors.CommonErrors;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.CommonErrors;
+import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.user.UserServiceClient;
 import com.sanigest.security.grpc.GrpcSecurityContext;
 
@@ -71,9 +71,10 @@ public class MemberProfileClient {
                 .addAllUserIds(ids.subList(from, Math.min(from + BATCH_SIZE, ids.size())).stream()
                     .map(UUID::toString).toList());
             if (text != null) request.setQuery(text);
-            for (UserProfile p : call(request.build(), authorization)) {
-                UUID id = UUID.fromString(p.getId());
-                result.put(id, new MemberProfile(id, p.getFirstName(), p.getLastName(), p.getEmail()));
+            for (UserProfile userProfile : call(request.build(), authorization)) {
+                UUID id = UUID.fromString(userProfile.getId());
+                result.put(id, new MemberProfile(id, userProfile.getFirstName(), userProfile.getLastName(),
+                    userProfile.getEmail()));
             }
         }
         return result;
@@ -82,15 +83,16 @@ public class MemberProfileClient {
     private List<UserProfile> call(GetUserProfilesRequest request, String authorization) {
         try {
             return client.getUserProfiles(request, authorization).getProfilesList();
-        } catch (StatusRuntimeException e) {
-            throw switch (e.getStatus().getCode()) {
+        } catch (StatusRuntimeException exception) {
+            throw switch (exception.getStatus().getCode()) {
                 case UNAVAILABLE -> new ServiceException(ErrorCode.UNAVAILABLE,
-                    "El servicio de usuarios no está disponible");
+                    "The users service is not available");
                 case DEADLINE_EXCEEDED -> new ServiceException(ErrorCode.DEADLINE_EXCEEDED,
-                    "El servicio de usuarios no respondió a tiempo");
+                    "The users service did not answer in time");
                 case UNAUTHENTICATED -> CommonErrors.authenticationRequired();
                 default -> {
-                    log.warn("Unexpected error from User Service in GetUserProfiles: {}", e.getStatus().getCode());
+                    log.warn("Unexpected error from User Service in GetUserProfiles: {}",
+                        exception.getStatus().getCode());
                     yield CommonErrors.internal();
                 }
             };
@@ -101,7 +103,7 @@ public class MemberProfileClient {
         Jwt jwt;
         try {
             jwt = authenticatedJwt.get();
-        } catch (StatusRuntimeException e) {
+        } catch (StatusRuntimeException exception) {
             throw CommonErrors.authenticationRequired();
         }
         if (jwt == null || jwt.getTokenValue() == null || jwt.getTokenValue().isBlank()) {

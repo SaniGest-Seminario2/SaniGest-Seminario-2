@@ -1,0 +1,98 @@
+name: Browser tests
+
+# The operations that can never fail (sell, collect, buy, pay, issue a note and close the shift) in a real browser and
+# against the full stack: sanigest-frontend-seminario/browser-tests. They need every image built, so they run every
+# night, by hand, or on the pull requests that touch them.
+on:
+  schedule:
+    # Tuesday to Saturday, 06:30 UTC: after each working day in the Dominican Republic.
+    - cron: "30 6 * * 2-6"
+  pull_request:
+    branches: [main, release-dev]
+    paths:
+      - sanigest-frontend-seminario/browser-tests/**
+      - sanigest-frontend-seminario/playwright.config.ts
+      - SaniGest-Seminario-2/compose*.yml
+      - SaniGest-Seminario-2/infrastructure/dev-seed/**
+      - .github/workflows/browser-tests.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browser-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_COLOR: "1"
+
+jobs:
+  browser-tests:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: sanigest-frontend-seminario
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js and the dependencies
+        uses: ./.github/actions/setup-node
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Pull the base images
+        run: |
+          bash ../.github/scripts/setup/pull-images.sh postgres:17 redis:8.2-alpine apache/kafka:4.1.1 axllent/mailpit:v1.35.1 \
+            quay.io/keycloak/keycloak:26.8.2 python:3.12-slim maven:3.9.11-eclipse-temurin-21 \
+            maven:3.9.11-eclipse-temurin-21-alpine eclipse-temurin:21-jre-alpine
+
+      # Without a request limit: a single user does in two minutes the work of several days.
+      - name: Build the service images
+        working-directory: SaniGest-Seminario-2
+        run: |
+          bash ../.github/scripts/setup/write-env.sh .env.example .env
+          echo "GATEWAY_RATE_LIMIT_ENABLED=false" >> .env
+          # No "--ansi always": it requires an interactive console, which the runner does not have.
+          docker compose --progress plain build
+
+      # It starts everything it depends on, which is the whole stack, and waits until it is healthy.
+      - name: Start the services and create the company of the tests
+        working-directory: SaniGest-Seminario-2
+        run: >-
+          docker compose --progress plain run --rm -e DEV_SEED_EMAIL=browser-tests@sanigest.local
+          -e DEV_SEED_HISTORY=false -e DEV_SEED_WRITES_PER_MINUTE=600 dev-seed
+
+      # Three times and without retries: a test that only passes sometimes has to be noticed.
+      - name: Run the tests
+        run: npm run test:browser -- --repeat-each=3
+
+      - name: Test summary
+        if: ${{ !cancelled() }}
+        run: python3 ../.github/scripts/report/test_report.py "Browser tests" test-results/junit.xml
+
+      - name: Save the service logs
+        if: ${{ failure() }}
+        working-directory: SaniGest-Seminario-2
+        run: |
+          mkdir -p ../sanigest-frontend-seminario/test-results
+          docker compose ps --all > ../sanigest-frontend-seminario/test-results/services.txt
+          docker compose logs --no-color --timestamps > ../sanigest-frontend-seminario/test-results/services.log
+
+      # Videos and traces of what failed. To see a trace: npx playwright show-trace trace.zip
+      - name: Upload the videos, the traces and the logs
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-tests-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            sanigest-frontend-seminario/test-results/
+            sanigest-frontend-seminario/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7

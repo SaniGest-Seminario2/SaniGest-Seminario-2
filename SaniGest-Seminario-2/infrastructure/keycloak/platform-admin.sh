@@ -1,5 +1,5 @@
 #!/bin/bash
-# Grants or removes access to the platform panel (docs/platform-panel.md): the PLATFORM_ADMIN realm role. It is the
+# Grants or removes access to the platform panel: the PLATFORM_ADMIN realm role. It is the
 # only way besides the Keycloak console: no company, invitation or SaniGest API can assign it.
 #
 #   docker compose run --rm --entrypoint /bin/bash -v ./infrastructure/keycloak:/opt/platform:ro \

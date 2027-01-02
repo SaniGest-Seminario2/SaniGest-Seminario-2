@@ -1,0 +1,45 @@
+@page {
+  size: letter;
+  margin: 16mm 15mm 18mm;
+  @bottom-left { font: 7.5pt Inter; color: #7b8998; }
+  @bottom-right { font: 7.5pt Inter; color: #7b8998; }
+}
+body { margin: 0; font: 9pt/1.4 Inter, "DejaVu Sans", sans-serif; color: #17324b; font-variant-numeric: tabular-nums; }
+header, .data, .notes { overflow-wrap: anywhere; }
+p, h1, h2, dl, dd { margin: 0; }
+header { display: flex; justify-content: space-between; gap: 10mm; padding-bottom: 5mm; border-bottom: 1.5pt solid #153c5d; }
+.issuer { flex: 1; }
+.issuer strong { display: block; font-size: 14pt; color: #153c5d; }
+.issuer span { display: block; }
+.logo { display: block; max-width: 50mm; max-height: 20mm; margin-bottom: 2mm; }
+.title { max-width: 85mm; text-align: right; }
+h1 { font-size: 13pt; line-height: 1.25; }
+.title p { font-size: 11pt; }
+.notice { margin-top: 4mm; padding: 2mm 3mm; border: 1pt dashed #a8372f; color: #a8372f; font-weight: 700; text-align: center; }
+.data { display: flex; gap: 10mm; margin: 5mm 0; }
+.data > * { flex: 1; }
+.party span { display: block; }
+.label, dt { color: #5d6f80; }
+.strong { font-weight: 700; }
+dl > div { display: flex; justify-content: space-between; gap: 5mm; }
+dd { text-align: right; }
+h2 { margin-top: 6mm; font-size: 10pt; break-after: avoid; }
+table { width: 100%; margin-top: 3mm; border-collapse: collapse; }
+th { padding: 2mm 1.5mm; background: #153c5d; color: #fff; font-size: 8pt; text-align: left; vertical-align: bottom; }
+td { padding: 1.6mm 1.5mm; border-bottom: 0.5pt solid #e2eaf0; vertical-align: top; white-space: pre-line; }
+tr { break-inside: avoid; }
+.n { text-align: right; white-space: nowrap; }
+/* Only the cells that need it: on every cell, a long report takes a third longer. */
+.long { overflow-wrap: anywhere; }
+.totals td { border-top: 1pt solid #153c5d; font-weight: 700; }
+footer { display: flex; justify-content: space-between; align-items: flex-end; gap: 10mm; margin-top: 5mm; break-inside: avoid; }
+.seal { font-size: 7.5pt; }
+.seal img { display: block; width: 28mm; }
+.seal span { display: block; }
+.summary { width: 80mm; margin-left: auto; padding: 2mm 4mm; border: 0.5pt solid #e2eaf0; background: #f7f9fb; }
+.summary > div { padding: 1mm 0; }
+.summary > .strong:not(:first-child) { border-top: 0.75pt solid #17324b; }
+.summary > .strong { font-size: 12pt; }
+.summary > .strong dt { color: inherit; }
+.notes { margin-top: 5mm; }
+.notes p { white-space: pre-line; }

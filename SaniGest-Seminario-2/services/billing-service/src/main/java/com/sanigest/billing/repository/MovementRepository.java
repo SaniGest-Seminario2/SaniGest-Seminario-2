@@ -1,6 +1,7 @@
 package com.sanigest.billing.repository;
 
 import com.sanigest.billing.entity.Movement;
+import com.sanigest.billing.utils.text.MovementTexts;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,16 +38,22 @@ public interface MovementRepository extends Repository<Movement, UUID>, JpaSpeci
           AND NOT EXISTS (SELECT 1 FROM ReconciledMovement r WHERE r.accountId = :accountId AND r.movementId = m.id)""")
     long countUnreconciled(long companyId, UUID accountId, LocalDate from, LocalDate to);
 
-    /** @param pattern for {@code LIKE}, already escaped */
+    /**
+     * @param pattern what the number, the concept or the reference contains, for {@code LIKE}, already escaped
+     * @param search  what else the text finds
+     * @param number  its {@code number}, like {@code pattern}
+     */
     @Query("""
         SELECT m FROM Movement m
         WHERE m.companyId = :companyId AND (m.accountId = :accountId OR m.destinationAccountId = :accountId)
           AND m.date BETWEEN :from AND :to AND m.voidedAt IS NULL
           AND NOT EXISTS (SELECT 1 FROM ReconciledMovement r WHERE r.accountId = :accountId AND r.movementId = m.id)
-          AND m.searchText LIKE :pattern ESCAPE '\\'
+          AND (m.searchText LIKE :pattern ESCAPE '\\' OR m.category IN :#{#search.categories}
+               OR m.conceptCode IN :#{#search.concepts}
+               OR (m.conceptCode IN :#{#search.numbered} AND LOWER(m.sourceNumber) LIKE :number ESCAPE '\\'))
         ORDER BY m.date DESC, m.createdAt DESC, m.id""")
     Page<Movement> searchUnreconciled(long companyId, UUID accountId, LocalDate from, LocalDate to, String pattern,
-        Pageable page);
+        MovementTexts.Search search, String number, Pageable page);
 
     /** The account's money in minus money out; {@code null} without movements. */
     @Query("""

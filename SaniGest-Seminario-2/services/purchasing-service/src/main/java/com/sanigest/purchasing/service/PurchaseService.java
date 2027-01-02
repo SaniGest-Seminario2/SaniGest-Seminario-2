@@ -1,24 +1,30 @@
 package com.sanigest.purchasing.service;
 
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.purchasing.dtos.CreatePurchaseCommand;
-import com.sanigest.purchasing.dtos.PageResult;
-import com.sanigest.purchasing.dtos.PurchaseCommand;
-import com.sanigest.purchasing.dtos.PurchasePage;
-import com.sanigest.purchasing.dtos.PurchaseQuery;
-import com.sanigest.purchasing.dtos.UpdatePurchaseCommand;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.paging.PageResult;
+import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
+import com.sanigest.purchasing.dtos.integration.CatalogProduct;
+import com.sanigest.purchasing.dtos.page.PurchasePage;
+import com.sanigest.purchasing.dtos.query.PurchaseQuery;
 import com.sanigest.purchasing.entity.Purchase;
-import com.sanigest.purchasing.enums.PurchaseSort;
-import com.sanigest.purchasing.messaging.PurchaseRecordedOutbox;
-import com.sanigest.purchasing.messaging.PurchaseStockOutbox;
-import com.sanigest.purchasing.messaging.SupplierPaymentOutbox;
-import com.sanigest.purchasing.enums.PurchaseStatus;
-import com.sanigest.purchasing.enums.SupplierStatus;
-import com.sanigest.purchasing.repository.PurchaseNumberSequence;
+import com.sanigest.purchasing.enums.sort.PurchaseSort;
+import com.sanigest.purchasing.enums.status.PurchaseStatus;
+import com.sanigest.purchasing.enums.status.SupplierStatus;
+import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
+import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.mappers.AuditSnapshotMapper;
+import com.sanigest.purchasing.messaging.outbox.DocumentAuditOutbox;
+import com.sanigest.purchasing.messaging.outbox.PurchaseRecordedOutbox;
+import com.sanigest.purchasing.messaging.outbox.PurchaseStockOutbox;
+import com.sanigest.purchasing.messaging.outbox.SupplierPaymentOutbox;
 import com.sanigest.purchasing.repository.PurchaseRepository;
-import com.sanigest.purchasing.repository.PurchaseSpecifications;
 import com.sanigest.purchasing.repository.SupplierRepository;
+import com.sanigest.purchasing.repository.sequence.PurchaseNumberSequence;
+import com.sanigest.purchasing.utils.facade.PurchaseFacade;
+import com.sanigest.purchasing.utils.specification.PurchaseSpecifications;
 import com.sanigest.validation.ValidationErrors;
 
 import java.util.Map;
@@ -46,14 +52,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PurchaseService {
 
-    /** Same message if it does not exist, if it belongs to another company or if the id is not a UUID. */
-    public static final String NOT_FOUND = "El registro no existe en la empresa";
-    static final String VERSION_CONFLICT = "El registro fue modificado por otro usuario; recárgalo antes de guardar";
-    static final String ALREADY_REGISTERED = "El registro ya fue registrado y no se puede editar";
-    static final String NCF_REPEATED = "ncf: Ya está registrado con este proveedor en %s";
-    static final String SUPPLIER_NOT_FOUND = "supplierId: El proveedor no existe en la empresa";
-    static final String SUPPLIER_INACTIVE = "supplierId: El proveedor está inactivo";
-
     private final PurchaseRepository repository;
     private final SupplierRepository suppliers;
     private final PurchaseNumberSequence numbers;
@@ -61,11 +59,12 @@ public class PurchaseService {
     private final PurchaseRecordedOutbox recordedOutbox;
     private final SupplierPaymentOutbox paymentOutbox;
     private final WithholdingService withholdings;
+    private final DocumentAuditOutbox auditOutbox;
 
     public PurchaseService(PurchaseRepository repository, SupplierRepository suppliers,
             PurchaseNumberSequence numbers, PurchaseStockOutbox stockOutbox,
             PurchaseRecordedOutbox recordedOutbox, SupplierPaymentOutbox paymentOutbox,
-            WithholdingService withholdings) {
+            WithholdingService withholdings, DocumentAuditOutbox auditOutbox) {
         this.repository = repository;
         this.suppliers = suppliers;
         this.numbers = numbers;
@@ -73,6 +72,7 @@ public class PurchaseService {
         this.recordedOutbox = recordedOutbox;
         this.paymentOutbox = paymentOutbox;
         this.withholdings = withholdings;
+        this.auditOutbox = auditOutbox;
     }
 
     /**
@@ -80,39 +80,42 @@ public class PurchaseService {
      * {@code uk_purchases_company_idempotency_key} covers two simultaneous submissions
      * ({@link DuplicateIdempotencyKeyException}).
      *
-     * @param productNames name of each product of the lines, already checked in the catalog
+     * @param products each product of the lines, already checked in the catalog
      */
     @Transactional
-    public Purchase create(CreatePurchaseCommand command, Map<UUID, String> productNames, UUID actorId) {
+    public Purchase create(CreatePurchaseCommand command, Map<UUID, CatalogProduct> products, UUID actorId) {
         var existing = repository.findByCompanyIdAndIdempotencyKey(command.companyId(), command.idempotencyKey());
         if (existing.isPresent()) {
-            return loaded(existing.get());
+            return withLinesLoaded(existing.get());
         }
         var values = command.values();
         String supplierName = activeSupplierName(values.companyId(), values.supplierId());
         requireNewNcf(values, command.idempotencyKey());
-        var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, productNames,
+        var purchase = Purchase.create(values, numbers.next(values.companyId()), supplierName, products,
             command.idempotencyKey(), actorId);
-        withhold(values, purchase);
+        applyWithholding(values, purchase);
         Purchase saved;
         try {
             saved = repository.saveAndFlush(purchase);
-        } catch (DataIntegrityViolationException e) {
-            throw new DuplicateIdempotencyKeyException(e);
+        } catch (DataIntegrityViolationException exception) {
+            throw new DuplicateIdempotencyKeyException(exception);
         }
-        registered(saved);
-        return loaded(saved);
+        publishRegistered(saved);
+        auditOutbox.appendCreated(saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     @Transactional(readOnly = true)
     public Optional<Purchase> findByIdempotencyKey(long companyId, UUID idempotencyKey) {
-        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey).map(PurchaseService::loaded);
+        return repository.findByCompanyIdAndIdempotencyKey(companyId, idempotencyKey)
+            .map(PurchaseService::withLinesLoaded);
     }
 
     @Transactional(readOnly = true)
     public Purchase get(long companyId, UUID purchaseId) {
-        return loaded(repository.findByCompanyIdAndId(companyId, purchaseId).filter(p -> !p.isOpeningBalance())
-            .orElseThrow(PurchaseService::notFound));
+        return withLinesLoaded(repository.findByCompanyIdAndId(companyId, purchaseId)
+            .filter(purchase -> !purchase.isOpeningBalance())
+            .orElseThrow(PurchaseErrors::notFound));
     }
 
     /**
@@ -120,22 +123,24 @@ public class PurchaseService {
      * registered document is immutable. The immediate flush leaves the new version and date in the returned entity.
      */
     @Transactional
-    public Purchase update(UpdatePurchaseCommand command, Map<UUID, String> productNames) {
+    public Purchase update(UpdatePurchaseCommand command, Map<UUID, CatalogProduct> products, UUID actorId) {
         var purchase = repository.findByCompanyIdAndIdForUpdate(command.companyId(), command.purchaseId())
-            .orElseThrow(PurchaseService::notFound);
+            .orElseThrow(PurchaseErrors::notFound);
         if (purchase.getVersion() != command.expectedVersion()) {
-            throw new ServiceException(ErrorCode.ALREADY_EXISTS, VERSION_CONFLICT);
+            throw new ServiceException(ErrorCode.ALREADY_EXISTS, PurchaseErrors.VERSION_CONFLICT);
         }
         if (purchase.getStatus() != PurchaseStatus.DRAFT) {
-            throw alreadyRegistered();
+            throw PurchaseErrors.alreadyRegistered();
         }
         var values = command.values();
         requireNewNcf(values, null);
-        purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), productNames);
-        withhold(values, purchase);
+        var before = AuditSnapshotMapper.of(purchase);
+        purchase.update(values, activeSupplierName(values.companyId(), values.supplierId()), products);
+        applyWithholding(values, purchase);
         var saved = repository.saveAndFlush(purchase);
-        registered(saved);
-        return loaded(saved);
+        publishRegistered(saved);
+        auditOutbox.appendUpdated(before, saved, actorId);
+        return withLinesLoaded(saved);
     }
 
     /**
@@ -149,7 +154,7 @@ public class PurchaseService {
             : Sort.by(Sort.Order.desc("documentDate"), Sort.Order.desc("number"), Sort.Order.asc("id"));
         var page = repository.findAll(PurchaseSpecifications.matching(query),
             PageRequest.of(query.page(), query.size(), sort));
-        return new PurchasePage<>(PageResult.of(page, mapper), repository.totals(query));
+        return new PurchasePage<>(PageResult.of(page, mapper), repository.calculateTotals(query));
     }
 
     /**
@@ -163,49 +168,43 @@ public class PurchaseService {
         repository.lock("purchase-ncf:" + values.companyId() + ":" + values.supplierId() + ":" + values.ncf());
         repository.findFirstByCompanyIdAndSupplierIdAndNcfAndStatus(values.companyId(), values.supplierId(), values.ncf(),
                 PurchaseStatus.REGISTERED)
-            .filter(p -> idempotencyKey == null || !idempotencyKey.equals(p.getIdempotencyKey()))
-            .ifPresent(p -> {
-                throw new ServiceException(ErrorCode.INVALID_ARGUMENT, NCF_REPEATED.formatted(p.getNumber()));
+            .filter(purchase -> idempotencyKey == null || !idempotencyKey.equals(purchase.getIdempotencyKey()))
+            .ifPresent(purchase -> {
+                throw new ServiceException(ErrorCode.INVALID_ARGUMENT,
+                    PurchaseErrors.NCF_REPEATED.formatted(purchase.getNumber()));
             });
     }
 
-    private void registered(Purchase saved) {
+    private void publishRegistered(Purchase saved) {
         if (saved.getStatus() != PurchaseStatus.REGISTERED) return;
-        stockOutbox.registered(saved);
-        recordedOutbox.registered(saved);
+        stockOutbox.appendRegistered(saved);
+        recordedOutbox.appendRegistered(saved);
         if (saved.isPaidInCash()) paymentOutbox.paidInCash(saved);
     }
 
     /** When registering in cash, the payment's date is the document's. */
-    private void withhold(PurchaseCommand values, Purchase purchase) {
+    private void applyWithholding(PurchaseCommand values, Purchase purchase) {
         if (values.withholding().isEmpty()) return;
         var errors = new ValidationErrors();
-        var withholding = withholdings.withhold(values.withholding(), purchase, purchase.getDocumentDate(), errors);
+        var withholding = withholdings.createWithholding(values.withholding(), purchase, purchase.getDocumentDate(),
+            errors);
         if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         purchase.withholdInCash(withholding);
-    }
-
-    static ServiceException alreadyRegistered() {
-        return new ServiceException(ErrorCode.ALREADY_EXISTS, ALREADY_REGISTERED);
     }
 
     /** The supplier must exist in the company and be active; its name is stored in the document. */
     private String activeSupplierName(long companyId, UUID supplierId) {
         var supplier = suppliers.findByCompanyIdAndId(companyId, supplierId)
-            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_NOT_FOUND));
+            .orElseThrow(() -> new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.SUPPLIER_NOT_FOUND));
         if (supplier.getStatus() != SupplierStatus.ACTIVE) {
-            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, SUPPLIER_INACTIVE);
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, PurchaseErrors.SUPPLIER_INACTIVE);
         }
         return supplier.getName();
     }
 
     /** The lines are lazy: they are loaded before leaving the transaction ({@code open-in-view} is off). */
-    private static Purchase loaded(Purchase purchase) {
+    private static Purchase withLinesLoaded(Purchase purchase) {
         purchase.getLines().size();
         return purchase;
-    }
-
-    private static ServiceException notFound() {
-        return new ServiceException(ErrorCode.NOT_FOUND, NOT_FOUND);
     }
 }

@@ -8,6 +8,8 @@ export type TemplateColumn = {
   text?: boolean
   /** Dropdown list. All together, up to 255 characters (Excel's limit) and without commas. */
   options?: readonly string[]
+  /** The list only proposes: another value can be typed. */
+  open?: boolean
 }
 export type TemplateSheet = { name: string; columns: readonly TemplateColumn[]; rows?: readonly (readonly string[])[] }
 
@@ -38,39 +40,39 @@ function columnName(index: number): string {
 }
 
 const rowXml = (number: number, values: readonly string[], style: number) =>
-  `<row r="${number}">${values.map((value, i) => (value === '' ? ''
-    : `<c r="${columnName(i)}${number}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`)).join('')}</row>`
+  `<row r="${number}">${values.map((value, index) => (value === '' ? ''
+    : `<c r="${columnName(index)}${number}" s="${style}" t="inlineStr"><is><t xml:space="preserve">${escapeXml(value)}</t></is></c>`)).join('')}</row>`
 
 function sheetXml({ columns, rows = [] }: TemplateSheet): string {
-  const lists = columns.flatMap(({ options }, i) => (options
-    ? [`<dataValidation type="list" allowBlank="1" showErrorMessage="1" sqref="${columnName(i)}2:${columnName(i)}${LAST_ROW}">`
+  const lists = columns.flatMap(({ options, open }, index) => (options
+    ? [`<dataValidation type="list" allowBlank="1" showErrorMessage="${open ? 0 : 1}" sqref="${columnName(index)}2:${columnName(index)}${LAST_ROW}">`
       + `<formula1>"${escapeXml(options.join(','))}"</formula1></dataValidation>`]
     : []))
   return `${HEAD}<worksheet xmlns="${MAIN}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" `
     + 'activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>'
-    + columns.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${c.width}" customWidth="1" style="${c.text ? 2 : 0}"/>`).join('')
-    + `</cols><sheetData>${rowXml(1, columns.map((c) => c.header), 1)}${rows.map((r, i) => rowXml(i + 2, r, 3)).join('')}</sheetData>`
+    + columns.map((column, index) => `<col min="${index + 1}" max="${index + 1}" width="${column.width}" customWidth="1" style="${column.text ? 2 : 0}"/>`).join('')
+    + `</cols><sheetData>${rowXml(1, columns.map((column) => column.header), 1)}${rows.map((row, index) => rowXml(index + 2, row, 3)).join('')}</sheetData>`
     + (lists.length > 0 ? `<dataValidations count="${lists.length}">${lists.join('')}</dataValidations>` : '') + '</worksheet>'
 }
 
 /** Workbook with fixed headers in the first row of each sheet. */
 export function writeXlsx(sheets: readonly TemplateSheet[]): Uint8Array<ArrayBuffer> {
-  const each = (render: (sheet: TemplateSheet, id: number) => string) => sheets.map((sheet, i) => render(sheet, i + 1)).join('')
+  const renderEachSheet = (render: (sheet: TemplateSheet, id: number) => string) => sheets.map((sheet, index) => render(sheet, index + 1)).join('')
   return createZip({
     '[Content_Types].xml': `${HEAD}<Types xmlns="${PACKAGE}/content-types">`
       + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
       + '<Default Extension="xml" ContentType="application/xml"/>'
       + `<Override PartName="/xl/workbook.xml" ContentType="${CONTENT}.sheet.main+xml"/>`
       + `<Override PartName="/xl/styles.xml" ContentType="${CONTENT}.styles+xml"/>`
-      + `${each((_, id) => `<Override PartName="/xl/worksheets/sheet${id}.xml" ContentType="${CONTENT}.worksheet+xml"/>`)}</Types>`,
+      + `${renderEachSheet((_, id) => `<Override PartName="/xl/worksheets/sheet${id}.xml" ContentType="${CONTENT}.worksheet+xml"/>`)}</Types>`,
     '_rels/.rels': `${HEAD}<Relationships xmlns="${PACKAGE}/relationships">`
       + `<Relationship Id="rId1" Type="${RELATIONS}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
     'xl/workbook.xml': `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${RELATIONS}"><sheets>`
-      + `${each(({ name }, id) => `<sheet name="${escapeXml(name)}" sheetId="${id}" r:id="rId${id}"/>`)}</sheets></workbook>`,
+      + `${renderEachSheet(({ name }, id) => `<sheet name="${escapeXml(name)}" sheetId="${id}" r:id="rId${id}"/>`)}</sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': `${HEAD}<Relationships xmlns="${PACKAGE}/relationships">`
-      + each((_, id) => `<Relationship Id="rId${id}" Type="${RELATIONS}/worksheet" Target="worksheets/sheet${id}.xml"/>`)
+      + renderEachSheet((_, id) => `<Relationship Id="rId${id}" Type="${RELATIONS}/worksheet" Target="worksheets/sheet${id}.xml"/>`)
       + `<Relationship Id="rId${sheets.length + 1}" Type="${RELATIONS}/styles" Target="styles.xml"/></Relationships>`,
     'xl/styles.xml': STYLES,
-    ...Object.fromEntries(sheets.map((sheet, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sheet)])),
+    ...Object.fromEntries(sheets.map((sheet, index) => [`xl/worksheets/sheet${index + 1}.xml`, sheetXml(sheet)])),
   })
 }

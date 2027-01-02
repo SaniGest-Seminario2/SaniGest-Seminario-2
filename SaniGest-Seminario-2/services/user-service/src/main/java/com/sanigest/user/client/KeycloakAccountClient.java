@@ -1,12 +1,12 @@
 package com.sanigest.user.client;
 
 import com.nimbusds.jose.util.JSONObjectUtils;
-import com.sanigest.errors.ErrorCode;
-import com.sanigest.errors.ServiceException;
-import com.sanigest.security.service.ServiceClientProperties;
-import com.sanigest.security.service.ServiceTokenException;
-import com.sanigest.security.service.ServiceTokenProvider;
-import com.sanigest.user.config.KeycloakAccountProperties;
+import com.sanigest.errors.enums.ErrorCode;
+import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.security.identity.ServiceClientProperties;
+import com.sanigest.security.identity.ServiceTokenException;
+import com.sanigest.security.identity.ServiceTokenProvider;
+import com.sanigest.user.config.properties.KeycloakAccountProperties;
 
 import java.io.IOException;
 import java.net.URI;
@@ -37,9 +37,9 @@ public class KeycloakAccountClient {
 
     private static final Logger log = LoggerFactory.getLogger(KeycloakAccountClient.class);
 
-    static final String WRONG_PASSWORD = "currentPassword: La contraseña actual no es correcta";
-    static final String REJECTED_PASSWORD = "newPassword: No cumple los requisitos de seguridad";
-    static final String LOCKED = "Demasiados intentos fallidos. Espera unos minutos e intenta nuevamente.";
+    static final String WRONG_PASSWORD = "currentPassword: wrongPassword";
+    static final String REJECTED_PASSWORD = "newPassword: passwordRejected";
+    static final String LOCKED = "passwordLocked";
 
     private final KeycloakAccountProperties properties;
     private final HttpClient http;
@@ -61,7 +61,7 @@ public class KeycloakAccountClient {
     /** @param subject the user's id in Keycloak ({@code sub} claim of the already validated JWT) */
     public void changePassword(String subject, String currentPassword, String newPassword) {
         verify(subject, currentPassword);
-        var response = admin("PUT", "/users/" + encode(subject) + "/reset-password",
+        var response = callAdminApi("PUT", "/users/" + encode(subject) + "/reset-password",
             Map.of("type", "password", "value", newPassword, "temporary", false));
         if (response.statusCode() == 400) {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, REJECTED_PASSWORD);
@@ -70,13 +70,14 @@ public class KeycloakAccountClient {
     }
 
     private void verify(String subject, String password) {
-        var user = admin("GET", "/users/" + encode(subject), null);
+        var user = callAdminApi("GET", "/users/" + encode(subject), null);
         requireSuccess(user, "users");
         String username = (String) parse(user).get("username");
 
         var response = send(HttpRequest.newBuilder(tokenUri)
             .header("Content-Type", "application/x-www-form-urlencoded")
-            .POST(BodyPublishers.ofString(form(Map.of("grant_type", "password", "client_id", properties.clientId(),
+            .POST(BodyPublishers.ofString(encodeForm(Map.of("grant_type", "password", "client_id",
+                properties.clientId(),
                 "client_secret", properties.clientSecret(), "username", username, "password", password)))));
         if (response.statusCode() == 200) {
             closeSession(parse(response).get("session_state"));
@@ -84,13 +85,13 @@ public class KeycloakAccountClient {
         }
         // Keycloak answers the same to a wrong password and to a locked account; they are told apart separately.
         if ("invalid_grant".equals(parse(response).get("error"))) {
-            var attempts = admin("GET", "/attack-detection/brute-force/users/" + encode(subject), null);
+            var attempts = callAdminApi("GET", "/attack-detection/brute-force/users/" + encode(subject), null);
             if (attempts.statusCode() == 200 && Boolean.TRUE.equals(parse(attempts).get("disabled"))) {
                 throw new ServiceException(ErrorCode.RESOURCE_EXHAUSTED, LOCKED);
             }
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, WRONG_PASSWORD);
         }
-        throw unavailable("password grant", response.statusCode());
+        throw unavailableError("password grant", response.statusCode());
     }
 
     /** The check opens a session nobody will use. If it cannot be closed, it expires on its own: it does not prevent the change. */
@@ -98,18 +99,18 @@ public class KeycloakAccountClient {
         if (!(sessionId instanceof String id)) {
             return;
         }
-        int status = admin("DELETE", "/sessions/" + encode(id), null).statusCode();
+        int status = callAdminApi("DELETE", "/sessions/" + encode(id), null).statusCode();
         if (status / 100 != 2 && status != 404) {
             log.warn("Could not close the verification session: status={}", status);
         }
     }
 
-    private HttpResponse<String> admin(String method, String path, Map<String, Object> body) {
+    private HttpResponse<String> callAdminApi(String method, String path, Map<String, Object> body) {
         String token;
         try {
-            token = tokens.token();
-        } catch (ServiceTokenException e) {
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+            token = tokens.getToken();
+        } catch (ServiceTokenException exception) {
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
         }
         return send(HttpRequest.newBuilder(URI.create(adminUrl + path))
             .header("Authorization", "Bearer " + token)
@@ -122,36 +123,36 @@ public class KeycloakAccountClient {
         try {
             return http.send(request.timeout(properties.timeout()).build(),
                 HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            log.warn("Keycloak did not respond: type={}", e.getClass().getSimpleName());
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
-        } catch (InterruptedException e) {
+        } catch (IOException exception) {
+            log.warn("Keycloak did not respond: type={}", exception.getClass().getSimpleName());
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
+        } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+            throw new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
         }
     }
 
     private static void requireSuccess(HttpResponse<String> response, String operation) {
         if (response.statusCode() / 100 != 2) {
-            throw unavailable(operation, response.statusCode());
+            throw unavailableError(operation, response.statusCode());
         }
     }
 
-    private static ServiceException unavailable(String operation, int status) {
+    private static ServiceException unavailableError(String operation, int status) {
         log.warn("Keycloak rejected the operation: operation={}, status={}", operation, status);
-        return new ServiceException(ErrorCode.UNAVAILABLE, "Servicio de identidad no disponible");
+        return new ServiceException(ErrorCode.UNAVAILABLE, "Identity service not available");
     }
 
     private static Map<String, Object> parse(HttpResponse<String> response) {
         try {
             return JSONObjectUtils.parse(response.body());
-        } catch (ParseException e) {
-            throw unavailable("respuesta inválida", response.statusCode());
+        } catch (ParseException exception) {
+            throw unavailableError("invalid response", response.statusCode());
         }
     }
 
-    private static String form(Map<String, String> fields) {
-        return fields.entrySet().stream().map(e -> encode(e.getKey()) + "=" + encode(e.getValue()))
+    private static String encodeForm(Map<String, String> fields) {
+        return fields.entrySet().stream().map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))
             .collect(Collectors.joining("&"));
     }
 

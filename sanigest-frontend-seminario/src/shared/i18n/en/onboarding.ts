@@ -4,6 +4,7 @@ import type { Translation } from '../translation'
 export default {
   registerTitle: 'Register your company',
   registerSubtitle: 'Fill in the basic details of your business.',
+  countryHint: 'Taxes, receipts and the starting language depend on it.',
   registerForbidden: 'Your email must be verified and your account active to create a company.',
   registerUncertain: 'We couldn’t confirm whether the company was created. Check your companies before trying again.',
   nameExample: 'E.g. Ferretería El Progreso',
@@ -14,6 +15,8 @@ export default {
   companyEmail: 'Company email',
   emailExample: 'info@yourcompany.com.do',
   currency: 'Currency: DOP — Dominican peso.',
+  modulesTitle: 'What will you use?',
+  modulesHint: 'We suggest these modules based on your business activity. You can change them later in Company and team.',
   registering: 'Registering…',
   registerCompany: 'Register company',
   welcome: 'Welcome to SaniGest!',
