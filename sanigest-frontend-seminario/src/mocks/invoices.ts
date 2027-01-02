@@ -2,7 +2,7 @@ import { delay, http } from 'msw'
 import {
   creditPreview, excludesItbis, quantitiesLeft, onlyLeft, serialsLeft, type CreateCreditNoteRequest, type CreditNote,
 } from '@/services/invoices/creditNotes'
-import { toInvoiceRequest } from '@/services/invoices/invoiceMappers'
+import { agreedPrices, toInvoiceRequest } from '@/services/invoices/invoiceMappers'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/schemas/invoices'
 import { NCF_SERIES, PAYMENT_CONDITIONS, type PaymentStatus, type ReceiptType } from '@/types/documents'
 import {
@@ -26,7 +26,7 @@ import { addMoney, calculateLineAmounts, halfOf, subtractMoney, sumAmounts } fro
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
 import { insufficientStock, linesOverStock } from '@/services/invoices/stockAvailability'
-import { findMockListPrices } from './priceLists'
+import { findMockListPrices, pricedLine } from './priceLists'
 import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
 import { isInStock, notAvailable, notInDocument, serialsError } from './serials'
 import {
@@ -54,7 +54,7 @@ const NOT_ALLOWED = 'campo no permitido'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes', 'warehouseId']
 const TEXT_FIELDS = FIELDS.filter((field) => field !== 'lines' && field !== 'taxes')
-const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot', 'serials']
+const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot', 'serials']
 
 type StoredInvoice = {
   id: string
@@ -63,7 +63,7 @@ type StoredInvoice = {
   customerName: string
   customerTaxId: string | null
   /** Name and type of each line, stored when writing. */
-  products: { name: string; type: ProductType; unit?: ProductUnit; list?: Pick<InvoiceLine, 'priceListId' | 'priceListName'> }[]
+  products: { name: string; type: ProductType; unit?: ProductUnit; originalPrice?: string | null; list?: Pick<InvoiceLine, 'priceListId' | 'priceListName'> }[]
   ncf: string | null
   creditNotes?: CreditNote[]
   /** Quote it came from, with its prices per product. */
@@ -219,6 +219,7 @@ function toDetail(companyId: number, stored: StoredInvoice): InvoiceDetail {
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true, lot: line.lot ?? null,
       priceListId: stored.products[index]?.list?.priceListId ?? null, priceListName: stored.products[index]?.list?.priceListName ?? null,
+      originalPrice: stored.products[index]?.originalPrice ?? null,
       ...calculateLineAmounts(line),
     }
   })
@@ -317,7 +318,7 @@ export function validateInvoice(companyId: number, raw: unknown):
     taxes: { ...addedTaxesFormValues({ ...NO_ADDED_TAXES, ...taxes }), added: true },
     warehouseId: textOf(body.warehouseId),
     lines: rawLines.map((rawLine) => ({
-      productId: textOf(rawLine.productId), quantity: textOf(rawLine.quantity), unitPrice: textOf(rawLine.unitPrice),
+      productId: textOf(rawLine.productId), quantity: textOf(rawLine.quantity), unitPrice: textOf(rawLine.unitPrice), manualPrice: rawLine.manualPrice === true,
       discountPercent: rawLine.discountPercent === undefined ? '0' : textOf(rawLine.discountPercent),
       itbis: rawLine.itbisExempt === true ? EXEMPT : textOf(rawLine.itbisRate), lot: textOf(rawLine.lot),
       serials: Array.isArray(rawLine.serials) ? rawLine.serials.map(String) : [],
@@ -352,13 +353,14 @@ export function validateInvoice(companyId: number, raw: unknown):
   // Like Billing Service: the unit price is the one of the customer's list or the catalog's, not the one the form sends.
   const request = toInvoiceRequest(parsed.data, body.status as InvoiceStatus)
   if (body.paymentMethod === undefined) delete request.paymentMethod
+  const prices = normalPrices(companyId, request)
+  return { request: { ...request, lines: request.lines.map((line) => pricedLine(line, prices[line.productId])) }, customer }
+}
+
+const normalPrices = (companyId: number, request: CreateInvoiceRequest): Record<string, string | undefined> => {
   const listPrices = findMockListPrices(companyId, { ...request, date: request.issueDate })
-  const priced = {
-    ...request,
-    lines: request.lines.map((line) => ({ ...line, unitPrice: listPrices.find((price) => price.productId === line.productId)?.unitPrice
-      ?? findMockProduct(companyId, line.productId)?.price ?? line.unitPrice })),
-  }
-  return { request: priced, customer }
+  return Object.fromEntries(request.lines.map(({ productId }) => [productId,
+    listPrices.find((price) => price.productId === productId)?.unitPrice ?? findMockProduct(companyId, productId)?.price]))
 }
 
 /** Issuing takes the units out and starts their warranty. */
@@ -378,8 +380,6 @@ const addMonths = (date: string, months: number) => {
   return new Date(Date.UTC(year, month - 1 + months, Math.min(day, last))).toISOString().slice(0, 10)
 }
 
-const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((line) => [line.productId, line.unitPrice]))
-
 type DraftSource = Pick<InvoiceDetail, 'customerId' | 'customerName' | 'customerTaxId' | 'issueDate' | 'dueDate' | 'notes' | 'lines'> & Pick<CreateInvoiceRequest, 'incomeType'>
 
 /** A draft with the lines and prices of another document; on credit if it carries a due date. */
@@ -395,11 +395,11 @@ function addDraft(companyId: number, source: DraftSource, origin: Pick<StoredInv
       incomeType: source.incomeType ?? 'OPERATIONS',
       lines: source.lines.map((line) => ({
         productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
-        ...(line.itbisExempt ? { itbisExempt: true as const } : {}),
+        ...(line.itbisExempt ? { itbisExempt: true as const } : {}), ...(line.originalPrice ? { manualPrice: true as const } : {}),
       })),
     },
     customerName: source.customerName, customerTaxId: source.customerTaxId,
-    products: source.lines.map((line) => ({ name: line.productName, type: line.productType, unit: line.unit ?? undefined, list: line })),
+    products: source.lines.map((line) => ({ name: line.productName, type: line.productType, unit: line.unit ?? undefined, originalPrice: line.originalPrice, list: line })),
     ncf: null, version: 0, createdAt: now, updatedAt: now, ...origin,
   }
   current.nextNumber += 1
@@ -409,21 +409,24 @@ function addDraft(companyId: number, source: DraftSource, origin: Pick<StoredInv
 
 export const createMockDraftFromQuote = (companyId: number, quote: QuoteDetail) =>
   addDraft(companyId, { ...quote, issueDate: todayIso(), dueDate: null }, {
-    quote: { id: quote.id, number: quote.number, prices: pricesOf(quote.lines) },
+    quote: { id: quote.id, number: quote.number, prices: agreedPrices(quote.lines) },
   })
 
 export const createMockDraftFromRecurring = (companyId: number, recurring: RecurringDetail, issueDate: string) =>
   addDraft(companyId, { ...recurring, issueDate, dueDate: recurring.creditDays ? addDays(issueDate, recurring.creditDays) : null }, {
-    recurring: { id: recurring.id, prices: pricesOf(recurring.lines) },
+    recurring: { id: recurring.id, prices: agreedPrices(recurring.lines) },
   })
 
 const invalidResponse = (errors: readonly string[]) => respondWith(400, false, 'Error de validación', errors.join('; '))
 
-/** Name and type of each line: from the product mock if it knows it; if not (real catalog), generic. */
+/** Name, type and origin of the price of each line: from the product mock if it knows it; if not (real catalog), generic. */
 const productsOf = (companyId: number, request: CreateInvoiceRequest) => request.lines.map((line) => {
   const product = findMockProduct(companyId, line.productId)
   const list = findMockListPrices(companyId, { ...request, date: request.issueDate }).find((price) => price.productId === line.productId && price.unitPrice === line.unitPrice)
-  return { name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, unit: product?.unit, list }
+  return {
+    name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, unit: product?.unit, list: line.manualPrice ? undefined : list,
+    originalPrice: line.manualPrice ? normalPrices(companyId, request)[line.productId] : null,
+  }
 })
 
 export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latencyMs?: number } = {}) {

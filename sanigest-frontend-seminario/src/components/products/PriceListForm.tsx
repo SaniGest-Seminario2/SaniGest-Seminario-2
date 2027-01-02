@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useCreatePriceListMutation, useUpdatePriceListMutation } from '@/apis/products/priceListsApi'
 import { UnsavedChangesDialog } from '@/components/common/UnsavedChangesDialog'
 import { PriceListItemModal } from '@/components/products/PriceListItemModal'
-import { Alert, Button, CheckboxField, DataTable, formStyles as form, Panel, TextField, type Column } from '@/components/ui'
+import { Alert, Button, CheckboxField, DataTable, formStyles as form, LinkButton, Panel, TextField, type Column } from '@/components/ui'
 import { getErrorMessage, isApiError, isUncertainWrite } from '@/errors/apiError'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { useSingleSubmit } from '@/hooks/common/useSingleSubmit'
@@ -140,7 +140,8 @@ export function PriceListForm({ companyId, list }: { companyId: number; list?: P
           {problems.items && <p className={styles.error} role="alert">{problems.items}</p>}
           {canUpdate && (
             <Button variant="secondary" disabled={saving || !catalog.isReady || draft.items.length >= PRICE_LIST_ITEMS_MAX} onClick={() => setEditing('NEW')}>{t('addPrice')}</Button>
-          )}
+          )}{' '}
+          {canUpdate && list && <LinkButton to={`${LISTS}/${list.id}/import`}>{t('importPrices')}</LinkButton>}
         </div>
 
         <div className={form.actions}>

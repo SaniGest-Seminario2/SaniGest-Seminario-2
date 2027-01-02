@@ -16,10 +16,10 @@ public final class InvoiceRequestMapper {
     public static final int MAX_LINES = 201;
 
     private static final Set<String> LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
-        "itbisRate", "itbisExempt");
+        "itbisRate", "itbisExempt", "manualPrice");
 
     private static final Set<String> INVOICE_LINE_PROPERTIES = Set.of("productId", "quantity", "unitPrice", "discountPercent",
-        "itbisRate", "itbisExempt", "lot", "serials");
+        "itbisRate", "itbisExempt", "manualPrice", "lot", "serials");
 
     private InvoiceRequestMapper() {}
 
@@ -55,6 +55,7 @@ public final class InvoiceRequestMapper {
                 .setDiscountPercent(lineValidator.optionalText(line, "discountPercent"))
                 .setItbisRate(lineValidator.optionalText(line, "itbisRate"))
                 .setItbisExempt(lineValidator.optionalBoolean(line, "itbisExempt"))
+                .setManualPrice(lineValidator.optionalBoolean(line, "manualPrice"))
                 .setLot(lineValidator.optionalText(line, "lot")).addAllSerials(lineValidator.parseSerials(line))
                 .build());
         }

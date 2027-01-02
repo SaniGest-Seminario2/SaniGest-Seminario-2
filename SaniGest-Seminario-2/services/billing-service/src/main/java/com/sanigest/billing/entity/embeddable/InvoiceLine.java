@@ -88,6 +88,10 @@ public class InvoiceLine {
     @Column(name = "price_list_name", length = 100)
     private String priceListName;
 
+    /** The unit price was set by hand, and this is the one it would have had; {@code null} if nobody changed it. */
+    @Column(name = "original_price", precision = 18, scale = 2)
+    private BigDecimal originalPrice;
+
     @Column(length = 60)
     private String lot;
 
@@ -100,7 +104,7 @@ public class InvoiceLine {
     InvoiceLine(UUID productId, String productName, ProductType productType, String unit, UUID categoryId,
             UUID parentId, String parentName, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
             BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, UUID priceListId, String priceListName,
-            String lot, List<String> serials) {
+            BigDecimal originalPrice, String lot, List<String> serials) {
         this.productId = productId;
         this.productName = productName;
         this.productType = productType;
@@ -119,6 +123,7 @@ public class InvoiceLine {
         this.total = total;
         this.priceListId = priceListId;
         this.priceListName = priceListName;
+        this.originalPrice = originalPrice;
         this.lot = lot;
         this.serials = serials.toArray(String[]::new);
     }
@@ -133,13 +138,20 @@ public class InvoiceLine {
             InvoiceCalculator.roundToCents(line.unitPrice()), InvoiceCalculator.roundToCents(line.discountPercent()),
             InvoiceCalculator.roundToCents(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
             amounts.discount(),
-            amounts.itbis(), amounts.total(), line.priceListId(), line.priceListName(), line.lot(), line.serials());
+            amounts.itbis(), amounts.total(), line.priceListId(), line.priceListName(),
+            line.originalPrice() == null ? null : InvoiceCalculator.roundToCents(line.originalPrice()), line.lot(), line.serials());
     }
 
-    /** Price of each product. A repeated one has the same price on all its lines: the one it had when saved. */
+    /** Price each product had from the lists or the catalog when saved, also if another one was set by hand. It is the same on all its lines. */
     public static Map<UUID, SalePrice> prices(List<InvoiceLine> lines) {
         return lines.stream().collect(Collectors.toMap(invoiceLine -> invoiceLine.productId,
-            invoiceLine -> new SalePrice(invoiceLine.unitPrice, invoiceLine.priceListId, invoiceLine.priceListName), (first, same) -> first));
+            invoiceLine -> invoiceLine.originalPrice != null ? SalePrice.own(invoiceLine.originalPrice)
+                : new SalePrice(invoiceLine.unitPrice, invoiceLine.priceListId, invoiceLine.priceListName), (first, same) -> first));
+    }
+
+    /** Somebody already set this price by hand for the product. */
+    public boolean hasManualPrice(UUID product, BigDecimal price) {
+        return originalPrice != null && productId.equals(product) && unitPrice.compareTo(price) == 0;
     }
 
     public static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
@@ -164,7 +176,7 @@ public class InvoiceLine {
         return new InvoiceLine(productId, productName, productType, unit, categoryId, parentId, parentName, credited, unitPrice, discountPercent,
             itbisRate, itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
-            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, priceListId, priceListName, lot, chosen);
+            withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, priceListId, priceListName, null, lot, chosen);
     }
 
     public UUID getProductId() { return productId; }
@@ -185,6 +197,7 @@ public class InvoiceLine {
     public BigDecimal getTotal() { return total; }
     public UUID getPriceListId() { return priceListId; }
     public String getPriceListName() { return priceListName; }
+    public BigDecimal getOriginalPrice() { return originalPrice; }
     /** The one chosen when invoicing; {@code null}: what expired first. */
     public String getLot() { return lot; }
     /** One for each unit; empty without them. */

@@ -25,8 +25,10 @@ export type InvoiceLineInput = {
   /** ACTIVE product or service from the catalog. */
   productId: string
   quantity: string
-  /** Sale price without ITBIS. */
+  /** Sale price without ITBIS. Without `manualPrice` the server ignores it: the customer's lists or the catalog decide. */
   unitPrice: string
+  /** The price was set by hand: it requires `PRICES_OVERRIDE`. It is only sent if it is `true`. */
+  manualPrice?: true
   /** 0–100. Optional: it is not sent if empty. */
   discountPercent?: string
   /** Of a product controlled by lot; without it, what expires first. Not in quotes nor recurring invoices. */

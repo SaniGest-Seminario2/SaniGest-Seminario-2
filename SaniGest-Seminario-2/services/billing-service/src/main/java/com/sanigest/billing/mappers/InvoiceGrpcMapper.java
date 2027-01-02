@@ -223,7 +223,7 @@ public class InvoiceGrpcMapper {
 
     private static InvoiceLineCommand toLine(InvoiceLineInput line, String path, ValidationErrors errors) {
         BigDecimal discount = parseDecimal(line.getDiscountPercent(), path + "discountPercent", errors);
-        return new InvoiceLineCommand(
+        var command = new InvoiceLineCommand(
             parseUuid(line.getProductId(), path + "productId", errors),
             parseDecimal(line.getQuantity(), path + "quantity", errors),
             parseDecimal(line.getUnitPrice(), path + "unitPrice", errors),
@@ -231,6 +231,7 @@ public class InvoiceGrpcMapper {
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             parseDecimal(line.getItbisRate(), path + "itbisRate", errors),
             line.getItbisExempt());
+        return line.getManualPrice() ? command.withManualPrice(null) : command;
     }
 
     /** @param electronic its submission to the DGII; {@code null} if it is not electronic */
@@ -401,7 +402,8 @@ public class InvoiceGrpcMapper {
             .setUnit(orEmpty(line.getUnit()))
             .setLot(orEmpty(line.getLot())).addAllSerials(line.getSerials())
             .setPriceListId(line.getPriceListId() == null ? "" : line.getPriceListId().toString())
-            .setPriceListName(orEmpty(line.getPriceListName())).build();
+            .setPriceListName(orEmpty(line.getPriceListName()))
+            .setOriginalPrice(line.getOriginalPrice() == null ? "" : formatMoney(line.getOriginalPrice())).build();
     }
 
     public InvoiceSummary toSummary(Invoice invoice) {

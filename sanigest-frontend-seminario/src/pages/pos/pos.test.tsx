@@ -105,7 +105,7 @@ const pickKnownCustomer = async () => {
 }
 
 describe('sale rules', () => {
-  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2', tracking: 'NONE' }
+  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', cost: '8.00', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2', tracking: 'NONE' }
 
   it("repeating an item adds one; the total uses the invoice's rounding", () => {
     const cart = addToCart(addToCart([], product), product)
@@ -170,6 +170,27 @@ describe('point of sale', () => {
     await screen.findByRole('button', { name: 'Nueva venta' })
     expect(screen.queryByText(/El total cambió/)).toBeNull()
     expect(screen.getByLabelText('Resultado').textContent).toContain('236.00')
+  })
+
+  it('warns, without stopping the sale, when the price is below the cost', async () => {
+    const { sent } = setup()
+    await scanCode(BINDER)
+    await findQuantity()
+    expect(screen.queryByText(/por debajo del costo/)).toBeNull()
+    const customerId = await pickKnownCustomer()
+    await payAndCharge()
+    await userEvent.click(await screen.findByRole('button', { name: 'Nueva venta' }))
+    assignMockPriceList(1, customerId, addMockPriceList(1, {
+      name: 'Liquidación', active: true, customerCategories: [], items: [{ productId: sent[0].body.lines[0].productId, fixedPrice: '1.00' }],
+    }).id)
+    await scanCode(BINDER)
+    // Another quantity: the prices of one unit are the ones already asked for.
+    await scanCode(BINDER)
+    await findQuantity()
+    await pickKnownCustomer()
+    await screen.findByText(/^Se vende a RD\$ 1\.00 sin ITBIS, por debajo del costo/)
+    await payAndCharge()
+    await screen.findByRole('button', { name: 'Nueva venta' })
   })
 
   it('creates the «Consumidor final» record only if missing', async () => {

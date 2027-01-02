@@ -54,6 +54,13 @@ class AuditSnapshotMapperTest {
     }
 
     @Test
+    void aPriceSetByHandSaysTheOneItReplaces() {
+        var line = line(PRODUCT, "2", "0", null);
+        assertEquals(List.of(new Change("lines." + PRODUCT, "Resma papel carta | 2 x 100.00", "Resma papel carta | 2 x 100.00 | =120.00")),
+            lineChanges(quoteOf(line), quoteOf(line.withManualPrice(new BigDecimal("120.00")))));
+    }
+
+    @Test
     void theSameQuantityWithOtherDecimalsIsNotAChange() {
         assertEquals(List.of(), quoteOf(line(PRODUCT, "2", "0", "18")).changesTo(quoteOf(line(PRODUCT, "2.0000", "0.00",
             "18.00"))));

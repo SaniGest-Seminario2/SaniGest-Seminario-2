@@ -73,11 +73,13 @@ export function readContent<F extends string>(sheet: readonly SheetRow[], column
     return { positions, ignored }
   })
   const missingIn = (positions: ReadonlyMap<F, number>) => required.filter((importColumn) => !positions.has(importColumn.field)).map((importColumn) => importColumn.header)
-  const headerIndex = candidates.findIndex(({ positions }) => missingIn(positions).length === 0)
+  const recognizes = ({ positions }: { positions: ReadonlyMap<F, number> }) => positions.size > 0 && missingIn(positions).length === 0
+  const headerIndex = candidates.findIndex(recognizes)
   if (headerIndex < 0) {
     // What is missing is reported from the row that looks most like headers.
     const best = candidates.reduce((left, right) => (right.positions.size > left.positions.size ? right : left), { positions: new Map<F, number>(), ignored: [] })
-    throw new XlsxError(missingColumns(missingIn(best.positions)))
+    const missing = missingIn(best.positions)
+    throw new XlsxError(missingColumns(missing.length > 0 ? missing : columns.map((column) => column.header)))
   }
   const { positions, ignored } = candidates[headerIndex]
   const rows = sheet.slice(headerIndex + 1)

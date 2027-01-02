@@ -13,15 +13,14 @@ import { useGetInvoiceQuery, useLazyGetInvoiceQuery, useUpdateInvoiceMutation } 
 import { InvoiceForm, type InvoiceSubmit } from '@/components/invoices/InvoiceForm'
 import { InvoicesGuard } from '@/components/invoices/InvoicesGuard'
 import { ALREADY_ISSUED, INVOICES_TITLE, UNCERTAIN } from '@/constants/invoices'
-import { toInvoiceRequest } from '@/services/invoices/invoiceMappers'
+import { agreedPrices, toInvoiceRequest } from '@/services/invoices/invoiceMappers'
 import { INVOICE_FORM_FIELDS, type InvoiceFormValues } from '@/schemas/invoices'
-import type { InvoiceDetail, InvoiceLine } from '@/types/invoices'
+import type { InvoiceDetail } from '@/types/invoices'
 
 const t = translator('invoices')
 const common = translator('common')
 
 const NOT_FOUND = t('notFound')
-const pricesOf = (lines: readonly InvoiceLine[]) => Object.fromEntries(lines.map((line) => [line.productId, line.unitPrice]))
 
 export function EditInvoiceRoute() {
   const { invoiceId = '' } = useParams()
@@ -65,9 +64,9 @@ function EditInvoicePage({ id }: { id: string }) {
   const quote = useGetQuoteQuery(quoteRef ? { companyId, id: quoteRef.id } : skipToken)
   // Those of the quote, or the ones a recurring draft already has (same as Billing when saving).
   const agreed = useMemo(() => {
-    if (quote.data) return { prices: pricesOf(quote.data.lines), hint: t('quotedPrice', { number: quote.data.number }) }
+    if (quote.data) return { prices: agreedPrices(quote.data.lines), hint: t('quotedPrice', { number: quote.data.number }) }
     if (!editor.record?.recurringInvoiceId) return undefined
-    return { prices: pricesOf(editor.record.lines), hint: t('recurringPrice') }
+    return { prices: agreedPrices(editor.record.lines), hint: t('recurringPrice') }
   }, [quote.data, editor.record])
 
   let content

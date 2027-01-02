@@ -9,7 +9,7 @@ import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts } from '@/shared/lib/decimal'
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
-import { findMockListPrices } from './priceLists'
+import { findMockListPrices, pricedLine } from './priceLists'
 import { createMockDraftFromQuote } from './invoices'
 import { findMockProduct } from './products'
 import { companyOf, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion } from './mockSupport'
@@ -39,11 +39,13 @@ export function linesOf(companyId: number, customerId: string, date: string, inp
   return inputs.map((input) => {
     const product = findMockProduct(companyId, input.productId)
     const list = listPrices.find((price) => price.productId === input.productId)
-    const line = { ...input, unitPrice: list?.unitPrice ?? product?.price ?? input.unitPrice, discountPercent: input.discountPercent ?? '0.00' }
+    const normalPrice = list?.unitPrice ?? product?.price
+    const { manualPrice, ...line } = { ...pricedLine(input, normalPrice), discountPercent: input.discountPercent ?? '0.00' }
     return {
       ...line, itbisExempt: input.itbisExempt === true, productName: product?.name ?? 'Producto (nombre no disponible)',
       productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, lot: null, serials: [],
-      priceListId: list?.priceListId ?? null, priceListName: list?.priceListName ?? null, ...calculateLineAmounts(line),
+      priceListId: manualPrice ? null : list?.priceListId ?? null, priceListName: manualPrice ? null : list?.priceListName ?? null,
+      originalPrice: manualPrice ? normalPrice ?? null : null, ...calculateLineAmounts(line),
     }
   })
 }
@@ -96,7 +98,7 @@ const toSummary = (quote: StoredQuote): QuoteSummary => ({
 
 export const toFormLines = (lines: readonly InvoiceLineInput[] = []) => lines.map((line) => ({
   productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent ?? '0',
-  itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
+  itbis: line.itbisExempt ? EXEMPT : line.itbisRate, manualPrice: line.manualPrice === true,
 }))
 
 /** Shape errors, with the contract's paths, and those of the simulated customer and products. */

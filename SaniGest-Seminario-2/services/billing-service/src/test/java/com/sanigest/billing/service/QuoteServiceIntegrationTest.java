@@ -155,6 +155,21 @@ class QuoteServiceIntegrationTest {
     }
 
     @Test
+    void theDraftKeepsThePriceSetByHandAndTheOneItReplaced() {
+        var command = values(10, VALID_UNTIL);
+        var manual = command.lines().stream().map(line -> line.withManualPrice(null)).toList();
+        var own = SalePrice.own(new BigDecimal("1200.00"));
+        var quote = service.create(command.withLines(InvoiceLineCommand.withUnitPrices(manual, Map.of(PRODUCT, own))),
+            "COT-", TODAY, WITH_TAX_ID, ITEMS, UUID.randomUUID(), ACTOR);
+
+        var draft = invoices.get(10, service.convert(10, quote.getId(), quote.getVersion(), VALID_UNTIL, ACTOR).getInvoiceId());
+
+        assertEquals(own, InvoiceLine.prices(draft.getLines()).get(PRODUCT));
+        assertEquals(new BigDecimal("1000.00"), draft.getLines().getFirst().getUnitPrice());
+        assertEquals(new BigDecimal("1200.00"), draft.getLines().getFirst().getOriginalPrice());
+    }
+
+    @Test
     void convertsOnceIntoADraftWithTheQuotedPrices() {
         var quote = create(10, WITH_TAX_ID, VALID_UNTIL);
         var converted = service.convert(10, quote.getId(), quote.getVersion(), VALID_UNTIL, ACTOR);

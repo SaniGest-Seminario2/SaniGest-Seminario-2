@@ -1364,6 +1364,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/price-lists/{priceListId}/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PriceList.importItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/product-brands": {
         parameters: {
             query?: never;
@@ -3380,6 +3396,7 @@ export interface components {
             lot: string | null;
             priceListId: string | null;
             priceListName: string | null;
+            originalPrice: string | null;
             serials: string[];
         };
         InvoiceListItemBody: {
@@ -9341,6 +9358,47 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["PriceListBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "PriceList.importItems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                priceListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["ImportResultBody"];
                     };
                 };
             };

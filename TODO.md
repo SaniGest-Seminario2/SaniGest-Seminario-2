@@ -700,7 +700,7 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - `billing.sale.recorded` carries `parentId` and `parentName` per line (nullable), taken when the document is saved. The best sellers of the dashboard add up by parent with "Agrupar variantes"; variants sold before that stay apart.
   - Left for later: the assistant ("productos más vendidos") still answers by variant.
   - Category, brand, unit, tax, description and supplier are copied from the parent when creating a variant; changing them later in the parent does not change its variants. Its name and its deactivation do reach them.
-- [ ] **PRD-03 · Price lists** · M · catalog-service, billing-service · Needs: PRD-01
+- [x] **PRD-03 · Price lists** · M · catalog-service, billing-service · Needs: PRD-01
   - **Data:** `price_lists (id, company_id, name, active, valid_from, valid_to)`; `price_list_items (list_id, product_id or category_id, fixed_price or percent, min_quantity)`; assignment to a customer or a customer category.
   - **Which price applies**, in this order: list of the customer, list of the category, base price. Inside a list: product before category, then the largest `min_quantity` reached. Dates by the document's date. Never add up two lists.
   - A pure function in `policy/`, with an RPC `ResolvePrices(customer, date, lines)` used by invoices, quotes, recurring invoices and POS, so the four agree.
@@ -708,8 +708,10 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Changing a price by hand requires the new permission `PRICES_OVERRIDE` (OWNER, ADMIN, BILLER) and leaves an audit entry with both prices. Warn when selling below cost, only to those with `PRODUCTS_COST_READ`.
   - **Screens:** Productos → Listas de precios, with Excel import, and the list in the customer record.
   - Done when: a customer with −10 % from 10 units pays 45,000 for 9 laptops and 40,500 each for 10, the POS and the invoice give the same price, and a SELLER cannot change it.
-  - Done: the lists, their screen `/products/price-lists`, the list in the customer record, and one resolution (`SalePricePolicy`) for invoices, quotes, recurring invoices and POS. The line stores the price and the list. Today nobody can change a price by hand, so a SELLER cannot either.
-  - Missing to check the box: `PRICES_OVERRIDE` with its audit entry, the below-cost warning and the Excel import.
+  - Done: the lists, their screen `/products/price-lists`, the list in the customer record, and one resolution (`SalePricePolicy`) for invoices, quotes, recurring invoices and POS. The line stores the price and the list.
+  - Done: a price set by hand in invoices, quotes and recurring invoices (`ManualPricePolicy`). The line keeps the price it replaces and the audit log has both. A SELLER can edit and issue a draft that already has one, but not set another.
+  - Done: the below-cost warning in those forms and in the POS, and the Excel import, where a price for the same thing from the same quantity replaces the one of the list.
+  - Left out: setting a price by hand in the POS, which shows its prices with ITBIS.
   - A price for an item with variants applies to all of them, and a price for a category to its subcategories. The quantity of each item adds up in the whole document.
 - [ ] **PRD-04 · Unit conversions** · S · Needs: INV-02
   - **Data:** `product_units (product_id, unit, factor numeric(16,6), barcode, for_purchase, for_sale)`; the base unit has factor 1. Several barcodes per product, each with its unit; a barcode belongs to one product of the company.

@@ -31,6 +31,7 @@ import com.sanigest.billing.exceptions.InvoiceErrors;
 import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.billing.messaging.outbox.InvoiceStockOutbox;
 import com.sanigest.billing.policy.InvoicePolicy;
+import com.sanigest.billing.policy.ManualPricePolicy;
 import com.sanigest.billing.service.InvoiceService;
 import com.sanigest.billing.service.QuoteService;
 import com.sanigest.billing.utils.resolver.SaleReferenceResolver;
@@ -63,7 +64,7 @@ import org.springframework.stereotype.Component;
  * {@link InvoiceService}.
  * <p>
  * <b>Permissions</b>: reading {@code INVOICES_READ}; creating and editing drafts {@code INVOICES_CREATE} (there is no
- * {@code INVOICES_UPDATE}). The customer and the products are read with the user's JWT, so their
+ * {@code INVOICES_UPDATE}), plus {@code PRICES_OVERRIDE} to set a price by hand. The customer and the products are read with the user's JWT, so their
  * {@code CUSTOMERS_READ} and {@code PRODUCTS_READ} are also required. The remote authorization is not atomic with the
  * write (same as in purchases).
  */
@@ -112,7 +113,7 @@ public class InvoiceFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = resolveReferences(values, terms, Map.of(), authorization);
+        var references = resolveReferences(values, terms, Map.of(), List.of(), authorization);
         var sender = findSender(values, authorization);
         var mailing = planMailing(sender, references.customer());
         var priced = new CreateInvoiceCommand(references.values(), command.idempotencyKey(), terms.invoicesPerMonth(),
@@ -180,7 +181,7 @@ public class InvoiceFacade {
             throw InvoiceErrors.alreadyIssued();
         }
         var references = resolveReferences(values, terms, agreedPrices(values.companyId(), current),
-            authorization);
+            current.getLines(), authorization);
         var sender = findSender(values, authorization);
         var mailing = planMailing(sender, references.customer());
         var priced = new UpdateInvoiceCommand(command.invoiceId(), command.expectedVersion(), references.values(),
@@ -302,9 +303,14 @@ public class InvoiceFacade {
     /**
      * Customer and products of the invoice, checked in their services. All the errors are reported together: the
      * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
+     *
+     * @param saved lines of the draft being edited; empty in a new invoice
      */
     private References resolveReferences(InvoiceCommand values, Grant terms, Map<UUID, SalePrice> agreed,
-            String authorization) {
+            List<InvoiceLine> saved, String authorization) {
+        if (ManualPricePolicy.setsPrices(values.lines(), saved)) {
+            permissions.requirePermission(values.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
+        }
         var errors = new ValidationErrors();
         var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
         if (customer.isPresent() && values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
@@ -363,8 +369,8 @@ public class InvoiceFacade {
     }
 
     /**
-     * Each line's unit price is the customer's in the catalog or the agreed one, not the one the client sends: whoever invoices cannot
-     * change it (the line discount is there to lower it). The maximums are checked again with those prices.
+     * Each line's unit price is the customer's in the catalog or the agreed one, not the one the client sends, unless it was set by hand.
+     * The maximums are checked again with those prices.
      */
     private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, SalePrice> prices) {
         var priced = values.withUnitPrices(prices);

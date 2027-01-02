@@ -156,6 +156,7 @@ const countNewRows = <F extends string, T>(file: CheckedFile<F, T>) => countRows
 
 function templateStep<F extends string, T>({ columns }: ImportSpec<F, T>): string {
   const names = columns.filter((column) => column.required).map((column) => quoteText(column.header))
+  if (names.length === 0) return t('stepTemplateAny')
   return t('stepTemplate', { count: names.length, columns: new Intl.ListFormat(language).format(names) })
 }
 

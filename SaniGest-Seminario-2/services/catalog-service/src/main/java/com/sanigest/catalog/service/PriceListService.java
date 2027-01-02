@@ -1,7 +1,9 @@
 package com.sanigest.catalog.service;
 
+import com.sanigest.catalog.dtos.command.ImportPriceCommand;
 import com.sanigest.catalog.dtos.command.SavePriceListCommand;
 import com.sanigest.catalog.dtos.query.PriceQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.view.ListPrice;
 import com.sanigest.catalog.dtos.view.PriceList;
 import com.sanigest.catalog.dtos.view.PriceListItem;
@@ -13,10 +15,16 @@ import com.sanigest.catalog.repository.CategoryRepository;
 import com.sanigest.catalog.repository.PriceListRepository;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
+import com.sanigest.validation.ValidationErrors;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -69,6 +77,55 @@ public class PriceListService {
         if (current.version() != expectedVersion) throw PriceListErrors.versionConflict();
         lists.update(id, values);
         return get(values.companyId(), id);
+    }
+
+    /**
+     * Adds the prices of a file, all or none. One for the same item from the same quantity replaces the one the list had; an identical
+     * one is skipped. The errors of a row go in {@code rows[i]}.
+     *
+     * @param validateOnly checks without recording anything
+     */
+    @Transactional
+    public ImportResult importItems(long companyId, UUID id, List<ImportPriceCommand> rows, boolean validateOnly) {
+        lists.lock(companyId);
+        categories.ensureSystemCategories(companyId);
+        var list = get(companyId, id);
+        var products = lists.findProductsBySku(companyId, rows.stream().map(ImportPriceCommand::sku).filter(Objects::nonNull)
+            .map(PriceListService::skuKey).collect(Collectors.toSet()));
+        var ownCategories = categories.list(companyId).stream().map(ProductCategory::id).collect(Collectors.toSet());
+        var items = new ArrayList<>(list.items());
+        var existing = new ArrayList<Integer>();
+        var imported = ImportRows.map(rows, row -> toItem(row, products, ownCategories));
+        for (int i = 0; i < imported.size(); i++) {
+            var item = imported.get(i);
+            var previous = items.stream().filter(item::replaces).findFirst();
+            if (previous.isEmpty()) items.add(item);
+            else if (item.hasSameValue(previous.get())) existing.add(i);
+            else items.set(items.indexOf(previous.get()), item);
+        }
+        if (items.size() > SavePriceListCommand.MAX_ITEMS) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, "items: maxItems(max=" + SavePriceListCommand.MAX_ITEMS + ")");
+        }
+        if (!validateOnly && existing.size() < rows.size()) {
+            lists.update(id, new SavePriceListCommand(companyId, list.name(), list.active(), list.validFrom(), list.validTo(),
+                list.customerCategories(), items));
+        }
+        return new ImportResult(rows.size() - existing.size(), existing);
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT with {@code field: code; ...} */
+    private static PriceListItem toItem(ImportPriceCommand row, Map<String, UUID> products, Set<UUID> categories) {
+        var errors = new ValidationErrors();
+        UUID productId = row.sku() == null ? null : products.get(skuKey(row.sku()));
+        if (row.sku() != null && productId == null) errors.reject("sku", PriceListPolicy.PRODUCT_NOT_FOUND);
+        var item = row.price().withProduct(productId);
+        if (!errors.hasErrors()) PriceListPolicy.checkItem(item, "", Set.copyOf(products.values()), categories, errors);
+        if (errors.hasErrors()) throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        return item;
+    }
+
+    private static String skuKey(String sku) {
+        return sku.toLowerCase(Locale.ROOT);
     }
 
     private void check(SavePriceListCommand values, UUID id) {

@@ -7,8 +7,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.sanigest.catalog.config.PostgreSqlTestConfig;
+import com.sanigest.catalog.dtos.command.ImportPriceCommand;
 import com.sanigest.catalog.dtos.command.SavePriceListCommand;
 import com.sanigest.catalog.dtos.query.PriceQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.view.PriceList;
 import com.sanigest.catalog.dtos.view.PriceListItem;
 import com.sanigest.catalog.enums.category.CustomerCategory;
@@ -124,6 +126,56 @@ class PriceListServiceIntegrationTest {
         lists.assign(10, CUSTOMER, second.id());
         assertEquals("Segunda", lists.findOfCustomer(10, CUSTOMER).map(PriceList::name).orElseThrow());
         assertEquals(0, lists.get(10, first.id()).customerCount());
+    }
+
+    private static ImportPriceCommand row(String sku, String fixed, String percent, String minimum) {
+        return new ImportPriceCommand(sku, new PriceListItem(null, null, fixed == null ? null : dec(fixed),
+            percent == null ? null : dec(percent), dec(minimum)));
+    }
+
+    @Test
+    void aFileAddsPricesAndReplacesTheOnesOfTheSameItemAndQuantity() {
+        var list = lists.create(command(10, "Mayoristas", List.of(CustomerCategory.WHOLESALE), percent("-10", "10"), percent("-5", "0")));
+        var category = new ImportPriceCommand(null, new PriceListItem(null, SystemCategory.OTHER.idFor(10), null, dec("-3"), dec("0")));
+        var rows = List.of(row("pap-1", null, "-12", "10.0000"), row("PAP-1", null, "-5.00", "0"), row("PAP-1", "15", null, "50"), category);
+
+        assertEquals(new ImportResult(3, List.of(1)), lists.importItems(10, list.id(), rows, true));
+        assertEquals(List.of(0L, 2), List.of(lists.get(10, list.id()).version(), lists.get(10, list.id()).items().size()));
+
+        assertEquals(new ImportResult(3, List.of(1)), lists.importItems(10, list.id(), rows, false));
+        assertEquals(List.of(1L, 4), List.of(lists.get(10, list.id()).version(), lists.get(10, list.id()).items().size()));
+        assertEquals("Mayoristas 17.60", price(CustomerCategory.WHOLESALE, "10"));
+        assertEquals("Mayoristas 19.00", price(CustomerCategory.WHOLESALE, "9"));
+        assertEquals("Mayoristas 15.00", price(CustomerCategory.WHOLESALE, "50"));
+
+        // Repeating it changes nothing, not even the version.
+        assertEquals(new ImportResult(0, List.of(0, 1, 2, 3)), lists.importItems(10, list.id(), rows, false));
+        assertEquals(1, lists.get(10, list.id()).version());
+    }
+
+    @Test
+    void aFileWithAnErrorRecordsNothing() {
+        var list = lists.create(command(10, "Mayoristas", List.of()));
+        assertRejected(ErrorCode.INVALID_ARGUMENT, "rows[1].sku: productNotFound; rows[2].percent: priceListPercentRange",
+            () -> lists.importItems(10, list.id(), List.of(row("PAP-1", "15", null, "0"), row("NO-1", "15", null, "0"),
+                row("PAP-1", null, "-101", "5")), false));
+        assertTrue(lists.get(10, list.id()).items().isEmpty());
+
+        // Neither the list nor the product of another company.
+        assertRejected(ErrorCode.NOT_FOUND, "priceListNotFound",
+            () -> lists.importItems(20, list.id(), List.of(row("PAP-1", "15", null, "0")), false));
+        var other = lists.create(command(20, "Mayoristas", List.of()));
+        assertRejected(ErrorCode.INVALID_ARGUMENT, "rows[0].sku: productNotFound",
+            () -> lists.importItems(20, other.id(), List.of(row("PAP-1", "15", null, "0")), false));
+    }
+
+    @Test
+    void aListDoesNotGrowPastItsMaximum() {
+        var items = java.util.stream.IntStream.range(0, SavePriceListCommand.MAX_ITEMS).mapToObj(i -> percent("-1", String.valueOf(i)))
+            .toArray(PriceListItem[]::new);
+        var list = lists.create(command(10, "Mayoristas", List.of(), items));
+        assertRejected(ErrorCode.INVALID_ARGUMENT, "items: maxItems(max=1000)",
+            () -> lists.importItems(10, list.id(), List.of(row("PAP-1", "15", null, "1000")), true));
     }
 
     @Test

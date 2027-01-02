@@ -1,5 +1,5 @@
 import { skipToken } from '@reduxjs/toolkit/query'
-import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
+import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Controller, useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { Link } from 'react-router'
 import { useDocumentDefaults } from '@/hooks/company-settings/useDocumentDefaults'
@@ -8,6 +8,7 @@ import { quantityWith } from '@/services/inventory/serials'
 import { StockReader } from '@/components/inventory/StockReader'
 import { StockSerialsField } from '@/components/inventory/StockSerialsField'
 import { useGetProductsQuery, useLazyGetProductQuery } from '@/apis/products/productsApi'
+import { useInvoicesAccess } from '@/hooks/access/invoicesAccess'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import { useCustomerPrices } from '@/hooks/invoices/useCustomerPrices'
 import { ProductPicker } from '@/components/products/ProductPicker'
@@ -19,6 +20,7 @@ import { Button, MoneyInput, SelectField, TextField } from '@/components/ui'
 import { InactiveProductNote } from './InactiveNotes'
 import { itbisOfProduct } from '@/services/invoices/invoiceMappers'
 import { emptyInvoiceLine, EXEMPT, ITBIS_OPTIONS, MAX_LINES, rateOf, type InvoiceLineFormValues } from '@/schemas/invoices'
+import { belowCostNotice } from '@/services/invoices/belowCost'
 import { availableHint, insufficientStock, linesOverStock, type StockByProduct } from '@/services/invoices/stockAvailability'
 import type { InvoiceLine } from '@/types/invoices'
 import styles from './InvoiceForm.module.css'
@@ -30,6 +32,9 @@ const doc = translator('documents')
 
 const NO_ITBIS = '0.00'
 const CATALOG_PRICE_HINT = t('catalogPrice')
+
+/** What the catalog says of a product: `cost` is `null` if the person cannot see it. */
+type CatalogPrice = { price: string; cost: string | null }
 
 type Props = {
   companyId: number
@@ -66,19 +71,28 @@ export function SaleLinesFields({
   const { allowNegativeStock } = useDocumentDefaults(companyId)
   const [fetchProduct] = useLazyGetProductQuery()
   const products = useProductsAccess()
+  const { canOverridePrices } = useInvoicesAccess()
+  const [catalogPrices, setCatalogPrices] = useState<Readonly<Record<string, CatalogPrice>>>({})
   const catalog = useGetProductsQuery(products.canRead ? { companyId, status: 'ACTIVE', variants: 'SELLABLE', size: 1 } : skipToken)
 
   const { prices: listPrices } = useCustomerPrices(companyId, customerId, date, watchedLines)
   const priceOf = useCallback((id: string) => fixedPrices?.[id] ?? listPrices[id]?.unitPrice, [fixedPrices, listPrices])
-  const priceHint = (id: string) =>
-    (fixedPrices?.[id] ? fixedPriceHint : listPrices[id] ? t('listPrice', { name: listPrices[id].priceListName }) : CATALOG_PRICE_HINT)
+  /** The one the line has if nobody changes it by hand. */
+  const normalPriceOf = (id: string) => priceOf(id) ?? catalogPrices[id]?.price
+  function priceHint(id: string, manual: boolean) {
+    const normal = normalPriceOf(id)
+    if (manual) return normal === undefined ? t('manualPrice') : t('manualPriceInstead', { price: formatMoney(normal) })
+    const source = fixedPrices?.[id] ? fixedPriceHint : listPrices[id] ? t('listPrice', { name: listPrices[id].priceListName }) : CATALOG_PRICE_HINT
+    return canOverridePrices ? source : `${source} ${t('lowerWithDiscount')}`
+  }
 
-  const onStock = useCallback((id: string, stock: string | null, catalogPrice: string) => {
+  const onStock = useCallback((id: string, stock: string | null, catalogPrice: string, cost: string | null) => {
     onStocks((current) => (current[id] === stock ? current : { ...current, [id]: stock }))
-    // The form does not decide the price (Billing takes it again when saving): an old document is updated.
+    setCatalogPrices((current) => (current[id]?.price === catalogPrice && current[id].cost === cost ? current : { ...current, [id]: { price: catalogPrice, cost } }))
+    // Unless it was set by hand, the form does not decide the price (Billing takes it again when saving): an old document is updated.
     const price = priceOf(id) ?? catalogPrice
     getValues('lines').forEach((line, index) => {
-      if (line.productId === id && line.unitPrice !== price) {
+      if (line.productId === id && !line.manualPrice && line.unitPrice !== price) {
         setValue(`lines.${index}.unitPrice`, price, { shouldDirty: false })
       }
     })
@@ -93,8 +107,16 @@ export function SaleLinesFields({
   const itbisOptions = withoutItbis ? allItbisOptions.filter((allItbisOption) => rateOf(allItbisOption.value) === NO_ITBIS) : allItbisOptions
   const defaultItbis = withoutItbis ? NO_ITBIS : itbisRate
 
+  /** By hand, or back to the normal one: writing the normal price is not changing it. */
+  function changePrice(index: number, price: string) {
+    setValue(`lines.${index}.unitPrice`, price, { shouldDirty: true })
+    setValue(`lines.${index}.manualPrice`, price !== normalPriceOf(getValues(`lines.${index}.productId`)), { shouldDirty: true })
+    clearErrors(`lines.${index}.unitPrice`)
+  }
+
   async function pickProduct(index: number, id: string, price: string | null) {
     setValue(`lines.${index}.unitPrice`, priceOf(id) ?? price ?? '0.00', { shouldDirty: true })
+    setValue(`lines.${index}.manualPrice`, false, { shouldDirty: true })
     setValue(`lines.${index}.itbis`, defaultItbis, { shouldDirty: true })
     setValue(`lines.${index}.lot`, '', { shouldDirty: true })
     setValue(`lines.${index}.serials`, [], { shouldDirty: true })
@@ -153,7 +175,11 @@ export function SaleLinesFields({
         const lineErrors = errors.lines?.[index]
         const lineAmounts = amounts[index]
         const savedLine = savedLines?.[index]
-        const productId = watchedLines[index]?.productId ?? ''
+        const line = watchedLines[index]
+        const productId = line?.productId ?? ''
+        const manual = line?.manualPrice === true
+        const normalPrice = normalPriceOf(productId)
+        const costNotice = productId && line ? belowCostNotice(line, catalogPrices[productId]?.cost) : null
         return (
           <div key={item.id} className={styles.line} role="group" aria-label={t('itemNumber', { number: index + 1 })}>
             <div className={styles.lineRow}>
@@ -166,7 +192,7 @@ export function SaleLinesFields({
                 error={lineErrors?.productId?.message}
                 onChange={(id, product) => {
                   field.onChange(id)
-                  // Sale price (not editable) and its ITBIS.
+                  // Sale price and its ITBIS.
                   if (product) void pickProduct(index, id, product.price)
                 }} />
             )} />
@@ -177,8 +203,8 @@ export function SaleLinesFields({
               <TextField label={doc('quantity')} placeholder={t('quantityPlaceholder')} required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                 hint={stockHint(index)} error={lineErrors?.quantity?.message} />
               <Controller control={control} name={`lines.${index}.unitPrice`} render={({ field }) => (
-                <MoneyInput label={t('unitPriceField')} showPrefix={false} {...field} disabled
-                  hint={priceHint(productId)} error={lineErrors?.unitPrice?.message} />
+                <MoneyInput label={t('unitPriceField')} showPrefix={false} {...field} disabled={!canOverridePrices || !productId}
+                  onChange={(price) => changePrice(index, price)} hint={priceHint(productId, manual)} error={lineErrors?.unitPrice?.message} />
               )} />
               <TextField label={t('discountField')} placeholder={t('discountPlaceholder')} inputMode="decimal" autoComplete="off" {...register(`lines.${index}.discountPercent`)}
                 error={lineErrors?.discountPercent?.message} />
@@ -203,6 +229,10 @@ export function SaleLinesFields({
                 )} />
               )}
             </div>
+            {manual && canOverridePrices && normalPrice !== undefined && (
+              <Button variant="link" onClick={() => changePrice(index, normalPrice)}>{t('restorePrice')}</Button>
+            )}
+            {costNotice && <p className={styles.warning} role="status">{costNotice}</p>}
             <div className={styles.lineRow}>
               <span>{t('netAmount')}</span>
               <strong><output>{formatMoney(lineAmounts ? taxableOf(lineAmounts) : '0.00')}</output></strong>

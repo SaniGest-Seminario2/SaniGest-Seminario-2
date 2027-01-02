@@ -56,6 +56,11 @@
   width: 90px;
   text-align: right;
 }
+.warning {
+  margin: 4px 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-warning-text);
+}
 .error {
   margin: 4px 0 0;
   font-size: var(--font-size-xs);

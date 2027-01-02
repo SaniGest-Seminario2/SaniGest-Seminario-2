@@ -12,6 +12,7 @@ import com.sanigest.billing.client.CatalogProductClient;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.dtos.command.RecurringInvoiceCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.entity.RecurringInvoice;
 import com.sanigest.billing.enums.type.IncomeType;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.enums.type.RecurrenceFrequency;
@@ -75,19 +76,29 @@ class RecurringInvoiceFacadeTest {
     }
 
     @Test
+    void settingAPriceByHandNeedsItsOwnPermission() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions).requirePermission(10, "PRICES_OVERRIDE", TOKEN);
+        var manual = values(ISSUE_DATE).withLines(lines().stream().map(line -> line.withManualPrice(null)).toList());
+        assertThrows(ServiceException.class, () -> facade.create(manual, KEY, TOKEN));
+        verify(service, never()).create(any(), any(), any(), any(), any());
+    }
+
+    @Test
     void reportsEveryProblemTogether() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
+        when(service.get(10, KEY)).thenReturn(mock(RecurringInvoice.class));
         var exception = assertThrows(ServiceException.class,
             () -> facade.update(KEY, 0, values(ISSUE_DATE.minusDays(1)), TOKEN));
         assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
         assertTrue(exception.getMessage().contains("customerId: " + SaleReferenceErrors.CUSTOMER_NOT_FOUND),
             exception.getMessage());
         assertTrue(exception.getMessage().contains("nextDate: " + QuoteErrors.PAST_DATE), exception.getMessage());
-        verifyNoInteractions(service);
+        verify(service, never()).update(any(), anyLong(), any(), any(), any(), any());
     }
 
     @Test
     void theAuditLogKnowsWhoEditsOrPauses() {
+        when(service.get(10, KEY)).thenReturn(mock(RecurringInvoice.class));
         facade.update(KEY, 3, values(ISSUE_DATE), TOKEN);
         verify(service).update(eq(KEY), eq(3L), any(), eq(WITH_TAX_ID), any(), eq(ACTOR));
         facade.changeStatus(10, KEY, 4, true, TOKEN);

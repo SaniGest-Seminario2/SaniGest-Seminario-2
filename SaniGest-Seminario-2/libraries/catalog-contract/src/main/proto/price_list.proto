@@ -13,10 +13,13 @@ service PriceListService {
   rpc ListPriceLists(ListPriceListsRequest) returns (ListPriceListsResponse);
   // PRODUCTS_READ. NOT_FOUND if it does not exist in the company.
   rpc GetPriceList(GetPriceListRequest) returns (PriceListResponse);
-  // Requires PRODUCTS_UPDATE, like the next two. Never retried automatically.
+  // Requires PRODUCTS_UPDATE, like the next three. Never retried automatically.
   rpc CreatePriceList(CreatePriceListRequest) returns (PriceListResponse);
   // Replaces all the editable fields, the items included. ALREADY_EXISTS if `version` is not the current one.
   rpc UpdatePriceList(UpdatePriceListRequest) returns (PriceListResponse);
+  // Adds prices to a list, all or none. One for the same item from the same quantity replaces the one it had; an identical one is
+  // skipped, so repeating it changes nothing.
+  rpc ImportPriceListItems(ImportPriceListItemsRequest) returns (ImportPriceListItemsResponse);
   // The list of a customer, instead of the one they had. Safe to retry.
   rpc AssignPriceList(AssignPriceListRequest) returns (AssignPriceListResponse);
   // PRODUCTS_READ. What the lists say on a date. An item without a price in any of them does not come: its own one applies.
@@ -79,6 +82,27 @@ message UpdatePriceListRequest {
   string price_list_id = 2;
   int64 version = 3;
   PriceListInput values = 4;
+}
+
+message ImportPriceListItemsRequest {
+  int64 company_id = 1;
+  string price_list_id = 2;
+  repeated ImportedPrice rows = 3;            // Between 1 and 100
+  bool validate_only = 4;                     // Checks without recording anything
+}
+
+// Like PriceListItem, with the product by its SKU, as a file has it.
+message ImportedPrice {
+  string sku = 1;                             // Without case. Exactly one of sku and category_id
+  string category_id = 2;
+  string fixed_price = 3;
+  string percent = 4;
+  string min_quantity = 5;
+}
+
+message ImportPriceListItemsResponse {
+  int32 new_count = 1;                        // Added or replaced; with validate_only, the ones that would be
+  repeated int32 existing_rows = 2;           // Position (0-based) of the ones the list already had, identical
 }
 
 message PriceListResponse {

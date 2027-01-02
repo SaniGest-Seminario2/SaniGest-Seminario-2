@@ -117,6 +117,7 @@ export const routes: RouteObject[] = [
                 { path: 'products/price-lists', lazy: lazyPage(() => import('@/pages/products/PriceListsPage'), 'PriceListsRoute') },
                 { path: 'products/price-lists/new', lazy: lazyPage(() => import('@/pages/products/PriceListPage'), 'NewPriceListRoute') },
                 { path: 'products/price-lists/:priceListId', lazy: lazyPage(() => import('@/pages/products/PriceListPage'), 'PriceListRoute') },
+                { path: 'products/price-lists/:priceListId/import', lazy: lazyPage(() => import('@/pages/products/ImportPriceListPage'), 'ImportPriceListRoute') },
                 { path: 'products/:productId', lazy: lazyPage(() => import('@/pages/products/ProductDetailPage'), 'ProductDetailRoute') },
                 { path: 'products/:productId/variants/new', lazy: lazyPage(() => import('@/pages/products/NewVariantsPage'), 'NewVariantsRoute') },
                 { path: 'products/:productId/edit', lazy: lazyPage(() => import('@/pages/products/EditProductPage'), 'EditProductRoute') },

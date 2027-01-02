@@ -2,6 +2,7 @@ package com.sanigest.catalog.policy;
 
 import com.sanigest.catalog.dtos.command.SavePriceListCommand;
 import com.sanigest.catalog.dtos.view.PriceList;
+import com.sanigest.catalog.dtos.view.PriceListItem;
 import com.sanigest.catalog.exceptions.CategoryErrors;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
@@ -24,7 +25,7 @@ public final class PriceListPolicy {
     static final String VALUE = "priceListItemValue";
     static final String PERCENT_RANGE = "priceListPercentRange";
     static final String REPEATED = "priceListItemRepeated";
-    static final String PRODUCT_NOT_FOUND = "productNotFound";
+    public static final String PRODUCT_NOT_FOUND = "productNotFound";
     private static final BigDecimal MIN_PERCENT = new BigDecimal("-100");
     private static final BigDecimal MAX_PERCENT = new BigDecimal("1000");
 
@@ -58,18 +59,27 @@ public final class PriceListPolicy {
         for (int i = 0; i < values.items().size(); i++) {
             var item = values.items().get(i);
             String path = "items[" + i + "].";
-            if ((item.productId() == null) == (item.categoryId() == null)) errors.reject(path + "productId", TARGET);
-            else if (item.productId() != null && !products.contains(item.productId())) errors.reject(path + "productId", PRODUCT_NOT_FOUND);
-            else if (item.categoryId() != null && !categories.contains(item.categoryId())) {
-                errors.reject(path + "categoryId", CategoryErrors.NOT_FOUND);
-            }
-            if ((item.fixedPrice() == null) == (item.percent() == null)) errors.reject(path + "fixedPrice", VALUE);
-            if (item.percent() != null && (item.percent().compareTo(MIN_PERCENT) < 0 || item.percent().compareTo(MAX_PERCENT) > 0)) {
-                errors.reject(path + "percent", PERCENT_RANGE);
-            }
+            checkItem(item, path, products, categories, errors);
             if (!seen.add(Arrays.asList(item.productId(), item.categoryId(), item.minQuantity().stripTrailingZeros()))) {
                 errors.reject(path + "minQuantity", REPEATED);
             }
+        }
+    }
+
+    /**
+     * A price on its own, without the others of its list.
+     *
+     * @param path in front of each field, empty or ending in a dot
+     */
+    public static void checkItem(PriceListItem item, String path, Set<UUID> products, Set<UUID> categories, ValidationErrors errors) {
+        if ((item.productId() == null) == (item.categoryId() == null)) errors.reject(path + "productId", TARGET);
+        else if (item.productId() != null && !products.contains(item.productId())) errors.reject(path + "productId", PRODUCT_NOT_FOUND);
+        else if (item.categoryId() != null && !categories.contains(item.categoryId())) {
+            errors.reject(path + "categoryId", CategoryErrors.NOT_FOUND);
+        }
+        if ((item.fixedPrice() == null) == (item.percent() == null)) errors.reject(path + "fixedPrice", VALUE);
+        if (item.percent() != null && (item.percent().compareTo(MIN_PERCENT) < 0 || item.percent().compareTo(MAX_PERCENT) > 0)) {
+            errors.reject(path + "percent", PERCENT_RANGE);
         }
     }
 }

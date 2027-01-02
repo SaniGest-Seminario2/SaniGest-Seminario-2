@@ -103,6 +103,7 @@ export default {
   receivedOf: 'Recibido: {{product}}',
   returnedOf: 'Devuelto: {{product}}',
   quantityAt: '{{quantity}} × {{price}}',
+  lineOriginalPrice: 'precio cambiado a mano, era {{price}}',
   lineDiscount: 'descuento {{percent}}%',
   lineItbis: 'ITBIS {{percent}}%',
 

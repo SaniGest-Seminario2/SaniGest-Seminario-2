@@ -17,6 +17,7 @@ export default {
   items: 'Products and services',
   quantity: 'Quantity',
   unit: 'Unit',
+  originalPrice: 'Changed by hand; it was {{price}}',
   unitPrice: 'Unit price',
   customerWithTaxId: '{{name}} · RNC/Cédula {{taxId}}',
   issueDate: 'Issue date',

@@ -57,6 +57,7 @@ export const PERMISSIONS = [
   'INVOICES_CREATE',
   // Resending a rejected invoice to the DGII; it is kept with an expired subscription.
   'INVOICES_RESEND',
+  'PRICES_OVERRIDE',
   // Issuing credit notes (that is how an issued invoice is voided): OWNER and ADMIN.
   'INVOICES_CANCEL',
   // Accounts receivable and collections.

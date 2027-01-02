@@ -6,10 +6,14 @@ import com.sanigest.contract.catalog.v1.AssignPriceListRequest;
 import com.sanigest.contract.catalog.v1.AssignPriceListResponse;
 import com.sanigest.contract.catalog.v1.CreatePriceListRequest;
 import com.sanigest.contract.catalog.v1.GetPriceListRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsResponse;
 import com.sanigest.contract.catalog.v1.ListPriceListsRequest;
 import com.sanigest.contract.catalog.v1.UpdatePriceListRequest;
+import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.gateway.dtos.catalog.PriceListBody;
 import com.sanigest.gateway.dtos.catalog.PriceListSummaryBody;
+import com.sanigest.gateway.dtos.common.ImportResultBody;
 import com.sanigest.gateway.grpc.GatewayGrpcCalls;
 import com.sanigest.gateway.mappers.catalog.PriceListRestMapper;
 import com.sanigest.gateway.openapi.ResponseBodyType;
@@ -49,6 +53,7 @@ public class PriceListGatewayController {
     static final Set<String> CREATE_PROPERTIES = Set.of("name", "active", "validFrom", "validTo", "customerCategories", "items");
     static final Set<String> UPDATE_PROPERTIES =
         Set.of("name", "active", "validFrom", "validTo", "customerCategories", "items", "version");
+    static final Set<String> IMPORT_PROPERTIES = Set.of("sku", "categoryId", "fixedPrice", "percent", "minQuantity");
     static final Set<String> ASSIGN_PROPERTIES = Set.of("priceListId");
 
     private final PriceListServiceClient client;
@@ -140,6 +145,33 @@ public class PriceListGatewayController {
             }
             return unary("UpdatePriceList", observer -> client.updatePriceList(request, authorization, observer),
                 HttpStatus.OK, "Price list updated", PriceListRestMapper::toPriceList);
+        });
+    }
+
+    /**
+     * Adds prices to a list, up to {@value ImportRows#MAX} per request, all or none: one for the same item from the same quantity replaces
+     * the one it had. It requires {@code PRODUCTS_UPDATE}. With {@code validateOnly} nothing is recorded.
+     */
+    @PostMapping("/price-lists/{priceListId}/import")
+    @ResponseBodyType(ImportResultBody.class)
+    public Mono<ResponseEntity<ApiResponse<?>>> importItems(@PathVariable("companyId") String companyId,
+            @PathVariable("priceListId") String priceListId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization,
+            @RequestBody Mono<Map<String, Object>> body) {
+        if (RequestValidator.isMissing(authorization)) {
+            return Mono.just(GatewayGrpcCalls.unauthenticatedResponse());
+        }
+        return RequestValidator.withJsonBody(body, json -> {
+            var validator = new RequestValidator();
+            var request = ImportPriceListItemsRequest.newBuilder().setCompanyId(validator.companyId(companyId)).setPriceListId(priceListId)
+                .setValidateOnly(validator.optionalBoolean(json, "validateOnly"))
+                .addAllRows(validator.importRows(json, ImportRows.MAX, IMPORT_PROPERTIES, PriceListRestMapper::toImportedPrice)).build();
+            if (validator.hasProblems()) {
+                return Mono.just(validator.badRequest());
+            }
+            return unary("ImportPriceListItems", observer -> client.importPriceListItems(request, authorization, observer),
+                HttpStatus.OK, request.getValidateOnly() ? "File checked" : "Import completed",
+                (ImportPriceListItemsResponse response) -> new ImportResultBody(response.getNewCount(), response.getExistingRowsList()));
         });
     }
 

@@ -51,6 +51,8 @@ export type InvoiceLineFormValues = {
   productId: string
   quantity: string
   unitPrice: string
+  /** Somebody set the price by hand instead of leaving the one of the list or the catalog. */
+  manualPrice?: boolean
   discountPercent: string
   /** `"18.00"`, `"16.00"`, `"0.00"` or {@link EXEMPT}. */
   itbis: string
@@ -84,6 +86,7 @@ export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
   productId: z.string().min(1, PRODUCT_REQUIRED),
   quantity: quantityField(quantityDecimals),
   unitPrice: moneyField(),
+  manualPrice: z.boolean().optional(),
   // Empty = without a discount: the payload omits it (the server takes it as 0).
   discountPercent: z.string().trim().refine((value) => value === '' || isPercent(value), PERCENT_MESSAGE),
   itbis: z.string().refine(isItbisOption, ITBIS_MESSAGE),
@@ -146,7 +149,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   }
 }
 
-const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
+const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
 
 export const LINE_FORM_FIELDS = [
   'lines', ...Array.from({ length: MAX_LINES }, (_, index) => LINE_KEYS.map((key) => `lines.${index}.${key}`)).flat(),

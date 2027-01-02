@@ -16,6 +16,8 @@ export type InvoicesAccess = {
   canUpdate: boolean
   /** Resending a rejected invoice to the DGII: `INVOICES_RESEND`, also with an expired subscription. */
   canResend: boolean
+  /** Setting the price of a line by hand: `PRICES_OVERRIDE` (OWNER, ADMIN and BILLER). */
+  canOverridePrices: boolean
   /** Issuing credit notes: `INVOICES_CANCEL` (OWNER and ADMIN). */
   canCredit: boolean
   /**
@@ -39,6 +41,7 @@ export function useInvoicesAccess(): InvoicesAccess {
   const read = usePermission('INVOICES_READ')
   const create = usePermission('INVOICES_CREATE')
   const resend = usePermission('INVOICES_RESEND')
+  const override = usePermission('PRICES_OVERRIDE')
   const cancel = usePermission('INVOICES_CANCEL')
   const customers = usePermission('CUSTOMERS_READ')
   const products = usePermission('PRODUCTS_READ')
@@ -51,6 +54,7 @@ export function useInvoicesAccess(): InvoicesAccess {
     canCreate: canWrite,
     canUpdate: canWrite,
     canResend: featureFlags.invoices && resend && customers,
+    canOverridePrices: canWrite && override,
     canCredit: featureFlags.invoices && read && cancel,
     canSeeTotals: featureFlags.invoices && read && sales,
     createBlockedReason: blocked ? NEEDS_CUSTOMERS_AND_PRODUCTS : null,
