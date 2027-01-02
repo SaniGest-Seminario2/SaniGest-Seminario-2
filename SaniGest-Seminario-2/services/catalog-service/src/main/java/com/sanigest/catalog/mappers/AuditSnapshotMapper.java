@@ -1,5 +1,7 @@
 package com.sanigest.catalog.mappers;
 
+import static com.sanigest.catalog.mappers.ContractValues.formatQuantity;
+
 import com.sanigest.catalog.dtos.view.ProductBrand;
 import com.sanigest.catalog.dtos.view.ProductCategory;
 import com.sanigest.catalog.entity.Product;
@@ -36,6 +38,7 @@ public final class AuditSnapshotMapper {
             .with("taxRate", product.getTaxRate())
             .with("barcode", product.getBarcode())
             .with("unit", product.getUnit())
+            .with("units", describeUnits(product))
             .with("description", product.getDescription())
             .with("trackInventory", product.isTrackInventory())
             .with("tracking", product.getTracking())
@@ -46,6 +49,13 @@ public final class AuditSnapshotMapper {
             .with("mainSupplierId", product.getMainSupplierId())
             .with("availableForSale", product.isAvailableForSale())
             .with("availableForPurchase", product.isAvailableForPurchase());
+    }
+
+    /** {@code BOX: 12 (746001); PACKAGE: 6}. {@code null} without other units. */
+    private static String describeUnits(Product product) {
+        return product.getUnits().isEmpty() ? null : product.getUnits().stream()
+            .map(other -> other.unit() + ": " + formatQuantity(other.factor()) + (other.barcode() == null ? "" : " (" + other.barcode() + ")"))
+            .collect(Collectors.joining("; "));
     }
 
     /** {@code Talla: S, M; Color: Rojo}. {@code null} if it is neither a parent nor a variant. */

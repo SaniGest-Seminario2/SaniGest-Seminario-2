@@ -17,6 +17,7 @@ import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.ProductVariantFilter;
 import com.sanigest.contract.catalog.v1.SerialStatus;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
@@ -30,6 +31,7 @@ import com.sanigest.gateway.dtos.catalog.ProductCategoryBody;
 import com.sanigest.gateway.dtos.catalog.ProductDetailBody;
 import com.sanigest.gateway.dtos.catalog.ProductListItemBody;
 import com.sanigest.gateway.dtos.catalog.ProductSummaryBody;
+import com.sanigest.gateway.dtos.catalog.ProductUnitBody;
 import com.sanigest.gateway.dtos.common.PageBody;
 import com.sanigest.gateway.dtos.inventory.StockAdjustmentBody;
 import com.sanigest.gateway.dtos.inventory.StockMovementBody;
@@ -164,7 +166,9 @@ public final class ProductRestMapper {
             domainName(productListItem.getStatus(), STATUS),
             emptyToNull(productListItem.getParentId()),
             toAttributes(productListItem.getAttributesList()),
-            productListItem.getVariantCount());
+            productListItem.getVariantCount(),
+            toUnit(productListItem.getUnit()),
+            toUnits(productListItem.getUnitsList()));
     }
 
     public static PageBody<StockMovementBody> toMovements(ListStockMovementsResponse response) {
@@ -258,7 +262,13 @@ public final class ProductRestMapper {
             response.getVersion(),
             emptyToNull(response.getParentId()),
             toAttributes(response.getAttributesList()),
-            response.getHasVariants());
+            response.getHasVariants(),
+            toUnits(response.getUnitsList()));
+    }
+
+    private static List<ProductUnitBody> toUnits(List<ProductUnitConversion> units) {
+        return units.stream().map(other -> new ProductUnitBody(toUnit(other.getUnit()), other.getFactor(), emptyToNull(other.getBarcode()),
+            other.getForPurchase(), other.getForSale())).toList();
     }
 
     private static List<ProductAttributeBody> toAttributes(List<ProductAttribute> attributes) {

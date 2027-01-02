@@ -15,6 +15,7 @@ import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.ProductVariantFilter;
 import com.sanigest.contract.catalog.v1.StockAdjustmentLine;
 import com.sanigest.contract.catalog.v1.StockAdjustmentReason;
@@ -91,12 +92,15 @@ public class ProductGatewayController {
     static final int MAX_CODE_LENGTH = 50;
     private static final Set<String> COMMON_PROPERTIES = Set.of("type", "name", "sku", "categoryId", "brandId", "barcode", "unit",
         "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock",
-        "location", "mainSupplierId", "status", "availableForSale", "availableForPurchase");
+        "location", "mainSupplierId", "status", "availableForSale", "availableForPurchase", "units");
+    private static final Set<String> UNIT_PROPERTIES = Set.of("unit", "factor", "barcode", "forPurchase", "forSale");
+    /** More than there are: the service says which one is repeated. */
+    private static final int MAX_UNITS = 12;
     /** The initial stock is only set on creation. */
     static final Set<String> CREATE_PROPERTIES = with(with(COMMON_PROPERTIES, "initialStock"), "warehouseId");
     static final Set<String> UPDATE_PROPERTIES = with(COMMON_PROPERTIES, "version");
     static final Set<String> IMPORT_PROPERTIES = CREATE_PROPERTIES.stream()
-        .filter(name -> !Set.of("mainSupplierId", "warehouseId").contains(name)).collect(Collectors.toUnmodifiableSet());
+        .filter(name -> !Set.of("mainSupplierId", "warehouseId", "units").contains(name)).collect(Collectors.toUnmodifiableSet());
 
     private final ProductServiceClient client;
     private final InventoryServiceClient inventory;
@@ -422,9 +426,32 @@ public class ProductGatewayController {
                 ProductRestMapper::parseStatus,
                 ProductStatus.PRODUCT_STATUS_UNSPECIFIED, ProductRestMapper.STATUSES))
             .setAvailableForSale(validator.requiredBoolean(json, "availableForSale"))
-            .setAvailableForPurchase(validator.requiredBoolean(json, "availableForPurchase"));
+            .setAvailableForPurchase(validator.requiredBoolean(json, "availableForPurchase"))
+            .addAllUnits(units(json, validator));
         return json.get("warrantyMonths") == null ? request
             : request.setWarrantyMonths(validator.optionalInt(json, "warrantyMonths"));
+    }
+
+    /** Absent: the product is only bought and sold in its own. */
+    private static List<ProductUnitConversion> units(Map<String, Object> json, RequestValidator validator) {
+        var result = new ArrayList<ProductUnitConversion>();
+        if (json.get("units") == null) return result;
+        var units = validator.objectList(json, "units", MAX_UNITS);
+        for (int i = 0; i < units.size(); i++) {
+            var unit = units.get(i);
+            if (unit == null) continue;
+            var unitValidator = validator.atPath("units[" + i + "]");
+            unitValidator.onlyAllowed(unit, UNIT_PROPERTIES);
+            result.add(ProductUnitConversion.newBuilder()
+                .setUnit(unitValidator.enumParam("unit", unitValidator.requiredText(unit, "unit"), ProductRestMapper::parseUnit,
+                    ProductUnit.PRODUCT_UNIT_UNSPECIFIED, ProductRestMapper.UNITS))
+                .setFactor(orEmpty(unitValidator.requiredText(unit, "factor")))
+                .setBarcode(unitValidator.optionalText(unit, "barcode"))
+                .setForPurchase(unitValidator.requiredBoolean(unit, "forPurchase"))
+                .setForSale(unitValidator.requiredBoolean(unit, "forSale"))
+                .build());
+        }
+        return result;
     }
 
     private static String orEmpty(String value) {

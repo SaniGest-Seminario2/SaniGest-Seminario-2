@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { ADDED_TAXES, NO_ADDED_TAXES, withTaxes } from '@/services/shared-ledger/addedTaxes'
 import { type AddedTaxes, type PaymentMethod, METHODS_WITH_REFERENCE, PAYMENT_METHODS, takesReference } from '@/types/sharedLedger'
 import { REFERENCE_MAX, REFERENCE_REQUIRED } from '@/schemas/sharedLedger'
+import { fromOwnUnit } from '@/services/products/units'
 import { refundableAmount } from '@/services/shared-ledger/withholding'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
 import { QUANTITY_MESSAGE } from '@/shared/forms/decimalFields'
@@ -67,6 +68,12 @@ export const serialsLeft = (lines: readonly InvoiceLine[], notes: readonly Credi
   const credited = new Set(notes.flatMap((note) => note.lines).filter((line) => line.line === index).flatMap((line) => line.serials))
   return line.serials.filter((serial) => !credited.has(serial))
 })
+
+/** What a number of units with serial numbers is in the unit of their line, never more than what is left. */
+export function creditedQuantity(units: number, { unitFactor }: Pick<InvoiceLine, 'unitFactor'>, left: string): string {
+  const quantity = fromOwnUnit(String(units), unitFactor, 'HALF_UP')
+  return compareQuantities(quantity, left) > 0 ? left : quantity
+}
 
 /**
  * Amounts of crediting `quantity` of a line: the difference between what is credited after and before. That way

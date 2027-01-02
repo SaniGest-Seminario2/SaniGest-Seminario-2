@@ -3,6 +3,7 @@ package com.sanigest.billing.dtos.integration;
 import com.sanigest.billing.enums.type.ProductType;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -14,9 +15,17 @@ import java.util.UUID;
  * ({@code UNIT}, {@code HOUR}...). {@code byLot}: a line can say its lot, and it cannot be sold without having it. {@code serialized}:
  * the same, with a serial number for each unit. {@code categoryId}: {@code null} without a category. {@code parentId} and {@code parentName}:
  * the item it is a variant of; {@code null} if it is not one. {@code hasVariants}: what is sold is one of them, never the item itself.
+ * {@code otherUnits}: the other units it is sold in, with how many of {@code unit} each one holds.
  */
 public record CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price,
-        String unit, boolean byLot, boolean serialized, UUID categoryId, UUID parentId, String parentName, boolean hasVariants) {
+        String unit, boolean byLot, boolean serialized, UUID categoryId, UUID parentId, String parentName, boolean hasVariants,
+        Map<String, BigDecimal> otherUnits) {
+
+    /** Only sold in its own unit. */
+    public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit, boolean byLot,
+            boolean serialized, UUID categoryId, UUID parentId, String parentName, boolean hasVariants) {
+        this(name, type, active, stock, price, unit, byLot, serialized, categoryId, parentId, parentName, hasVariants, Map.of());
+    }
 
     /** One that can be sold. */
     public CatalogItem(String name, ProductType type, boolean active, BigDecimal stock, BigDecimal price, String unit, boolean byLot,

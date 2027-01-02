@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  * {@code inTransit} is the part of {@code currentStock} that is between two warehouses.
  * Without {@code PRODUCTS_COST_READ} so are {@code cost}, {@code grossProfit}, {@code grossMargin} and {@code stockValue}.
  * {@code parentId}: of a variant. {@code attributes}: empty in an item without variants. One with {@code hasVariants} is neither
- * stocked, sold nor bought: its variants are.
+ * stocked, sold nor bought: its variants are. {@code units}: besides {@code unit}, from the smallest to the largest.
  */
 public record ProductDetailBody(
     String id,
@@ -60,7 +60,8 @@ public record ProductDetailBody(
     long version,
     @Nullable String parentId,
     List<ProductAttributeBody> attributes,
-    boolean hasVariants
+    boolean hasVariants,
+    List<ProductUnitBody> units
 ) {
     /** No prices or costs: an accidental log must not reveal them. */
     @Override

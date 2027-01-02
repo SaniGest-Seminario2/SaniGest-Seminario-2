@@ -16,6 +16,7 @@ import com.sanigest.contract.catalog.v1.ListStockSerialsResponse;
 import com.sanigest.contract.catalog.v1.ProductBrandResponse;
 import com.sanigest.contract.catalog.v1.ProductCategoryResponse;
 import com.sanigest.contract.catalog.v1.ProductTracking;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.SerialStatus;
 import com.sanigest.contract.catalog.v1.StockSerial;
 import com.sanigest.contract.catalog.v1.UpdateProductBrandRequest;
@@ -66,6 +67,8 @@ class ProductGatewayControllerTest {
     private static final String SUPPLIER_ID = "2c1f9a3e-5b7d-4e8f-9a0b-1c2d3e4f5a6b";
     private static final String WAREHOUSE_ID = "0b7f3a52-8c1d-4c55-9e0a-7d5f1c2b3a49";
     private static final ProductAttribute SIZE = ProductAttribute.newBuilder().setName("Talla").addAllValues(List.of("S", "M")).build();
+    private static final ProductUnitConversion PACK = ProductUnitConversion.newBuilder().setUnit(ProductUnit.PRODUCT_UNIT_PACKAGE)
+        .setFactor("12").setBarcode("7460").setForPurchase(true).build();
     private static final String COLLECTION = "/companies/10/products";
     private static final String DETAIL = COLLECTION + "/" + PRODUCT_ID;
 
@@ -176,6 +179,24 @@ class ProductGatewayControllerTest {
     }
 
     @Test
+    void forwardsTheOtherUnits() {
+        var body = product();
+        body.put("units", List.of(Map.of("unit", "PACKAGE", "factor", "12", "barcode", "7460", "forPurchase", true, "forSale", false)));
+        send("POST", COLLECTION, body).expectStatus().isCreated().expectBody()
+            .jsonPath("$.data.units[0].unit").isEqualTo("PACKAGE")
+            .jsonPath("$.data.units[0].factor").isEqualTo("12")
+            .jsonPath("$.data.units[0].forPurchase").isEqualTo(true)
+            .jsonPath("$.data.units[0].forSale").isEqualTo(false);
+        assertEquals(List.of(PACK), ((CreateProductRequest) received.get(0)).getUnitsList());
+
+        body.put("units", List.of(Map.of("unit", "DOZEN", "factor", 12, "forSale", true, "size", "L")));
+        send("POST", COLLECTION, body).expectStatus().isBadRequest().expectBody().jsonPath("$.data").isEqualTo(
+            "units[0].size: Field not allowed; units[0].unit: Value not allowed. Values: UNIT, BOX, PACKAGE, POUND, KILOGRAM, LITER, METER, "
+                + "SERVICE, HOUR, DAY, MONTH, PROJECT; units[0].factor: Must be text; units[0].forPurchase: Required");
+        assertEquals(1, received.size());
+    }
+
+    @Test
     void forwardsTheExemptMark() {
         var body = product();
         body.putAll(Map.of("taxRate", "0.00", "taxExempt", true));
@@ -219,6 +240,8 @@ class ProductGatewayControllerTest {
             .jsonPath("$.data.items[0].parentId").isEqualTo(null)
             .jsonPath("$.data.items[0].attributes[0].values[1]").isEqualTo("M")
             .jsonPath("$.data.items[0].variantCount").isEqualTo(5)
+            .jsonPath("$.data.items[0].unit").isEqualTo("HOUR")
+            .jsonPath("$.data.items[0].units[0].barcode").isEqualTo("7460")
             .jsonPath("$.data.totalElements").isEqualTo(6)
             .jsonPath("$.data.totalPages").isEqualTo(2);
         assertEquals(ListProductsRequest.newBuilder().setCompanyId(10).setPage(1).setSize(5).setQuery("tin").setCode("746001")
@@ -630,7 +653,8 @@ class ProductGatewayControllerTest {
             respond(request, ListProductsResponse.newBuilder()
                 .addProducts(ProductListItem.newBuilder().setId(PRODUCT_ID).setSku("SER-001").setName("Consultoría")
                     .setType(ProductType.PRODUCT_TYPE_SERVICE).setCost("1.00").setPrice("2.00")
-                    .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).addAttributes(SIZE).setVariantCount(5))
+                    .setStatus(ProductStatus.PRODUCT_STATUS_INACTIVE).addAttributes(SIZE).setVariantCount(5)
+                    .setUnit(ProductUnit.PRODUCT_UNIT_HOUR).addUnits(PACK))
                 .setPage(PageInfo.newBuilder().setPage(1).setSize(5).setTotalElements(6).setTotalPages(2)).build(),
                 observer);
         }
@@ -682,7 +706,7 @@ class ProductGatewayControllerTest {
             return ProductResponse.newBuilder().setUpdatedAt(AT).setId(PRODUCT_ID).setCompanyId(request.getCompanyId())
                 .setType(request.getType())
                 .setName(request.getName()).setSku("PRO-001").setCategoryId(request.getCategoryId()).setBrandId(request.getBrandId())
-                .setUnit(request.getUnit())
+                .setUnit(request.getUnit()).addAllUnits(request.getUnitsList())
                 .setCost(request.getCost()).setPrice(request.getPrice()).setTaxRate(request.getTaxRate())
                 .setTrackInventory(request.getTrackInventory())
                 .setTracking(request.getTracking() == ProductTracking.PRODUCT_TRACKING_UNSPECIFIED

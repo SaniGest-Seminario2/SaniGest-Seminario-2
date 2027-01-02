@@ -96,6 +96,7 @@ export default {
   income_RENTAL: 'Ingresos por arrendamientos',
   income_ASSET_SALE: 'Venta de activo depreciable',
   income_OTHER: 'Otros ingresos',
+  unitHolding: '{{unit}} de {{factor}}',
   unit_UNIT: 'Unidad',
   unit_BOX: 'Caja',
   unit_PACKAGE: 'Paquete',

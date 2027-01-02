@@ -12,6 +12,7 @@ import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
 import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.query.PurchaseQuery;
@@ -25,7 +26,9 @@ import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.service.PurchaseService;
 import com.sanigest.purchasing.utils.time.BusinessCalendar;
 
+import java.math.BigDecimal;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -130,6 +133,26 @@ class PurchaseFacadeTest {
 
         verify(permissions).requirePermission(10, "PURCHASES_CREATE", TOKEN);
         verify(service).create(any(), eq(Map.of(PRODUCT, new CatalogProduct("Papel", true, true))), eq(ACTOR));
+    }
+
+    @Test
+    void aLineTakesFromTheCatalogWhatItsUnitHolds() {
+        when(service.findByIdempotencyKey(10, KEY)).thenReturn(Optional.empty());
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogProduct("Agua", true, true, false, false, null, false, "UNIT",
+            Map.of("BOX", new BigDecimal("12")))));
+        var base = purchase(10, SUPPLIER, PurchaseStatus.DRAFT, PaymentCondition.CASH);
+        var line = base.lines().getFirst();
+        facade.create(new CreatePurchaseCommand(base.withLines(List.of(line.withUnit("BOX", BigDecimal.ONE), line.withUnit("UNIT", BigDecimal.ONE),
+            line)), KEY), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(CreatePurchaseCommand.class);
+        verify(service).create(saved.capture(), any(), any());
+        assertEquals(List.of(new BigDecimal("12"), BigDecimal.ONE, BigDecimal.ONE),
+            saved.getValue().values().lines().stream().map(PurchaseLineCommand::unitFactor).toList());
+
+        var exception = assertThrows(ServiceException.class, () -> facade.create(new CreatePurchaseCommand(base.withLines(List.of(line,
+            line.withUnit("PACKAGE", BigDecimal.ONE))), KEY), TOKEN));
+        assertEquals("lines[1].unit: unitNotPurchased", exception.getMessage());
     }
 
     @Test

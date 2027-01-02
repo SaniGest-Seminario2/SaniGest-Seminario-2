@@ -13,6 +13,8 @@ export default {
   priceChanged: 'The total changed when the sale was recorded because a price in the catalog or in the customer’s list was updated. Charge the total on this screen.',
   otherReceipts: 'Special regime and government receipts are issued in Invoicing.',
   notForSale: '“{{name}}” is not available for sale.',
+  unitNotForSale: '“{{name}}” is not sold by the {{unit}}.',
+  unitOfItem: 'Unit of {{name}}',
   recorded: 'Sale {{number}} recorded',
   creditedTo: 'Sold on credit to {{name}}. Payment due by {{date}}.',
   result: 'Result',

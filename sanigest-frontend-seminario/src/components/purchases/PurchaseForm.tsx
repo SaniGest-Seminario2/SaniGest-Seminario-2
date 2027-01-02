@@ -7,6 +7,8 @@ import { WarehouseField } from '@/components/warehouses/WarehouseField'
 import { useDocumentDefaults } from '@/hooks/company-settings/useDocumentDefaults'
 import { FormNotice } from '@/components/common/FormNotice'
 import { ProductPicker } from '@/components/products/ProductPicker'
+import { UnitSelect } from '@/components/products/UnitSelect'
+import { OWN_UNIT_FACTOR, priceOfUnit } from '@/services/products/units'
 import { SupplierPicker } from '@/components/suppliers/SupplierPicker'
 import { CashPaymentFields } from '@/components/shared-ledger/CashPaymentFields'
 import type { CashPaymentValues } from '@/services/shared-ledger/cashPayment'
@@ -156,6 +158,17 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
     if (/^\d{4}-\d{2}-\d{2}$/.test(documentDate)) setValue('dueDate', addDays(documentDate, creditTermDays), { shouldDirty: true })
   }
 
+  /** The cost follows the unit while it is the catalog's; one typed by hand, or of a received invoice, is already that of the unit. */
+  function changeUnit(index: number, unit: string, unitFactor: string, ownCost: string | null) {
+    const line = getValues(`lines.${index}`)
+    if (!received && ownCost !== null && line.unitCost === priceOfUnit(ownCost, line.unitFactor)) {
+      setValue(`lines.${index}.unitCost`, priceOfUnit(ownCost, unitFactor), { shouldDirty: true })
+    }
+    setValue(`lines.${index}.unit`, unit, { shouldDirty: true })
+    setValue(`lines.${index}.unitFactor`, unitFactor, { shouldDirty: true })
+    clearErrors(`lines.${index}.unit`)
+  }
+
   async function save(values: PurchaseFormOutput, status: PurchaseStatus) {
     setSavingAs(status)
     try {
@@ -266,6 +279,8 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
                             error={lineErrors?.productId?.message}
                             onChange={(id, product) => {
                               field.onChange(id)
+                              setValue(`lines.${index}.unit`, '', { shouldDirty: true })
+                              setValue(`lines.${index}.unitFactor`, OWN_UNIT_FACTOR, { shouldDirty: true })
                               // Its cost is proposed if the catalog carries it; if not, 0. A received invoice already carries its
                               // own.
                               if (product && !received) setValue(`lines.${index}.unitCost`, product.cost ?? '0.00', { shouldDirty: true })
@@ -273,6 +288,10 @@ export function PurchaseForm({ companyId, draft, received, arrivingAt, onSubmit,
                         )} />}
                     <TextField label={doc('quantity')} placeholder={t('quantityPlaceholder')} required inputMode="decimal" autoComplete="off" {...register(`lines.${index}.quantity`)}
                       error={lineErrors?.quantity?.message} />
+                    {!isAsset && (
+                      <UnitSelect companyId={companyId} productId={watchedLines[index]?.productId ?? ''} use="forPurchase" value={watchedLines[index]?.unit ?? ''}
+                        factor={watchedLines[index]?.unitFactor} error={lineErrors?.unit?.message} onChange={(unit, factor, product) => changeUnit(index, unit, factor, product.cost)} />
+                    )}
                     <Controller control={control} name={`lines.${index}.unitCost`} render={({ field }) => (
                       <MoneyInput label={t('unitCostField')} required showPrefix={false} {...field} error={lineErrors?.unitCost?.message} />
                     )} />

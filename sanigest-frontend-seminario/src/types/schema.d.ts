@@ -3398,6 +3398,7 @@ export interface components {
             priceListName: string | null;
             originalPrice: string | null;
             serials: string[];
+            unitFactor: string;
         };
         InvoiceListItemBody: {
             id: string;
@@ -4200,6 +4201,7 @@ export interface components {
             parentId: string | null;
             attributes: components["schemas"]["ProductAttributeBody"][];
             hasVariants: boolean;
+            units: components["schemas"]["ProductUnitBody"][];
         };
         ProductListItemBody: {
             id: string;
@@ -4221,6 +4223,9 @@ export interface components {
             attributes: components["schemas"]["ProductAttributeBody"][];
             /** Format: int32 */
             variantCount: number;
+            /** @enum {string} */
+            unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
+            units: components["schemas"]["ProductUnitBody"][];
         };
         ProductSummaryBody: {
             /** Format: int64 */
@@ -4231,6 +4236,14 @@ export interface components {
             services: number;
             /** Format: int64 */
             lowOrOutOfStock: number;
+        };
+        ProductUnitBody: {
+            /** @enum {string} */
+            unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT";
+            factor: string;
+            barcode: string | null;
+            forPurchase: boolean;
+            forSale: boolean;
         };
         PurchaseBody: {
             id: string;
@@ -4309,6 +4322,9 @@ export interface components {
             discount: string;
             itbis: string;
             total: string;
+            /** @enum {string|null} */
+            unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
+            unitFactor: string;
         };
         PurchaseListItemBody: {
             id: string;

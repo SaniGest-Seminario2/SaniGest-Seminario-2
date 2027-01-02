@@ -99,6 +99,7 @@ export default {
   income_RENTAL: 'Rental income',
   income_ASSET_SALE: 'Sale of a depreciable asset',
   income_OTHER: 'Other income',
+  unitHolding: '{{unit}} of {{factor}}',
   unit_UNIT: 'Unit',
   unit_BOX: 'Box',
   unit_PACKAGE: 'Package',

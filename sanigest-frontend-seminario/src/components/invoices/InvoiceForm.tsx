@@ -10,6 +10,7 @@ import { WarehouseField } from '@/components/warehouses/WarehouseField'
 import { useLazyGetCustomerQuery } from '@/apis/customers/customersApi'
 import { CustomerPicker, type PickedCustomer } from '@/components/customers/CustomerPicker'
 import { useLazyGetProductQuery } from '@/apis/products/productsApi'
+import { ownUnitQuantity } from '@/services/products/units'
 import { AddedTaxesFields } from '@/components/shared-ledger/AddedTaxesFields'
 import { CashPaymentFields } from '@/components/shared-ledger/CashPaymentFields'
 import { addedTaxesOf, usedTaxes, withTaxes, type AddedTaxesFormValues } from '@/services/shared-ledger/addedTaxes'
@@ -103,9 +104,9 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
   }
   /** Issuing requires the serial number of each unit. If the product cannot be read, the server decides. */
   async function rejectMissingSerials(values: InvoiceFormOutput) {
-    const problems = await Promise.all(values.lines.map(async ({ productId, quantity, serials = [] }) => {
-      const { data } = await fetchProduct({ companyId, id: productId }, true)
-      return data?.tracking === 'SERIAL' ? serialsProblem(serials, quantity) : null
+    const problems = await Promise.all(values.lines.map(async (line) => {
+      const { data } = await fetchProduct({ companyId, id: line.productId }, true)
+      return data?.tracking === 'SERIAL' ? serialsProblem(line.serials ?? [], ownUnitQuantity(line) ?? line.quantity) : null
     }))
     problems.forEach((message, index) => { if (message) setError(`lines.${index}.serials`, { message }) })
     return problems.some((message) => message !== null)

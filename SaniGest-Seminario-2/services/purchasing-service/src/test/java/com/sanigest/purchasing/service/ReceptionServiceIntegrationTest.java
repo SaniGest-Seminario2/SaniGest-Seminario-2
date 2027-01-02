@@ -9,6 +9,7 @@ import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.purchasing.config.PostgreSqlTestConfig;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.command.ReceptionLineCommand;
 import com.sanigest.purchasing.dtos.command.RegisterReceptionCommand;
 import com.sanigest.purchasing.dtos.integration.CatalogProduct;
@@ -151,6 +152,20 @@ class ReceptionServiceIntegrationTest {
             events.stream().map(StockMovementEvent::partNumber).toList());
         assertTrue(events.stream().allMatch(stockMovementEvent -> stockMovementEvent.documentDate()
             .equals(DATE.plusDays(1)) && stockMovementEvent.partId() != null));
+    }
+
+    /** A box of 12 bought for 1,200.00 can arrive in two parts, counted in units. */
+    @Test
+    void whatArrivesIsCountedInTheProductsOwnUnit() {
+        var purchase = create(purchase(10, supplier, PurchaseStatus.REGISTERED, PaymentCondition.CASH).withLines(List.of(
+            new PurchaseLineCommand(PRODUCT, null, BigDecimal.ONE, new BigDecimal("1200.00"), BigDecimal.ZERO, new BigDecimal("18"))
+                .withUnit("BOX", new BigDecimal("12")))));
+        assertEquals("lines[0].quantity: receptionOverPending(quantity=12)",
+            rejected(receive(purchase, new ReceptionLineCommand(PRODUCT, new BigDecimal("13")))).getMessage());
+
+        service.register(receive(purchase, new ReceptionLineCommand(PRODUCT, new BigDecimal("5"))), ACTOR, "Ana", DATE.plusDays(1));
+
+        assertEquals(new BigDecimal("500.00"), movements().getFirst().lines().getFirst().cost());
     }
 
     /** A line per lot: among all of them they do not exceed what is pending, and they cost what the product does. */

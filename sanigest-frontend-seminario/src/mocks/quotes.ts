@@ -1,6 +1,8 @@
 import { delay, http } from 'msw'
 import { QUOTE_STATUSES, type CreateQuoteRequest, type QuoteDetail, type QuoteStatus, type QuoteSummary } from '@/types/quotes'
 import { quoteSchema, toQuoteRequest } from '@/services/quotes/quoteForm'
+import { OWN_UNIT_FACTOR, priceOfUnit } from '@/services/products/units'
+import { translator } from '@/shared/i18n'
 import { EXEMPT } from '@/schemas/invoices'
 import type { InvoiceLine, InvoiceLineInput } from '@/types/invoices'
 import { apiBaseUrl } from '@/shared/config/env'
@@ -11,13 +13,15 @@ import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
 import { findMockListPrices, pricedLine } from './priceLists'
 import { createMockDraftFromQuote } from './invoices'
-import { findMockProduct } from './products'
+import { findMockProduct, findMockUnit } from './products'
 import { companyOf, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion } from './mockSupport'
 
 /**
  * Simulated quotes: prices of the simulated catalog, expiry calculated on read,
  * version and conversion into a draft of the invoice mock. It is registered with `VITE_MOCK_INVOICES`.
  */
+
+const server = translator('server')
 
 type StoredQuote = Omit<QuoteDetail, 'status'> & { status: Exclude<QuoteStatus, 'EXPIRED'> }
 type CompanyStore = { rows: StoredQuote[]; next: number; keys: Map<string, string> }
@@ -39,11 +43,13 @@ export function linesOf(companyId: number, customerId: string, date: string, inp
   return inputs.map((input) => {
     const product = findMockProduct(companyId, input.productId)
     const list = listPrices.find((price) => price.productId === input.productId)
-    const normalPrice = list?.unitPrice ?? product?.price
+    const { unit, unitFactor } = findMockUnit(companyId, input.productId, input.unit, 'forSale') ?? { unit: product?.unit, unitFactor: OWN_UNIT_FACTOR }
+    const ownPrice = list?.unitPrice ?? product?.price
+    const normalPrice = ownPrice && priceOfUnit(ownPrice, unitFactor)
     const { manualPrice, ...line } = { ...pricedLine(input, normalPrice), discountPercent: input.discountPercent ?? '0.00' }
     return {
       ...line, itbisExempt: input.itbisExempt === true, productName: product?.name ?? 'Producto (nombre no disponible)',
-      productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, lot: null, serials: [],
+      productType: product?.type ?? 'PRODUCT', unit: unit ?? null, unitFactor, lot: null, serials: [],
       priceListId: manualPrice ? null : list?.priceListId ?? null, priceListName: manualPrice ? null : list?.priceListName ?? null,
       originalPrice: manualPrice ? normalPrice ?? null : null, ...calculateLineAmounts(line),
     }
@@ -98,7 +104,7 @@ const toSummary = (quote: StoredQuote): QuoteSummary => ({
 
 export const toFormLines = (lines: readonly InvoiceLineInput[] = []) => lines.map((line) => ({
   productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent ?? '0',
-  itbis: line.itbisExempt ? EXEMPT : line.itbisRate, manualPrice: line.manualPrice === true,
+  itbis: line.itbisExempt ? EXEMPT : line.itbisRate, manualPrice: line.manualPrice === true, ...(line.unit && { unit: line.unit }),
 }))
 
 /** Shape errors, with the contract's paths, and those of the simulated customer and products. */
@@ -110,6 +116,7 @@ export function saleErrors(
   body.lines?.forEach((line, index) => {
     const product = findMockProduct(companyId, line.productId)
     if (product && product.status !== 'ACTIVE') errors.push(`lines[${index}].productId: El producto está inactivo`)
+    if (!findMockUnit(companyId, line.productId, line.unit, 'forSale')) errors.push(`lines[${index}].unit: ${server('unitNotSold')}`)
   })
   return errors
 }

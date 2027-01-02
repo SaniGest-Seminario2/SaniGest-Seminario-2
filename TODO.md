@@ -713,10 +713,14 @@ Copied to each company, which can then adapt it. Only accounts without children 
   - Done: the below-cost warning in those forms and in the POS, and the Excel import, where a price for the same thing from the same quantity replaces the one of the list.
   - Left out: setting a price by hand in the POS, which shows its prices with ITBIS.
   - A price for an item with variants applies to all of them, and a price for a category to its subcategories. The quantity of each item adds up in the whole document.
-- [ ] **PRD-04 · Unit conversions** · S · Needs: INV-02
+- [x] **PRD-04 · Unit conversions** · S · Needs: INV-02
   - **Data:** `product_units (product_id, unit, factor numeric(16,6), barcode, for_purchase, for_sale)`; the base unit has factor 1. Several barcodes per product, each with its unit; a barcode belongs to one product of the company.
   - Stock, Kardex and reservations are always in the base unit. Documents store the unit, its quantity and the factor used; changing a factor does not alter the past. Cost per base unit = cost of the box / factor.
   - Done when: buying 2 boxes of 12 at 1,200.00 each adds 24 units at 100.00, selling 1 box subtracts 12, and scanning the box and the unit give different quantities.
+  - Done: the other units in the item record, the unit in the lines of invoices, quotes, recurring invoices and purchases, and the POS, which tells the box from the unit by their barcode. Costs, prices and price lists are those of the item's own unit; a box costs and is worth its factor times more.
+  - A unit has one size per item: boxes of 12 and of 24 of the same item need two units (`BOX` and `PACKAGE`).
+  - Barcodes that were already repeated stay as they are until somebody changes them.
+  - Left out: other units in the product import. Receipts of goods, returns to suppliers, adjustments, transfers and the minimum quantities of a price list are in the item's own unit. Crediting part of a box is written as a fraction of it (`0.0833` is 1 of 12).
 
 ### Phase 3. Accounting
 

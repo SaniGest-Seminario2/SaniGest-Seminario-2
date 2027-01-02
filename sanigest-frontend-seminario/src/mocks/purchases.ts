@@ -22,11 +22,13 @@ import { PURCHASE_TYPES, type PurchaseType } from '@/types/documents'
 import {
   CASH_PAYMENT_FIELDS, ONLY_CASH, type CashPaymentValues,
 } from '@/services/shared-ledger/cashPayment'
+import { OWN_UNIT_FACTOR, ownUnitQuantity } from '@/services/products/units'
+import { translator } from '@/shared/i18n'
 import { apiBaseUrl } from '@/shared/config/env'
 import { REQUIRED } from '@/shared/forms/fieldSchemas'
 import { isIsoDate, todayIso } from '@/shared/lib/businessDate'
-import { addQuantities, normalizeQuantity, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
-import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
+import { addQuantities, QUANTITY_MAX_DECIMALS, subtractQuantities } from '@/shared/lib/quantity'
+import { defaultWarehouseOf, findMockProduct, findMockUnit, moveMockSerials } from './products'
 import { alreadyInStock, isInStock, notAvailable, serialsError } from './serials'
 import { findMockSupplier, MOCK_CREATED_BY } from './suppliers'
 import { mockWithhold, withholdingRatesHandler, withholdingValuesOf } from './withholding'
@@ -47,6 +49,7 @@ import {
 const UNKNOWN_SUPPLIER = 'Proveedor (nombre no disponible)'
 const UNKNOWN_PRODUCT = 'Producto (nombre no disponible)'
 const NOT_ALLOWED = 'campo no permitido'
+const server = translator('server')
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 const COMMON_FIELDS = ['type', 'supplierId', 'documentDate', 'supplierInvoiceNumber', 'receiptType', 'ncf', 'paymentCondition',
@@ -57,7 +60,7 @@ const FIELDS_BY_TYPE: Readonly<Record<string, readonly string[]>> = {
   EXPENSE: ['expense'],
 }
 const LINE_FIELDS: Readonly<Record<string, readonly string[]>> = {
-  PURCHASE: ['productId', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
+  PURCHASE: ['productId', 'unit', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
   ASSET: ['description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'],
 }
 const NOTE_FIELDS = ['kind', 'ncf', 'noteDate', 'reason', 'goodsAmount', 'servicesAmount', 'itbis', 'taxes', 'returned', 'purchaseVersion', 'warehouseId', ...CASH_PAYMENT_FIELDS]
@@ -70,6 +73,8 @@ type StoredPurchase = {
   supplierName: string
   /** Name of each purchase line, stored when writing. */
   productNames: (string | null)[]
+  /** Unit of each purchase line, with what it held then. */
+  units: Pick<PurchaseLine, 'unit' | 'unitFactor'>[]
   /** In the sample data with a partial payment and after a supplier's note. */
   balanceOverride?: string
   /** What the receipts of goods left; without them, the one chosen when registering. */
@@ -156,12 +161,16 @@ export function resetPurchasesMock(): void {
   store.clear()
 }
 
-function namesOf(companyId: number, request: CreatePurchaseRequest): Pick<StoredPurchase, 'supplierName' | 'productNames'> {
+function namesOf(companyId: number, request: CreatePurchaseRequest): Pick<StoredPurchase, 'supplierName' | 'productNames' | 'units'> {
   return {
     supplierName: findMockSupplier(companyId, request.supplierId)?.name ?? UNKNOWN_SUPPLIER,
     productNames: request.type === 'PURCHASE'
       ? request.lines.map((line) => findMockProduct(companyId, line.productId)?.name ?? UNKNOWN_PRODUCT)
       : [],
+    units: request.type === 'PURCHASE' ? request.lines.map((line) => {
+      const found = findMockUnit(companyId, line.productId, line.unit, 'forPurchase')
+      return { unit: found?.unit ?? null, unitFactor: found?.unitFactor ?? OWN_UNIT_FACTOR }
+    }) : [],
   }
 }
 
@@ -173,6 +182,7 @@ function toDetail(companyId: number, stored: StoredPurchase): PurchaseDetail {
     productId: 'productId' in line ? line.productId : null,
     productName: 'productId' in line ? stored.productNames[index] ?? UNKNOWN_PRODUCT : null,
     description: 'description' in line ? line.description : null,
+    unit: stored.units[index]?.unit ?? null, unitFactor: stored.units[index]?.unitFactor ?? OWN_UNIT_FACTOR,
     quantity: line.quantity, unitCost: line.unitCost, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
     ...calculateLine(line),
   }))
@@ -259,12 +269,12 @@ function validateNote(raw: unknown, purchase: PurchaseDetail, data: SupplierNote
   return errors
 }
 
-/** Adds up each product's lines and subtracts what was received, like the backend's `PurchaseReceptions`. */
+/** Adds up each product's lines, in its own unit, and subtracts what was received, like the backend's `PurchaseReceptions`. */
 function toReceptions(companyId: number, stored: StoredPurchase): PurchaseReceptions {
   const detail = toDetail(companyId, stored)
   const receptions = (stored.receptions ?? []).map((reception) => reception.reception)
-  const sumOf = (id: string, lines: readonly { productId: string | null; quantity: string }[]) =>
-    addQuantities('0', ...lines.filter((line) => line.productId === id).map((line) => normalizeQuantity(line.quantity) ?? '0'))
+  const sumOf = (id: string, lines: readonly { productId: string | null; quantity: string; unitFactor?: string }[]) =>
+    addQuantities('0', ...lines.filter((line) => line.productId === id).map((line) => ownUnitQuantity(line) ?? '0'))
   const complete = detail.receptionStatus === 'COMPLETE'
   return {
     purchaseId: stored.id, receptionStatus: detail.receptionStatus ?? 'PENDING', purchaseVersion: stored.version, receptions,
@@ -368,6 +378,10 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     if (line === null || typeof line !== 'object') return addProblem(`lines[${index}]`, 'Debe ser un objeto')
     for (const key of Object.keys(line)) if (!(LINE_FIELDS[type] ?? []).includes(key)) addProblem(`lines[${index}].${key}`, NOT_ALLOWED)
   })
+  rawLines.forEach((line, index) => {
+    const { productId, unit } = (line ?? {}) as { productId?: string; unit?: string }
+    if (unit && !findMockUnit(companyId, textOf(productId), unit, 'forPurchase')) addProblem(`lines[${index}].unit`, server('unitNotPurchased'))
+  })
   const expense = (body.expense && typeof body.expense === 'object' ? body.expense : {}) as Record<string, unknown>
   for (const key of Object.keys(expense)) if (!EXPENSE_FIELDS.includes(key)) addProblem(`expense.${key}`, NOT_ALLOWED)
 
@@ -385,7 +399,7 @@ export function validatePurchase(companyId: number, raw: unknown): { errors: str
     lines: rawLines.map((line) => {
       const lineBody = (line ?? {}) as Record<string, unknown>
       return {
-        productId: textOf(lineBody.productId), description: textOf(lineBody.description), quantity: textOf(lineBody.quantity),
+        productId: textOf(lineBody.productId), ...(lineBody.unit !== undefined && { unit: textOf(lineBody.unit) }), description: textOf(lineBody.description), quantity: textOf(lineBody.quantity),
         unitCost: textOf(lineBody.unitCost), discountPercent: lineBody.discountPercent === undefined ? '0' : textOf(lineBody.discountPercent), itbisRate: textOf(lineBody.itbisRate),
       }
     }),

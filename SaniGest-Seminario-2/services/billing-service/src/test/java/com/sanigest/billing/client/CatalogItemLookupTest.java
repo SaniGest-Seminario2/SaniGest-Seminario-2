@@ -13,10 +13,14 @@ import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
 import com.sanigest.grpc.catalog.PriceListServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
+import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -45,6 +49,16 @@ class CatalogItemLookupTest {
         assertNull(item.parentId());
         assertNull(item.parentName());
         assertTrue(item.hasVariants());
+    }
+
+    @Test
+    void onlyTheUnitsItIsSoldInCount() {
+        var unit = ProductUnitConversion.newBuilder().setFactor("12.5");
+        var item = find(response().setUnit(ProductUnit.PRODUCT_UNIT_UNIT)
+            .addUnits(unit.setUnit(ProductUnit.PRODUCT_UNIT_PACKAGE).setForPurchase(true))
+            .addUnits(unit.setUnit(ProductUnit.PRODUCT_UNIT_BOX).setForSale(true)));
+        assertEquals("UNIT", item.unit());
+        assertEquals(Map.of("BOX", new BigDecimal("12.5")), item.otherUnits());
     }
 
     private CatalogItem find(ProductResponse.Builder response) {

@@ -1,6 +1,7 @@
 import type { FiscalReceiptType } from './customers'
 import type { AddedTaxes, CashPaymentInput } from './sharedLedger'
 import type { Schemas } from './api'
+import type { ProductUnit } from './products'
 import { translator } from '@/shared/i18n'
 import { PAYMENT_STATUS_LABELS, PAYMENT_STATUSES, type PaymentCondition, type PaymentStatus, type ReceiptType } from './documents'
 
@@ -24,6 +25,8 @@ export type InvoiceStatusFilter = 'DRAFT' | PaymentStatus
 export type InvoiceLineInput = {
   /** ACTIVE product or service from the catalog. */
   productId: string
+  /** The one of the quantity and the price. Without it, the product's own. */
+  unit?: ProductUnit
   quantity: string
   /** Sale price without ITBIS. Without `manualPrice` the server ignores it: the customer's lists or the catalog decide. */
   unitPrice: string

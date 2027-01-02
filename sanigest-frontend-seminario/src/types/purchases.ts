@@ -4,6 +4,7 @@ import type { LineAmounts } from '@/shared/lib/decimal'
 
 import { translator } from '@/shared/i18n'
 import type { PurchaseType } from './documents'
+import type { ProductUnit } from './products'
 
 const t = translator('purchases')
 const doc = translator('documents')
@@ -30,6 +31,8 @@ export type PurchaseStatusFilter = PaymentStatus | 'DRAFT'
 /** Money: string with 2 decimals. Quantities and percentages: decimal string (`"2.5"`, `"10.00"`). */
 export type PurchaseLineInput = {
   productId: string
+  /** The one of the quantity and the cost. Without it, the product's own. */
+  unit?: ProductUnit
   quantity: string
   unitCost: string
   /** 0–100. Optional: it is not sent if empty. */
@@ -37,7 +40,7 @@ export type PurchaseLineInput = {
   /** ITBIS in % (`"18.00"`). */
   itbisRate: string
 }
-export type AssetLineInput = Omit<PurchaseLineInput, 'productId'> & { description: string }
+export type AssetLineInput = Omit<PurchaseLineInput, 'productId' | 'unit'> & { description: string }
 export type ExpenseInput = { category: ExpenseCategory; concept: string; amount: string; itbisRate: string }
 
 type CommonInput = CashPaymentInput & {

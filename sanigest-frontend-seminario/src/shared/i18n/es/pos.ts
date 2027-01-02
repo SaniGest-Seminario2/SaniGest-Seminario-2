@@ -10,6 +10,8 @@ export default {
   priceChanged: 'El total cambió al registrar la venta porque cambió un precio del catálogo o de la lista del cliente. Cobra el total de esta pantalla.',
   otherReceipts: 'Regímenes especiales y gubernamental se hacen en Facturación.',
   notForSale: '«{{name}}» no está disponible para la venta.',
+  unitNotForSale: '«{{name}}» no se vende en {{unit}}.',
+  unitOfItem: 'Unidad de {{name}}',
   recorded: 'Venta {{number}} registrada',
   creditedTo: 'Fiado a {{name}}. Pagará a más tardar el {{date}}.',
   result: 'Resultado',

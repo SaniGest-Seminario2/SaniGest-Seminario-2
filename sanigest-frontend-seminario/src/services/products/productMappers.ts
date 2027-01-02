@@ -24,6 +24,9 @@ export function toProductInput(values: ProductFormOutput): ProductInput {
   if (values.description) input.description = values.description
   if (values.mainSupplierId) input.mainSupplierId = values.mainSupplierId
   if (isProduct && values.barcode) input.barcode = values.barcode
+  if (isProduct && values.units.length > 0) {
+    input.units = values.units.map(({ barcode, factor, ...unit }) => ({ ...unit, factor: normalizeQuantity(factor) ?? factor, ...(barcode && { barcode }) }))
+  }
   if (input.trackInventory) {
     input.tracking = values.tracking
     if (values.tracking === 'SERIAL' && values.warrantyMonths) input.warrantyMonths = Number(values.warrantyMonths)
@@ -55,6 +58,7 @@ export function toProductFormValues(product: ProductDetail): ProductFormInput {
     brandId: product.brandId ?? '',
     barcode: product.barcode ?? '',
     unit: product.unit,
+    units: product.units.map((other) => ({ ...other, barcode: other.barcode ?? '' })),
     description: product.description ?? '',
     // Empty does not pass the validation: without seeing the cost, one of 0 cannot be saved by accident.
     cost: product.cost ?? '',

@@ -1,6 +1,7 @@
 package com.sanigest.catalog.support;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
@@ -21,7 +22,7 @@ public final class ProductCommands {
 
     /** Product with inventory tracking. */
     public static CreateProductCommand tracked(long companyId, String name, String sku, String stock, String min) {
-        return new CreateProductCommand(companyId, ProductType.PRODUCT, name, sku, SystemCategory.TECHNOLOGY.idFor(companyId), null, "746001",
+        return new CreateProductCommand(companyId, ProductType.PRODUCT, name, sku, SystemCategory.TECHNOLOGY.idFor(companyId), null, null,
             ProductUnit.UNIT, "Descripción", dec("850.00"), dec("1250.00"), dec("18.00"), false, true, null, dec(stock), dec(min),
             null, "Pasillo 1", null, ProductStatus.ACTIVE, true, true, null, null);
     }
@@ -56,6 +57,21 @@ public final class ProductCommands {
             command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
             command.availableForSale(), command.availableForPurchase(), command.warehouseId(),
             command.warrantyMonths());
+    }
+
+    public static CreateProductCommand withBarcode(CreateProductCommand command, String barcode) {
+        return new CreateProductCommand(command.companyId(), command.type(), command.name(), command.sku(),
+            command.categoryId(), command.brandId(), barcode, command.unit(),
+            command.description(), command.cost(), command.price(), command.taxRate(), command.taxExempt(),
+            command.trackInventory(), command.tracking(), command.initialStock(), command.minStock(),
+            command.maxStock(), command.location(), command.mainSupplierId(), command.status(),
+            command.availableForSale(), command.availableForPurchase(), command.warehouseId(),
+            command.warrantyMonths(), command.units());
+    }
+
+    /** Bought and sold in {@code unit} too, which holds {@code factor} of its own. */
+    public static UnitConversion holding(long companyId, ProductUnit unit, String factor, String barcode) {
+        return new UnitConversion(companyId, unit, dec(factor), barcode, true, true);
     }
 
     public static CreateProductCommand withSupplier(CreateProductCommand command, UUID supplierId) {

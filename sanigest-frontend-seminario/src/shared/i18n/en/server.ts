@@ -220,6 +220,11 @@ export default {
 
   // Products and stock
   invalidSku: 'Only letters, numbers, periods, hyphens, underscores and / are allowed',
+  barcodeTaken: 'Another item of the company already has this barcode',
+  barcodeRepeated: 'It repeats another barcode of this item',
+  unitRepeated: 'It repeats another unit of this item',
+  unitNotSold: 'This item isn’t sold in this unit',
+  unitNotPurchased: 'This item isn’t bought in this unit',
   invalidBarcode: 'Only letters, numbers and hyphens are allowed',
   categoryTypeMismatch: 'Doesn’t match the item type',
   categoryNotFound: 'The category doesn’t exist in the company',

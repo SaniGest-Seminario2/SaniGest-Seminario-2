@@ -12,7 +12,7 @@ import { companySelected } from '@/store/slices/activeCompanySlice'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
-import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createProductsHandlers, resetProductsMock, setMockUnits } from '@/mocks/products'
 import { createQuotesHandlers, mockQuoteId, resetQuotesMock } from '@/mocks/quotes'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
@@ -187,4 +187,31 @@ it('someone who only reads invoices views and prints, but does not write', async
   expect(await screen.findByRole('button', { name: 'Imprimir' })).toBeTruthy()
   for (const name of ['Convertir en factura', 'Marcar como rechazada']) expect(screen.queryByRole('button', { name })).toBeNull()
   expect(screen.queryByRole('link', { name: 'Editar' })).toBeNull()
+})
+
+it('quotes by the box, and the draft of the invoice keeps the unit and its price', async () => {
+  const binder = '00000000-0000-4000-a000-000100000006'
+  setMockUnits(1, binder, [{ unit: 'BOX', factor: '10', forSale: true, forPurchase: true }])
+  const { bodies, user } = setup('/invoices/quotes/new')
+  await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
+  await user.selectOptions(getField(/^Cliente/), CUSTOMER_2)
+  await waitForOption(getField(/^Producto o servicio/), binder)
+  await user.selectOptions(getField(/^Producto o servicio/), binder)
+  const unit = await screen.findByLabelText(/^Unidad$/)
+  expect([...(unit as HTMLSelectElement).options].map((option) => option.text)).toEqual(['Unidad', 'Caja de 10'])
+  await user.selectOptions(unit, 'BOX')
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('2,100.00'))
+  // 40 in stock.
+  expect(screen.getByText('Disponible: 4')).toBeTruthy()
+  await user.click(getButton('Guardar cotización'))
+  expect(await screen.findByRole('cell', { name: 'Caja de 10' })).toBeTruthy()
+  expect(bodies[0].lines).toMatchObject([{ productId: binder, unit: 'BOX', quantity: '1', unitPrice: '2100.00' }])
+
+  await user.click(getButton('Convertir en factura'))
+  await user.click(getButton('Crear borrador'))
+  await screen.findByRole('heading', { name: 'Editar factura' })
+  expect(((await screen.findByLabelText(/^Unidad$/)) as HTMLSelectElement).value).toBe('BOX')
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('2,100.00'))
+  await user.selectOptions(getField(/^Unidad$/), '')
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('210.00'))
 })

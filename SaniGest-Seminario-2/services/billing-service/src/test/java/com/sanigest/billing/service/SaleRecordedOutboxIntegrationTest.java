@@ -151,6 +151,13 @@ class SaleRecordedOutboxIntegrationTest {
             .map(line -> line.parentId() + " " + line.parentName()).toList());
     }
 
+    /** The units sold of an item only add up if they are all in its own. */
+    @Test
+    void aBoxCountsAsTheUnitsItHolds() {
+        var line = sold(line(PRODUCT, "18", false).withUnit("BOX", new BigDecimal("12"))).lines().getFirst();
+        assertEquals(List.of("12", "41.6667", "500.00"), List.of(line.quantity(), line.unitPrice(), line.subtotal()));
+    }
+
     private SaleRecordedEvent.Data sold(InvoiceLineCommand... lines) {
         var base = cash(10, InvoiceStatus.ISSUED);
         service.create(new CreateInvoiceCommand(new InvoiceCommand(base.companyId(), base.customerId(), base.receiptType(),

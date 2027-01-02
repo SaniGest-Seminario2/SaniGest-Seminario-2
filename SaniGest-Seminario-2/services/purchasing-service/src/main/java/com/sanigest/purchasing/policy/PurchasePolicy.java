@@ -38,7 +38,7 @@ public final class PurchasePolicy {
     static final BigDecimal MAX_ITBIS_RATE = new BigDecimal("18");
 
     static final String REQUIRED = "required";
-    static final String POSITIVE = "greaterThan(min=0)";
+    public static final String POSITIVE = "greaterThan(min=0)";
     static final String NCF_REQUIRED = "requiredForReceiptType";
     static final String PARTIAL_RECEPTION = "partialReception";
     static final String ONLY_CASH = "onlyWithCash";
@@ -154,6 +154,7 @@ public final class PurchasePolicy {
                 validateRequired(line.description(), path + "description", errors);
                 maxLength(line.description(), 200, path + "description", errors);
                 notAllowed(line.productId(), path + "productId", errors);
+                notAllowed(line.unit(), path + "unit", errors);
             }
             boolean valid = validatePositive(line.quantity(), MAX_QUANTITY_DECIMALS, path + "quantity", errors)
                 & validateCost(command, line.unitCost(), path + "unitCost", errors)

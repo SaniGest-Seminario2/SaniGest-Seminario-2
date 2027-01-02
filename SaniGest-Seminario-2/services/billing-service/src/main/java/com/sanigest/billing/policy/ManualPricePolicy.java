@@ -18,6 +18,6 @@ public final class ManualPricePolicy {
      */
     public static boolean setsPrices(List<InvoiceLineCommand> lines, List<InvoiceLine> saved) {
         return lines.stream().filter(InvoiceLineCommand::manualPrice)
-            .anyMatch(line -> saved.stream().noneMatch(previous -> previous.hasManualPrice(line.productId(), line.unitPrice())));
+            .anyMatch(line -> saved.stream().noneMatch(previous -> previous.hasManualPrice(line.productId(), line.unit(), line.unitPrice())));
     }
 }

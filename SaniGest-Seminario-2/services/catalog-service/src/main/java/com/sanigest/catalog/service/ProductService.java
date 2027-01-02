@@ -8,6 +8,7 @@ import com.sanigest.catalog.dtos.summary.ProductSummary;
 import com.sanigest.catalog.dtos.summary.VariantCount;
 import com.sanigest.catalog.dtos.view.ProductAttribute;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.exceptions.ProductErrors;
@@ -38,8 +39,10 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.PageRequest;
@@ -100,6 +103,7 @@ public class ProductService {
         } else if (repository.existsBySku(command.companyId(), sku)) {
             throw ProductErrors.duplicateSku();
         }
+        requireFreeBarcodes(command, command.barcodes(), null);
         var created = Product.create(command, sku, actorId);
         if (parentId != null) created.becomeVariantOf(parentId, combination);
         var product = save(created);
@@ -143,12 +147,43 @@ public class ProductService {
                 existing.add(i);
             }
         }
-        if (!validateOnly) {
+        if (validateOnly) {
+            checkImportedBarcodes(companyId, rows, existing);
+        } else {
             // First the ones that come with a SKU: a generated one cannot take a later row's.
             added.sort(Comparator.comparing(row -> row.sku() == null));
+            checkImportedBarcodes(companyId, rows, existing);
             added.forEach(row -> create(row, actorId));
         }
         return new ImportResult(added.size(), existing);
+    }
+
+    /** Before creating any: this way the error says the row of the file. */
+    private void checkImportedBarcodes(long companyId, List<CreateProductCommand> rows, List<Integer> existing) {
+        var barcodes = rows.stream().flatMap(row -> row.barcodes().stream()).map(ProductService::duplicateKey).collect(Collectors.toSet());
+        if (barcodes.isEmpty()) return;
+        var taken = new HashSet<>(repository.findTakenBarcodes(companyId, barcodes, null));
+        var skipped = Set.copyOf(existing);
+        var position = new AtomicInteger();
+        ImportRows.map(rows, row -> {
+            if (skipped.contains(position.getAndIncrement())) return row;
+            ProductPolicy.checkBarcodes(row, taken);
+            row.barcodes().forEach(barcode -> taken.add(duplicateKey(barcode)));
+            return row;
+        });
+    }
+
+    /** With the company's barcodes locked until the end of the transaction: two items saved at once do not take the same one. */
+    private void requireFreeBarcodes(CreateProductCommand command, List<String> barcodes, UUID productId) {
+        if (barcodes.isEmpty()) return;
+        repository.lock("barcodes-" + command.companyId());
+        ProductPolicy.checkBarcodes(command, repository.findTakenBarcodes(command.companyId(),
+            barcodes.stream().map(ProductService::duplicateKey).toList(), productId));
+    }
+
+    private static List<String> barcodesOf(Product product) {
+        return Stream.concat(Stream.of(product.getBarcode()), product.getUnits().stream().map(UnitConversion::barcode))
+            .filter(Objects::nonNull).toList();
     }
 
     private static String duplicateKey(String value) {
@@ -194,6 +229,10 @@ public class ProductService {
         } else if (repository.existsBySkuInAnother(command.companyId(), sku, command.productId())) {
             throw ProductErrors.duplicateSku();
         }
+        // One it already had is not checked again: there are repeated ones from before the rule.
+        var barcodes = new ArrayList<>(values.barcodes());
+        barcodes.removeAll(barcodesOf(product));
+        requireFreeBarcodes(values, barcodes, product.getId());
         BigDecimal cost = product.getCost();
         boolean tracked = product.isTrackInventory();
         var tracking = product.getTracking();

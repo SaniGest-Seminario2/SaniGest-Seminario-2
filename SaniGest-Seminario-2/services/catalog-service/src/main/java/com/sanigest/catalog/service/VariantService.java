@@ -4,6 +4,7 @@ import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.dtos.command.CreateVariantsCommand;
 import com.sanigest.catalog.dtos.command.NewVariant;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.inventory.Inventory;
@@ -98,7 +99,8 @@ public class VariantService {
             parent.getBrandId(), variant.barcode(), parent.getUnit(), parent.getDescription(),
             variant.cost() == null ? parent.getCost() : variant.cost(), variant.price() == null ? parent.getPrice() : variant.price(),
             parent.getTaxRate(), parent.isTaxExempt(), command.trackInventory(), command.tracking(), variant.initialStock(),
-            command.minStock(), null, null, parent.getMainSupplierId(), ProductStatus.ACTIVE, true, true, null, null);
+            command.minStock(), null, null, parent.getMainSupplierId(), ProductStatus.ACTIVE, true, true, null, null,
+            parent.getUnits().stream().map(UnitConversion::withoutBarcode).toList());
     }
 
     /** The parent's with the first free number; {@code null}, the usual generated one, if it does not fit. */

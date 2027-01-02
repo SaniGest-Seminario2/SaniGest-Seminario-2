@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import com.sanigest.catalog.dtos.view.ProductDetail;
 import com.sanigest.catalog.dtos.view.ProductListRow;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.category.SystemCategory;
 import com.sanigest.contract.catalog.v1.CreateProductRequest;
 import com.sanigest.contract.catalog.v1.CreateProductVariantsRequest;
@@ -16,6 +17,7 @@ import com.sanigest.contract.catalog.v1.ProductCategory;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.enums.ErrorCode;
@@ -110,6 +112,21 @@ class ProductGrpcMapperTest {
         assertInvalid("variants[1].cost: invalidMoney; variants[1].initialStock: invalidQuantity; variants[1].sku: maxCharacters(max=50)",
             () -> mapper.toCommand(request.toBuilder().addVariants(NewProductVariant.newBuilder().setCost("-1").setInitialStock("-1")
                 .setSku("a".repeat(51))).build()));
+    }
+
+    @Test
+    void otherUnitsAreReadAndReturned() {
+        var box = ProductUnitConversion.newBuilder().setUnit(ProductUnit.PRODUCT_UNIT_BOX).setFactor("12.50")
+            .setBarcode(" 7460 ").setForSale(true).build();
+        var command = mapper.toCommand(valid().addUnits(box).build());
+        assertEquals(List.of(new UnitConversion(10, com.sanigest.catalog.enums.type.ProductUnit.BOX, dec("12.5"), "7460", false, true)), command.units());
+        var product = Product.create(command, "PRO-005", ACTOR);
+        var returned = box.toBuilder().setFactor("12.5").setBarcode("7460").build();
+        assertEquals(List.of(returned), mapper.toResponse(new ProductDetail(product, null, null, true)).getUnitsList());
+        assertEquals(List.of(returned), mapper.toListItem(new ProductListRow(product, 0, true)).getUnitsList());
+        assertInvalid("units[0].factor: required; units[0].unit: required; units[1].factor: maxDecimals(max=6)",
+            () -> mapper.toCommand(valid().addUnits(ProductUnitConversion.getDefaultInstance())
+                .addUnits(box.toBuilder().setFactor("0.1234567")).build()));
     }
 
     @Test

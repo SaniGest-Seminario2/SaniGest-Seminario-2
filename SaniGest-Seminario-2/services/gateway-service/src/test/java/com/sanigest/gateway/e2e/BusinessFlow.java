@@ -370,6 +370,49 @@ final class BusinessFlow {
         });
     }
 
+    /** Water bought in boxes of 12 and sold by the box or by the bottle. */
+    void unitConversions() {
+        step("Unit conversions", () -> {
+            String boxCode = "746000000012";
+            String bottleCode = "746000000001";
+            String water = id(send("POST", company + "/products", fields("type", "PRODUCT", "name", "Water",
+                "categoryId", category("TECHNOLOGY"), "unit", "UNIT", "barcode", bottleCode, "cost", "90.00", "price", "150.00",
+                "taxRate", "18.00", "taxExempt", false, "trackInventory", true, "initialStock", "0", "minStock", "0", "status", "ACTIVE",
+                "availableForSale", true, "availableForPurchase", true, "units", List.of(fields("unit", "BOX", "factor", "12",
+                    "barcode", boxCode, "forPurchase", true, "forSale", true)))));
+
+            send("POST", company + "/purchases", fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
+                "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", "B0100000046", "paymentCondition", "CREDIT",
+                "dueDate", dueDate.toString(), "receptionStatus", "COMPLETE", "lines", List.of(fields("productId", water,
+                    "unit", "BOX", "quantity", "2", "unitCost", "1200.00", "itbisRate", "18.00"))));
+            awaitStock("bottles after buying 2 boxes", water, 24);
+            // 24 bottles at 100.00
+            expect("value of the bottles", "2400.00", send("GET", company + "/products/" + water, null).at("/stockValue"));
+
+            for (String code : List.of(boxCode, bottleCode)) {
+                JsonNode found = send("GET", company + "/products?code=" + code, null).path("items");
+                assertEquals(1, found.size(), "items with the code " + code);
+                assertEquals(water, id(found.get(0)), "item with the code " + code);
+                expect("code of the box", boxCode, found.get(0).at("/units/0/barcode"));
+            }
+
+            Map<String, Object> box = line(water, 1, "1.00", false);
+            box.put("unit", "BOX");
+            JsonNode sold = send("POST", company + "/invoices", saleOf("ISSUED", List.of(box))).path("lines").path(0);
+            expect("unit of the line", "BOX", sold.at("/unit"));
+            expect("price of the box", "1800.00", sold.at("/unitPrice"));
+            awaitStock("bottles after selling a box", water, 12);
+
+            send("POST", company + "/invoices", saleOf("ISSUED", List.of(line(water, 1, "1.00", false))));
+            awaitStock("bottles after selling one", water, 11);
+
+            var tooMany = call("POST", company + "/invoices", saleOf("DRAFT", List.of(fields("productId", water, "unit", "PACKAGE",
+                "quantity", "1", "unitPrice", "1.00", "itbisRate", "18.00"))));
+            assertEquals(400, tooMany.statusCode(), () -> "selling in a unit it does not have: " + tooMany.body());
+            assertTrue(tooMany.body().contains("unitNotSold"), tooMany::body);
+        });
+    }
+
     private void buy(String product, int units, String warehouse, String ncf) throws Exception {
         var body = fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
             "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", ncf, "paymentCondition", "CREDIT",

@@ -207,10 +207,10 @@ public class InvoiceService {
         return Invoice.create(UUID.randomUUID(), values, numbers.next(companyId), null, customer, items, null, actorId);
     }
 
-    /** With the same price, and where it came from. */
+    /** With the same price, and where it came from, and the same unit, even if the catalog's holds another quantity now. */
     private static InvoiceLineCommand copyOf(InvoiceLine line) {
         var copy = new InvoiceLineCommand(line.getProductId(), line.getQuantity(), line.getUnitPrice(), line.getDiscountPercent(),
-            line.getItbisRate(), line.isItbisExempt());
+            line.getItbisRate(), line.isItbisExempt()).withUnit(line.getUnit(), line.getUnitFactor());
         return line.getOriginalPrice() != null ? copy.withManualPrice(line.getOriginalPrice())
             : copy.withPrice(new SalePrice(line.getUnitPrice(), line.getPriceListId(), line.getPriceListName()));
     }

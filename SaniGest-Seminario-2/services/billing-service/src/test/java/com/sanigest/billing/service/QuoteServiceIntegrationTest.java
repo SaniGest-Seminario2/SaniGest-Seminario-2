@@ -154,6 +154,21 @@ class QuoteServiceIntegrationTest {
         assertEquals(wholesale, InvoiceLine.prices(draft.getLines()).get(PRODUCT));
     }
 
+    /** Also if the catalog's box holds another quantity by then. */
+    @Test
+    void theDraftKeepsTheUnitOfEachLine() {
+        var command = values(10, VALID_UNTIL);
+        var inBoxes = command.lines().stream().map(line -> line.productId().equals(PRODUCT) ? line.withUnit("BOX", new BigDecimal("12")) : line)
+            .toList();
+        var quote = service.create(command.withLines(inBoxes), "COT-", TODAY, WITH_TAX_ID, ITEMS, UUID.randomUUID(), ACTOR);
+
+        var line = invoices.get(10, service.convert(10, quote.getId(), quote.getVersion(), VALID_UNTIL, ACTOR).getInvoiceId()).getLines().getFirst();
+
+        assertEquals("BOX", line.getUnit());
+        assertEquals(new BigDecimal("12.000000"), line.getUnitFactor());
+        assertEquals(new BigDecimal("1000.00"), line.getUnitPrice());
+    }
+
     @Test
     void theDraftKeepsThePriceSetByHandAndTheOneItReplaced() {
         var command = values(10, VALID_UNTIL);

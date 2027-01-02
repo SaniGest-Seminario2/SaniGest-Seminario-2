@@ -14,10 +14,10 @@ import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
 import { addMockPriceList, assignMockPriceList } from '@/mocks/priceLists'
-import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createProductsHandlers, resetProductsMock, setMockUnits } from '@/mocks/products'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
-import { addToCart, cartTotals, changeOf, lineProblems, type SaleProduct } from '@/services/pos/cart'
+import { addToCart, cartTotals, changeOf, changeUnit, lineProblems, withPrices, type SaleProduct } from '@/services/pos/cart'
 import { alreadyRegistered, CREDIT_TITLE, NEEDS_NAME, notFound } from '@/constants/pos'
 
 /** Point of sale, on the real routes. */
@@ -105,7 +105,7 @@ const pickKnownCustomer = async () => {
 }
 
 describe('sale rules', () => {
-  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', cost: '8.00', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2', tracking: 'NONE' }
+  const product: SaleProduct = { id: 'a', name: 'A', sku: 'A-1', type: 'PRODUCT', cost: '8.00', price: '10.05', finalPrice: '11.86', taxRate: '18.00', taxExempt: false, currentStock: '2', tracking: 'NONE', unit: 'UNIT', units: [] }
 
   it("repeating an item adds one; the total uses the invoice's rounding", () => {
     const cart = addToCart(addToCart([], product), product)
@@ -120,6 +120,19 @@ describe('sale rules', () => {
     expect(problemsInCart('3', null)).toBeNull()
     expect(lineProblems([{ product: { ...product, currentStock: '2' }, quantity: '3' }], 2, true)).toEqual([null])
     expect([problemsInCart('0'), problemsInCart(''), problemsInCart('1.234')].every((part) => part !== null)).toBe(true)
+  })
+
+  it('a box is another line, at the price of what it holds, and the stock is shared', () => {
+    const box = { unit: 'BOX', factor: '12', barcode: '746B', forSale: true, forPurchase: true } as const
+    const boxed = { ...product, currentStock: '24', units: [box] }
+    const cart = addToCart(addToCart(addToCart([], boxed), boxed, undefined, box), boxed, undefined, box)
+    expect(cart.map(({ unit, quantity }) => [unit, quantity])).toEqual([[undefined, '1'], ['BOX', '2']])
+    expect(cartTotals(withPrices(cart, {})).subtotal).toBe('251.25')
+    expect(cartTotals(withPrices(cart, { a: { unitPrice: '10.00' } })).subtotal).toBe('250.00')
+    // 25 are requested and there are 24, which are 2 boxes.
+    expect(lineProblems(cart, 2)).toEqual(['Existencias insuficientes: disponibles 24', 'Existencias insuficientes: disponibles 2'])
+    expect(changeUnit(cart, 'a:BOX', undefined).map(({ unit, quantity }) => [unit, quantity])).toEqual([[undefined, '3']])
+    expect(changeUnit(cart, 'a:UNIT', box).map(({ unit, quantity }) => [unit, quantity])).toEqual([['BOX', '3']])
   })
 
   it('change: exact if the received amount is not typed, and nothing if it is not enough', () => {
@@ -142,6 +155,29 @@ describe('point of sale', () => {
       customerId: WALK_IN, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', paymentMethod: 'CASH', status: 'ISSUED',
       paymentAccount: accountIdOf(1, 'GENERAL_CASH'), lines: [{ quantity: '2', unitPrice: '210.00', itbisRate: '18.00' }],
     })
+  })
+
+  it('the barcode of the box sells a box and the one of the unit, a unit', async () => {
+    resetProductsMock()
+    setMockUnits(1, '00000000-0000-4000-a000-000100000006', [
+      { unit: 'BOX', factor: '12', barcode: '746-BOX', forSale: true, forPurchase: true },
+      { unit: 'PACKAGE', factor: '6', barcode: '746-PACK', forSale: false, forPurchase: true },
+    ])
+    const { sent } = setup()
+    await scanCode('746-box')
+    expect((await findQuantity('Archivador esencial · Caja de 12')).value).toBe('1')
+    await scanCode(BINDER)
+    expect((await findQuantity()).value).toBe('1')
+    // 13 × 210.00 + 18 %.
+    expect(getCharge().textContent).toBe('Cobrar RD$ 3,221.40')
+    await scanCode('746-PACK')
+    expect(await screen.findByText('«Archivador esencial» no se vende en Paquete de 6.')).toBeTruthy()
+    await pickKnownCustomer()
+    await payAndCharge()
+    await screen.findByRole('button', { name: 'Nueva venta' })
+    expect(sent[0].body.lines).toMatchObject([{ unit: 'BOX', quantity: '1', unitPrice: '2520.00' }, { quantity: '1', unitPrice: '210.00' }])
+    expect(sent[0].body.lines[1]).not.toHaveProperty('unit')
+    expect(screen.queryByText(/El total cambió/)).toBeNull()
   })
 
   it("charges the price of the customer's list, like the invoice", async () => {

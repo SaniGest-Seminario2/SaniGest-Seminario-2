@@ -230,6 +230,7 @@ export default {
   field_tracking: 'Forma de control',
   field_type: 'Tipo',
   field_unit: 'Unidad',
+  field_units: 'Otras unidades',
   field_upgrade: 'Mejora de plan',
   field_validUntil: 'Válida hasta',
   field_warehouse: 'Lugar de entrega',

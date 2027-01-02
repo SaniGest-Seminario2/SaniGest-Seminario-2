@@ -38,6 +38,11 @@ class ManualPricePolicyTest {
         assertFalse(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "900")), manual));
         assertTrue(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "800")), manual));
         assertTrue(ManualPricePolicy.setsPrices(List.of(manual(SERVICE, "900")), manual));
+        // The same price for a box is another price.
+        assertTrue(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "900").withUnit("BOX", BigDecimal.ONE)), manual));
+        var box = saved(manual(PRODUCT, "900.00").withUnit("BOX", BigDecimal.TEN));
+        assertFalse(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "900").withUnit("BOX", BigDecimal.ONE)), box));
+        assertTrue(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "900")), box));
         // The saved price came from the catalog: nobody had set it.
         assertTrue(ManualPricePolicy.setsPrices(List.of(manual(PRODUCT, "900")), saved(line(PRODUCT, "900.00"))));
     }

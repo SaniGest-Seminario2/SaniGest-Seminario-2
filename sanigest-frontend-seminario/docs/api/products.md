@@ -51,6 +51,7 @@ type ProductInput = {
   brandId?: string;                // active
   barcode?: string;                // ≤ 50, only PRODUCT
   unit: ProductUnit;               // must match the type
+  units?: UnitConversionInput[];   // only PRODUCT; see Units of a product
   description?: string;            // ≤ 1000
   cost: string;                    // without ITBIS, ≥ 0, 2 decimals
   price: string;                   // without ITBIS, ≥ 0, 2 decimals
@@ -95,6 +96,31 @@ In the responses, an optional field without a value is `null`. So are `cost`, `g
 |---|---|
 | `PRODUCT` | `UNIT`, `BOX`, `PACKAGE`, `POUND`, `KILOGRAM`, `LITER`, `METER` |
 | `SERVICE` | `SERVICE`, `HOUR`, `DAY`, `MONTH`, `PROJECT` |
+
+### Units of a product
+
+A product can also be bought or sold in other units, besides its own `unit`: a box of 12.
+
+```ts
+type UnitConversion = {
+  unit: ProductUnit;               // different from the product's own and from the others
+  factor: string;                  // how many of the product's own unit it holds: > 0, up to 6 decimals
+  barcode: string | null;
+  forSale: boolean; forPurchase: boolean;
+};
+type UnitConversionInput = Omit<UnitConversion, 'barcode'> & { barcode?: string };
+```
+
+- **Stock, cost and prices are always those of the product's own unit**, and so are the price lists, the Kardex, the receipts of goods, the
+  returns to suppliers, the adjustments and the transfers.
+- The lines of invoices, quotes, recurring invoices and purchases accept `unit`. Their quantity and price are those of that unit, and the
+  document stores its `unitFactor`: changing it later in the product does not change the document. Without `unit` it is the product's own.
+- Without a price set by hand, the price is the one of the own unit × `factor`, with 2 decimals.
+- A unit that is not for sale, or for purchase, is a 400 in `lines[i].unit` (`unitNotSold`, `unitNotPurchased`).
+- **Barcodes:** one belongs to a single product of the company, whatever its unit (`barcodeTaken`). `code` and `q` also look for those of
+  the units: whoever scans compares them with `units` to know which one it is.
+- New variants get the units of their parent, without barcodes.
+- The import does not accept them.
 
 ## Variants
 

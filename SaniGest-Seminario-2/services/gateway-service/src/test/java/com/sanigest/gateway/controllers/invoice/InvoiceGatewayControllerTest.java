@@ -3,6 +3,7 @@ package com.sanigest.gateway.controllers.invoice;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.contract.billing.v1.InvoiceLineInput;
 import com.sanigest.contract.billing.v1.*;
 import com.sanigest.gateway.filter.CorrelationIdWebFilter;
 import com.sanigest.gateway.openapi.ContractCheck;
@@ -155,6 +156,16 @@ class InvoiceGatewayControllerTest {
             post(body, KEY).expectStatus().isBadRequest();
         }
         assertEquals(1, created.size());
+    }
+
+    @Test
+    void aLineCanSayItsUnit() {
+        var body = invoiceBody();
+        var line = line();
+        line.put("unit", "BOX");
+        body.put("lines", List.of(line, line()));
+        post(body, KEY).expectStatus().isCreated();
+        assertEquals(List.of("BOX", ""), created.getFirst().getInvoice().getLinesList().stream().map(InvoiceLineInput::getUnit).toList());
     }
 
     @Test

@@ -4,11 +4,13 @@ import {
 } from '@/services/inventory/stockAdjustments'
 import { toCreateProductRequest } from '@/services/products/productMappers'
 import { calculatePricing, calculateStockValue } from '@/services/products/pricing'
+import { OWN_UNIT_FACTOR } from '@/services/products/units'
+import { toApiPath } from '@/errors/fieldPaths'
 import { combinationKey, describeValues, valuesOf } from '@/services/products/variants'
 import { productSchema, type ProductFormInput } from '@/schemas/products'
 import {
   PRODUCT_TYPES, STOCK_STATUSES, EXEMPT, TRACKINGS, unitsOf, type CreateProductRequest, type CreateVariantsRequest, type ProductAttribute,
-  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type StockStatus, type SystemCategoryCode,
+  type ProductDetail, type ProductListItem, type ProductSummary, type ProductType, type ProductUnit, type StockStatus, type SystemCategoryCode,
 } from '@/types/products'
 import { TAX_RATES } from '@/types/documents'
 import type {
@@ -384,14 +386,28 @@ function productsOf(companyId: number): StoredProduct[] {
 export const findMockProductBySku = (companyId: number, sku: string): string | undefined =>
   productsOf(companyId).find((product) => product.sku.toLowerCase() === sku.toLowerCase())?.id
 
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking' | 'sku' | 'categoryId' | 'parentId'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking' | 'sku' | 'categoryId' | 'parentId' | 'units'> | null {
   const product = productsOf(companyId).find((product) => product.id === id)
   return product
     ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
-        taxExempt: product.taxExempt, unit: product.unit,
+        taxExempt: product.taxExempt, unit: product.unit, units: product.units,
         currentStock: product.currentStock, tracking: product.tracking, sku: product.sku, categoryId: product.categoryId, parentId: product.parentId,
         warrantyMonths: product.warrantyMonths }
     : null
+}
+
+/** Gives an item other units (tests). */
+export function setMockUnits(companyId: number, id: string, units: NonNullable<CreateProductRequest['units']>): void {
+  store.set(companyId, productsOf(companyId).map((product) => (product.id === id ? { ...product, units } : product)))
+}
+
+/** What a document stores of the unit of a line; `null` if the item is not sold, or bought, in it. Without `unit`, the item's own. */
+export function findMockUnit(companyId: number, productId: string, unit: string | undefined, use: 'forSale' | 'forPurchase'):
+  { unit: ProductUnit | undefined; unitFactor: string } | null {
+  const product = findMockProduct(companyId, productId)
+  if (!unit || unit === product?.unit) return { unit: product?.unit, unitFactor: OWN_UNIT_FACTOR }
+  const other = product?.units?.find((conversion) => conversion.unit === unit && conversion[use])
+  return other ? { unit: other.unit, unitFactor: other.factor } : null
 }
 
 /** Empties the memory (between tests). */
@@ -412,7 +428,7 @@ export function resetProductsMock(): void {
 function toDetail(companyId: number, product: StoredProduct): ProductDetail {
   return {
     id: product.id, companyId, type: product.type, name: product.name, sku: product.sku, categoryId: product.categoryId ?? null, brandId: product.brandId ?? null, barcode: product.barcode ?? null,
-    unit: product.unit, description: product.description ?? null, cost: product.cost, price: product.price, taxRate: product.taxRate, taxExempt: product.taxExempt === true,
+    unit: product.unit, units: (product.units ?? []).map((other) => ({ ...other, barcode: other.barcode ?? null })), description: product.description ?? null, cost: product.cost, price: product.price, taxRate: product.taxRate, taxExempt: product.taxExempt === true,
     trackInventory: product.trackInventory, tracking: product.tracking ?? 'NONE', warrantyMonths: product.warrantyMonths ?? null, minStock: product.minStock ?? null, maxStock: product.maxStock ?? null, location: product.location ?? null,
     mainSupplierId: product.mainSupplierId ?? null, mainSupplierName: null, status: product.status,
     availableForSale: product.availableForSale, availableForPurchase: product.availableForPurchase,
@@ -425,10 +441,23 @@ function toDetail(companyId: number, product: StoredProduct): ProductDetail {
   }
 }
 
+const barcodesOf = ({ barcode, units = [] }: { barcode?: string | null; units?: readonly { barcode?: string | null }[] }): string[] =>
+  [barcode, ...units.map((unit) => unit.barcode)].filter((code) => code != null)
+
+/** Errors of the barcodes that another item already has. */
+function takenBarcodes(others: readonly StoredProduct[], request: Pick<CreateProductRequest, 'barcode' | 'units'>): string[] {
+  const taken = new Set(others.flatMap(barcodesOf).map((code) => code.toLowerCase()))
+  const isTakenCode = (code: string | undefined) => code !== undefined && taken.has(code.toLowerCase())
+  return [
+    ...(isTakenCode(request.barcode) ? [`barcode: ${server('barcodeTaken')}`] : []),
+    ...(request.units ?? []).flatMap(({ barcode }, index) => (isTakenCode(barcode) ? [`units[${index}].barcode: ${server('barcodeTaken')}`] : [])),
+  ]
+}
+
 const toListItem = (productDetail: ProductDetail, variantCount: number): ProductListItem => ({
   id: productDetail.id, sku: productDetail.sku, name: productDetail.name, type: productDetail.type, categoryId: productDetail.categoryId, brandId: productDetail.brandId, cost: productDetail.cost, price: productDetail.price,
   minStock: productDetail.minStock, currentStock: productDetail.currentStock, stockStatus: productDetail.stockStatus, status: productDetail.status,
-  parentId: productDetail.parentId, attributes: productDetail.attributes, variantCount,
+  parentId: productDetail.parentId, attributes: productDetail.attributes, variantCount, unit: productDetail.unit, units: productDetail.units,
 })
 
 function summaryOf(all: readonly ProductDetail[]): ProductSummary {
@@ -441,7 +470,7 @@ function summaryOf(all: readonly ProductDetail[]): ProductSummary {
 
 function matchesSearch(productDetail: ProductDetail, searchText: string): boolean {
   const text = normalizeText(searchText)
-  return [productDetail.name, productDetail.sku, productDetail.barcode, ...classificationTexts(productDetail.companyId, productDetail)].some((value) => value != null && normalizeText(value).includes(text))
+  return [productDetail.name, productDetail.sku, ...barcodesOf(productDetail), ...classificationTexts(productDetail.companyId, productDetail)].some((value) => value != null && normalizeText(value).includes(text))
 }
 
 /** Like `ProductSpecifications`: a variant only comes for what its parent does not have. */
@@ -473,7 +502,7 @@ function createVariants(companyId: number, parent: StoredProduct, body: CreateVa
     return sku
   }
   const created = body.variants.map(({ values, initialStock = '0', ...own }): StoredProduct => ({
-    ...parent, sku: nextVariantSku(), barcode: undefined, ...own, id: crypto.randomUUID(), name: `${parent.name} - ${describeValues(values)}`, parentId: parent.id,
+    ...parent, sku: nextVariantSku(), barcode: undefined, units: parent.units?.map((unit) => ({ ...unit, barcode: undefined })), ...own, id: crypto.randomUUID(), name: `${parent.name} - ${describeValues(values)}`, parentId: parent.id,
     attributes: body.attributes.map(({ name }, index) => ({ name, values: [values[index]] })), trackInventory: body.trackInventory, tracking: body.tracking,
     minStock: body.minStock, maxStock: undefined, location: undefined, currentStock: body.trackInventory ? initialStock : null, status: 'ACTIVE',
     availableForSale: true, availableForPurchase: true, version: 0, createdAt: now, updatedAt: now,
@@ -496,7 +525,7 @@ export function validateProduct(
   const errors = new Map<string, string>()
   const addProblem = (field: string, message: string) => { if (!errors.has(field)) errors.set(field, message) }
 
-  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking', 'warrantyMonths'])
+  const allowed = new Set<string>([...TEXT, ...BOOLEANS, OPTIONAL_BOOLEAN, 'tracking', 'warrantyMonths', 'units'])
   // The stock is only set on creation.
   if (current) for (const key of ['initialStock', 'warehouseId']) allowed.delete(key)
   for (const key of Object.keys(body)) if (!allowed.has(key)) addProblem(key, 'campo no permitido')
@@ -508,6 +537,7 @@ export function validateProduct(
     ...TEXT.map((key) => [key, typeof body[key] === 'string' ? body[key] : '']),
     ...BOOLEANS.map((key) => [key, body[key] === true]),
   ]) as ProductFormInput
+  input.units = (Array.isArray(body.units) ? body.units as NonNullable<CreateProductRequest['units']> : []).map((unit) => ({ ...unit, barcode: unit.barcode ?? '' }))
   // Without it, the creation uses NONE and the edit keeps the one it had.
   input.tracking = TRACKINGS.find((tracking) => tracking === body.tracking) ?? current?.tracking ?? 'NONE'
   input.warrantyMonths = typeof body.warrantyMonths === 'number' ? String(body.warrantyMonths) : ''
@@ -517,12 +547,13 @@ export function validateProduct(
     else addProblem('taxRate', 'Un artículo exento debe tener tasa 0')
   }
   const parsed = productSchema(QUANTITY_MAX_DECIMALS).safeParse(input)
-  for (const issue of parsed.error?.issues ?? []) addProblem(String(issue.path[0]), issue.message)
+  for (const issue of parsed.error?.issues ?? []) addProblem(toApiPath(issue.path), issue.message)
   for (const [field, message] of classificationProblems(companyId, input.type, input, current)) addProblem(field, message)
 
   // What the form silently omits, the server rejects.
   if (input.type === 'SERVICE') {
     if (body.barcode !== undefined) addProblem('barcode', ONLY_PRODUCT)
+    if (input.units.length > 0) addProblem('units', ONLY_PRODUCT)
     if (input.trackInventory) addProblem('trackInventory', ONLY_PRODUCT)
   }
   if (!input.trackInventory) for (const key of TRACKED_FIELDS) if (body[key] !== undefined) addProblem(key, ONLY_TRACKED)
@@ -701,7 +732,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         && (variants !== 'GROUPED' || parentId !== null || Boolean(code) || stockStatus !== undefined || isGrouped(product, all, query.q)) && (!query.status || product.status === query.status)
         && (!type || product.type === type) && (!stockStatus || product.stockStatus === stockStatus) && (!query.q || matchesSearch(product, query.q))
         && (url.searchParams.get('withoutCost') !== 'true' || (product.currentStock !== null && compareQuantities(product.currentStock, '0') > 0 && product.stockValue === '0.00'))
-        && (!code || [product.barcode, product.sku].some((value) => value?.toLowerCase() === code)))
+        && (!code || [...barcodesOf(product), product.sku].some((value) => value.toLowerCase() === code)))
       return respondWith(200, true, 'Artículos obtenidos', pageOf(matching, query, (product) => product.name,
         (product) => toListItem(product, all.filter((row) => row.parentId === product.id).length)))
     }),
@@ -722,6 +753,8 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const { initialStock, warehouseId = WAREHOUSE_ID, ...input } = result.request
       if (!warehousesOf(companyId).some((warehouse) => warehouse.id === warehouseId && warehouse.active)) return invalidResponse(['warehouseId: El almacén no existe en la empresa'])
       if (input.sku !== undefined && isTaken(products, input.sku)) return maskedConflict()
+      const repeated = takenBarcodes(products, input)
+      if (repeated.length > 0) return invalidResponse(repeated)
       const now = new Date().toISOString()
       const created: StoredProduct = {
         ...input, sku: input.sku ?? nextSku(products, input.type), id: crypto.randomUUID(),
@@ -850,6 +883,8 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
       const input = result.request
       const duplicated = input.sku !== undefined && isTaken(products.filter((product) => product !== current), input.sku)
       if (version !== current.version || duplicated) return maskedConflict()
+      const repeated = takenBarcodes(products.filter((product) => product !== current), input)
+      if (repeated.length > 0) return invalidResponse(repeated)
       // Full replacement: of what was there before only what is not editable stays.
       const updated: StoredProduct = {
         ...input, sku: input.sku ?? nextSku(products, input.type), id: current.id, parentId: current.parentId, attributes: current.attributes,

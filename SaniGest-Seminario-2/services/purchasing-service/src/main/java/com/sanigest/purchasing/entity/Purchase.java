@@ -326,6 +326,7 @@ public class Purchase {
             var product = line.productId() == null ? null : Objects.requireNonNull(products.get(line.productId()), "product");
             newLines.add(new PurchaseLine(line.productId(), product == null ? null : product.name(),
                 product == null ? null : product.categoryId(), line.description(), line.quantity(),
+                product == null || line.unit() != null ? line.unit() : product.unit(), line.unitFactor(),
                 PurchaseCalculator.roundToCents(line.unitCost()),
                 PurchaseCalculator.roundToCents(line.discountPercent()),
                 PurchaseCalculator.roundToCents(line.itbisRate()), amounts.subtotal(), amounts.discount(),

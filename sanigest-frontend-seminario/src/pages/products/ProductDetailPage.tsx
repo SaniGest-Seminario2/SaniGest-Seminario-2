@@ -22,11 +22,12 @@ import { BackLink, Alert, Button, Icon, LinkButton, PageHeader, Panel } from '@/
 import { AdjustStockModal } from '@/components/inventory/AdjustStockModal'
 import { useGetProductQuery } from '@/apis/products/productsApi'
 import { formatMargin } from '@/services/products/pricing'
+import { unitLabel } from '@/services/products/units'
 import { useProductCatalog } from '@/hooks/products/useProductCatalog'
 import { useProductsAccess } from '@/hooks/access/productsAccess'
 import {
   PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, STOCK_STATUS_LABELS, TAX_OPTION_LABELS, taxOptionOf, TRACKING_LABELS,
-  type ProductDetail,
+  type ProductDetail, type UnitConversion,
 } from '@/types/products'
 import { ProductsGuard } from '@/components/products/ProductsGuard'
 import { ProductVariants } from '@/components/products/ProductVariants'
@@ -115,6 +116,9 @@ function ProductCard({ product, listPath }: { product: ProductDetail; listPath: 
   )
 }
 
+/** What is done with another unit of the item, and its barcode. */
+const describeUnit = ({ forSale, forPurchase, barcode }: UnitConversion) =>
+  [forSale && t('unitForSale'), forPurchase && t('unitForPurchase'), barcode].filter(Boolean).join(' · ')
 const yesNo = (value: boolean) => (value ? common('yes') : common('no'))
 const formatOptionalQuantity = (value: string | null) => value && formatQuantity(value)
 
@@ -168,6 +172,7 @@ function TabContent({ tab, product, canSeeCosts, from }: { tab: TabId; product: 
           {canSeeCosts && <ProductDataField label={t('grossMargin')} value={formatMargin(product.grossMargin)} />}
           <ProductDataField label={doc('unit')} value={PRODUCT_UNIT_LABELS[product.unit]} />
           {!product.hasVariants && <ProductDataField label={t('barcode')} value={product.barcode} />}
+          {product.units.map((other) => <ProductDataField key={other.unit} label={unitLabel(other.unit, other.factor)} value={describeUnit(other)} />)}
           <ProductDataField label={common('description')} value={product.description} />
           {!product.hasVariants && <ProductDataField label={t('forSale')} value={yesNo(product.availableForSale)} />}
           {!product.hasVariants && <ProductDataField label={t('forPurchase')} value={yesNo(product.availableForPurchase)} />}

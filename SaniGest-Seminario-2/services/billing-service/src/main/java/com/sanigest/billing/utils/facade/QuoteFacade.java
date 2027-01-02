@@ -123,13 +123,14 @@ public class QuoteFacade {
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, QuoteCommand values) {}
 
     /** @param saved lines of the quote being edited; empty in a new one */
-    private References resolveReferences(QuoteCommand values, List<InvoiceLine> saved, String authorization) {
-        if (ManualPricePolicy.setsPrices(values.lines(), saved)) {
-            permissions.requirePermission(values.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
+    private References resolveReferences(QuoteCommand requested, List<InvoiceLine> saved, String authorization) {
+        if (ManualPricePolicy.setsPrices(requested.lines(), saved)) {
+            permissions.requirePermission(requested.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
         }
         var errors = new ValidationErrors();
-        var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
-        var items = referenceResolver.findItems(values.companyId(), values.lines(), authorization, errors);
+        var customer = referenceResolver.findCustomer(requested.companyId(), requested.customerId(), authorization, errors);
+        var items = referenceResolver.findItems(requested.companyId(), requested.lines(), authorization, errors);
+        var values = requested.withLines(SaleReferenceResolver.withUnits(requested.lines(), items, errors));
         if (values.validUntil().isBefore(calendar.today())) errors.reject("validUntil", QuoteErrors.PAST_DATE);
         SaleReferenceResolver.throwIfInvalid(errors);
 

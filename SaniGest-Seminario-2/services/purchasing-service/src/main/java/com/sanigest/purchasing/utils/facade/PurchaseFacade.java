@@ -8,6 +8,7 @@ import com.sanigest.grpc.company.ClosedMonths;
 import com.sanigest.purchasing.client.CatalogProductClient;
 import com.sanigest.purchasing.dtos.command.CreatePurchaseCommand;
 import com.sanigest.purchasing.dtos.command.PurchaseCommand;
+import com.sanigest.purchasing.dtos.command.PurchaseLineCommand;
 import com.sanigest.purchasing.dtos.command.UpdatePurchaseCommand;
 import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import com.sanigest.purchasing.dtos.page.PurchasePage;
@@ -19,9 +20,11 @@ import com.sanigest.purchasing.enums.status.ReceptionStatus;
 import com.sanigest.purchasing.enums.type.PurchaseType;
 import com.sanigest.purchasing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.purchasing.exceptions.PurchaseErrors;
+import com.sanigest.purchasing.policy.PurchasePolicy;
 import com.sanigest.purchasing.service.PurchaseService;
 import com.sanigest.purchasing.utils.time.BusinessCalendar;
 import com.sanigest.validation.ValidationErrors;
+import com.sanigest.validation.format.UnitQuantity;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,7 +84,7 @@ public class PurchaseFacade {
         }
         validateDate(values, closedMonths);
         var lineProducts = lineProducts(values, authorization);
-        var complete = new CreatePurchaseCommand(withWarehouse(values, authorization), command.idempotencyKey());
+        var complete = new CreatePurchaseCommand(withWarehouse(withUnits(values, lineProducts), authorization), command.idempotencyKey());
         try {
             return service.create(complete, lineProducts, actor.userId());
         } catch (DuplicateIdempotencyKeyException exception) {
@@ -138,7 +141,7 @@ public class PurchaseFacade {
         validateDate(values, grant.closedMonths());
         var lineProducts = lineProducts(values, authorization);
         return service.update(new UpdatePurchaseCommand(command.purchaseId(), command.expectedVersion(),
-            withWarehouse(values, authorization)), lineProducts, actor.userId());
+            withWarehouse(withUnits(values, lineProducts), authorization)), lineProducts, actor.userId());
     }
 
     /** A registered purchase stores its warehouse also when it is the default one, which can change. */
@@ -209,6 +212,33 @@ public class PurchaseFacade {
             throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
         }
         return found;
+    }
+
+    /** The lines with how many of its product's own unit theirs holds, which is the catalog's: the purchase stores it. */
+    private static PurchaseCommand withUnits(PurchaseCommand values, Map<UUID, CatalogProduct> products) {
+        if (values.type() != PurchaseType.PURCHASE) return values;
+        var errors = new ValidationErrors();
+        var lines = new ArrayList<PurchaseLineCommand>();
+        for (int i = 0; i < values.lines().size(); i++) {
+            var line = values.lines().get(i);
+            var product = products.get(line.productId());
+            if (line.unit() == null || line.unit().equals(product.unit())) {
+                lines.add(line);
+                continue;
+            }
+            var factor = product.otherUnits().get(line.unit());
+            if (factor == null) {
+                errors.reject("lines[" + i + "].unit", PurchaseErrors.UNIT_NOT_PURCHASED);
+            } else if (UnitQuantity.toOwnUnit(line.quantity(), factor).signum() == 0) {
+                errors.reject("lines[" + i + "].quantity", PurchasePolicy.POSITIVE);
+            } else {
+                lines.add(line.withUnit(line.unit(), factor));
+            }
+        }
+        if (errors.hasErrors()) {
+            throw new ServiceException(ErrorCode.INVALID_ARGUMENT, errors.details());
+        }
+        return values.withLines(lines);
     }
 
     private static Set<String> permissionNames(PurchasingPermission... permissions) {

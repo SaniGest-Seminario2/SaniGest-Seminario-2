@@ -14,6 +14,7 @@ import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -54,6 +55,20 @@ class ProductPolicyTest {
             null, dec("1.00"), dec("0.00"), dec("18.00"), false, true, null, null, null, null, null, null, ProductStatus.ACTIVE, true,
             true, null, null);
         assertInvalid("barcode: invalidBarcode; categoryId: required; minStock: required; price: greaterThan(min=0); sku: invalidSku", () -> ProductPolicy.check(command));
+    }
+
+    @Test
+    void otherUnitsAreDifferentAndHoldSomething() {
+        var water = withBarcode(tracked(10, "Agua", null, null, "1"), "7460");
+        assertDoesNotThrow(() -> ProductPolicy.check(water.withUnits(List.of(holding(10, ProductUnit.BOX, "24", "7460-C"),
+            holding(10, ProductUnit.PACKAGE, "0.5", null)))));
+        assertInvalid("units[0].unit: unitRepeated; units[1].factor: greaterThan(min=0); units[2].barcode: barcodeRepeated; "
+            + "units[2].unit: unitRepeated; units[3].barcode: invalidBarcode; units[3].unit: categoryTypeMismatch",
+            () -> ProductPolicy.check(water.withUnits(List.of(holding(10, ProductUnit.UNIT, "24", null),
+                holding(10, ProductUnit.BOX, "0", "7461a"), holding(10, ProductUnit.BOX, "12", "7461A"),
+                holding(10, ProductUnit.HOUR, "1", "74 60")))));
+        assertInvalid("units: onlyProducts", () -> ProductPolicy.check(service(10, "Consultoría", null).withUnits(List.of(
+            holding(10, ProductUnit.BOX, "12", null)))));
     }
 
     @Test

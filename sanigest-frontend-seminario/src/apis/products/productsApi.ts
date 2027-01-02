@@ -1,5 +1,6 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
+import { toFormFieldErrors } from '@/errors/fieldPaths'
 import type { Page } from '@/types/api'
 import { withValue } from '@/apis/client/fileRequest'
 import type { ImportResult } from '@/services/data-import/importFile'
@@ -28,6 +29,7 @@ export const productsApi = baseApi.injectEndpoints({
     }),
     createProduct: build.mutation<ProductDetail, { companyId: number; body: CreateProductRequest }>({
       query: ({ companyId, body }) => ({ url: companyPath(companyId, '/products'), method: 'POST', body }),
+      transformErrorResponse: toFormFieldErrors,
       invalidatesTags: ['Product'],
     }),
     /** Repeating it does not duplicate: the server skips the ones that already exist. With `validateOnly` it only checks. */
@@ -46,6 +48,7 @@ export const productsApi = baseApi.injectEndpoints({
     }),
     updateProduct: build.mutation<ProductDetail, ProductKey & { body: UpdateProductRequest }>({
       query: ({ body, ...key }) => ({ url: productPath(key), method: 'PUT', body }),
+      transformErrorResponse: toFormFieldErrors,
       // A rejection changed nothing; after a 504 it may have changed.
       invalidatesTags: (_result, error) => (error && !isUncertainWrite(error) ? [] : ['Product']),
       // The record opens with what was saved, without showing the previous data for an instant.

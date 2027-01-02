@@ -14,6 +14,7 @@ import org.jspecify.annotations.Nullable;
  * {@code priceListName} is the customer's price list that gave the price; {@code null}: it is the item's own one.
  * {@code originalPrice}: the one the line would have had, if somebody set {@code unitPrice} by hand.
  * {@code serials}: one for each unit, if the product has serial numbers.
+ * {@code unitFactor}: how many of the item's own unit, in which its stock is counted, {@code unit} held when saved.
  */
 public record InvoiceLineBody(
     String productId,
@@ -33,5 +34,6 @@ public record InvoiceLineBody(
     @Nullable String priceListId,
     @Nullable String priceListName,
     @Nullable String originalPrice,
-    List<String> serials
+    List<String> serials,
+    String unitFactor
 ) {}

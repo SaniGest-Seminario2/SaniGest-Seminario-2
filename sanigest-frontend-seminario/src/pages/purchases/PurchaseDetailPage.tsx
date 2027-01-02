@@ -20,6 +20,7 @@ import { translator, type DocumentTranslator, type Translator } from '@/shared/i
 import { usePrintTranslator } from '@/hooks/common/usePrintTranslator'
 import { ITBIS_PARTS } from '@/services/purchases/purchaseTaxes'
 import { subtractMoney, toCents } from '@/services/purchases/purchaseTotals'
+import { unitText } from '@/services/products/units'
 import { netTotal, noteIndicators } from '@/services/purchases/supplierNotes'
 import type { PurchaseDetail, PurchaseLine } from '@/types/purchases'
 import { ReceptionList } from '@/components/purchases/PurchaseReceptions'
@@ -132,6 +133,7 @@ function TabContent({ tab, purchase }: { tab: TabId; purchase: PurchaseDetail })
 const lineColumns = (doc: DocumentTranslator, t: Translator<'purchases'>): readonly Column<PurchaseLine>[] => [
   { key: 'item', header: t('item'), render: (line) => line.productName ?? line.description },
   { key: 'quantity', header: doc('quantity'), align: 'end', render: (line) => formatQuantity(line.quantity) },
+  { key: 'unit', header: doc('unit'), render: (line) => (line.unit ? unitText(doc, line.unit, line.unitFactor) : '—') },
   { key: 'unitCost', header: t('unitCost'), align: 'end', render: (line) => formatMoney(line.unitCost) },
   { key: 'discount', header: doc('discount'), align: 'end', render: (line) => `${trimPercent(line.discountPercent)}%` },
   { key: 'itbis', header: 'ITBIS', align: 'end', render: (line) => formatMoney(line.itbis) },

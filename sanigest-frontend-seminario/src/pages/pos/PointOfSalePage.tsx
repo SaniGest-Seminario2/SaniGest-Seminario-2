@@ -42,7 +42,11 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, DataTable, MoneyInput, PageHeader, Panel, SelectField, TextField, type Column } from '@/components/ui'
 import { CreditSaleDialog } from '@/components/pos/CreditSaleDialog'
 import { belowCostNotice } from '@/services/invoices/belowCost'
-import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, withListPrices, withSerials, type CartLine } from '@/services/pos/cart'
+import {
+  addToCart, cartLineKey, cartTotals, changeOf, changeUnit, lineAmounts, lineProblems, toLines, unitsOfLine, withPrices, withSerials, type CartLine,
+} from '@/services/pos/cart'
+import { unitLabel, unitOfBarcode } from '@/services/products/units'
+import { UnitSelect } from '@/components/products/UnitSelect'
 import { readLastAccounts, saveLastAccount } from '@/services/pos/lastAccounts'
 import { readLastWarehouse, saveLastWarehouse } from '@/services/pos/lastWarehouse'
 import {
@@ -101,6 +105,7 @@ function SaleDone({ sale: { invoice, cash, priceChanged }, onNext }: { sale: Com
 }
 
 type EditorProps = { companyId: number; onSold: (sale: CompletedSale) => void }
+const NO_CHOICES = { items: [] }
 type SaleNotice = { variant: 'info' | 'error'; content: ReactNode }
 
 function SaleEditor({ companyId, onSold }: EditorProps) {
@@ -121,7 +126,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const [text, setText] = useState('')
   const [lookups, setLookups] = useState(0)
   const [scanError, setScanError] = useState<string | null>(null)
-  const [choices, setChoices] = useState<readonly ProductListItem[]>([])
+  /** `code`: what was scanned, if it is the code of all of them; it says the unit. */
+  const [choices, setChoices] = useState<{ items: readonly ProductListItem[]; code?: string }>(NO_CHOICES)
   const [customer, setCustomer] = useState<PickedCustomer | null>(null)
   const [crediting, setCrediting] = useState(false)
   const [receiptType, setReceiptType] = useState<PosReceipt>('CONSUMIDOR_FINAL')
@@ -147,10 +153,12 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
 
   useEffect(() => scanInput.current?.focus(), [])
 
-  async function addProduct(id: string, serial?: string) {
+  async function addProduct(id: string, { serial, code }: { serial?: string; code?: string } = {}) {
     const product = await fetchProduct({ companyId, id }).unwrap()
     if (!product.availableForSale || product.status !== 'ACTIVE') return setScanError(notForSale(product.name))
-    setCart((current) => addToCart(current, product, serial))
+    const unit = code === undefined ? undefined : unitOfBarcode(product.units, code)
+    if (unit && !unit.forSale) return setScanError(t('unitNotForSale', { name: product.name, unit: unitLabel(unit.unit, unit.factor) }))
+    setCart((current) => addToCart(current, product, serial, unit))
   }
 
   /** Product and serial number, if what was scanned is that of a unit in stock. Whoever cannot read the inventory types it in the line. */
@@ -169,11 +177,11 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       const exact = value.length <= SCAN_MAX
         ? (await searchProducts({ companyId, code: value, status: 'ACTIVE', variants: 'SELLABLE', size: 20 }).unwrap()).items : []
       const unit = exact.length === 0 ? await findSerial(value) : undefined
-      if (unit) return await addProduct(unit.productId, unit.serial)
+      if (unit) return await addProduct(unit.productId, { serial: unit.serial })
       const found = exact.length > 0 ? exact : (await searchProducts({ companyId, q: value, status: 'ACTIVE', variants: 'SELLABLE', size: 20 }).unwrap()).items
-      if (exact.length === 1) await addProduct(exact[0].id)
+      if (exact.length === 1) await addProduct(exact[0].id, { code: value })
       else if (found.length === 0) setScanError(notFound(value))
-      else setChoices(found)
+      else setChoices({ items: found, ...(exact.length > 0 && { code: value }) })
     } catch (error) {
       setScanError(t('notAdded', { text: value, reason: getErrorMessage(error) }))
     } finally {
@@ -187,14 +195,14 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     // It is emptied right away: the scanner may send the next one before the server answers.
     setText('')
     setScanError(null)
-    setChoices([])
+    setChoices(NO_CHOICES)
     if (value) void lookUp(value)
   }
 
   function chooseProduct(product: ProductListItem) {
-    setChoices([])
+    setChoices(NO_CHOICES)
     setLookups((current) => current + 1)
-    addProduct(product.id).catch((error: unknown) => setScanError(getErrorMessage(error))).finally(() => setLookups((current) => current - 1))
+    addProduct(product.id, { code: choices.code }).catch((error: unknown) => setScanError(getErrorMessage(error))).finally(() => setLookups((current) => current - 1))
     scanInput.current?.focus()
   }
 
@@ -217,8 +225,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
 
   const walkInRecord = useWalkInRecord(companyId, customer === null && scanned.length > 0)
   const { prices, isFetching: pricing } = useCustomerPrices(companyId, customer?.id ?? walkInRecord.id ?? '', todayIso(),
-    scanned.map(({ product, quantity }) => ({ productId: product.id, quantity })))
-  const cart = withListPrices(scanned, prices)
+    scanned.map(({ product, unitFactor, quantity }) => ({ productId: product.id, unitFactor, quantity })))
+  const cart = withPrices(scanned, prices)
   const problems = lineProblems(cart, quantityDecimals, allowNegativeStock, stocks.warehouseId === warehouseId ? stocks.byProduct : {})
   const totals = cartTotals(cart)
   const isCash = method === 'CASH'
@@ -245,14 +253,15 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     setUnconfirmed(null)
     idempotency.rejected()
     const fields = Object.entries(isApiError(failure) ? failure.fieldErrors : {})
-    const rejected = new Map<string, string>()
+    /** By position: what was sent is the cart. */
+    const rejected = new Map<number, string>()
     const others: string[] = []
     for (const [field, message] of fields) {
       const line = /^lines\.(\d+)\./.exec(field)
-      if (line) rejected.set(body.lines[Number(line[1])].productId, message)
+      if (line) rejected.set(Number(line[1]), message)
       else others.push(message)
     }
-    setCart((current) => current.map((cartLine) => ({ ...cartLine, serverError: rejected.get(cartLine.product.id) })))
+    setCart((current) => current.map((cartLine, index) => ({ ...cartLine, serverError: rejected.get(index) })))
     const general = others.length > 0 ? others.join('. ') : rejected.size > 0 ? t('notRecorded') : getErrorMessage(failure)
     setNotice({ variant: 'error', content: general })
   }
@@ -287,19 +296,22 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
   const [submit, saving] = useSingleSubmit((action: () => Promise<void>) => action())
   const locked = saving || unconfirmed !== null
 
-  const setQuantity = (id: string, quantity: string) =>
-    setCart((current) => current.map((cartLine) => (cartLine.product.id === id ? { product: cartLine.product, quantity, ...(cartLine.serials && { serials: cartLine.serials }) } : cartLine)))
-  const setSerials = (id: string, serials: string[]) =>
-    setCart((current) => current.map((cartLine) => (cartLine.product.id === id ? withSerials(cartLine, serials) : cartLine)))
+  const changeLine = (key: string, change: (cartLine: CartLine) => CartLine) =>
+    setCart((current) => current.map((cartLine) => (cartLineKey(cartLine) === key ? change(cartLine) : cartLine)))
+  /** Of the item and, if it is not its own, of its unit. */
+  const nameOf = ({ product, unit, unitFactor }: CartLine) => (unit ? `${product.name} · ${unitLabel(unit, unitFactor)}` : product.name)
 
   const columns: readonly Column<CartLine>[] = [
     {
       key: 'name', header: t('item'),
       render: (cartLine) => {
         const problem = problems[cart.indexOf(cartLine)]
-        const costNotice = belowCostNotice({ unitPrice: cartLine.product.price, discountPercent: '' }, cartLine.product.cost)
+        const costNotice = belowCostNotice({ unitPrice: cartLine.product.price, discountPercent: '', unitFactor: cartLine.unitFactor }, cartLine.product.cost)
         return <>{cartLine.product.name}<span className={styles.sku}>{t('itemDetail', { sku: cartLine.product.sku, price: formatMoney(cartLine.product.finalPrice) })}</span>
           {prices[cartLine.product.id] && <span className={styles.sku}>{prices[cartLine.product.id].priceListName}</span>}
+          <UnitSelect companyId={companyId} productId={cartLine.product.id} use="forSale" label={t('unitOfItem', { name: cartLine.product.name })} disabled={locked}
+            value={cartLine.unit ?? ''} factor={cartLine.unitFactor}
+            onChange={(unit, _, product) => setCart((current) => changeUnit(current, cartLineKey(cartLine), product.units.find((other) => other.unit === unit)))} />
           {costNotice && <p className={styles.warning} role="status">{costNotice}</p>}
           {problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
@@ -307,8 +319,9 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
     {
       key: 'quantity', header: doc('quantity'), align: 'end',
       render: (cartLine) => (
-        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={t('quantityOf', { name: cartLine.product.name })} disabled={locked}
-          aria-invalid={problems[cart.indexOf(cartLine)] ? true : undefined} value={cartLine.quantity} onChange={(event) => setQuantity(cartLine.product.id, event.target.value)}
+        <input className={styles.quantity} inputMode="decimal" autoComplete="off" aria-label={t('quantityOf', { name: nameOf(cartLine) })} disabled={locked}
+          aria-invalid={problems[cart.indexOf(cartLine)] ? true : undefined} value={cartLine.quantity}
+          onChange={(event) => changeLine(cartLineKey(cartLine), (line) => ({ ...line, quantity: event.target.value, serverError: undefined }))}
           onKeyDown={(event) => { if (event.key === 'Enter') scanInput.current?.focus() }} />
       ),
     },
@@ -323,9 +336,9 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
             error={scanError ?? undefined} onChange={(event) => setText(event.target.value)} />
           <Button type="submit" variant="secondary" disabled={locked || text.trim() === ''}>{t('add')}</Button>
         </form>
-        {choices.length > 0 && (
+        {choices.items.length > 0 && (
           <ul className={styles.choices} aria-label={t('found')}>
-            {choices.map((choice) => (
+            {choices.items.map((choice) => (
               <li key={choice.id}>
                 <Button variant="secondary" disabled={locked} onClick={() => chooseProduct(choice)}>
                   {choice.currentStock === null
@@ -338,14 +351,15 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
         )}
         {cart.length === 0
           ? <p className={styles.empty}>{EMPTY_CART}</p>
-          : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={(cartLine) => cartLine.product.id}
+          : <DataTable bare caption={t('cart')} columns={columns} rows={cart} rowKey={cartLineKey}
               detail={(cartLine) => cartLine.product.tracking === 'SERIAL' && (
                 <StockSerialsField companyId={companyId} productId={cartLine.product.id} warehouseId={warehouseId || undefined} label={inventory('serialsOf', { name: cartLine.product.name })}
-                  value={cartLine.serials ?? []} quantity={cartLine.quantity} disabled={locked} onChange={(serials) => setSerials(cartLine.product.id, serials)} />
+                  value={cartLine.serials ?? []} quantity={unitsOfLine(cartLine)} disabled={locked}
+                  onChange={(serials) => changeLine(cartLineKey(cartLine), (line) => withSerials(line, serials))} />
               )}
               actions={(cartLine) => (
-                <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: cartLine.product.name })}
-                  onClick={() => { setCart((current) => current.filter((line) => line.product.id !== cartLine.product.id)); scanInput.current?.focus() }}>{t('remove')}</Button>
+                <Button variant="link" disabled={locked} aria-label={t('removeItem', { name: nameOf(cartLine) })}
+                  onClick={() => { setCart((current) => current.filter((line) => cartLineKey(line) !== cartLineKey(cartLine))); scanInput.current?.focus() }}>{t('remove')}</Button>
               )} />}
       </Panel>
 
@@ -396,8 +410,8 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
             onConfirm={(debtor, dueDate) => { setCrediting(false); void submit(() => giveCredit(debtor, dueDate)) }} />
         )}
       </Panel>
-      {warehouseId && cart.map(({ product }) => (
-        <StockReader key={product.id} companyId={companyId} id={product.id} warehouseId={warehouseId} onStock={onStock} />
+      {warehouseId && [...new Set(cart.map(({ product }) => product.id))].map((id) => (
+        <StockReader key={id} companyId={companyId} id={id} warehouseId={warehouseId} onStock={onStock} />
       ))}
       <UnsavedChangesDialog when={cart.length > 0} />
     </div>

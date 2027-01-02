@@ -23,6 +23,7 @@ import { useProductCatalog } from '@/hooks/products/useProductCatalog'
 import { acceptsType, brandOptions, categoryOptions } from '@/services/products/categories'
 import { useQuantityDecimals } from '@/hooks/company-settings/useQuantityDecimals'
 import { SupplierPicker } from '@/components/suppliers/SupplierPicker'
+import { ProductUnitsFields } from './ProductUnitsFields'
 import styles from './ProductForm.module.css'
 
 const t = translator('products')
@@ -75,6 +76,7 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
       trackInventory: next === 'PRODUCT',
       barcode: '',
       unit: unitsOf(next)[0],
+      units: [],
       // "Otros" works for both types.
       categoryId: current && acceptsType(current.kind, next) ? current.id : '',
     }
@@ -143,6 +145,8 @@ export function ProductForm({ companyId, product, onSubmit, onCancel, notice }: 
 
         {isProduct && !isParent && (
           <>
+            <h3>{t('otherUnits')}</h3>
+            <ProductUnitsFields control={control} register={register} errors={errors.units} />
             <h3>{t('stockControl')}</h3>
             <div className={styles.check}>
               {product && product.trackInventory && hasStock

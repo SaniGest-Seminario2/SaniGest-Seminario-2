@@ -284,7 +284,7 @@ public final class PurchaseRestMapper {
             emptyToNull(purchaseLine.getDescription()), purchaseLine.getQuantity(), purchaseLine.getUnitCost(),
             purchaseLine.getDiscountPercent(),
             purchaseLine.getItbisRate(), purchaseLine.getSubtotal(), purchaseLine.getDiscount(),
-            purchaseLine.getItbis(), purchaseLine.getTotal());
+            purchaseLine.getItbis(), purchaseLine.getTotal(), emptyToNull(purchaseLine.getUnit()), purchaseLine.getUnitFactor());
     }
 
     /** Drafts have no payment status. */

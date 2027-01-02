@@ -25,6 +25,7 @@ import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 import com.sanigest.validation.format.SerialNumbers;
+import com.sanigest.validation.format.UnitQuantity;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -204,7 +205,7 @@ public class CreditNoteService {
                 var remaining = line.getSerials().stream()
                     .filter(serial -> !back.getOrDefault(index, List.of()).contains(serial)).toList();
                 if (serials.isEmpty() && requested.quantity().compareTo(left) == 0) serials = remaining;
-                SerialNumbers.requireOnePerUnit(requested.quantity(), serials, "lines[" + i + "].", errors);
+                SerialNumbers.requireOnePerUnit(UnitQuantity.toOwnUnit(requested.quantity(), line.getUnitFactor()), serials, "lines[" + i + "].", errors);
                 SerialNumbers.requireIn(remaining, serials, "lines[" + i + "].", errors);
             }
             lines.add(new CreditNoteLine(index, line, already, requested.quantity(), serials, withoutItbis));

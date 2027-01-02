@@ -82,10 +82,15 @@ public class PurchaseRecordedOutbox {
 
     private static PurchaseRecordedEvent.Line toLine(PurchaseLine line) {
         return new PurchaseRecordedEvent.Line(line.getProductId(), line.getProductName(), line.getDescription(),
-            line.getQuantity().stripTrailingZeros().toPlainString(), line.getUnitCost().stripTrailingZeros()
+            line.ownUnitQuantity().stripTrailingZeros().toPlainString(), ownUnitCost(line).stripTrailingZeros()
                 .toPlainString(), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
                 formatAmount(line.getItbis()),
             formatAmount(line.getTotal()), line.getCategoryId());
+    }
+
+    /** The quantities of a product only add up in one unit. */
+    private static BigDecimal ownUnitCost(PurchaseLine line) {
+        return line.getUnitCost().divide(line.getUnitFactor(), 4, RoundingMode.HALF_UP);
     }
 
     private static String nameOf(Enum<?> value) {
