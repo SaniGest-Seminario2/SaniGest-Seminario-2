@@ -2,6 +2,7 @@ package com.sanigest.gateway.mappers.catalog;
 
 import static com.sanigest.gateway.mappers.invoice.InvoiceRestMapper.emptyToNull;
 
+import com.sanigest.contract.catalog.v1.ImportedPrice;
 import com.sanigest.contract.catalog.v1.ListPriceListsResponse;
 import com.sanigest.contract.catalog.v1.PriceListInput;
 import com.sanigest.contract.catalog.v1.PriceListItem;
@@ -34,6 +35,12 @@ public final class PriceListRestMapper {
             if (items.get(i) != null) input.addItems(toItem(items.get(i), validator.atPath("items[" + i + "]")));
         }
         return input.build();
+    }
+
+    public static ImportedPrice toImportedPrice(Map<String, Object> row, RequestValidator validator) {
+        return ImportedPrice.newBuilder().setSku(validator.optionalText(row, "sku")).setCategoryId(validator.optionalUuid(row, "categoryId"))
+            .setFixedPrice(validator.optionalText(row, "fixedPrice")).setPercent(validator.optionalText(row, "percent"))
+            .setMinQuantity(validator.optionalText(row, "minQuantity")).build();
     }
 
     private static PriceListItem toItem(Map<String, Object> item, RequestValidator validator) {

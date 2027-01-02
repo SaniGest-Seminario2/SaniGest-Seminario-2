@@ -1,6 +1,7 @@
 import { baseApi, companyPath } from '@/apis/client'
 import { isUncertainWrite } from '@/errors/apiError'
-import type { PriceList, PriceListInput, PriceListSummary } from '@/types/priceLists'
+import type { ImportResult } from '@/services/data-import/importFile'
+import type { ImportedPrice, PriceList, PriceListInput, PriceListSummary } from '@/types/priceLists'
 
 type PriceListKey = { companyId: number; id: string }
 
@@ -29,6 +30,11 @@ export const priceListsApi = baseApi.injectEndpoints({
       query: ({ body, ...key }) => ({ url: priceListPath(key), method: 'PUT', body }),
       invalidatesTags: changed,
     }),
+    /** All or none: a price for the same item from the same quantity replaces the one the list had. */
+    importPriceListItems: build.mutation<ImportResult, PriceListKey & { rows: ImportedPrice[]; validateOnly: boolean }>({
+      query: ({ rows, validateOnly, ...key }) => ({ url: `${priceListPath(key)}/import`, method: 'POST', body: { rows, validateOnly } }),
+      invalidatesTags: (_result, error, { validateOnly }) => (validateOnly ? [] : changed(_result, error)),
+    }),
     /** `null`: the customer is left without one of their own. */
     assignPriceList: build.mutation<null, { companyId: number; customerId: string; priceListId: string | null }>({
       query: ({ companyId, customerId, priceListId }) => ({
@@ -40,5 +46,6 @@ export const priceListsApi = baseApi.injectEndpoints({
 })
 
 export const {
-  useAssignPriceListMutation, useCreatePriceListMutation, useGetPriceListQuery, useGetPriceListsQuery, useUpdatePriceListMutation,
+  useAssignPriceListMutation, useCreatePriceListMutation, useGetPriceListQuery, useGetPriceListsQuery, useImportPriceListItemsMutation,
+  useUpdatePriceListMutation,
 } = priceListsApi

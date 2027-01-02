@@ -8,6 +8,9 @@ import com.sanigest.contract.catalog.v1.AssignPriceListRequest;
 import com.sanigest.contract.catalog.v1.AssignPriceListResponse;
 import com.sanigest.contract.catalog.v1.CreatePriceListRequest;
 import com.sanigest.contract.catalog.v1.GetPriceListRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsResponse;
+import com.sanigest.contract.catalog.v1.ImportedPrice;
 import com.sanigest.contract.catalog.v1.ListPriceListsRequest;
 import com.sanigest.contract.catalog.v1.ListPriceListsResponse;
 import com.sanigest.contract.catalog.v1.PriceListInput;
@@ -135,6 +138,22 @@ class PriceListGatewayControllerTest {
     }
 
     @Test
+    void importsPricesOrOnlyChecksThem() {
+        String uri = COLLECTION + "/" + LIST_ID + "/import";
+        send(HttpMethod.POST, uri, Map.of("validateOnly", true, "rows", List.of(Map.of("sku", "PAP-1", "percent", "-10"),
+            Map.of("categoryId", CATEGORY_ID, "fixedPrice", "500.00", "minQuantity", "5")))).expectStatus().isOk().expectBody()
+            .jsonPath("$.data.newCount").isEqualTo(1)
+            .jsonPath("$.data.existingRows[0]").isEqualTo(1);
+        assertEquals(List.of(ImportPriceListItemsRequest.newBuilder().setCompanyId(10).setPriceListId(LIST_ID).setValidateOnly(true)
+            .addRows(ImportedPrice.newBuilder().setSku("PAP-1").setPercent("-10"))
+            .addRows(ImportedPrice.newBuilder().setCategoryId(CATEGORY_ID).setFixedPrice("500.00").setMinQuantity("5")).build()), received);
+        send(HttpMethod.POST, uri, Map.of("rows", List.of(Map.of("productId", PRODUCT_ID)))).expectStatus().isBadRequest();
+        send(HttpMethod.POST, uri, Map.of("rows", List.of())).expectStatus().isBadRequest();
+        webClient.post().uri(uri).exchange().expectStatus().isUnauthorized();
+        assertEquals(1, received.size());
+    }
+
+    @Test
     void rejectsInvalidShapeWithoutCallingTheService() {
         send(HttpMethod.POST, COLLECTION, Map.of("version", 1, "items", List.of(Map.of("productId", "x", "price", "1"))))
             .expectStatus().isBadRequest().expectBody().jsonPath("$.data").value(problems -> {
@@ -176,6 +195,11 @@ class PriceListGatewayControllerTest {
         @Override
         public void updatePriceList(UpdatePriceListRequest request, StreamObserver<PriceListResponse> observer) {
             reply(request, list(), observer);
+        }
+
+        @Override
+        public void importPriceListItems(ImportPriceListItemsRequest request, StreamObserver<ImportPriceListItemsResponse> observer) {
+            reply(request, ImportPriceListItemsResponse.newBuilder().setNewCount(1).addExistingRows(1).build(), observer);
         }
 
         @Override

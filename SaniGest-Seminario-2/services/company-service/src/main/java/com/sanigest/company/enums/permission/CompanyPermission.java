@@ -64,6 +64,8 @@ public enum CompanyPermission {
     INVOICES_CANCEL,
     /** Resending a rejected electronic invoice to the DGII. Separate from INVOICES_CREATE: it is kept in read-only. */
     INVOICES_RESEND,
+    /** Selling at a price other than the one of the catalog or of the customer's lists. */
+    PRICES_OVERRIDE,
 
     // Payments
     PAYMENTS_READ,

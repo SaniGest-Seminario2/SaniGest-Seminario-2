@@ -11,6 +11,8 @@ import { addMockPriceList, assignMockPriceList, findMockListPrices } from '@/moc
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { parseItem, toItemDraft } from '@/schemas/priceLists'
 import { describePrice, describeValidity } from '@/services/products/priceLists'
+import { FILE_LABEL } from '@/constants/dataImport'
+import { writeXlsx, XLSX_TYPE } from '@/shared/lib/xlsx/writeXlsx'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { makeStore } from '@/store/store'
@@ -151,6 +153,28 @@ describe('the screen', () => {
   })
 })
 
+describe('importing prices from Excel', () => {
+  it('adds the new ones and replaces the ones for the same thing', async () => {
+    const list = addMockPriceList(1, TEN_PERCENT_FROM_TEN)
+    const sku = list.items[0].productSku as string
+    setup(`/products/price-lists/${list.id}`)
+    await userEvent.click(await screen.findByRole('link', { name: 'Importar precios desde Excel' }))
+    await screen.findByRole('heading', { name: 'Importar precios de Corporativos' })
+    const file = new File([writeXlsx([{
+      name: 'Precios', columns: ['SKU', 'Categoría', 'Porcentaje', 'Desde qué cantidad'].map((header) => ({ header, width: 10 })),
+      rows: [[sku, '', '-15', '10'], ['', 'Tecnología', '-3', ''], ['NO-EXISTE', '', '-1', '']],
+    }])], 'precios.xlsx', { type: XLSX_TYPE })
+    await userEvent.upload(screen.getByLabelText(FILE_LABEL), file)
+    await click('Importar 2 precios')
+    await screen.findByRole('link', { name: 'Ver precios' })
+    const [laptop] = findMockListPrices(1, { customerId: CUSTOMER, date: '2026-12-01', lines: [{ productId: LAPTOP, quantity: '10' }] })
+    expect(laptop).toBeUndefined()
+    assignMockPriceList(1, CUSTOMER, list.id)
+    const priceFrom = (quantity: string) => findMockListPrices(1, { customerId: CUSTOMER, date: '2026-12-01', lines: [{ productId: LAPTOP, quantity }] })[0].unitPrice
+    expect([priceFrom('10'), priceFrom('1')]).toEqual(['35700.00', '40740.00'])
+  })
+})
+
 describe("the customer's record", () => {
   it('assigns a list, which goes before the one of their category', async () => {
     addMockPriceList(1, { ...TEN_PERCENT_FROM_TEN, name: 'De todos', customerCategories: ['REGULAR', 'FREQUENT', 'WHOLESALE', 'CORPORATE'] })
@@ -163,6 +187,45 @@ describe("the customer's record", () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(screen.queryByText(/por su categoría/)).toBeNull())
     expect(screen.getByText(/Corporativos/)).toBeTruthy()
+  })
+})
+
+describe('a price changed by hand', () => {
+  const OVERRIDE = [...ALL, 'PRICES_OVERRIDE']
+  const priceField = () => screen.getByLabelText<HTMLInputElement>(/^Precio unitario/)
+  async function pickLaptop() {
+    const customer = await screen.findByLabelText<HTMLSelectElement>(/^Cliente/)
+    await waitFor(() => expect(customer.options.length).toBeGreaterThan(1))
+    await userEvent.selectOptions(customer, CUSTOMER)
+    const item = screen.getByLabelText<HTMLSelectElement>(/^Producto o servicio/)
+    await waitFor(() => expect([...item.options].map(({ value }) => value)).toContain(LAPTOP))
+    await userEvent.selectOptions(item, LAPTOP)
+    await waitFor(() => expect(priceField().value).toBe('42,000.00'))
+  }
+
+  it('is kept with the normal one, which can be recovered', async () => {
+    const router = setup('/invoices/new', OVERRIDE)
+    await pickLaptop()
+    await userEvent.clear(priceField())
+    await userEvent.type(priceField(), '30000')
+    await screen.findByText('Precio cambiado a mano. El normal es RD$ 42,000.00.')
+    expect(screen.getByText('Se vende a RD$ 30,000.00 sin ITBIS, por debajo del costo (RD$ 32,000.00).')).toBeTruthy()
+    await click('Volver al precio normal')
+    expect(priceField().value).toBe('42,000.00')
+    expect(screen.queryByText(/por debajo del costo/)).toBeNull()
+
+    await userEvent.clear(priceField())
+    await userEvent.type(priceField(), '40000')
+    await click('Guardar borrador')
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/invoices\/(?!new)/))
+    await screen.findByText('Cambiado a mano; era RD$ 42,000.00')
+  })
+
+  it('needs its permission', async () => {
+    setup('/invoices/new')
+    await pickLaptop()
+    expect(priceField().disabled).toBe(true)
+    expect(screen.getByText('Precio del catálogo. Para rebajarlo, usa el descuento.')).toBeTruthy()
   })
 })
 

@@ -14,9 +14,11 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -117,6 +119,14 @@ public class PriceListRepository {
     public Set<UUID> findExistingProducts(long companyId, Collection<UUID> ids) {
         return new HashSet<>(jdbc.sql("SELECT id FROM products WHERE company_id = :companyId AND id = ANY (:ids)")
             .param("companyId", companyId).param("ids", ids.toArray(UUID[]::new)).query(UUID.class).list());
+    }
+
+    /** @param skus in lowercase, as it returns them */
+    public Map<String, UUID> findProductsBySku(long companyId, Collection<String> skus) {
+        return jdbc.sql("SELECT LOWER(sku) AS sku, id FROM products WHERE company_id = :companyId AND LOWER(sku) = ANY (:skus)")
+            .param("companyId", companyId).param("skus", skus.toArray(String[]::new))
+            .query((row, index) -> Map.entry(row.getString("sku"), row.getObject("id", UUID.class)))
+            .stream().collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     public void insert(UUID id, SavePriceListCommand values) {

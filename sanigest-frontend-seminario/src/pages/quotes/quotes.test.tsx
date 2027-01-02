@@ -109,6 +109,28 @@ it('creates a quote with the catalog price and a proposed validity', async () =>
   expect(router.state.location.pathname).toMatch(/^\/invoices\/quotes\//)
 })
 
+it('a price set by hand goes on to the draft, where whoever cannot set it only keeps it', async () => {
+  const { bodies, user } = setup('/invoices/quotes/new', [...BILLER, 'PRICES_OVERRIDE'])
+  await waitForOption(await screen.findByLabelText(/^Cliente/), CUSTOMER_2)
+  await user.selectOptions(getField(/^Cliente/), CUSTOMER_2)
+  await waitForOption(getField(/^Producto o servicio/), PRODUCT_0)
+  await user.selectOptions(getField(/^Producto o servicio/), PRODUCT_0)
+  await waitFor(() => expect(getField(/^Precio unitario/).value).toContain('18,500.00'))
+  await user.clear(getField(/^Precio unitario/))
+  await user.type(getField(/^Precio unitario/), '17000')
+  await user.click(getButton('Guardar cotización'))
+  expect(await screen.findByText('Cambiado a mano; era RD$ 18,500.00')).toBeTruthy()
+  expect(bodies[0]).toMatchObject({ lines: [{ unitPrice: '17000.00', manualPrice: true }] })
+
+  server.use(permissionsHandler({ 1: BILLER }))
+  await user.click(getButton('Convertir en factura'))
+  await user.click(getButton('Crear borrador'))
+  expect(await screen.findByText('Precio cambiado a mano. El normal es RD$ 18,500.00.')).toBeTruthy()
+  expect(getField(/^Precio unitario/).value).toContain('17,000.00')
+  await user.click(getButton('Guardar borrador'))
+  expect(await screen.findByText('Cambiado a mano; era RD$ 18,500.00')).toBeTruthy()
+})
+
 it("is converted into a draft that keeps the quoted price even if the catalog's goes up", async () => {
   const { router, user } = setup(OPEN)
   await user.click(await screen.findByRole('button', { name: 'Convertir en factura' }))

@@ -71,6 +71,9 @@ class CompanyRolePermissionsTest {
         "BILLER, INVOICES_CREATE",
         "BILLER, CUSTOMERS_CREATE",
         "BILLER, INVOICES_RESEND",
+        "BILLER, PRICES_OVERRIDE",
+        "ADMIN, PRICES_OVERRIDE",
+        "OWNER, PRICES_OVERRIDE",
         "CASHIER, PAYMENTS_CREATE",
         "CASHIER, INVOICES_READ",
         // Counter: sells, gives credit and collects.
@@ -114,6 +117,8 @@ class CompanyRolePermissionsTest {
         "SELLER, SALES_READ",
         "SELLER, CASH_SESSIONS_READ",
         "SELLER, INVOICES_CANCEL",
+        "SELLER, PRICES_OVERRIDE",
+        "ACCOUNTANT, PRICES_OVERRIDE",
         "SELLER, CUSTOMERS_UPDATE",
         "SELLER, PRODUCTS_UPDATE",
         "SELLER, MEMBERS_INVITE",

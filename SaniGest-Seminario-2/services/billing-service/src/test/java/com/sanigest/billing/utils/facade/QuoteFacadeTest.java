@@ -76,6 +76,14 @@ class QuoteFacadeTest {
     }
 
     @Test
+    void settingAPriceByHandNeedsItsOwnPermission() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions).requirePermission(10, "PRICES_OVERRIDE", TOKEN);
+        var manual = values(ISSUE_DATE).withLines(lines().stream().map(line -> line.withManualPrice(null)).toList());
+        assertThrows(ServiceException.class, () -> facade.create(manual, KEY, TOKEN));
+        verify(service, never()).create(any(), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void reportsEveryProblemTogether() {
         when(customers.find(10, CUSTOMER, TOKEN)).thenReturn(Optional.empty());
         when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.empty());

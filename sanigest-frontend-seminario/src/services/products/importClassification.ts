@@ -38,13 +38,13 @@ const findBrand = ({ brands }: ProductCatalog, name: string) => brands.find((bra
 
 const missingMessage = (name: string) => (name.length > CLASSIFICATION_NAME_MAX ? maxLengthMessage(CLASSIFICATION_NAME_MAX) : NOT_REGISTERED)
 
-/** Names of a row → ids, or what is wrong with each one. Without a category, "Otros". */
-export function classify(names: ClassificationNames, type: ProductType, catalog: ProductCatalog): Classification {
+/** Names of a row → ids, or what is wrong with each one. Without a category, "Otros". `type`: `null` if the category may be for any. */
+export function classify(names: ClassificationNames, type: ProductType | null, catalog: ProductCatalog): Classification {
   const result: Classification = { categoryId: '', brandId: '', errors: {} }
   const check = (field: 'category' | 'subcategory', found: ReturnType<typeof findCategory>) => {
     if (!found) result.errors[field] = missingMessage(names[field])
     else if (!found.active) result.errors[field] = t('categoryIsInactive')
-    else if (!acceptsType(found.kind, type)) result.errors[field] = t('typeMismatch')
+    else if (type !== null && !acceptsType(found.kind, type)) result.errors[field] = t('typeMismatch')
     else result.categoryId = found.id
   }
 

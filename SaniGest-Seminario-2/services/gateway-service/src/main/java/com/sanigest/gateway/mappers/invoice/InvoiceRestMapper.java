@@ -252,6 +252,7 @@ public final class InvoiceRestMapper {
             invoiceLine.getSubtotal(), invoiceLine.getDiscount(), invoiceLine.getItbis(), invoiceLine.getTotal(),
             emptyToNull(invoiceLine.getUnit()), emptyToNull(invoiceLine.getLot()),
             emptyToNull(invoiceLine.getPriceListId()), emptyToNull(invoiceLine.getPriceListName()),
+            emptyToNull(invoiceLine.getOriginalPrice()),
             invoiceLine.getSerialsList());
     }
 

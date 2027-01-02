@@ -9,15 +9,20 @@ import static com.sanigest.catalog.mappers.ContractValues.parseMoney;
 import static com.sanigest.catalog.mappers.ContractValues.parseQuantity;
 import static com.sanigest.catalog.mappers.ContractValues.parseUuid;
 import static com.sanigest.catalog.mappers.ContractValues.requiredQuantity;
+import static com.sanigest.validation.utils.text.TextNormalizer.blankToNull;
 
+import com.sanigest.catalog.dtos.command.ImportPriceCommand;
 import com.sanigest.catalog.dtos.command.SavePriceListCommand;
 import com.sanigest.catalog.dtos.query.PriceQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.view.ListPrice;
 import com.sanigest.catalog.dtos.view.PriceList;
 import com.sanigest.catalog.dtos.view.PriceListItem;
 import com.sanigest.catalog.enums.category.CustomerCategory;
 import com.sanigest.catalog.exceptions.CategoryErrors;
 import com.sanigest.catalog.exceptions.PriceListErrors;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsResponse;
 import com.sanigest.contract.catalog.v1.ListPriceListsResponse;
 import com.sanigest.contract.catalog.v1.PriceListInput;
 import com.sanigest.contract.catalog.v1.PriceListResponse;
@@ -27,6 +32,7 @@ import com.sanigest.contract.catalog.v1.ResolvePricesResponse;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.CommonErrors;
 import com.sanigest.errors.exceptions.ServiceException;
+import com.sanigest.errors.utils.ImportRows;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -71,6 +77,21 @@ public class PriceListGrpcMapper {
             List.copyOf(categories), List.copyOf(items));
         throwIfAny(errors);
         return command;
+    }
+
+    /** @throws ServiceException INVALID_ARGUMENT with {@code rows[i].field: code; ...} */
+    public List<ImportPriceCommand> toCommands(ImportPriceListItemsRequest request) {
+        return ImportRows.map(request.getRowsList(), row -> {
+            var errors = new ValidationErrors();
+            var item = toItem(com.sanigest.contract.catalog.v1.PriceListItem.newBuilder().setCategoryId(row.getCategoryId())
+                .setFixedPrice(row.getFixedPrice()).setPercent(row.getPercent()).setMinQuantity(row.getMinQuantity()).build(), "", errors);
+            throwIfAny(errors);
+            return new ImportPriceCommand(blankToNull(row.getSku()), item);
+        });
+    }
+
+    public ImportPriceListItemsResponse toResponse(ImportResult result) {
+        return ImportPriceListItemsResponse.newBuilder().setNewCount(result.newCount()).addAllExistingRows(result.existing()).build();
     }
 
     /** That it says one thing and only one of each pair is checked by {@code PriceListPolicy}. */

@@ -4,8 +4,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 /**
- * Text of a line of a document: {@code Office chair | 10 x 5000.00 | -5% | +18% | L-204}. Product, quantity and price,
- * discount, ITBIS, and lot and serials, without words to translate. What the line does not have is left out.
+ * Text of a line of a document: {@code Office chair | 10 x 5000.00 | =5500.00 | -5% | +18% | L-204}. Product, quantity and price,
+ * the price it had before changing it by hand, discount, ITBIS, and lot and serials, without words to translate. What the line does not have is left out.
  */
 public final class LineDescription {
 
@@ -22,6 +22,11 @@ public final class LineDescription {
 
     public LineDescription quantity(BigDecimal quantity, BigDecimal unitPrice) {
         return add(toPlainText(quantity) + " x " + unitPrice.toPlainString());
+    }
+
+    /** @param price the one the line would have had; {@code null} if nobody changed it by hand */
+    public LineDescription originalPrice(BigDecimal price) {
+        return price == null ? this : add("=" + price.toPlainString());
     }
 
     public LineDescription discount(BigDecimal percent) {

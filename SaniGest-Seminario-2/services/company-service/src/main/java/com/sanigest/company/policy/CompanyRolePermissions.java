@@ -34,7 +34,7 @@ public final class CompanyRolePermissions {
         PRODUCTS_READ, PRODUCTS_COST_READ, PRODUCTS_CREATE, PRODUCTS_UPDATE,
         SUPPLIERS_READ, SUPPLIERS_CREATE, SUPPLIERS_UPDATE,
         SALES_READ,
-        INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND,
+        INVOICES_READ, INVOICES_CREATE, INVOICES_CANCEL, INVOICES_RESEND, PRICES_OVERRIDE,
         PAYMENTS_READ, PAYMENTS_CREATE,
         PURCHASES_READ, PURCHASES_CREATE, PURCHASES_UPDATE,
         EXPENSES_READ, EXPENSES_CREATE, EXPENSES_UPDATE,
@@ -78,7 +78,7 @@ public final class CompanyRolePermissions {
             CUSTOMERS_READ, CUSTOMERS_CREATE, CUSTOMERS_UPDATE,
             PRODUCTS_READ, INVENTORY_READ,
             SALES_READ,
-            INVOICES_READ, INVOICES_CREATE, INVOICES_RESEND,
+            INVOICES_READ, INVOICES_CREATE, INVOICES_RESEND, PRICES_OVERRIDE,
             PAYMENTS_READ, RECEIVABLES_READ, ASSISTANT_USE));
 
         // The cashier collects: they look up the invoice and record the payment. They do not invoice (BILLER does) or see how
@@ -91,7 +91,7 @@ public final class CompanyRolePermissions {
             RECEIVABLES_READ, ASSISTANT_USE));
 
         // The counter salesperson sells, gives credit and collects in their own shift: CASHIER's permissions plus
-        // invoicing. They do not see how much the company sells. CUSTOMERS_CREATE: they register whoever they give credit
+        // invoicing. They do not change prices or see how much the company sells. CUSTOMERS_CREATE: they register whoever they give credit
         // to, and the first sale creates the "Consumidor final" record.
         policy.put(CompanyRole.SELLER, EnumSet.of(
             COMPANY_READ,

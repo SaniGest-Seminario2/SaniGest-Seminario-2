@@ -11,9 +11,11 @@ import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
 import com.sanigest.billing.dtos.query.QuoteQuery;
 import com.sanigest.billing.entity.Quote;
+import com.sanigest.billing.entity.embeddable.InvoiceLine;
 import com.sanigest.billing.enums.permission.BillingPermission;
 import com.sanigest.billing.exceptions.DuplicateIdempotencyKeyException;
 import com.sanigest.billing.exceptions.QuoteErrors;
+import com.sanigest.billing.policy.ManualPricePolicy;
 import com.sanigest.billing.policy.QuotePolicy;
 import com.sanigest.billing.service.QuoteService;
 import com.sanigest.billing.utils.resolver.SaleReferenceResolver;
@@ -23,6 +25,7 @@ import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.paging.PageResult;
 import com.sanigest.validation.ValidationErrors;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
@@ -31,7 +34,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Quote use cases: authorization, customer and catalog <b>outside</b> the transaction, and then {@link QuoteService}.
- * Reading {@code INVOICES_READ}; writing {@code INVOICES_CREATE}: whoever invoices is whoever quotes.
+ * Reading {@code INVOICES_READ}; writing {@code INVOICES_CREATE}: whoever invoices is whoever quotes. Setting a price by hand, also
+ * {@code PRICES_OVERRIDE}.
  * The plan's invoice limit does not apply: it is counted when issuing.
  */
 @Component
@@ -63,7 +67,7 @@ public class QuoteFacade {
         if (existing.isPresent()) {
             return existing.get();
         }
-        var references = resolveReferences(command, authorization);
+        var references = resolveReferences(command, List.of(), authorization);
         String prefix = companies.quotePrefix(companyId, authorization);
         try {
             return service.create(references.values(), prefix, calendar.today(), references.customer(),
@@ -78,8 +82,9 @@ public class QuoteFacade {
     public Quote update(UUID quoteId, long expectedVersion, QuoteCommand command, String authorization) {
         var actor = currentUser.resolve(authorization);
         requireCreate(command.companyId(), authorization);
-        QuoteService.requireOpen(service.get(command.companyId(), quoteId));
-        var references = resolveReferences(command, authorization);
+        var current = service.get(command.companyId(), quoteId);
+        QuoteService.requireOpen(current);
+        var references = resolveReferences(command, current.getLines(), authorization);
         return service.update(quoteId, expectedVersion, references.values(), calendar.today(), references.customer(),
             references.items(), actor.userId());
     }
@@ -117,14 +122,18 @@ public class QuoteFacade {
     /** @param values the quote with the customer's price on each line */
     private record References(InvoiceCustomer customer, Map<UUID, CatalogItem> items, QuoteCommand values) {}
 
-    private References resolveReferences(QuoteCommand values, String authorization) {
+    /** @param saved lines of the quote being edited; empty in a new one */
+    private References resolveReferences(QuoteCommand values, List<InvoiceLine> saved, String authorization) {
+        if (ManualPricePolicy.setsPrices(values.lines(), saved)) {
+            permissions.requirePermission(values.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
+        }
         var errors = new ValidationErrors();
         var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
         var items = referenceResolver.findItems(values.companyId(), values.lines(), authorization, errors);
         if (values.validUntil().isBefore(calendar.today())) errors.reject("validUntil", QuoteErrors.PAST_DATE);
         SaleReferenceResolver.throwIfInvalid(errors);
 
-        // As in the invoice: whoever quotes does not decide the price; the discount is there to lower it.
+        // As in the invoice: the price is the customer's, unless it was set by hand.
         var priced = values.withLines(InvoiceLineCommand.withUnitPrices(values.lines(),
             referenceResolver.findPrices(values.companyId(), customer.orElseThrow(), calendar.today(), values.lines(), items, authorization)));
         QuotePolicy.validate(priced, errors);

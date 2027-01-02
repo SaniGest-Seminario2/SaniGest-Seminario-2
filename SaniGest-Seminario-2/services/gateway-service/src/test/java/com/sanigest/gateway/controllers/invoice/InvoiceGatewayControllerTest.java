@@ -87,6 +87,7 @@ class InvoiceGatewayControllerTest {
         line.put("discountPercent", "10");
         line.put("itbisRate", "0.00");
         line.put("itbisExempt", true);
+        line.put("manualPrice", true);
         return line;
     }
 
@@ -128,11 +129,13 @@ class InvoiceGatewayControllerTest {
             .jsonPath("$.data.totals.total").isEqualTo("180.00")
             .jsonPath("$.data.lines[0].productType").isEqualTo("SERVICE")
             .jsonPath("$.data.lines[0].itbisExempt").isEqualTo(true)
+            .jsonPath("$.data.lines[0].originalPrice").isEqualTo("120.00")
             .jsonPath("$.data.customerTaxId").isEqualTo("131000001");
 
         var request = created.getFirst();
         assertEquals(KEY, request.getIdempotencyKey());
         assertEquals(10, request.getInvoice().getCompanyId());
+        assertTrue(request.getInvoice().getLines(0).getManualPrice());
         assertEquals(InvoiceReceiptType.INVOICE_RECEIPT_TYPE_CREDITO_FISCAL, request.getInvoice().getReceiptType());
         assertTrue(request.getInvoice().getLines(0).getItbisExempt());
         assertEquals(TOKEN, receivedAuthorization.getFirst());
@@ -526,7 +529,7 @@ class InvoiceGatewayControllerTest {
                 .addLines(com.sanigest.contract.billing.v1.InvoiceLine.newBuilder().setProductId(PRODUCT)
                     .setProductName("Instalación").setProductType(InvoiceProductType.INVOICE_PRODUCT_TYPE_SERVICE)
                     .setQuantity("2").setUnitPrice("100.00").setDiscountPercent("10.00").setItbisRate("0.00")
-                    .setItbisExempt(true).setSubtotal("200.00").setDiscount("20.00").setItbis("0.00")
+                    .setItbisExempt(true).setOriginalPrice("120.00").setSubtotal("200.00").setDiscount("20.00").setItbis("0.00")
                     .setTotal("180.00").addSerials("S1"));
             return builder.build();
         }

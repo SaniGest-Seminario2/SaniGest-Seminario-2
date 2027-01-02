@@ -361,6 +361,12 @@ final class BusinessFlow {
                 assertEquals(expected.getValue(), line.path("unitPrice").asText(), units + " notebooks");
                 assertEquals(units < 10 ? "null" : "Corporate", line.path("priceListName").asText("null"), "list of the line");
             }
+
+            Map<String, Object> agreed = line(notebook, 10, "38000.00", false);
+            agreed.put("manualPrice", true);
+            JsonNode line = send("POST", company + "/invoices", saleOf("DRAFT", List.of(agreed))).path("lines").path(0);
+            assertEquals("38000.00", line.path("unitPrice").asText(), "price set by hand");
+            assertEquals("40500.00", line.path("originalPrice").asText(), "price it replaces");
         });
     }
 

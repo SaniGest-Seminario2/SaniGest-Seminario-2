@@ -17,6 +17,9 @@ export type PriceListItemInput = {
   minQuantity?: string
 }
 
+/** A price of a file: like {@link PriceListItemInput}, with the product by its SKU. */
+export type ImportedPrice = Omit<PriceListItemInput, 'productId'> & { sku?: string }
+
 export type PriceListInput = {
   name: string
   active: boolean

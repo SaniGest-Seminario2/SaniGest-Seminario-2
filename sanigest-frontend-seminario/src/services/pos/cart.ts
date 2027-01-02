@@ -7,7 +7,7 @@ import type { ProductDetail } from '@/types/products'
 import { calculateLineAmounts, fromCents, sumAmounts, toCents, type LineAmounts } from '@/shared/lib/decimal'
 import { addQuantities, normalizeQuantity } from '@/shared/lib/quantity'
 
-export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock' | 'tracking'>
+export type SaleProduct = Pick<ProductDetail, 'id' | 'name' | 'sku' | 'type' | 'cost' | 'price' | 'finalPrice' | 'taxRate' | 'taxExempt' | 'currentStock' | 'tracking'>
 /** `serverError`: what the server rejected on this line; it is removed when the line changes. */
 export type CartLine = { product: SaleProduct; quantity: string; serials?: readonly string[]; serverError?: string }
 

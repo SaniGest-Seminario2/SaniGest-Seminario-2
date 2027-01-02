@@ -14,6 +14,7 @@ export default {
   items: 'Productos y servicios',
   quantity: 'Cantidad',
   unit: 'Unidad',
+  originalPrice: 'Cambiado a mano; era {{price}}',
   unitPrice: 'Precio unitario',
   customerWithTaxId: '{{name}} · RNC/Cédula {{taxId}}',
   issueDate: 'Fecha de emisión',

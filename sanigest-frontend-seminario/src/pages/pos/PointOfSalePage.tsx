@@ -41,6 +41,7 @@ import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, DataTable, MoneyInput, PageHeader, Panel, SelectField, TextField, type Column } from '@/components/ui'
 import { CreditSaleDialog } from '@/components/pos/CreditSaleDialog'
+import { belowCostNotice } from '@/services/invoices/belowCost'
 import { addToCart, cartTotals, changeOf, lineAmounts, lineProblems, toLines, withListPrices, withSerials, type CartLine } from '@/services/pos/cart'
 import { readLastAccounts, saveLastAccount } from '@/services/pos/lastAccounts'
 import { readLastWarehouse, saveLastWarehouse } from '@/services/pos/lastWarehouse'
@@ -296,8 +297,10 @@ function SaleEditor({ companyId, onSold }: EditorProps) {
       key: 'name', header: t('item'),
       render: (cartLine) => {
         const problem = problems[cart.indexOf(cartLine)]
+        const costNotice = belowCostNotice({ unitPrice: cartLine.product.price, discountPercent: '' }, cartLine.product.cost)
         return <>{cartLine.product.name}<span className={styles.sku}>{t('itemDetail', { sku: cartLine.product.sku, price: formatMoney(cartLine.product.finalPrice) })}</span>
           {prices[cartLine.product.id] && <span className={styles.sku}>{prices[cartLine.product.id].priceListName}</span>}
+          {costNotice && <p className={styles.warning} role="status">{costNotice}</p>}
           {problem && <p className={styles.error} role="alert">{problem}</p>}</>
       },
     },

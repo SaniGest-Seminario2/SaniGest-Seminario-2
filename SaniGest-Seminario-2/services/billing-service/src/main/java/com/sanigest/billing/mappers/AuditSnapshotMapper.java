@@ -165,7 +165,7 @@ public final class AuditSnapshotMapper {
 
     private static LineDescription describe(InvoiceLine line) {
         return new LineDescription(line.getProductName()).quantity(line.getQuantity(), line.getUnitPrice())
-            .discount(line.getDiscountPercent()).itbis(line.isItbisExempt() ? null : line.getItbisRate()).lot(line.getLot())
+            .originalPrice(line.getOriginalPrice()).discount(line.getDiscountPercent()).itbis(line.isItbisExempt() ? null : line.getItbisRate()).lot(line.getLot())
             .serials(line.getSerials());
     }
 }

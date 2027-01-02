@@ -4,6 +4,8 @@ import com.sanigest.contract.catalog.v1.AssignPriceListRequest;
 import com.sanigest.contract.catalog.v1.AssignPriceListResponse;
 import com.sanigest.contract.catalog.v1.CreatePriceListRequest;
 import com.sanigest.contract.catalog.v1.GetPriceListRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsResponse;
 import com.sanigest.contract.catalog.v1.ListPriceListsRequest;
 import com.sanigest.contract.catalog.v1.ListPriceListsResponse;
 import com.sanigest.contract.catalog.v1.PriceListResponse;
@@ -56,6 +58,11 @@ public class PriceListServiceClient {
 
     public void updatePriceList(UpdatePriceListRequest request, String authorization, StreamObserver<PriceListResponse> observer) {
         stub(authorization).updatePriceList(request, observer);
+    }
+
+    public void importPriceListItems(ImportPriceListItemsRequest request, String authorization,
+            StreamObserver<ImportPriceListItemsResponse> observer) {
+        stub(authorization).importPriceListItems(request, observer);
     }
 
     public void assignPriceList(AssignPriceListRequest request, String authorization, StreamObserver<AssignPriceListResponse> observer) {

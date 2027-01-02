@@ -201,6 +201,9 @@ message InvoiceLineInput {
   string lot = 7;                             // Only in invoices, of a product controlled by lot: all the quantity leaves from it (max. 60). Empty = what expires first. Ignored in quotes and recurring invoices
   // Only in invoices, of a product with serial numbers: one for each unit when issuing (max. 500). A draft can lack them.
   repeated string serials = 8;
+  // unit_price was set by hand: it is used as it is, and requires PRICES_OVERRIDE unless the saved document already had it. Without it,
+  // unit_price is ignored: the customer's price lists or the catalog decide.
+  bool manual_price = 9;
 }
 
 enum PaymentMethod {
@@ -305,6 +308,7 @@ message InvoiceLine {
   repeated string serials = 15;               // One for each unit; empty without them
   string price_list_id = 16;                  // The customer's price list that gave the price; empty = the item's own one
   string price_list_name = 17;                // Its name when saved
+  string original_price = 18;                 // Only if unit_price was set by hand: the one it would have had
 }
 
 message FindListPricesRequest {

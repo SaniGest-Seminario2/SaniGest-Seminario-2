@@ -31,6 +31,7 @@ export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
   productId: line.productId,
   quantity: quantityText(line.quantity),
   unitPrice: line.unitPrice,
+  ...(line.manualPrice ? { manualPrice: true as const } : {}),
   ...(line.discountPercent.trim() ? { discountPercent: percentText(line.discountPercent) } : {}),
   itbisRate: percentText(rateOf(line.itbis)),
   ...(line.itbis === EXEMPT ? { itbisExempt: true as const } : {}),
@@ -42,9 +43,14 @@ export const toLineInput = (line: InvoiceLineFormValues): InvoiceLineInput => ({
 export const toLineFormValues = (line: InvoiceLine): InvoiceLineFormValues => ({
   productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice,
   discountPercent: trimPercent(line.discountPercent), itbis: line.itbisExempt ? EXEMPT : line.itbisRate,
+  ...(line.originalPrice ? { manualPrice: true } : {}),
   ...(line.lot ? { lot: line.lot } : {}),
   ...(line.serials.length > 0 ? { serials: line.serials } : {}),
 })
+
+/** Price each product of a document had from the lists or the catalog, also if another one was set by hand: what its drafts keep. */
+export const agreedPrices = (lines: readonly Pick<InvoiceLine, 'productId' | 'unitPrice' | 'originalPrice'>[]): Record<string, string> =>
+  Object.fromEntries(lines.map((line) => [line.productId, line.originalPrice ?? line.unitPrice]))
 
 /** Stored draft → form values. */
 export function toInvoiceFormValues(detail: InvoiceDetail, itbisRate: string): InvoiceFormValues {

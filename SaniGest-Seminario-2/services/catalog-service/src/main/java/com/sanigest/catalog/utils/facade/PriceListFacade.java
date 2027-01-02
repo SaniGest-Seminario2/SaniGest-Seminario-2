@@ -1,8 +1,10 @@
 package com.sanigest.catalog.utils.facade;
 
 import com.sanigest.authorization.client.CompanyPermissionClient;
+import com.sanigest.catalog.dtos.command.ImportPriceCommand;
 import com.sanigest.catalog.dtos.command.SavePriceListCommand;
 import com.sanigest.catalog.dtos.query.PriceQuery;
+import com.sanigest.catalog.dtos.result.ImportResult;
 import com.sanigest.catalog.dtos.view.ListPrice;
 import com.sanigest.catalog.dtos.view.PriceList;
 import com.sanigest.catalog.enums.permission.CatalogPermission;
@@ -44,6 +46,11 @@ public class PriceListFacade {
     public PriceList update(UUID id, SavePriceListCommand values, long expectedVersion, String authorization) {
         require(values.companyId(), CatalogPermission.PRODUCTS_UPDATE, authorization);
         return service.update(id, values, expectedVersion);
+    }
+
+    public ImportResult importItems(long companyId, UUID id, List<ImportPriceCommand> rows, boolean validateOnly, String authorization) {
+        require(companyId, CatalogPermission.PRODUCTS_UPDATE, authorization);
+        return service.importItems(companyId, id, rows, validateOnly);
     }
 
     public void assign(long companyId, UUID customerId, UUID listId, String authorization) {

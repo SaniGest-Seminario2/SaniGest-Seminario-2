@@ -6602,6 +6602,71 @@
         }
       }
     },
+    "/companies/{companyId}/price-lists/{priceListId}/import" : {
+      "post" : {
+        "operationId" : "PriceList.importItems",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "priceListId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/ImportResultBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/product-brands" : {
       "get" : {
         "operationId" : "ProductBrand.list",
@@ -14760,6 +14825,9 @@
           "priceListName" : {
             "type" : [ "string", "null" ]
           },
+          "originalPrice" : {
+            "type" : [ "string", "null" ]
+          },
           "serials" : {
             "type" : "array",
             "items" : {
@@ -14767,7 +14835,7 @@
             }
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "priceListId", "priceListName", "serials" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "priceListId", "priceListName", "originalPrice", "serials" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",

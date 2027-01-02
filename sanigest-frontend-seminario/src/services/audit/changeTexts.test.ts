@@ -45,6 +45,10 @@ describe('lines of a document', () => {
     expect(fieldLabel(change)).toBe('Línea: Laptop')
     expect(valueText(change.field, change.after, 'SALES_INVOICE', NAMES)).toBe('2 × RD$ 1,500.50 · descuento 10% · ITBIS 18% · L-7')
   })
+  it('a price changed by hand says both prices', () => {
+    expect(valueText('lines.p1', 'Laptop | 1 x 40000.00 | =45000.00', 'SALES_INVOICE', NAMES))
+      .toBe('1 × RD$ 40,000.00 · precio cambiado a mano, era RD$ 45,000.00')
+  })
   it('a name with the separator, and a text cut by the server', () => {
     expect(parseLine('Cable | rojo | 3')).toEqual({ product: 'Cable | rojo', detail: '3' })
     expect(parseLine('Un nombre larguísimo…')).toEqual({ product: 'Un nombre larguísimo…', detail: '' })

@@ -83,6 +83,11 @@
   color: var(--color-error-text);
   font-size: var(--font-size-sm);
 }
+.warning {
+  margin: 8px 0 0;
+  color: var(--color-warning-text);
+  font-size: var(--font-size-sm);
+}
 /* `.factura-notas`. */
 .notes {
   margin: 24px 0;

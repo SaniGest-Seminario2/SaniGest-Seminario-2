@@ -7,6 +7,8 @@ import com.sanigest.contract.catalog.v1.AssignPriceListRequest;
 import com.sanigest.contract.catalog.v1.AssignPriceListResponse;
 import com.sanigest.contract.catalog.v1.CreatePriceListRequest;
 import com.sanigest.contract.catalog.v1.GetPriceListRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsRequest;
+import com.sanigest.contract.catalog.v1.ImportPriceListItemsResponse;
 import com.sanigest.contract.catalog.v1.ListPriceListsRequest;
 import com.sanigest.contract.catalog.v1.ListPriceListsResponse;
 import com.sanigest.contract.catalog.v1.PriceListResponse;
@@ -32,6 +34,7 @@ public class PriceListGrpcService extends PriceListServiceGrpc.PriceListServiceI
     private static final String GET = "GetPriceList";
     private static final String CREATE = "CreatePriceList";
     private static final String UPDATE = "UpdatePriceList";
+    private static final String IMPORT = "ImportPriceListItems";
     private static final String ASSIGN = "AssignPriceList";
     private static final String RESOLVE = "ResolvePrices";
 
@@ -76,6 +79,15 @@ public class PriceListGrpcService extends PriceListServiceGrpc.PriceListServiceI
                 mapper.toCommand(request.getCompanyId(), request.getValues()), request.getVersion(), currentAuthorization())),
             metrics.metricsListener(UPDATE, response ->
                 log.info("UpdatePriceList: companyId={}, priceListId={}", response.getCompanyId(), response.getId())));
+    }
+
+    @Override
+    public void importPriceListItems(ImportPriceListItemsRequest request, StreamObserver<ImportPriceListItemsResponse> observer) {
+        GrpcUnaryHandler.unary(log, IMPORT, observer,
+            () -> mapper.toResponse(lists.importItems(mapper.requireCompanyId(request.getCompanyId()),
+                mapper.toPriceListId(request.getPriceListId()), mapper.toCommands(request), request.getValidateOnly(), currentAuthorization())),
+            metrics.metricsListener(IMPORT, response -> log.info("ImportPriceListItems: companyId={}, priceListId={}, newCount={}",
+                request.getCompanyId(), request.getPriceListId(), response.getNewCount())));
     }
 
     @Override

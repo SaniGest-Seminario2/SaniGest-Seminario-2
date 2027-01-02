@@ -12,6 +12,8 @@ import com.sanigest.billing.client.CatalogProductClient;
 import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.client.InvoiceSenderClient;
 import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceCommand;
+import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.command.UpdateInvoiceCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
@@ -114,6 +116,49 @@ class InvoiceFacadeTest {
         verify(service).update(saved.capture(), any(), any(), any(), any());
         assertEquals(new java.math.BigDecimal("900.00"), saved.getValue().values().lines().get(0).unitPrice());
         assertEquals(new java.math.BigDecimal("500"), saved.getValue().values().lines().get(1).unitPrice());
+    }
+
+    private static InvoiceCommand withManualPrice(String price) {
+        var line = new InvoiceLineCommand(PRODUCT, java.math.BigDecimal.ONE, new java.math.BigDecimal(price), java.math.BigDecimal.ZERO,
+            new java.math.BigDecimal("18"), false).withManualPrice(null);
+        return new InvoiceCommand(10, CUSTOMER, InvoiceReceiptType.CREDITO_FISCAL, PaymentCondition.CASH, ISSUE_DATE, null, null,
+            InvoiceStatus.DRAFT, List.of(line), null, null, null, null);
+    }
+
+    @Test
+    void aPriceSetByHandIsKeptWithTheOneItReplaces() {
+        facade.create(new CreateInvoiceCommand(withManualPrice("850.00"), KEY), TOKEN);
+
+        verify(permissions).requirePermission(10, "PRICES_OVERRIDE", TOKEN);
+        var saved = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+        verify(service).create(saved.capture(), any(), any(), any(), any());
+        var line = saved.getValue().values().lines().getFirst();
+        assertEquals(new java.math.BigDecimal("850.00"), line.unitPrice());
+        assertEquals(0, line.originalPrice().compareTo(ITEMS.get(PRODUCT).price()));
+    }
+
+    @Test
+    void settingTheSamePriceByHandChangesNothing() {
+        facade.create(new CreateInvoiceCommand(withManualPrice(ITEMS.get(PRODUCT).price().toPlainString()), KEY), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+        verify(service).create(saved.capture(), any(), any(), any(), any());
+        assertFalse(saved.getValue().values().lines().getFirst().manualPrice());
+    }
+
+    @Test
+    void whoCannotSetPricesStillEditsADraftThatHasThem() {
+        doThrow(new ServiceException(ErrorCode.PERMISSION_DENIED, "No")).when(permissions).requirePermission(10, "PRICES_OVERRIDE", TOKEN);
+        assertThrows(ServiceException.class, () -> facade.create(new CreateInvoiceCommand(withManualPrice("850.00"), KEY), TOKEN));
+        verify(service, never()).create(any(), any(), any(), any(), any());
+
+        var values = withManualPrice("850.00");
+        var draft = Invoice.create(ID, values.withUnitPrices(java.util.Map.of(PRODUCT, SalePrice.own(new BigDecimal("1000.00")))),
+            "FAC-000001", null, WITH_TAX_ID, ITEMS, null, ACTOR);
+        when(service.get(10, ID)).thenReturn(draft);
+        facade.update(new UpdateInvoiceCommand(ID, 0, values), TOKEN);
+        verify(service).update(any(), any(), any(), any(), any());
+        assertThrows(ServiceException.class, () -> facade.update(new UpdateInvoiceCommand(ID, 0, withManualPrice("800.00")), TOKEN));
     }
 
     @Test

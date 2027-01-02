@@ -198,17 +198,21 @@ public class InvoiceService {
             new CatalogItem(invoiceLine.getProductName(), invoiceLine.getProductType(), true, null,
                 invoiceLine.getUnitPrice(), invoiceLine.getUnit(), false, false, invoiceLine.getCategoryId(),
                 invoiceLine.getParentId(), invoiceLine.getParentName(), false)));
-        var lines = source.stream().map(invoiceLine -> new InvoiceLineCommand(invoiceLine.getProductId(),
-            invoiceLine.getQuantity(),
-            invoiceLine.getUnitPrice(), invoiceLine.getDiscountPercent(), invoiceLine.getItbisRate(),
-            invoiceLine.isItbisExempt()).withPrice(new SalePrice(invoiceLine.getUnitPrice(), invoiceLine.getPriceListId(),
-                invoiceLine.getPriceListName()))).toList();
+        var lines = source.stream().map(InvoiceService::copyOf).toList();
         var values = new InvoiceCommand(companyId, customer.id(),
             customer.taxId() == null ? InvoiceReceiptType.CONSUMIDOR_FINAL : InvoiceReceiptType.CREDITO_FISCAL,
             creditDays == 0 ? PaymentCondition.CASH : PaymentCondition.CREDIT, issueDate,
             creditDays == 0 ? null : issueDate.plusDays(creditDays), notes, InvoiceStatus.DRAFT, lines, null,
             incomeType, null, null);
         return Invoice.create(UUID.randomUUID(), values, numbers.next(companyId), null, customer, items, null, actorId);
+    }
+
+    /** With the same price, and where it came from. */
+    private static InvoiceLineCommand copyOf(InvoiceLine line) {
+        var copy = new InvoiceLineCommand(line.getProductId(), line.getQuantity(), line.getUnitPrice(), line.getDiscountPercent(),
+            line.getItbisRate(), line.isItbisExempt());
+        return line.getOriginalPrice() != null ? copy.withManualPrice(line.getOriginalPrice())
+            : copy.withPrice(new SalePrice(line.getUnitPrice(), line.getPriceListId(), line.getPriceListName()));
     }
 
     @Transactional(readOnly = true)

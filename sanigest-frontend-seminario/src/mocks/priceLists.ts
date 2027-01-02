@@ -4,12 +4,12 @@ import { apiBaseUrl } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import { divideHalfUp, fromCents, signedCents, toCents } from '@/shared/lib/decimal'
 import { compareQuantities } from '@/shared/lib/quantity'
-import type { CustomerPrice, CustomerPricesQuery } from '@/types/invoices'
-import type { PriceList, PriceListInput, PriceListItem, PriceListSummary } from '@/types/priceLists'
+import type { CustomerPrice, CustomerPricesQuery, InvoiceLineInput } from '@/types/invoices'
+import type { ImportedPrice, PriceList, PriceListInput, PriceListItem, PriceListSummary } from '@/types/priceLists'
 import { findMockCustomer } from './customers'
 import { companyOf, maskedConflict, normalizeText, NOT_FOUND, respondWith } from './mockSupport'
 import { findMockMainCategory } from './productCategories'
-import { findMockProduct } from './products'
+import { findMockProduct, findMockProductBySku } from './products'
 
 /** Simulated price lists, with the server's rules and error codes, and the prices they give in the documents. Each company starts without any. */
 
@@ -85,6 +85,11 @@ export function findMockListPrices(companyId: number, { customerId, date, lines 
 const priceOf = (base: string, { fixedPrice, percent }: PriceListItem) =>
   fixedPrice ?? fromCents(divideHalfUp(toCents(base) * (10_000n + signedCents(percent ?? '0.00')), 10_000n))
 
+/** The price of the lists or the catalog, unless another one was set by hand. */
+export function pricedLine({ manualPrice, ...line }: InvoiceLineInput, normalPrice: string | undefined): InvoiceLineInput {
+  return manualPrice && line.unitPrice !== normalPrice ? { ...line, manualPrice } : { ...line, unitPrice: normalPrice ?? line.unitPrice }
+}
+
 function problemsOf(companyId: number, body: PriceListInput, currentId?: string): string[] {
   const others = listsOf(companyId).filter(({ id }) => id !== currentId)
   const keys = body.items.map((item) => priceListItemKey(toItem(companyId, item)))
@@ -140,6 +145,29 @@ export function createPriceListsHandlers(latencyMs: number) {
       }
       lists.set(companyId, listsOf(companyId).map((list) => (list === current ? updated : list)))
       return respondWith(200, true, 'Lista de precios actualizada', toDetail(updated))
+    }),
+    http.post(`${path}/:id/import`, async ({ params, request }) => {
+      await delay(latencyMs)
+      const companyId = companyOf(request, params.companyId)
+      if (typeof companyId !== 'number') return companyId
+      const { rows, validateOnly } = await request.json() as { rows: ImportedPrice[]; validateOnly?: boolean }
+      const current = listsOf(companyId).find(({ id }) => id === params.id)
+      if (!current) return respondWith(404, false, NOT_FOUND, null)
+      const errors = rows.flatMap(({ sku }, index) => (sku && !findMockProductBySku(companyId, sku) ? [`rows[${index}].sku: ${server('productNotFound')}`] : []))
+      if (errors.length > 0) return invalidResponse(errors)
+      const items = new Map(current.items.map((item) => [priceListItemKey(item), item]))
+      const existingRows: number[] = []
+      rows.forEach(({ sku, ...row }, index) => {
+        const item = toItem(companyId, { ...row, productId: sku && findMockProductBySku(companyId, sku) })
+        const previous = items.get(priceListItemKey(item))
+        if (previous?.fixedPrice === item.fixedPrice && previous.percent === item.percent) existingRows.push(index)
+        else items.set(priceListItemKey(item), item)
+      })
+      if (!validateOnly) {
+        const updated = { ...current, items: [...items.values()], version: current.version + 1 }
+        lists.set(companyId, listsOf(companyId).map((list) => (list === current ? updated : list)))
+      }
+      return respondWith(200, true, validateOnly ? 'Archivo comprobado' : 'Importación completada', { newCount: rows.length - existingRows.length, existingRows })
     }),
     http.put(`${apiBaseUrl}/companies/:companyId/customers/:customerId/price-list`, async ({ params, request }) => {
       await delay(latencyMs)

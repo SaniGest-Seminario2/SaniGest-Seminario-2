@@ -380,6 +380,10 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** For other mocks (purchases, invoices): the item of the simulated data with that id, if it exists. */
+/** Id of the item with that code, without case. */
+export const findMockProductBySku = (companyId: number, sku: string): string | undefined =>
+  productsOf(companyId).find((product) => product.sku.toLowerCase() === sku.toLowerCase())?.id
+
 export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking' | 'sku' | 'categoryId' | 'parentId'> | null {
   const product = productsOf(companyId).find((product) => product.id === id)
   return product

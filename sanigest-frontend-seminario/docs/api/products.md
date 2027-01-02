@@ -129,6 +129,7 @@ Prices other than the catalog's, for the customers of a category or for some of 
 | `GET` | `/price-lists` | 200 → `PriceListSummary[]`. With `?customerId=`, only the one assigned to that customer | `PRODUCTS_READ` |
 | `GET` | `/price-lists/{id}` | 200 → `PriceList` | `PRODUCTS_READ` |
 | `POST` / `PUT` | `/price-lists`, `/price-lists/{id}` | 201 / 200 → `PriceList`. The `PUT` sends its `version` and all its prices | `PRODUCTS_UPDATE` |
+| `POST` | `/price-lists/{id}/import` | 200 → `{newCount, existingRows}` of `{ rows, validateOnly }`, up to 100 rows, all or none | `PRODUCTS_UPDATE` |
 | `PUT` | `/customers/{id}/price-list` | 200. `{ priceListId }`, or `null` to leave them without one of their own | `PRODUCTS_UPDATE` |
 | `POST` | `/invoices/prices` | 200 → `CustomerPrice[]` of `{ customerId, date, lines: [{ productId, quantity }] }`. An item that does not come has its own price | `INVOICES_CREATE` |
 
@@ -138,6 +139,7 @@ type PriceListInput = {
   customerCategories: CustomerCategory[];                                  // each one has one list at most
   items: { productId?: string; categoryId?: string; fixedPrice?: string; percent?: string; minQuantity?: string }[];
 };
+type ImportedPrice = { sku?: string; categoryId?: string; fixedPrice?: string; percent?: string; minQuantity?: string };   // a row of the import
 type CustomerPrice = { productId: string; unitPrice: string; priceListId: string; priceListName: string };
 ```
 
@@ -147,6 +149,10 @@ type CustomerPrice = { productId: string; unitPrice: string; priceListId: string
 - The quantity is the one of the item in the whole document, and the validity is compared with the date of the document.
 - The server decides the price when saving an invoice, a quote or a recurring invoice. The line keeps it with `priceListId` and
   `priceListName`: changing a list does not touch what was already saved. An invoice that comes from a quote keeps its prices.
+- A line with `manualPrice: true` keeps the `unitPrice` it sends, and answers with the price it replaces in `originalPrice`. It requires
+  `PRICES_OVERRIDE` (OWNER, ADMIN and BILLER), except for a price the saved document already had. The audit log keeps both prices.
+- An imported price replaces the one the list had for the same item or category from the same `minQuantity`. `existingRows` are the
+  identical ones, which are skipped.
 
 ## Categories and brands
 
