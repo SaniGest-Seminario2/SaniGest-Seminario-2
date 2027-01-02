@@ -63,6 +63,16 @@ export type UpdateInvoiceRequest = CreateInvoiceRequest & { version: number }
 
 export type InvoiceLine = Schemas['InvoiceLineBody']
 
+/** What one of the customer's price lists gives to an item, before saving the document. */
+export type CustomerPrice = Schemas['CustomerPriceBody']
+export type CustomerPricesQuery = {
+  companyId: number
+  customerId: string
+  /** Of the document. */
+  date: string
+  lines: readonly { productId: string; quantity: string }[]
+}
+
 /** What the DGII requires of the company on the printed document, besides the name and the RNC; `email`, if the company shows it. */
 export type IssuerDetails = Schemas['IssuerDetailsBody']
 

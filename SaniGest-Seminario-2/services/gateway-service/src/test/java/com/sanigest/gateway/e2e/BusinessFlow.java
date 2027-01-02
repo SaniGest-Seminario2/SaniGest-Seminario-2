@@ -342,6 +342,28 @@ final class BusinessFlow {
         });
     }
 
+    /** 10 % less from ten laptops: the ninth still costs the same, and what the customer's list says is what the invoice charges. */
+    void priceLists() {
+        step("Price lists", () -> {
+            String notebook = goods("Notebook", "35000.00", "45000.00", "0");
+            send("POST", company + "/price-lists", fields("name", "Corporate", "active", true,
+                "customerCategories", List.of("CORPORATE"),
+                "items", List.of(fields("productId", notebook, "percent", "-10", "minQuantity", "10"))));
+
+            for (var expected : Map.of(9, "45000.00", 10, "40500.00").entrySet()) {
+                int units = expected.getKey();
+                JsonNode prices = send("POST", company + "/invoices/prices", fields("customerId", customer, "date", today.toString(),
+                    "lines", List.of(fields("productId", notebook, "quantity", String.valueOf(units)))));
+                assertEquals(units < 10 ? "" : expected.getValue(), prices.path(0).path("unitPrice").asText(), "price before saving");
+
+                JsonNode line = send("POST", company + "/invoices", saleOf("DRAFT", List.of(line(notebook, units, "1.00", false))))
+                    .path("lines").path(0);
+                assertEquals(expected.getValue(), line.path("unitPrice").asText(), units + " notebooks");
+                assertEquals(units < 10 ? "null" : "Corporate", line.path("priceListName").asText("null"), "list of the line");
+            }
+        });
+    }
+
     private void buy(String product, int units, String warehouse, String ncf) throws Exception {
         var body = fields("type", "PURCHASE", "supplierId", supplier, "status", "REGISTERED",
             "documentDate", today.toString(), "receiptType", "CREDITO_FISCAL", "ncf", ncf, "paymentCondition", "CREDIT",

@@ -1,28 +1,35 @@
 package com.sanigest.billing.client;
 
 import com.sanigest.billing.dtos.integration.CatalogItem;
+import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.integration.StockDemand;
 import com.sanigest.billing.dtos.view.StockShortage;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.contract.catalog.v1.GetProductRequest;
 import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
+import com.sanigest.contract.catalog.v1.PricedLine;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
+import com.sanigest.contract.catalog.v1.ResolvePricesRequest;
 import com.sanigest.contract.catalog.v1.StockReservationLine;
 import com.sanigest.contract.catalog.v1.StockReservationLot;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.RemoteErrors;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
+import com.sanigest.grpc.catalog.PriceListServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -41,10 +48,12 @@ public class CatalogProductClient {
 
     private final ProductServiceClient client;
     private final InventoryServiceClient inventory;
+    private final PriceListServiceClient priceLists;
 
-    public CatalogProductClient(ProductServiceClient client, InventoryServiceClient inventory) {
+    public CatalogProductClient(ProductServiceClient client, InventoryServiceClient inventory, PriceListServiceClient priceLists) {
         this.client = Objects.requireNonNull(client, "client");
         this.inventory = Objects.requireNonNull(inventory, "inventory");
+        this.priceLists = Objects.requireNonNull(priceLists, "priceLists");
     }
 
     /**
@@ -73,6 +82,30 @@ public class CatalogProductClient {
             if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
+            throw RemoteErrors.translate(exception.getStatus(), "catalog");
+        }
+    }
+
+    /**
+     * What the customer's price lists say. Fail-closed: without an answer the document is not saved with another price.
+     *
+     * @param date       of the document
+     * @param quantities units of each item in the whole document
+     * @return only the items that have a price in some list; the others keep their own one
+     */
+    public Map<UUID, SalePrice> findListPrices(long companyId, InvoiceCustomer customer, LocalDate date,
+            Map<UUID, BigDecimal> quantities, String authorization) {
+        var request = ResolvePricesRequest.newBuilder().setCompanyId(companyId).setCustomerId(customer.id().toString())
+            .setCustomerCategory(customer.category() == null ? "" : customer.category()).setDate(date.toString());
+        quantities.forEach((productId, quantity) ->
+            request.addLines(PricedLine.newBuilder().setProductId(productId.toString()).setQuantity(toPlainText(quantity))));
+        try {
+            var prices = new HashMap<UUID, SalePrice>();
+            priceLists.resolvePrices(request.build(), authorization).getPricesList().forEach(price ->
+                prices.put(UUID.fromString(price.getProductId()), new SalePrice(parsePrice(price.getUnitPrice()),
+                    UUID.fromString(price.getPriceListId()), price.getPriceListName())));
+            return prices;
+        } catch (StatusRuntimeException exception) {
             throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
     }

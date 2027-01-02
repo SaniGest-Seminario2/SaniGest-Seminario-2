@@ -9,6 +9,7 @@ import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { calculateLineAmounts, sumAmounts } from '@/shared/lib/decimal'
 import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
+import { findMockListPrices } from './priceLists'
 import { createMockDraftFromQuote } from './invoices'
 import { findMockProduct } from './products'
 import { companyOf, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion } from './mockSupport'
@@ -33,20 +34,23 @@ export function resetQuotesMock(): void {
 }
 
 /** Lines with the price of the simulated catalog; also those of a recurring invoice. */
-export function linesOf(companyId: number, inputs: readonly InvoiceLineInput[]): InvoiceLine[] {
+export function linesOf(companyId: number, customerId: string, date: string, inputs: readonly InvoiceLineInput[]): InvoiceLine[] {
+  const listPrices = findMockListPrices(companyId, { customerId, date, lines: inputs })
   return inputs.map((input) => {
     const product = findMockProduct(companyId, input.productId)
-    const line = { ...input, unitPrice: product?.price ?? input.unitPrice, discountPercent: input.discountPercent ?? '0.00' }
+    const list = listPrices.find((price) => price.productId === input.productId)
+    const line = { ...input, unitPrice: list?.unitPrice ?? product?.price ?? input.unitPrice, discountPercent: input.discountPercent ?? '0.00' }
     return {
       ...line, itbisExempt: input.itbisExempt === true, productName: product?.name ?? 'Producto (nombre no disponible)',
-      productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, lot: null, serials: [], ...calculateLineAmounts(line),
+      productType: product?.type ?? 'PRODUCT', unit: product?.unit ?? null, lot: null, serials: [],
+      priceListId: list?.priceListId ?? null, priceListName: list?.priceListName ?? null, ...calculateLineAmounts(line),
     }
   })
 }
 
 function buildRecord(companyId: number, request: CreateQuoteRequest, issueDate: string) {
   const customer = findMockCustomer(companyId, request.customerId)
-  const lines = linesOf(companyId, request.lines)
+  const lines = linesOf(companyId, request.customerId, issueDate, request.lines)
   return {
     customerId: request.customerId, customerName: customer?.fullName ?? 'Cliente', customerTaxId: customer?.taxId ?? null,
     issueDate, validUntil: request.validUntil, notes: request.notes ?? null, lines, totals: sumAmounts(lines),

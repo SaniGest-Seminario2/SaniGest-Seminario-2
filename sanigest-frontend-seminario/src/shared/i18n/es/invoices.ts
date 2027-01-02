@@ -22,6 +22,7 @@ export default {
   alreadyIssued: 'Esta factura ya fue emitida y no puede editarse.',
   quotedPrice: 'Precio cotizado en {{number}}. Para rebajarlo, usa el descuento.',
   recurringPrice: 'Precio de la factura recurrente. Para rebajarlo, usa el descuento.',
+  listPrice: 'Precio de la lista {{name}}. Para rebajarlo, usa el descuento.',
   catalogPrice: 'Precio del catálogo. Para rebajarlo, usa el descuento.',
   preliminary: 'Cálculos preliminares: los importes se confirman al guardar.',
   serverTotals: 'Importes calculados al guardar el borrador.',

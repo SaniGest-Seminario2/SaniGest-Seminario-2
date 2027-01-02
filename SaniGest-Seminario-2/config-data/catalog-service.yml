@@ -120,6 +120,7 @@ sanigest:
           methods:
             - sanigest.catalog.v1.ProductService/*
             - sanigest.catalog.v1.InventoryService/*
+            - sanigest.catalog.v1.PriceListService/*
         # Products on the purchase lines, the warehouse they enter and which serials of a reception are already in
         # stock, with the delegated user's permissions.
         - client-id: sanigest-purchasing-service
@@ -127,10 +128,11 @@ sanigest:
             - sanigest.catalog.v1.ProductService/GetProduct
             - sanigest.catalog.v1.InventoryService/GetWarehouse
             - sanigest.catalog.v1.InventoryService/FindStockedSerials
-        # Invoice lines: the record and the warehouse (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
+        # Invoice lines: the record, the customer's prices and the warehouse (PRODUCTS_READ) and the stock reservation when issuing (INVOICES_CREATE).
         - client-id: sanigest-billing-service
           methods:
             - sanigest.catalog.v1.ProductService/GetProduct
+            - sanigest.catalog.v1.PriceListService/ResolvePrices
             - sanigest.catalog.v1.InventoryService/GetWarehouse
             - sanigest.catalog.v1.InventoryService/ReserveStock
             - sanigest.catalog.v1.InventoryService/ReleaseStock

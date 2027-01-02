@@ -221,7 +221,7 @@ export function InvoiceForm({ companyId, draft, onSubmit, onCancel, notice, agre
           )} />
         </div>
 
-        <SaleLinesFields chooseLots companyId={companyId} itbisRate={itbisRate} withoutItbis={receiptType === 'REGIMEN_ESPECIAL'} savedLines={draft?.lines} amounts={lineAmounts}
+        <SaleLinesFields chooseLots companyId={companyId} customerId={customerId} date={issueDate} itbisRate={itbisRate} withoutItbis={receiptType === 'REGIMEN_ESPECIAL'} savedLines={draft?.lines} amounts={lineAmounts}
           warehouseId={several || warehouseId ? warehouseId || defaultId : undefined} stocks={stocks} onStocks={setStocks} fixedPrices={agreed?.prices} fixedPriceHint={agreed?.hint} />
 
         <div className={styles.section}><h3>{t('data607')}</h3></div>

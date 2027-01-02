@@ -24,6 +24,15 @@ export function addToCart(cart: readonly CartLine[], product: SaleProduct, seria
   })
 }
 
+/** With the price of the customer's list instead of the catalog's in the items that have one. */
+export const withListPrices = (cart: readonly CartLine[], prices: Readonly<Record<string, { unitPrice: string }>>): CartLine[] => cart.map((line) => {
+  const unitPrice = prices[line.product.id]?.unitPrice
+  if (unitPrice === undefined) return line
+  const itbisRate = rateOf(itbisOfProduct(line.product, '0.00'))
+  const finalPrice = calculateLineAmounts({ quantity: '1', unitPrice, discountPercent: '0', itbisRate }).total
+  return { ...line, product: { ...line.product, price: unitPrice, finalPrice } }
+})
+
 /** The quantity goes with the serial numbers. */
 export const withSerials = ({ product, quantity, serials = [] }: CartLine, next: readonly string[]): CartLine =>
   ({ product, quantity: quantityWith(quantity, serials, next), serials: next })

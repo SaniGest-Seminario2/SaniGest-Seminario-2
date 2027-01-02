@@ -14,6 +14,7 @@ import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
 import com.sanigest.grpc.catalog.InventoryServiceClient;
+import com.sanigest.grpc.catalog.PriceListServiceClient;
 import com.sanigest.grpc.catalog.ProductServiceClient;
 
 import java.util.UUID;
@@ -27,7 +28,8 @@ class CatalogItemLookupTest {
     private static final String TOKEN = "Bearer t";
 
     private final ProductServiceClient products = mock(ProductServiceClient.class);
-    private final CatalogProductClient client = new CatalogProductClient(products, mock(InventoryServiceClient.class));
+    private final CatalogProductClient client = new CatalogProductClient(products, mock(InventoryServiceClient.class),
+        mock(PriceListServiceClient.class));
 
     @Test
     void aVariantBringsItsParent() {

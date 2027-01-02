@@ -13,6 +13,7 @@ import { RECEIPT_TITLE } from '@/constants/invoices'
 import { createCustomersHandlers, resetCustomersMock } from '@/mocks/customers'
 import { createInvoicesHandlers, resetInvoicesMock } from '@/mocks/invoices'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
+import { addMockPriceList, assignMockPriceList } from '@/mocks/priceLists'
 import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
 import { addDays, todayIso } from '@/shared/lib/businessDate'
 import { apiUrl, ok, permissionsHandler, server } from '@/test/server'
@@ -141,6 +142,34 @@ describe('point of sale', () => {
       customerId: WALK_IN, receiptType: 'CONSUMIDOR_FINAL', paymentCondition: 'CASH', paymentMethod: 'CASH', status: 'ISSUED',
       paymentAccount: accountIdOf(1, 'GENERAL_CASH'), lines: [{ quantity: '2', unitPrice: '210.00', itbisRate: '18.00' }],
     })
+  })
+
+  it("charges the price of the customer's list, like the invoice", async () => {
+    const { sent } = setup()
+    const binder = { productId: '', quantity: '1' }
+    await scanCode(BINDER)
+    await findQuantity()
+    const customerId = await pickKnownCustomer()
+    await payAndCharge()
+    await screen.findByRole('button', { name: 'Nueva venta' })
+    binder.productId = sent[0].body.lines[0].productId
+    assignMockPriceList(1, customerId, addMockPriceList(1, {
+      name: 'Mayoristas', active: true, customerCategories: [], items: [{ productId: binder.productId, fixedPrice: '100.00', minQuantity: '2' }],
+    }).id)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Nueva venta' }))
+    await scanCode(BINDER)
+    await findQuantity()
+    await pickKnownCustomer()
+    await waitFor(() => expect(getCharge().textContent).toContain('247.80'))
+    expect(screen.queryByText('Mayoristas')).toBeNull()
+    await scanCode(BINDER)
+    await screen.findByText('Mayoristas')
+    await waitFor(() => expect(getCharge().textContent).toContain('236.00'))
+    await payAndCharge()
+    await screen.findByRole('button', { name: 'Nueva venta' })
+    expect(screen.queryByText(/El total cambió/)).toBeNull()
+    expect(screen.getByLabelText('Resultado').textContent).toContain('236.00')
   })
 
   it('creates the «Consumidor final» record only if missing', async () => {

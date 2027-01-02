@@ -24,6 +24,9 @@ service InvoiceService {
   // Edits a draft (also to issue it). Requires INVOICES_CREATE. ALREADY_EXISTS if version is not the current one or
   // if it is already issued (an issued invoice is immutable). Do not retry.
   rpc UpdateInvoice(UpdateInvoiceRequest) returns (InvoiceResponse);
+  // What the customer's price lists say on a date, to show it before saving: saving decides it again. An item without a price in any of
+  // them does not come. Requires INVOICES_CREATE. Read-only.
+  rpc FindListPrices(FindListPricesRequest) returns (FindListPricesResponse);
   // Invoices issued in the current month and those the company's plan includes. Requires SALES_READ. Issuing above
   // the limit (CreateInvoice, UpdateInvoice) answers RESOURCE_EXHAUSTED; drafts do not count.
   rpc GetInvoiceUsage(GetInvoiceUsageRequest) returns (InvoiceUsageResponse);
@@ -300,6 +303,31 @@ message InvoiceLine {
   string unit = 13;                           // Catalog unit when saved (UNIT, HOUR...); empty in those from before it was stored
   string lot = 14;                            // The one chosen when invoicing; empty = what expired first
   repeated string serials = 15;               // One for each unit; empty without them
+  string price_list_id = 16;                  // The customer's price list that gave the price; empty = the item's own one
+  string price_list_name = 17;                // Its name when saved
+}
+
+message FindListPricesRequest {
+  int64 company_id = 1;
+  string customer_id = 2;
+  string date = 3;                            // Of the document, YYYY-MM-DD
+  repeated ListPriceLine lines = 4;           // Up to 200. The lines of the same item add up
+}
+
+message ListPriceLine {
+  string product_id = 1;
+  string quantity = 2;
+}
+
+message FindListPricesResponse {
+  repeated CustomerListPrice prices = 1;
+}
+
+message CustomerListPrice {
+  string product_id = 1;
+  string unit_price = 2;                      // Without ITBIS
+  string price_list_id = 3;
+  string price_list_name = 4;
 }
 
 // SENSITIVE: fiscal data (NCF, customer's document, amounts).

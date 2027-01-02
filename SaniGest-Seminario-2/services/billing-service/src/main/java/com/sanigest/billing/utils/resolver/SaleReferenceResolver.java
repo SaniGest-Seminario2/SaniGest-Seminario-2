@@ -5,12 +5,13 @@ import com.sanigest.billing.client.CustomerLookupClient;
 import com.sanigest.billing.dtos.command.InvoiceLineCommand;
 import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.exceptions.SaleReferenceErrors;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
-import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -60,15 +61,22 @@ public record SaleReferenceResolver(CustomerLookupClient customers, CatalogProdu
         return items;
     }
 
-    /** Sale price of each item, without ITBIS. */
-    public static Map<UUID, BigDecimal> catalogPrices(Map<UUID, CatalogItem> items) {
-        var prices = new LinkedHashMap<UUID, BigDecimal>();
+    /**
+     * Price of each item, without ITBIS: the one in the customer's price lists or, if none has it, its own. The four documents take it
+     * from here, so they agree.
+     *
+     * @param date of the document
+     */
+    public Map<UUID, SalePrice> findPrices(long companyId, InvoiceCustomer customer, LocalDate date, List<InvoiceLineCommand> lines,
+            Map<UUID, CatalogItem> items, String authorization) {
+        var prices = new LinkedHashMap<UUID, SalePrice>();
         items.forEach((id, item) -> {
             if (item.price() == null) {
                 throw new ServiceException(ErrorCode.INTERNAL, "The item's price could not be obtained from the catalog");
             }
-            prices.put(id, item.price());
+            prices.put(id, SalePrice.own(item.price()));
         });
+        prices.putAll(products.findListPrices(companyId, customer, date, InvoiceLineCommand.quantities(lines), authorization));
         return prices;
     }
 

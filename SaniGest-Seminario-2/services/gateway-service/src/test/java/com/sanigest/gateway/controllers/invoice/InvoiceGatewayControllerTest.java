@@ -318,6 +318,21 @@ class InvoiceGatewayControllerTest {
         return body;
     }
 
+    private WebTestClient.ResponseSpec askPrices(Map<String, Object> body) {
+        return webClient.post().uri("/companies/10/invoices/prices").header("Authorization", TOKEN)
+            .contentType(MediaType.APPLICATION_JSON).bodyValue(body).exchange();
+    }
+
+    @Test
+    void asksForTheListPricesOfACustomer() {
+        askPrices(Map.of("customerId", CUSTOMER, "date", "2026-12-20", "lines", List.of(Map.of("productId", PRODUCT, "quantity", "10"))))
+            .expectStatus().isOk().expectBody()
+            .jsonPath("$.data[0].productId").isEqualTo(PRODUCT)
+            .jsonPath("$.data[0].unitPrice").isEqualTo("40500.00")
+            .jsonPath("$.data[0].priceListName").isEqualTo("Mayoristas 10");
+        askPrices(Map.of("lines", List.of(Map.of("unitPrice", "1")))).expectStatus().isBadRequest();
+    }
+
     private WebTestClient.ResponseSpec postCreditNote(Map<String, Object> body, String key) {
         var spec = webClient.post().uri("/companies/10/invoices/" + ID + "/credit-notes").header("Authorization", TOKEN)
             .contentType(MediaType.APPLICATION_JSON);
@@ -399,6 +414,16 @@ class InvoiceGatewayControllerTest {
                 return true;
             }
             return false;
+        }
+
+        @Override
+        public void findListPrices(com.sanigest.contract.billing.v1.FindListPricesRequest request,
+                StreamObserver<com.sanigest.contract.billing.v1.FindListPricesResponse> observer) {
+            var line = request.getLines(0);
+            observer.onNext(com.sanigest.contract.billing.v1.FindListPricesResponse.newBuilder().addPrices(
+                com.sanigest.contract.billing.v1.CustomerListPrice.newBuilder().setProductId(line.getProductId())
+                    .setUnitPrice("40500.00").setPriceListId(ID).setPriceListName("Mayoristas " + line.getQuantity())).build());
+            observer.onCompleted();
         }
 
         @Override

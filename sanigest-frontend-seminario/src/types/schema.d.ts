@@ -324,6 +324,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/companies/{companyId}/customers/{customerId}/price-list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["PriceList.assign"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/companies/{companyId}/fiscal-sequences": {
         parameters: {
             query?: never;
@@ -670,6 +686,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["Invoice.resendCreditNote"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/invoices/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Invoice.findPrices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1293,6 +1325,38 @@ export interface paths {
         };
         get: operations["CompanyContext.myPermissions"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PriceList.list"];
+        put?: never;
+        post: operations["PriceList.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/companies/{companyId}/price-lists/{priceListId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["PriceList.get"];
+        put: operations["PriceList.update"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3120,6 +3184,12 @@ export interface components {
             invoiceNumber: string;
             payment: components["schemas"]["PaymentBody"];
         };
+        CustomerPriceBody: {
+            productId: string;
+            unitPrice: string;
+            priceListId: string;
+            priceListName: string;
+        };
         DeclinedInvitationBody: {
             invitationId: string;
             /** Format: int64 */
@@ -3308,6 +3378,8 @@ export interface components {
             /** @enum {string|null} */
             unit: "UNIT" | "BOX" | "PACKAGE" | "POUND" | "KILOGRAM" | "LITER" | "METER" | "SERVICE" | "HOUR" | "DAY" | "MONTH" | "PROJECT" | null;
             lot: string | null;
+            priceListId: string | null;
+            priceListName: string | null;
             serials: string[];
         };
         InvoiceListItemBody: {
@@ -3996,6 +4068,42 @@ export interface components {
             used: number | null;
             /** Format: int32 */
             max: number;
+        };
+        PriceListBody: {
+            id: string;
+            /** Format: int64 */
+            companyId: number;
+            name: string;
+            active: boolean;
+            validFrom: string | null;
+            validTo: string | null;
+            customerCategories: ("REGULAR" | "FREQUENT" | "WHOLESALE" | "CORPORATE")[];
+            items: components["schemas"]["PriceListItemBody"][];
+            /** Format: int32 */
+            customerCount: number;
+            /** Format: int64 */
+            version: number;
+        };
+        PriceListItemBody: {
+            productId: string | null;
+            productName: string | null;
+            productSku: string | null;
+            categoryId: string | null;
+            fixedPrice: string | null;
+            percent: string | null;
+            minQuantity: string | null;
+        };
+        PriceListSummaryBody: {
+            id: string;
+            name: string;
+            active: boolean;
+            validFrom: string | null;
+            validTo: string | null;
+            customerCategories: ("REGULAR" | "FREQUENT" | "WHOLESALE" | "CORPORATE")[];
+            /** Format: int32 */
+            itemCount: number;
+            /** Format: int32 */
+            customerCount: number;
         };
         ProductAttributeBody: {
             name: string;
@@ -6142,6 +6250,47 @@ export interface operations {
             };
         };
     };
+    "PriceList.assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: null;
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     "FiscalSequence.get": {
         parameters: {
             query?: never;
@@ -7187,6 +7336,46 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["CreditNoteBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "Invoice.findPrices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["CustomerPriceBody"][];
                     };
                 };
             };
@@ -8996,6 +9185,162 @@ export interface operations {
                         success: true;
                         message: string;
                         data: components["schemas"]["EffectivePermissionsBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "PriceList.list": {
+        parameters: {
+            query?: {
+                customerId?: string;
+            };
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PriceListSummaryBody"][];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "PriceList.create": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PriceListBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "PriceList.get": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                priceListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PriceListBody"];
+                    };
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    "PriceList.update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                companyId: string;
+                priceListId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Success */
+            "2XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @constant */
+                        success: true;
+                        message: string;
+                        data: components["schemas"]["PriceListBody"];
                     };
                 };
             };

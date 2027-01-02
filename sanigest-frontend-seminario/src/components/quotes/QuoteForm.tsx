@@ -69,7 +69,8 @@ export function QuoteForm({ companyId, quote, onSubmit, onCancel, notice }: Prop
               error={errors.validUntil?.message} />
           </div>
 
-          <SaleLinesFields companyId={companyId} itbisRate={itbisRate} savedLines={quote?.lines} amounts={lines.map(previewLine)}
+          <SaleLinesFields companyId={companyId} customerId={customerId} date={todayIso()} itbisRate={itbisRate} savedLines={quote?.lines}
+            amounts={lines.map(previewLine)}
             stocks={stocks} onStocks={setStocks} />
 
           <div className={styles.notes}>

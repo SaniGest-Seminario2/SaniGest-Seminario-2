@@ -7,6 +7,7 @@ import com.sanigest.billing.config.PostgreSqlTestConfig;
 import com.sanigest.billing.dtos.command.CreateInvoiceCommand;
 import com.sanigest.billing.dtos.command.InvoiceCommand;
 import com.sanigest.billing.dtos.integration.InvoiceCustomer;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.dtos.integration.InvoiceMailing;
 import com.sanigest.billing.dtos.integration.InvoiceSender;
@@ -215,7 +216,7 @@ class ElectronicInvoiceIntegrationTest {
     void aLargeSaleToAFinalConsumerRequiresTheBuyer() {
         sequences.setRange(10, "E32", 1, 50, null);
         var large = cash(10, InvoiceStatus.ISSUED).withUnitPrices(
-            Map.of(PRODUCT, new BigDecimal("150000"), SERVICE, new BigDecimal("500")));
+            Map.of(PRODUCT, SalePrice.own(new BigDecimal("150000")), SERVICE, SalePrice.own(new BigDecimal("500"))));
         var exception = assertThrows(ServiceException.class, () -> issue(large, WITHOUT_TAX_ID));
         assertTrue(exception.getMessage().startsWith("customerId: "), exception.getMessage());
         assertEquals("E320000000001", issue(large, WITH_TAX_ID).getNcf());

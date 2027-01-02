@@ -18,6 +18,11 @@ public final class ProductPricing {
         return round(price.add(price.multiply(taxRate).movePointLeft(2)));
     }
 
+    /** {@code price} with {@code percent} added: {@code -10} is 10 % less. */
+    public static BigDecimal adjust(BigDecimal price, BigDecimal percent) {
+        return round(price.add(price.multiply(percent).movePointLeft(2)));
+    }
+
     /** Profit per unit; negative if it is sold below cost (allowed). */
     public static BigDecimal grossProfit(BigDecimal price, BigDecimal cost) {
         return round(price.subtract(cost));

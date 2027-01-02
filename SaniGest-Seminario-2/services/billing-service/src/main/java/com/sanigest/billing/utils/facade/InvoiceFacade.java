@@ -15,6 +15,7 @@ import com.sanigest.billing.dtos.integration.InvoiceCustomer;
 import com.sanigest.billing.dtos.integration.InvoiceIssuer;
 import com.sanigest.billing.dtos.integration.InvoiceMailing;
 import com.sanigest.billing.dtos.integration.InvoiceSender;
+import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.dtos.integration.StockDemand;
 import com.sanigest.billing.dtos.page.InvoicePage;
 import com.sanigest.billing.dtos.query.InvoiceQuery;
@@ -40,6 +41,7 @@ import com.sanigest.validation.ValidationErrors;
 import com.sanigest.validation.format.SerialNumbers;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -141,6 +143,21 @@ public class InvoiceFacade {
     public Invoice get(long companyId, UUID invoiceId, String authorization) {
         permissions.requirePermission(companyId, BillingPermission.INVOICES_READ.name(), authorization);
         return service.get(companyId, invoiceId);
+    }
+
+    /**
+     * What the customer's price lists say, to show it before saving. Only the items that have a price in some of them.
+     *
+     * @param date       of the document
+     * @param quantities units of each item in the whole document
+     */
+    public Map<UUID, SalePrice> findListPrices(long companyId, UUID customerId, LocalDate date, Map<UUID, BigDecimal> quantities,
+            String authorization) {
+        permissions.requirePermission(companyId, BillingPermission.INVOICES_CREATE.name(), authorization);
+        var errors = new ValidationErrors();
+        var customer = referenceResolver.findCustomer(companyId, customerId, authorization, errors);
+        SaleReferenceResolver.throwIfInvalid(errors);
+        return products.findListPrices(companyId, customer.orElseThrow(), date, quantities, authorization);
     }
 
     /** Plan usage. It requires {@code SALES_READ}: how many invoices the company issues is sales data. */
@@ -272,9 +289,9 @@ public class InvoiceFacade {
 
     /**
      * Prices that are honored even if the catalog changed: the quote's, or those a recurring draft already has (the
-     * template may have changed later). The other products use the catalog's.
+     * template may have changed later). The other products use the customer's in the catalog.
      */
-    private Map<UUID, BigDecimal> agreedPrices(long companyId, Invoice draft) {
+    private Map<UUID, SalePrice> agreedPrices(long companyId, Invoice draft) {
         if (draft.getQuoteId() != null) return quotes.getQuotedPrices(companyId, draft.getQuoteId());
         return draft.getRecurringInvoiceId() == null ? Map.of() : InvoiceLine.prices(draft.getLines());
     }
@@ -286,7 +303,7 @@ public class InvoiceFacade {
      * Customer and products of the invoice, checked in their services. All the errors are reported together: the
      * customer in {@code customerId} or {@code receiptType}, each product on the lines that use it.
      */
-    private References resolveReferences(InvoiceCommand values, Grant terms, Map<UUID, BigDecimal> agreed,
+    private References resolveReferences(InvoiceCommand values, Grant terms, Map<UUID, SalePrice> agreed,
             String authorization) {
         var errors = new ValidationErrors();
         var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
@@ -329,7 +346,8 @@ public class InvoiceFacade {
             rejectInsufficientStock(values, shortages, errors);
         }
         SaleReferenceResolver.throwIfInvalid(errors);
-        var prices = SaleReferenceResolver.catalogPrices(items);
+        var prices = referenceResolver.findPrices(values.companyId(), customer.get(), values.issueDate(), values.lines(), items,
+            authorization);
         prices.putAll(agreed);
         var priced = withPrices(values, prices);
         return new References(customer.get(), items, withWarehouse(priced, items, authorization));
@@ -345,10 +363,10 @@ public class InvoiceFacade {
     }
 
     /**
-     * Each line's unit price is the catalog's or the agreed one, not the one the client sends: whoever invoices cannot
+     * Each line's unit price is the customer's in the catalog or the agreed one, not the one the client sends: whoever invoices cannot
      * change it (the line discount is there to lower it). The maximums are checked again with those prices.
      */
-    private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, BigDecimal> prices) {
+    private static InvoiceCommand withPrices(InvoiceCommand values, Map<UUID, SalePrice> prices) {
         var priced = values.withUnitPrices(prices);
         var errors = new ValidationErrors();
         InvoicePolicy.validate(priced, errors);

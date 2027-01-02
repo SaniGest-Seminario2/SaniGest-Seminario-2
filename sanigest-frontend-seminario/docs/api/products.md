@@ -7,7 +7,7 @@ tests and, with `VITE_MOCK_PRODUCTS=true` and `npm run dev`, in the browser. If 
 It follows the same conventions as [suppliers](suppliers.md): route under `/companies/{companyId}`, `ApiResponse` response, errors with a
 code per field, authorization in company-service and a `409` that does not say why.
 
-- [Endpoints](#endpoints) · [Types](#types) · [Variants](#variants) · [Categories and brands](#categories-and-brands) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
+- [Endpoints](#endpoints) · [Types](#types) · [Variants](#variants) · [Price lists](#price-lists) · [Categories and brands](#categories-and-brands) · [List and summary](#list-and-summary) · [Rules](#rules) · [Inventory](#inventory) ·
   [Lots](#lots-and-expiry) · [Serial numbers](#serial-numbers) · [Transfers](#transfers-between-warehouses) · [Errors](#errors) ·
   [Mock](#mock-msw)
 
@@ -119,6 +119,34 @@ type CreateVariantsRequest = {
 - Renaming the parent renames the variants that kept their generated name (`Camiseta - M / Rojo`). Deactivating it deactivates them;
   activating it again does not bring them back.
 - An invoice, quote, recurring invoice or purchase with a parent in a line answers 400.
+
+## Price lists
+
+Prices other than the catalog's, for the customers of a category or for some of them.
+
+| Method | Path | Response | Permission |
+|---|---|---|---|
+| `GET` | `/price-lists` | 200 → `PriceListSummary[]`. With `?customerId=`, only the one assigned to that customer | `PRODUCTS_READ` |
+| `GET` | `/price-lists/{id}` | 200 → `PriceList` | `PRODUCTS_READ` |
+| `POST` / `PUT` | `/price-lists`, `/price-lists/{id}` | 201 / 200 → `PriceList`. The `PUT` sends its `version` and all its prices | `PRODUCTS_UPDATE` |
+| `PUT` | `/customers/{id}/price-list` | 200. `{ priceListId }`, or `null` to leave them without one of their own | `PRODUCTS_UPDATE` |
+| `POST` | `/invoices/prices` | 200 → `CustomerPrice[]` of `{ customerId, date, lines: [{ productId, quantity }] }`. An item that does not come has its own price | `INVOICES_CREATE` |
+
+```ts
+type PriceListInput = {
+  name: string; active: boolean; validFrom?: string; validTo?: string;     // both days included
+  customerCategories: CustomerCategory[];                                  // each one has one list at most
+  items: { productId?: string; categoryId?: string; fixedPrice?: string; percent?: string; minQuantity?: string }[];
+};
+type CustomerPrice = { productId: string; unitPrice: string; priceListId: string; priceListName: string };
+```
+
+- Each price is for an item or for a category, and is a fixed price or a percentage of the item's own (`-10` is 10 % less).
+- Which one applies: the customer's list, the list of their category, the item's own price. Two lists never add up. Inside a list, the
+  item goes first, then the parent it is a variant of, its category and its main category; among those, the largest `minQuantity` reached.
+- The quantity is the one of the item in the whole document, and the validity is compared with the date of the document.
+- The server decides the price when saving an invoice, a quote or a recurring invoice. The line keeps it with `priceListId` and
+  `priceListName`: changing a list does not touch what was already saved. An invoice that comes from a quote keeps its prices.
 
 ## Categories and brands
 

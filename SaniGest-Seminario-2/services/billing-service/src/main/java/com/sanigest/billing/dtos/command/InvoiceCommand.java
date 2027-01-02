@@ -42,7 +42,7 @@ public record InvoiceCommand(
     }
 
     /** See {@link InvoiceLineCommand#withUnitPrices}. */
-    public InvoiceCommand withUnitPrices(java.util.Map<UUID, java.math.BigDecimal> prices) {
+    public InvoiceCommand withUnitPrices(java.util.Map<UUID, com.sanigest.billing.dtos.integration.SalePrice> prices) {
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
             status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes, warehouseId);
     }

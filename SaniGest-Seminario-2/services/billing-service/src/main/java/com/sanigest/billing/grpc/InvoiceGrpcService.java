@@ -2,6 +2,7 @@ package com.sanigest.billing.grpc;
 
 import com.sanigest.billing.mappers.CreditNoteGrpcMapper;
 import com.sanigest.billing.mappers.InvoiceGrpcMapper;
+import com.sanigest.billing.mappers.ListPriceGrpcMapper;
 import com.sanigest.billing.metrics.BillingOperationMetrics;
 import com.sanigest.billing.service.ElectronicInvoiceService;
 import com.sanigest.billing.utils.facade.CreditNoteFacade;
@@ -12,6 +13,8 @@ import com.sanigest.contract.billing.v1.CreateInvoiceRequest;
 import com.sanigest.contract.billing.v1.CreditNote;
 import com.sanigest.contract.billing.v1.FiscalSequencesResponse;
 import com.sanigest.contract.billing.v1.GetFiscalSequencesRequest;
+import com.sanigest.contract.billing.v1.FindListPricesRequest;
+import com.sanigest.contract.billing.v1.FindListPricesResponse;
 import com.sanigest.contract.billing.v1.GetInvoiceRequest;
 import com.sanigest.contract.billing.v1.GetInvoiceUsageRequest;
 import com.sanigest.contract.billing.v1.InvoiceResponse;
@@ -59,6 +62,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private static final String GET = "GetInvoice";
     private static final String UPDATE = "UpdateInvoice";
     private static final String USAGE = "GetInvoiceUsage";
+    private static final String LIST_PRICES = "FindListPrices";
     private static final String RESEND = "ResendElectronicInvoice";
     private static final String CREATE_NOTE = "CreateCreditNote";
     private static final String LIST_NOTES = "ListCreditNotes";
@@ -76,10 +80,11 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
     private final FiscalSequenceFacade sequences;
     private final CreditNoteFacade creditNotes;
     private final CreditNoteGrpcMapper creditNoteMapper;
+    private final ListPriceGrpcMapper listPriceMapper;
 
     public InvoiceGrpcService(InvoiceGrpcMapper mapper, InvoiceFacade invoices,
             BillingOperationMetrics metrics, ElectronicInvoiceService electronic, FiscalSequenceFacade sequences,
-            CreditNoteFacade creditNotes, CreditNoteGrpcMapper creditNoteMapper) {
+            CreditNoteFacade creditNotes, CreditNoteGrpcMapper creditNoteMapper, ListPriceGrpcMapper listPriceMapper) {
         this.mapper = mapper;
         this.invoices = invoices;
         this.metrics = metrics;
@@ -87,6 +92,7 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
         this.sequences = sequences;
         this.creditNotes = creditNotes;
         this.creditNoteMapper = creditNoteMapper;
+        this.listPriceMapper = listPriceMapper;
     }
 
     /** The response is emitted after the commit (or it is the invoice already created with the same key). */
@@ -132,6 +138,15 @@ public class InvoiceGrpcService extends InvoiceServiceGrpc.InvoiceServiceImplBas
             var invoice = invoices.update(command, currentAuthorization());
             return mapper.toResponse(invoice, electronic.findOne(invoice.getId()));
         }, metricsListener(UPDATE, true));
+    }
+
+    @Override
+    public void findListPrices(FindListPricesRequest request, StreamObserver<FindListPricesResponse> observer) {
+        GrpcUnaryHandler.unary(log, LIST_PRICES, observer, () -> {
+            var query = listPriceMapper.toQuery(request);
+            return listPriceMapper.toResponse(invoices.findListPrices(query.companyId(), query.customerId(), query.date(),
+                query.quantities(), currentAuthorization()));
+        }, metricsListener(LIST_PRICES, false));
     }
 
     /** Invoices issued this month and those the plan includes. */

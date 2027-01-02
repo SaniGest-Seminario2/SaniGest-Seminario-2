@@ -105,6 +105,10 @@
   margin-top: 26px;
   flex-wrap: wrap;
 }
+.priceList {
+  display: block;
+}
+
 @media (max-width: 600px) {
   .panel {
     padding: 16px;

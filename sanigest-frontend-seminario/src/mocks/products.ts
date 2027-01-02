@@ -25,6 +25,7 @@ import {
   companyOf, normalizeText, listParams, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, pageOf, respondWith, splitVersion,
 } from './mockSupport'
 import { classificationProblems, classificationTexts, createProductCategoriesHandlers, mockCategoryId, resetProductCategoriesMock } from './productCategories'
+import { createPriceListsHandlers, resetPriceListsMock } from './priceLists'
 import { isInStock, resetSerialsMock, saveSerials, serialsOf } from './serials'
 import { createStockTransferHandlers, inTransitOf, resetStockTransfersMock, type StockOfTransfers } from './stockTransfers'
 
@@ -379,12 +380,12 @@ function productsOf(companyId: number): StoredProduct[] {
 }
 
 /** For other mocks (purchases, invoices): the item of the simulated data with that id, if it exists. */
-export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking'> | null {
+export function findMockProduct(companyId: number, id: string): Pick<StoredProduct, 'warrantyMonths' | 'name' | 'type' | 'status' | 'cost' | 'price' | 'taxRate' | 'taxExempt' | 'unit' | 'currentStock' | 'tracking' | 'sku' | 'categoryId' | 'parentId'> | null {
   const product = productsOf(companyId).find((product) => product.id === id)
   return product
     ? { name: product.name, type: product.type, status: product.status, cost: product.cost, price: product.price, taxRate: product.taxRate,
         taxExempt: product.taxExempt, unit: product.unit,
-        currentStock: product.currentStock, tracking: product.tracking,
+        currentStock: product.currentStock, tracking: product.tracking, sku: product.sku, categoryId: product.categoryId, parentId: product.parentId,
         warrantyMonths: product.warrantyMonths }
     : null
 }
@@ -398,6 +399,7 @@ export function resetProductsMock(): void {
   lots.clear()
   resetSerialsMock()
   resetProductCategoriesMock()
+  resetPriceListsMock()
   resetStockTransfersMock()
 }
 
@@ -566,6 +568,7 @@ export function createProductsHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
   }
   return [
     ...createProductCategoriesHandlers(latencyMs),
+    ...createPriceListsHandlers(latencyMs),
     ...createStockTransferHandlers(stockOfTransfers, latencyMs),
     http.get(warehousePath, async ({ params, request }) => {
       await delay(latencyMs)

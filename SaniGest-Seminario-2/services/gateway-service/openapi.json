@@ -1486,6 +1486,71 @@
         }
       }
     },
+    "/companies/{companyId}/customers/{customerId}/price-list" : {
+      "put" : {
+        "operationId" : "PriceList.assign",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "customerId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "null"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/companies/{companyId}/fiscal-sequences" : {
       "get" : {
         "operationId" : "FiscalSequence.get",
@@ -3255,6 +3320,67 @@
                     },
                     "data" : {
                       "$ref" : "#/components/schemas/CreditNoteBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/invoices/prices" : {
+      "post" : {
+        "operationId" : "Invoice.findPrices",
+        "tags" : [ "Invoice" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/CustomerPriceBody"
+                      }
                     }
                   },
                   "required" : [ "success", "message", "data" ]
@@ -6222,6 +6348,240 @@
                     },
                     "data" : {
                       "$ref" : "#/components/schemas/EffectivePermissionsBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/price-lists" : {
+      "get" : {
+        "operationId" : "PriceList.list",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "customerId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "type" : "array",
+                      "items" : {
+                        "$ref" : "#/components/schemas/PriceListSummaryBody"
+                      }
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "operationId" : "PriceList.create",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PriceListBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/companies/{companyId}/price-lists/{priceListId}" : {
+      "get" : {
+        "operationId" : "PriceList.get",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "priceListId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PriceListBody"
+                    }
+                  },
+                  "required" : [ "success", "message", "data" ]
+                }
+              }
+            }
+          },
+          "default" : {
+            "description" : "Error",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "operationId" : "PriceList.update",
+        "tags" : [ "PriceList" ],
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "priceListId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "type" : "object"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "2XX" : {
+            "description" : "Success",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "object",
+                  "properties" : {
+                    "success" : {
+                      "type" : "boolean",
+                      "const" : true
+                    },
+                    "message" : {
+                      "type" : "string"
+                    },
+                    "data" : {
+                      "$ref" : "#/components/schemas/PriceListBody"
                     }
                   },
                   "required" : [ "success", "message", "data" ]
@@ -13865,6 +14225,24 @@
         },
         "required" : [ "invoiceId", "invoiceNumber", "payment" ]
       },
+      "CustomerPriceBody" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : "string"
+          },
+          "unitPrice" : {
+            "type" : "string"
+          },
+          "priceListId" : {
+            "type" : "string"
+          },
+          "priceListName" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "productId", "unitPrice", "priceListId", "priceListName" ]
+      },
       "DeclinedInvitationBody" : {
         "type" : "object",
         "properties" : {
@@ -14376,6 +14754,12 @@
           "lot" : {
             "type" : [ "string", "null" ]
           },
+          "priceListId" : {
+            "type" : [ "string", "null" ]
+          },
+          "priceListName" : {
+            "type" : [ "string", "null" ]
+          },
           "serials" : {
             "type" : "array",
             "items" : {
@@ -14383,7 +14767,7 @@
             }
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "serials" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "priceListId", "priceListName", "serials" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",
@@ -16237,6 +16621,115 @@
           }
         },
         "required" : [ "used", "max" ]
+      },
+      "PriceListBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "companyId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "validFrom" : {
+            "type" : [ "string", "null" ]
+          },
+          "validTo" : {
+            "type" : [ "string", "null" ]
+          },
+          "customerCategories" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "REGULAR", "FREQUENT", "WHOLESALE", "CORPORATE" ]
+            }
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PriceListItemBody"
+            }
+          },
+          "customerCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "id", "companyId", "name", "active", "validFrom", "validTo", "customerCategories", "items", "customerCount", "version" ]
+      },
+      "PriceListItemBody" : {
+        "type" : "object",
+        "properties" : {
+          "productId" : {
+            "type" : [ "string", "null" ]
+          },
+          "productName" : {
+            "type" : [ "string", "null" ]
+          },
+          "productSku" : {
+            "type" : [ "string", "null" ]
+          },
+          "categoryId" : {
+            "type" : [ "string", "null" ]
+          },
+          "fixedPrice" : {
+            "type" : [ "string", "null" ]
+          },
+          "percent" : {
+            "type" : [ "string", "null" ]
+          },
+          "minQuantity" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "productId", "productName", "productSku", "categoryId", "fixedPrice", "percent", "minQuantity" ]
+      },
+      "PriceListSummaryBody" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "validFrom" : {
+            "type" : [ "string", "null" ]
+          },
+          "validTo" : {
+            "type" : [ "string", "null" ]
+          },
+          "customerCategories" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "REGULAR", "FREQUENT", "WHOLESALE", "CORPORATE" ]
+            }
+          },
+          "itemCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "customerCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "name", "active", "validFrom", "validTo", "customerCategories", "itemCount", "customerCount" ]
       },
       "ProductAttributeBody" : {
         "type" : "object",

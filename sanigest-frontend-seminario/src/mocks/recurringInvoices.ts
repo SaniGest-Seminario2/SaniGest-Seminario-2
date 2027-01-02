@@ -32,7 +32,7 @@ export function resetRecurringInvoicesMock(): void {
 
 function buildRecord(companyId: number, request: CreateRecurringRequest) {
   const customer = findMockCustomer(companyId, request.customerId)
-  const lines = linesOf(companyId, request.lines)
+  const lines = linesOf(companyId, request.customerId, request.nextDate, request.lines)
   return {
     customerId: request.customerId, customerName: customer?.fullName ?? 'Cliente', customerTaxId: customer?.taxId ?? null,
     frequency: request.frequency, nextDate: request.nextDate, endDate: request.endDate ?? null, creditDays: request.creditDays,

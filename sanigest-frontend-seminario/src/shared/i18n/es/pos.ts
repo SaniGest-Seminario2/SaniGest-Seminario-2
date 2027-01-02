@@ -7,7 +7,7 @@ export default {
   noSession: 'No tienes un turno de caja abierto: el efectivo de esta venta no entrará en ningún arqueo.',
   expiredSession: 'Tu turno de caja venció: el efectivo de esta venta se sumará a él hasta que hagas el arqueo.',
   uncertain: 'No sabemos si la venta se registró: la conexión tardó demasiado. Pulsa Reintentar: no se registrará dos veces.',
-  priceChanged: 'El total cambió al registrar la venta porque se actualizó un precio del catálogo. Cobra el total de esta pantalla.',
+  priceChanged: 'El total cambió al registrar la venta porque cambió un precio del catálogo o de la lista del cliente. Cobra el total de esta pantalla.',
   otherReceipts: 'Regímenes especiales y gubernamental se hacen en Facturación.',
   notForSale: '«{{name}}» no está disponible para la venta.',
   recorded: 'Venta {{number}} registrada',

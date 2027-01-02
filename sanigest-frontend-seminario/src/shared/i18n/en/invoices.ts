@@ -25,6 +25,7 @@ export default {
   alreadyIssued: 'This invoice has already been issued and cannot be edited.',
   quotedPrice: 'Price quoted in {{number}}. To lower it, use the discount.',
   recurringPrice: 'Price from the recurring invoice. To lower it, use the discount.',
+  listPrice: 'Price from the {{name}} list. To lower it, use the discount.',
   catalogPrice: 'Catalog price. To lower it, use the discount.',
   preliminary: 'Preliminary amounts: they are confirmed when you save.',
   serverTotals: 'Amounts calculated when the draft was saved.',
