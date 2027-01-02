@@ -263,7 +263,7 @@ public class PurchaseGrpcMapper {
             parseDecimal(line.getUnitCost(), path + "unitCost", errors),
             // Without a discount it is 0, unless the value sent is invalid (already reported).
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
-            parseDecimal(line.getItbisRate(), path + "itbisRate", errors));
+            parseDecimal(line.getItbisRate(), path + "itbisRate", errors)).withUnit(blankToNull(line.getUnit()), BigDecimal.ONE);
     }
 
     private static ExpenseCommand toExpense(ExpenseInput expense, ValidationErrors errors) {
@@ -334,6 +334,8 @@ public class PurchaseGrpcMapper {
                 .setProductName(orEmpty(line.getProductName()))
                 .setDescription(orEmpty(line.getDescription()))
                 .setQuantity(formatQuantity(line.getQuantity()))
+                .setUnit(orEmpty(line.getUnit()))
+                .setUnitFactor(formatQuantity(line.getUnitFactor()))
                 .setUnitCost(formatMoney(line.getUnitCost()))
                 .setDiscountPercent(formatMoney(line.getDiscountPercent()))
                 .setItbisRate(formatMoney(line.getItbisRate()))

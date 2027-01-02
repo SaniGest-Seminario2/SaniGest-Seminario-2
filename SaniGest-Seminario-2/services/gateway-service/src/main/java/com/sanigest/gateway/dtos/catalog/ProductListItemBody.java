@@ -2,6 +2,7 @@ package com.sanigest.gateway.dtos.catalog;
 
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
 import com.sanigest.contract.catalog.v1.StockStatus;
 import com.sanigest.gateway.openapi.AllowedValues;
 
@@ -29,7 +30,9 @@ public record ProductListItemBody(
     @AllowedValues(of = ProductStatus.class) String status,
     @Nullable String parentId,
     List<ProductAttributeBody> attributes,
-    int variantCount
+    int variantCount,
+    @AllowedValues(of = ProductUnit.class) String unit,
+    List<ProductUnitBody> units
 ) {
     /** No prices or costs: an accidental log must not reveal them. */
     @Override

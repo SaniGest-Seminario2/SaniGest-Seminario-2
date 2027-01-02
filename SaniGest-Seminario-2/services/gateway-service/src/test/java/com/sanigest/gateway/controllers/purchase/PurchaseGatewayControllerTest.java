@@ -83,6 +83,7 @@ class PurchaseGatewayControllerTest {
         var line = new HashMap<String, Object>();
         line.put("productId", PRODUCT);
         line.put("quantity", "2");
+        line.put("unit", "BOX");
         line.put("unitCost", "100.00");
         line.put("discountPercent", "10");
         line.put("itbisRate", "18");
@@ -139,6 +140,7 @@ class PurchaseGatewayControllerTest {
         assertEquals(PurchaseType.PURCHASE_TYPE_PURCHASE, request.getPurchase().getType());
         assertEquals(PaymentCondition.PAYMENT_CONDITION_CREDIT, request.getPurchase().getPaymentCondition());
         assertEquals("100.00", request.getPurchase().getLines(0).getUnitCost());
+        assertEquals("BOX", request.getPurchase().getLines(0).getUnit());
         assertFalse(request.getPurchase().hasExpense());
     }
 

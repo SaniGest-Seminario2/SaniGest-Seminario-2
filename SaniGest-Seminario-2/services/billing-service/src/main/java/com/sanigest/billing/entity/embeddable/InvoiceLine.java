@@ -8,6 +8,7 @@ import com.sanigest.billing.dtos.integration.CatalogItem;
 import com.sanigest.billing.dtos.integration.SalePrice;
 import com.sanigest.billing.enums.type.ProductType;
 import com.sanigest.billing.utils.calculator.InvoiceCalculator;
+import com.sanigest.validation.format.UnitQuantity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
@@ -39,9 +40,13 @@ public class InvoiceLine {
     @Column(name = "product_type", nullable = false, length = 20)
     private ProductType productType;
 
-    /** The catalog's unit of measure when saving; {@code null} in lines from before it was stored. */
+    /** The one of {@code quantity} and {@code unitPrice}; {@code null} in lines from before it was stored: the product's own. */
     @Column(length = 20)
     private String unit;
+
+    /** How many of the product's own unit {@code unit} held in the catalog when saving. */
+    @Column(name = "unit_factor", nullable = false, precision = 16, scale = 6)
+    private BigDecimal unitFactor;
 
     /** The catalog's category when saving; {@code null} without one and in lines from before it was stored. */
     @Column(name = "category_id")
@@ -101,7 +106,7 @@ public class InvoiceLine {
 
     protected InvoiceLine() {}
 
-    InvoiceLine(UUID productId, String productName, ProductType productType, String unit, UUID categoryId,
+    InvoiceLine(UUID productId, String productName, ProductType productType, String unit, BigDecimal unitFactor, UUID categoryId,
             UUID parentId, String parentName, BigDecimal quantity, BigDecimal unitPrice, BigDecimal discountPercent, BigDecimal itbisRate, boolean itbisExempt,
             BigDecimal subtotal, BigDecimal discount, BigDecimal itbis, BigDecimal total, UUID priceListId, String priceListName,
             BigDecimal originalPrice, String lot, List<String> serials) {
@@ -109,6 +114,7 @@ public class InvoiceLine {
         this.productName = productName;
         this.productType = productType;
         this.unit = unit;
+        this.unitFactor = unitFactor;
         this.categoryId = categoryId;
         this.parentId = parentId;
         this.parentName = parentName;
@@ -133,7 +139,7 @@ public class InvoiceLine {
         Objects.requireNonNull(item, "product");
         var amounts = InvoiceCalculator.calculateLine(line.quantity(), line.unitPrice(), line.discountPercent(),
             line.itbisRate());
-        return new InvoiceLine(line.productId(), item.name(), item.type(), item.unit(), item.categoryId(),
+        return new InvoiceLine(line.productId(), item.name(), item.type(), line.unit() == null ? item.unit() : line.unit(), line.unitFactor(), item.categoryId(),
             item.parentId(), item.parentName(), line.quantity(),
             InvoiceCalculator.roundToCents(line.unitPrice()), InvoiceCalculator.roundToCents(line.discountPercent()),
             InvoiceCalculator.roundToCents(line.itbisRate()), line.itbisExempt(), amounts.subtotal(),
@@ -142,16 +148,30 @@ public class InvoiceLine {
             line.originalPrice() == null ? null : InvoiceCalculator.roundToCents(line.originalPrice()), line.lot(), line.serials());
     }
 
-    /** Price each product had from the lists or the catalog when saved, also if another one was set by hand. It is the same on all its lines. */
+    /**
+     * Price each product had from the lists or the catalog when saved, for its own unit, also if another one was set by hand. It is the same
+     * on all its lines.
+     */
     public static Map<UUID, SalePrice> prices(List<InvoiceLine> lines) {
         return lines.stream().collect(Collectors.toMap(invoiceLine -> invoiceLine.productId,
-            invoiceLine -> invoiceLine.originalPrice != null ? SalePrice.own(invoiceLine.originalPrice)
-                : new SalePrice(invoiceLine.unitPrice, invoiceLine.priceListId, invoiceLine.priceListName), (first, same) -> first));
+            invoiceLine -> (invoiceLine.originalPrice != null ? SalePrice.own(invoiceLine.originalPrice)
+                : new SalePrice(invoiceLine.unitPrice, invoiceLine.priceListId, invoiceLine.priceListName))
+                .ofOwnUnit(invoiceLine.unitFactor), (first, same) -> first));
     }
 
-    /** Somebody already set this price by hand for the product. */
-    public boolean hasManualPrice(UUID product, BigDecimal price) {
-        return originalPrice != null && productId.equals(product) && unitPrice.compareTo(price) == 0;
+    /**
+     * Somebody already set this price by hand for the product.
+     *
+     * @param chosen unit of the price; {@code null}: the product's own
+     */
+    public boolean hasManualPrice(UUID product, String chosen, BigDecimal price) {
+        boolean sameUnit = chosen == null ? unitFactor.compareTo(BigDecimal.ONE) == 0 : chosen.equals(unit);
+        return originalPrice != null && productId.equals(product) && sameUnit && unitPrice.compareTo(price) == 0;
+    }
+
+    /** What it moves of the stock. */
+    public BigDecimal ownUnitQuantity() {
+        return UnitQuantity.toOwnUnit(quantity, unitFactor);
     }
 
     public static InvoiceCalculator.Amounts sum(List<InvoiceLine> lines) {
@@ -173,8 +193,8 @@ public class InvoiceLine {
         var already = InvoiceCalculator.calculateLine(before, unitPrice, discountPercent, itbisRate);
         var creditedItbis = until.itbis().subtract(already.itbis());
         var creditedTotal = until.total().subtract(already.total());
-        return new InvoiceLine(productId, productName, productType, unit, categoryId, parentId, parentName, credited, unitPrice, discountPercent,
-            itbisRate, itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
+        return new InvoiceLine(productId, productName, productType, unit, unitFactor, categoryId, parentId, parentName, credited, unitPrice,
+            discountPercent, itbisRate, itbisExempt, until.subtotal().subtract(already.subtotal()), until.discount().subtract(already.discount()),
             withoutItbis ? InvoiceCalculator.ZERO : creditedItbis,
             withoutItbis ? creditedTotal.subtract(creditedItbis) : creditedTotal, priceListId, priceListName, null, lot, chosen);
     }
@@ -183,6 +203,7 @@ public class InvoiceLine {
     public String getProductName() { return productName; }
     public ProductType getProductType() { return productType; }
     public String getUnit() { return unit; }
+    public BigDecimal getUnitFactor() { return unitFactor; }
     public UUID getCategoryId() { return categoryId; }
     public UUID getParentId() { return parentId; }
     public String getParentName() { return parentName; }

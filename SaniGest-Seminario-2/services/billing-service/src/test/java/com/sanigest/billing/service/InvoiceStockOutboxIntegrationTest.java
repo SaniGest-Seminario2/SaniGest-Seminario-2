@@ -83,6 +83,20 @@ class InvoiceStockOutboxIntegrationTest {
     }
 
     @Test
+    void aBoxTakesOutTheUnitsItHolds() {
+        var line = lines().getFirst().withUnit("BOX", new java.math.BigDecimal("12"));
+        var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED).withLines(List.of(line)), UUID.randomUUID()),
+            WITH_TAX_ID, ITEMS, ACTOR);
+
+        var event = JSON.readValue((String) outbox().getFirst().get("payload"), StockMovementEvent.class);
+        assertEquals(0, event.lines().getFirst().quantity().compareTo(new java.math.BigDecimal("24")));
+        var saved = service.get(10, invoice.getId()).getLines().getFirst();
+        assertEquals("BOX", saved.getUnit());
+        assertEquals(new java.math.BigDecimal("12.000000"), saved.getUnitFactor());
+        assertEquals(0, saved.getQuantity().compareTo(new java.math.BigDecimal("2")));
+    }
+
+    @Test
     void theMovementLeavesFromTheWarehouseOfTheInvoice() {
         UUID warehouse = UUID.randomUUID();
         var invoice = service.create(new CreateInvoiceCommand(cash(10, InvoiceStatus.ISSUED).withWarehouse(warehouse),

@@ -22,8 +22,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -248,9 +246,7 @@ public class StockLevelRepository {
         }
         String text = TextNormalizer.fold(query.text());
         if (!text.isEmpty()) {
-            where.append(" AND (").append(Stream.of("p.name", "p.sku", "p.barcode")
-                .map(column -> ProductSpecifications.foldedSql(column) + " LIKE :text ESCAPE '\\'")
-                .collect(Collectors.joining(" OR "))).append(')');
+            where.append(" AND ").append(ProductSpecifications.matchesTextSql());
             params.put("text", "%" + ProductSpecifications.escape(text) + "%");
         }
         if (query.status() != null) {

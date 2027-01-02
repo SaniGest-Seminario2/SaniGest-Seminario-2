@@ -1,6 +1,7 @@
 package com.sanigest.catalog.mappers;
 
 import com.google.protobuf.Timestamp;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
@@ -19,23 +20,36 @@ public final class ContractValues {
     private static final int QUANTITY_DECIMALS = 4;
     /** Up to 12 integer digits, what {@code NUMERIC(16,4)} accepts. The decimals are checked separately. */
     private static final Pattern QUANTITY = Pattern.compile("\\d{1,12}(\\.\\d{1,20})?");
+    /** Up to 10 integer digits, what {@code NUMERIC(16,6)} accepts. */
+    private static final Pattern FACTOR = Pattern.compile("\\d{1,10}(\\.\\d{1,20})?");
     private static final Pattern MONEY = Pattern.compile("\\d{1,13}(\\.\\d{1,2})?");
     public static final String INVALID_MONEY = "invalidMoney";
     private static final String INVALID_QUANTITY = "invalidQuantity";
-    private static final String TOO_MANY_DECIMALS = "maxDecimals(max=" + QUANTITY_DECIMALS + ")";
 
     private ContractValues() {}
 
     /** Optional. Trailing zeros do not count as decimals: {@code 2.50000} is valid. */
     public static BigDecimal parseQuantity(String value, String field, ValidationErrors errors) {
-        if (value.isBlank()) return null;
-        if (!QUANTITY.matcher(value.strip()).matches()) {
+        return value.isBlank() ? null : parseDecimal(value, QUANTITY, QUANTITY_DECIMALS, field, errors);
+    }
+
+    /** How many of a unit another one holds. Required. */
+    public static BigDecimal parseFactor(String value, String field, ValidationErrors errors) {
+        if (value.isBlank()) {
+            errors.reject(field, REQUIRED);
+            return null;
+        }
+        return parseDecimal(value, FACTOR, UnitConversion.FACTOR_DECIMALS, field, errors);
+    }
+
+    private static BigDecimal parseDecimal(String value, Pattern format, int decimals, String field, ValidationErrors errors) {
+        if (!format.matcher(value.strip()).matches()) {
             errors.reject(field, INVALID_QUANTITY);
             return null;
         }
         var parsed = new BigDecimal(value.strip()).stripTrailingZeros();
-        if (parsed.scale() > QUANTITY_DECIMALS) {
-            errors.reject(field, TOO_MANY_DECIMALS);
+        if (parsed.scale() > decimals) {
+            errors.reject(field, "maxDecimals(max=" + decimals + ")");
             return null;
         }
         return parsed;

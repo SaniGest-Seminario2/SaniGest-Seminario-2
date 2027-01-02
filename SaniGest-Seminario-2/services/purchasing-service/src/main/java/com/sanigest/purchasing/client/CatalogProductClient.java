@@ -6,6 +6,8 @@ import com.sanigest.contract.catalog.v1.GetWarehouseRequest;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductType;
+import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.StockedSerial;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.RemoteErrors;
@@ -17,6 +19,7 @@ import com.sanigest.purchasing.dtos.integration.CatalogProduct;
 import io.grpc.Status;
 import io.grpc.StatusRuntimeException;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -58,13 +61,19 @@ public class CatalogProductClient {
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_LOT,
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL,
                 product.getCategoryId().isEmpty() ? null : UUID.fromString(product.getCategoryId()),
-                product.getHasVariants()));
+                product.getHasVariants(), unitName(product.getUnit()),
+                product.getUnitsList().stream().filter(ProductUnitConversion::getForPurchase).collect(Collectors.toMap(
+                    other -> unitName(other.getUnit()), other -> new BigDecimal(other.getFactor())))));
         } catch (StatusRuntimeException exception) {
             if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
             }
             throw RemoteErrors.translate(exception.getStatus(), "catalog");
         }
+    }
+
+    private static String unitName(ProductUnit unit) {
+        return unit.name().replace("PRODUCT_UNIT_", "");
     }
 
     /**

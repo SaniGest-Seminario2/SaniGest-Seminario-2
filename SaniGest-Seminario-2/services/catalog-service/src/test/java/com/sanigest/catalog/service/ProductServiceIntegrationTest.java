@@ -14,6 +14,7 @@ import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.catalog.exceptions.ProductErrors;
 import com.sanigest.catalog.support.StockChecks;
 import com.sanigest.catalog.worker.ProductCostBackfill;
@@ -380,14 +381,84 @@ class ProductServiceIntegrationTest {
         seed();
         var coffee = list(query("sku-caf", null, null, null)).items().getFirst().getId();
         jdbc.update("UPDATE products SET barcode = 'ABC-746002' WHERE id = ?", coffee);
+        // Repeated, as it could be before a barcode had to be of one item.
+        jdbc.update("UPDATE products SET barcode = '746001' WHERE name IN ('cartucho', 'Papel', 'Portátil')");
         assertEquals(List.of("Café"), names(code("abc-746002")));
         assertEquals(List.of("Café"), names(code("sku-caf")));
-        // The barcode is not unique.
         assertEquals(List.of("cartucho", "Papel", "Portátil"), names(code("746001")));
         assertEquals(List.of(), names(code("74600")));
         assertEquals(List.of(), names(code("%")));
         // The text search does accept a part.
         assertEquals(List.of("Café"), names(query("746002", null, null, null)));
+    }
+
+    // === Other units and their barcodes ===
+
+    @Test
+    void theCodeOfABoxFindsItsProduct() {
+        var water = service.create(withBarcode(tracked(10, "Agua", "AGU", "0", "1"), "7460").withUnits(List.of(
+            holding(10, ProductUnit.BOX, "24", "7460-C"), holding(10, ProductUnit.PACKAGE, "6", null))), ACTOR);
+        service.create(tracked(10, "Jugo", "JUG", "0", "1"), ACTOR);
+        service.create(withBarcode(tracked(20, "De otra empresa", "AGU", "0", "1"), "7460").withUnits(List.of(
+            holding(20, ProductUnit.BOX, "12", "7460-C"))), ACTOR);
+
+        assertEquals(List.of("Agua"), names(code("7460-c")));
+        assertEquals(List.of("Agua"), names(code("7460")));
+        assertEquals(List.of("Agua"), names(query("60-c", null, null, null)));
+        // From the smallest to the largest.
+        assertEquals(List.of(holding(10, ProductUnit.PACKAGE, "6", null), holding(10, ProductUnit.BOX, "24", "7460-C")),
+            service.get(10, water.getId()).getUnits());
+    }
+
+    @Test
+    void aBarcodeBelongsToOneProductOfTheCompany() {
+        var water = service.create(withBarcode(tracked(10, "Agua", "AGU", "0", "1"), "7460").withUnits(List.of(
+            holding(10, ProductUnit.BOX, "24", "7460-C"))), ACTOR);
+        assertInvalid("barcode: barcodeTaken; units[0].barcode: barcodeTaken",
+            () -> service.create(withBarcode(tracked(10, "Jugo", "JUG", "0", "1"), "7460-c").withUnits(List.of(
+                holding(10, ProductUnit.BOX, "12", "7460"))), ACTOR));
+        var juice = service.create(tracked(10, "Jugo", "JUG", "0", "1"), ACTOR);
+        assertInvalid("barcode: barcodeTaken", () -> service.update(new UpdateProductCommand(juice.getId(),
+            juice.getVersion(), withBarcode(tracked(10, "Jugo", "JUG", null, "1"), "7460-C")), ACTOR));
+        // Its own do not count, even if they change places.
+        service.update(new UpdateProductCommand(water.getId(), water.getVersion(), withBarcode(tracked(10, "Agua", "AGU", null, "1"), "7460-C")
+            .withUnits(List.of(holding(10, ProductUnit.BOX, "24", "7460")))), ACTOR);
+    }
+
+    @Test
+    void oneThatWasRepeatedBeforeTheRuleCanStillBeEdited() {
+        var water = service.create(tracked(10, "Agua", "AGU", "0", "1"), ACTOR);
+        service.create(withBarcode(tracked(10, "Jugo", "JUG", "0", "1"), "7460"), ACTOR);
+        jdbc.update("UPDATE products SET barcode = '7460' WHERE id = ?", water.getId());
+        var edited = service.update(new UpdateProductCommand(water.getId(), water.getVersion(),
+            withBarcode(tracked(10, "Agua fría", "AGU", null, "1"), "7460")), ACTOR);
+        assertEquals("Agua fría", edited.getName());
+    }
+
+    @Test
+    void savingTheSameUnitsDoesNotRaiseTheVersion() {
+        var values = tracked(10, "Agua", "AGU", null, "1");
+        var water = service.create(values.withUnits(List.of(holding(10, ProductUnit.BOX, "24", null),
+            holding(10, ProductUnit.PACKAGE, "6", null))), ACTOR);
+        var same = service.update(new UpdateProductCommand(water.getId(), water.getVersion(), values.withUnits(List.of(
+            holding(10, ProductUnit.PACKAGE, "6.0", null), holding(10, ProductUnit.BOX, "24", null)))), ACTOR);
+        assertEquals(water.getVersion(), same.getVersion());
+        var changed = service.update(new UpdateProductCommand(water.getId(), water.getVersion(),
+            values.withUnits(List.of(holding(10, ProductUnit.BOX, "12", null)))), ACTOR);
+        assertEquals(water.getVersion() + 1, changed.getVersion());
+        assertEquals(List.of(holding(10, ProductUnit.BOX, "12", null)), service.get(10, water.getId()).getUnits());
+    }
+
+    @Test
+    void anImportSaysTheRowWhoseBarcodeIsTaken() {
+        service.create(withBarcode(tracked(10, "Agua", "AGU", "0", "1"), "7460"), ACTOR);
+        var rows = List.of(withBarcode(tracked(10, "Agua", "AGU", "0", "1"), "7460"), withBarcode(tracked(10, "Jugo", "JUG", "0", "1"), "7461"),
+            withBarcode(tracked(10, "Té", "TE", "0", "1"), "7461"), withBarcode(tracked(10, "Café", "CAF", "0", "1"), "7460"));
+        for (boolean validateOnly : new boolean[] {true, false}) {
+            assertInvalid("rows[2].barcode: barcodeTaken; rows[3].barcode: barcodeTaken",
+                () -> service.importAll(10, rows, ACTOR, validateOnly));
+        }
+        assertEquals(1, service.importAll(10, rows.subList(0, 2), ACTOR, false).newCount());
     }
 
     @Test
@@ -464,6 +535,12 @@ class ProductServiceIntegrationTest {
 
     private void assertRejected(String change, UUID id) {
         assertThrows(Exception.class, () -> jdbc.update("UPDATE products SET " + change + " WHERE id = ?", id), change);
+    }
+
+    private static void assertInvalid(String details, Executable action) {
+        var exception = assertThrows(ServiceException.class, action);
+        assertEquals(ErrorCode.INVALID_ARGUMENT, exception.getCode());
+        assertEquals(details, exception.getMessage());
     }
 
     private static void assertConflict(String message, Executable action) {

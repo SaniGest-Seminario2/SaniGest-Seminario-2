@@ -233,6 +233,7 @@ export default {
   field_tracking: 'Tracking method',
   field_type: 'Type',
   field_unit: 'Unit',
+  field_units: 'Other units',
   field_upgrade: 'Plan upgrade',
   field_validUntil: 'Valid until',
   field_warehouse: 'Delivery place',

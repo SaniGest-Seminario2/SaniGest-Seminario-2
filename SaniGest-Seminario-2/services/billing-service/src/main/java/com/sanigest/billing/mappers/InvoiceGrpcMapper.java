@@ -230,7 +230,7 @@ public class InvoiceGrpcMapper {
             // Without a discount it is 0, unless the value sent is invalid (already reported).
             discount == null && line.getDiscountPercent().isBlank() ? BigDecimal.ZERO : discount,
             parseDecimal(line.getItbisRate(), path + "itbisRate", errors),
-            line.getItbisExempt());
+            line.getItbisExempt()).withUnit(blankToNull(line.getUnit()), BigDecimal.ONE);
         return line.getManualPrice() ? command.withManualPrice(null) : command;
     }
 
@@ -399,7 +399,7 @@ public class InvoiceGrpcMapper {
             .setDiscount(formatMoney(line.getDiscount()))
             .setItbis(formatMoney(line.getItbis()))
             .setTotal(formatMoney(line.getTotal()))
-            .setUnit(orEmpty(line.getUnit()))
+            .setUnit(orEmpty(line.getUnit())).setUnitFactor(formatQuantity(line.getUnitFactor()))
             .setLot(orEmpty(line.getLot())).addAllSerials(line.getSerials())
             .setPriceListId(line.getPriceListId() == null ? "" : line.getPriceListId().toString())
             .setPriceListName(orEmpty(line.getPriceListName()))

@@ -40,6 +40,7 @@ import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 import com.sanigest.validation.format.SerialNumbers;
+import com.sanigest.validation.format.UnitQuantity;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -150,7 +151,7 @@ public class InvoiceFacade {
      * What the customer's price lists say, to show it before saving. Only the items that have a price in some of them.
      *
      * @param date       of the document
-     * @param quantities units of each item in the whole document
+     * @param quantities of each item in the whole document, in its own unit
      */
     public Map<UUID, SalePrice> findListPrices(long companyId, UUID customerId, LocalDate date, Map<UUID, BigDecimal> quantities,
             String authorization) {
@@ -306,17 +307,18 @@ public class InvoiceFacade {
      *
      * @param saved lines of the draft being edited; empty in a new invoice
      */
-    private References resolveReferences(InvoiceCommand values, Grant terms, Map<UUID, SalePrice> agreed,
+    private References resolveReferences(InvoiceCommand requested, Grant terms, Map<UUID, SalePrice> agreed,
             List<InvoiceLine> saved, String authorization) {
-        if (ManualPricePolicy.setsPrices(values.lines(), saved)) {
-            permissions.requirePermission(values.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
+        if (ManualPricePolicy.setsPrices(requested.lines(), saved)) {
+            permissions.requirePermission(requested.companyId(), BillingPermission.PRICES_OVERRIDE.name(), authorization);
         }
         var errors = new ValidationErrors();
-        var customer = referenceResolver.findCustomer(values.companyId(), values.customerId(), authorization, errors);
-        if (customer.isPresent() && values.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
+        var customer = referenceResolver.findCustomer(requested.companyId(), requested.customerId(), authorization, errors);
+        if (customer.isPresent() && requested.receiptType().requiresCustomerTaxId() && customer.get().taxId() == null) {
             errors.reject("receiptType", InvoiceErrors.TAX_ID_REQUIRED);
         }
-        var items = referenceResolver.findItems(values.companyId(), values.lines(), authorization, errors);
+        var items = referenceResolver.findItems(requested.companyId(), requested.lines(), authorization, errors);
+        var values = requested.withLines(SaleReferenceResolver.withUnits(requested.lines(), items, errors));
         var serials = new HashSet<String>();
         for (int i = 0; i < values.lines().size(); i++) {
             var line = values.lines().get(i);
@@ -332,7 +334,7 @@ public class InvoiceFacade {
                 if (!serials.add(line.productId() + serial)) errors.reject("lines[" + i + "].serials", "serialRepeated(serial=" + serial + ")");
             }
             if (values.status() == InvoiceStatus.ISSUED) {
-                SerialNumbers.requireOnePerUnit(line.quantity(), line.serials(), "lines[" + i + "].", errors);
+                SerialNumbers.requireOnePerUnit(line.ownUnitQuantity(), line.serials(), "lines[" + i + "].", errors);
             }
         }
         if (values.status() == InvoiceStatus.ISSUED) {
@@ -343,9 +345,9 @@ public class InvoiceFacade {
             if (closedMonths.includes(values.issueDate())) errors.reject("issueDate", closedMonths.message());
             // Early notice, together with the other errors. The reservation (withReservedStock) is what decides.
             var shortages = new ArrayList<StockShortage>();
-            stockDemand(values, items).forEach((productId, requested) -> {
+            stockDemand(values, items).forEach((productId, demand) -> {
                 var item = items.get(productId);
-                if ((!terms.allowNegativeStock() || item.byLot() || item.serialized()) && requested.quantity().compareTo(item.stock()) > 0) {
+                if ((!terms.allowNegativeStock() || item.byLot() || item.serialized()) && demand.quantity().compareTo(item.stock()) > 0) {
                     shortages.add(new StockShortage(productId, null, item.stock().max(BigDecimal.ZERO), false));
                 }
             });
@@ -393,7 +395,8 @@ public class InvoiceFacade {
                 errors.reject("lines[" + i + "].serials", "serialNotAvailable(serial=" + shortage.get().lot() + ")");
             } else {
                 errors.reject("lines[" + i + "].quantity",
-                    InvoiceErrors.INSUFFICIENT_STOCK.formatted(shortage.get().available().stripTrailingZeros().toPlainString()));
+                    InvoiceErrors.INSUFFICIENT_STOCK.formatted(UnitQuantity.fromOwnUnit(shortage.get().available(), line.unitFactor())
+                        .stripTrailingZeros().toPlainString()));
             }
         }
     }

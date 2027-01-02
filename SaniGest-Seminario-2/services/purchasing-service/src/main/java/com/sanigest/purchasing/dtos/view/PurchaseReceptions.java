@@ -16,7 +16,7 @@ import java.util.UUID;
 /**
  * A purchase's receipts of goods and what is pending for each product. A purchase registered with complete
  * reception has no
- * receipts: everything was received at that time.
+ * receipts: everything was received at that time. The quantities are in each product's own unit, whatever the lines are in.
  */
 public record PurchaseReceptions(UUID purchaseId, ReceptionStatus status, long purchaseVersion,
         List<ReceptionProduct> products, List<PurchaseReception> receptions) {
@@ -33,7 +33,7 @@ public record PurchaseReceptions(UUID purchaseId, ReceptionStatus status, long p
         Map<UUID, ReceptionProduct> products = new LinkedHashMap<>();
         for (PurchaseLine line : purchase.getLines()) {
             products.merge(line.getProductId(),
-                new ReceptionProduct(line.getProductId(), line.getProductName(), line.getQuantity(), BigDecimal.ZERO),
+                new ReceptionProduct(line.getProductId(), line.getProductName(), line.ownUnitQuantity(), BigDecimal.ZERO),
                 (left, right) -> new ReceptionProduct(left.productId(), left.productName(),
                     left.ordered().add(right.ordered()), left.received()));
         }

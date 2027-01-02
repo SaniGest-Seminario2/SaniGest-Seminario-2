@@ -218,6 +218,11 @@ export default {
 
   // Products and stock
   invalidSku: 'Solo admite letras, números, punto, guion, guion bajo y /',
+  barcodeTaken: 'Otro artículo de la empresa ya tiene este código de barras',
+  barcodeRepeated: 'Repite otro código de barras de este artículo',
+  unitRepeated: 'Repite otra unidad de este artículo',
+  unitNotSold: 'Este artículo no se vende en esta unidad',
+  unitNotPurchased: 'Este artículo no se compra en esta unidad',
   invalidBarcode: 'Solo admite letras, números y guiones',
   categoryTypeMismatch: 'No corresponde al tipo de artículo',
   categoryNotFound: 'La categoría no existe en la empresa',

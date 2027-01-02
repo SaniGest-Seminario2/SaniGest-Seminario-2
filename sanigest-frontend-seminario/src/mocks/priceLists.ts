@@ -3,13 +3,14 @@ import { priceListItemKey } from '@/services/products/priceLists'
 import { apiBaseUrl } from '@/shared/config/env'
 import { translator } from '@/shared/i18n'
 import { divideHalfUp, fromCents, signedCents, toCents } from '@/shared/lib/decimal'
+import { OWN_UNIT_FACTOR, toOwnUnit } from '@/services/products/units'
 import { compareQuantities } from '@/shared/lib/quantity'
-import type { CustomerPrice, CustomerPricesQuery, InvoiceLineInput } from '@/types/invoices'
+import type { CustomerPrice, InvoiceLineInput } from '@/types/invoices'
 import type { ImportedPrice, PriceList, PriceListInput, PriceListItem, PriceListSummary } from '@/types/priceLists'
 import { findMockCustomer } from './customers'
 import { companyOf, maskedConflict, normalizeText, NOT_FOUND, respondWith } from './mockSupport'
 import { findMockMainCategory } from './productCategories'
-import { findMockProduct, findMockProductBySku } from './products'
+import { findMockProduct, findMockProductBySku, findMockUnit } from './products'
 
 /** Simulated price lists, with the server's rules and error codes, and the prices they give in the documents. Each company starts without any. */
 
@@ -60,14 +61,17 @@ const toSummary = (list: StoredList): PriceListSummary => {
   return { id, name, active, validFrom, validTo, customerCategories, itemCount: items.length, customerCount }
 }
 
-/** Like `SalePricePolicy`: the customer's list, then the one of their category; inside, what is closest to the item and its largest minimum. */
-export function findMockListPrices(companyId: number, { customerId, date, lines }: Omit<CustomerPricesQuery, 'companyId'>): CustomerPrice[] {
+type PricedDocument = { customerId: string; date: string; lines: readonly { productId: string; unit?: string; quantity: string }[] }
+
+/** Of the own unit of each item. Like `SalePricePolicy`: the customer's list, then the one of their category; inside, what is closest to the item and its largest minimum. */
+export function findMockListPrices(companyId: number, { customerId, date, lines }: PricedDocument): CustomerPrice[] {
   const category = findMockCustomer(companyId, customerId)?.category
   const own = listsOf(companyId).find((list) => list.id === assigned.get(assignmentKey(companyId, customerId)))
   const ofCategory = listsOf(companyId).find((list) => category !== undefined && list.customerCategories.includes(category))
   const valid = [own, ofCategory].filter((list) => list !== undefined).filter((list) =>
     list.active && (!list.validFrom || date >= list.validFrom) && (!list.validTo || date <= list.validTo))
-  return lines.flatMap(({ productId, quantity }) => {
+  return lines.flatMap(({ productId, unit, quantity: inUnit }) => {
+    const quantity = toOwnUnit(inUnit, findMockUnit(companyId, productId, unit, 'forSale')?.unitFactor ?? OWN_UNIT_FACTOR)
     const product = findMockProduct(companyId, productId)
     if (!product) return []
     const main = product.categoryId ? findMockMainCategory(companyId, product.categoryId) : null
@@ -85,7 +89,7 @@ export function findMockListPrices(companyId: number, { customerId, date, lines 
 const priceOf = (base: string, { fixedPrice, percent }: PriceListItem) =>
   fixedPrice ?? fromCents(divideHalfUp(toCents(base) * (10_000n + signedCents(percent ?? '0.00')), 10_000n))
 
-/** The price of the lists or the catalog, unless another one was set by hand. */
+/** The price of the lists or the catalog, for the unit of the line, unless another one was set by hand. */
 export function pricedLine({ manualPrice, ...line }: InvoiceLineInput, normalPrice: string | undefined): InvoiceLineInput {
   return manualPrice && line.unitPrice !== normalPrice ? { ...line, manualPrice } : { ...line, unitPrice: normalPrice ?? line.unitPrice }
 }

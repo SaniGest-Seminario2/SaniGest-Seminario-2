@@ -2,6 +2,7 @@ package com.sanigest.catalog.entity;
 
 import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.dtos.view.ProductAttribute;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
@@ -9,11 +10,16 @@ import com.sanigest.catalog.enums.type.ProductType;
 import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.catalog.utils.calculator.ProductPricing;
 
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
@@ -22,10 +28,14 @@ import jakarta.persistence.Version;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
+import org.hibernate.annotations.Fetch;
+import org.hibernate.annotations.FetchMode;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -77,6 +87,13 @@ public class Product {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private ProductUnit unit;
+
+    /** Besides {@code unit}. They are read with the item: the list shows them and the documents need them. */
+    @ElementCollection(fetch = FetchType.EAGER)
+    @Fetch(FetchMode.SUBSELECT)
+    @CollectionTable(name = "product_units", joinColumns = @JoinColumn(name = "product_id"))
+    @OrderBy("factor, unit")
+    private List<UnitConversion> units = new ArrayList<>();
 
     @Column(length = 1000)
     private String description;
@@ -214,6 +231,11 @@ public class Product {
         brandId = values.brandId();
         barcode = values.barcode();
         unit = Objects.requireNonNull(values.unit(), "unit");
+        // Only if they are others: replacing the content raises the version.
+        if (!Set.copyOf(units).equals(Set.copyOf(values.units()))) {
+            units.clear();
+            units.addAll(values.units());
+        }
         description = values.description();
         cost = Objects.requireNonNull(values.cost(), "cost");
         price = Objects.requireNonNull(values.price(), "price");
@@ -270,7 +292,10 @@ public class Product {
     /** {@code null} without a brand. */
     public UUID getBrandId() { return brandId; }
     public String getBarcode() { return barcode; }
+    /** The one its stock is counted in. */
     public ProductUnit getUnit() { return unit; }
+    /** The others in which it is bought or sold. */
+    public List<UnitConversion> getUnits() { return List.copyOf(units); }
     public String getDescription() { return description; }
     public BigDecimal getCost() { return cost; }
     public BigDecimal getPrice() { return price; }

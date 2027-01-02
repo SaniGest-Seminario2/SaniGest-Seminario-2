@@ -10,7 +10,7 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { mockCategoryId } from '@/mocks/productCategories'
-import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createProductsHandlers, resetProductsMock, setMockUnits } from '@/mocks/products'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
 import { BARCODE_MESSAGE, PRICE_POSITIVE, SKU_MESSAGE } from '@/schemas/products'
@@ -200,7 +200,7 @@ describe('creation', () => {
   it('initial values and sections from the mockup', async () => {
     await openNew()
     expect(screen.getAllByRole('heading', { level: 3 }).map((element) => element.textContent))
-      .toEqual(['Información general', 'Información financiera', 'Control de inventario', 'Información comercial'])
+      .toEqual(['Información general', 'Información financiera', 'Otras unidades', 'Control de inventario', 'Información comercial'])
     expect(screen.queryByText(/Administrar categorías/)).toBeNull()
     expect(getField('Existencia inicial').value).toBe('0')
     expect(getField(/^Stock mínimo/).value).toBe('5')
@@ -208,6 +208,50 @@ describe('creation', () => {
     expect(getField('Controlar existencias').checked && getField('Disponible para ventas').checked && getField('Disponible para compras').checked).toBe(true)
     await userEvent.click(getField('Controlar existencias'))
     expect(screen.queryByLabelText(/^Stock mínimo/)).toBeNull()
+  })
+
+  it('an item is also sold by the box, with its own barcode', async () => {
+    const { writes } = await openNew()
+    await userEvent.type(getField(/^Nombre/), 'Refresco')
+    await userEvent.type(getField(/^Precio de venta/), '50')
+    await userEvent.type(getField('Código de barras'), '7460000009001')
+    await userEvent.selectOptions(getSelect(/^Categoría\*?$/), 'Tecnología')
+    await userEvent.click(getButton('Agregar unidad'))
+    const box = within(screen.getByRole('group', { name: 'Otra unidad 1' }))
+    expect((box.getByLabelText(/^Unidad/) as HTMLSelectElement).value).toBe('BOX')
+    await userEvent.type(box.getByLabelText('Código de barras'), '7460000009001')
+    await userEvent.click(getButton('Guardar artículo'))
+    expect(await box.findByText('Repite otro código de barras de este artículo')).toBeTruthy()
+    expect(box.getByText('Debe ser una cantidad mayor que 0')).toBeTruthy()
+    expect(writes).toHaveLength(0)
+
+    await userEvent.type(box.getByLabelText(/^Cuántas contiene \(Unidad\)/), '12')
+    await userEvent.clear(box.getByLabelText('Código de barras'))
+    // The one another item already has.
+    await userEvent.type(box.getByLabelText('Código de barras'), '7460000001000')
+    await userEvent.click(getButton('Guardar artículo'))
+    expect(await box.findByText('Otro artículo de la empresa ya tiene este código de barras')).toBeTruthy()
+
+    await userEvent.clear(box.getByLabelText('Código de barras'))
+    await userEvent.type(box.getByLabelText('Código de barras'), '7460000009012')
+    await userEvent.click(getButton('Guardar artículo'))
+    await screen.findByText('Artículo registrado correctamente')
+    expect(writes.at(-1)?.units).toEqual([{ unit: 'BOX', factor: '12', barcode: '7460000009012', forSale: true, forPurchase: true }])
+  })
+
+  it('the record shows the other units and the edit keeps them', async () => {
+    resetProductsMock()
+    setMockUnits(1, PAPER.replace('/products/', ''), [{ unit: 'BOX', factor: '10', barcode: '746B', forSale: true, forPurchase: false }])
+    const { writes } = setup(PAPER)
+    await screen.findByText('Caja de 10', { selector: 'small' })
+    expect(valueOf('Caja de 10')).toBe('Se vende · 746B')
+    cleanup()
+    const edit = await openEdit(PAPER)
+    await retypeText(/^Nombre/, 'Papel bond')
+    await userEvent.click(getButton('Guardar cambios'))
+    await waitFor(() => expect(edit.writes).toHaveLength(1))
+    expect(edit.writes[0].units).toEqual([{ unit: 'BOX', factor: '10', barcode: '746B', forSale: true, forPurchase: false }])
+    expect(writes).toHaveLength(0)
   })
 
   it('changing the type reloads categories and units and clears what does not apply', async () => {
@@ -523,7 +567,7 @@ describe('detail page', () => {
       description: null, cost: '1.00', price: '2.00', taxRate: '16.00', trackInventory: false, minStock: null, maxStock: null,
       location: null, mainSupplierId: null, mainSupplierName: null, status: 'INACTIVE', availableForSale: true,
       availableForPurchase: false, currentStock: null, stockStatus: null, stockValue: null, createdBy: 'u', createdAt: null,
-      updatedAt: null, parentId: null, attributes: [], hasVariants: false, ...detail,
+      updatedAt: null, parentId: null, attributes: [], hasVariants: false, units: [], ...detail,
     })))
     expect(await screen.findByRole('heading', { level: 2, name: 'Papel' })).toBeTruthy()
     expect(screen.getByText('PRO-1 · Sin categoría · Inactivo')).toBeTruthy()

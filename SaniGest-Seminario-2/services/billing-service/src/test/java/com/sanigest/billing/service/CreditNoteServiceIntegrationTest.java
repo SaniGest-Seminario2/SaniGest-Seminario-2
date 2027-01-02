@@ -349,6 +349,23 @@ class CreditNoteServiceIntegrationTest {
         assertEquals(List.of("S1"), rest.getLines().getFirst().getCredited().getSerials());
     }
 
+    /** A bottle of a box of 12, which can only be written as 0.0833 boxes. */
+    @Test
+    void aPartOfABoxReturnsItsUnits() {
+        var line = new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal("1200.00"), BigDecimal.ZERO, new BigDecimal("18"), false)
+            .withUnit("BOX", new BigDecimal("12"));
+        var invoice = invoices.create(new CreateInvoiceCommand(invoice(10, InvoiceStatus.ISSUED, InvoiceReceiptType.CREDITO_FISCAL,
+            PaymentCondition.CREDIT).withLines(List.of(line)), UUID.randomUUID(), 0, TRADITIONAL), WITH_TAX_ID, ITEMS, ACTOR);
+        jdbc.update("TRUNCATE outbox_events");
+
+        var note = credit(invoice, List.of(new Line(0, new BigDecimal("0.0833"))), CashPayment.NONE);
+
+        assertEquals("BOX", note.getLines().getFirst().getCredited().getUnit());
+        assertEquals(0, events(StockMovementEvent.EVENT_TYPE, StockMovementEvent.class).getFirst().lines().getFirst().quantity()
+            .compareTo(BigDecimal.ONE));
+        assertEquals("1", events(SaleCreditedEvent.EVENT_TYPE, SaleCreditedEvent.class).getFirst().data().lines().getFirst().quantity());
+    }
+
     private static List<String> serials(StockMovementEvent event) {
         return event.lines().getFirst().lots().stream().map(StockMovementEvent.Lot::lot).toList();
     }

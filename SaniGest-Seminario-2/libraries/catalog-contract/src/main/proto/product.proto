@@ -228,13 +228,22 @@ enum ProductTracking {
   PRODUCT_TRACKING_SERIAL = 3;                // One by one, each with its serial number; without initial_stock
 }
 
+// Another unit in which a product is bought or sold, besides its own. Its stock is always counted in its own.
+message ProductUnitConversion {
+  ProductUnit unit = 1;                       // Of a product, different from its own and not repeated
+  string factor = 2;                          // How many of the product's own unit it holds: "12". Up to 6 decimals
+  string barcode = 3;                         // Of the whole unit. Empty: none
+  bool for_purchase = 4;
+  bool for_sale = 5;
+}
+
 message CreateProductRequest {
   int64 company_id = 1;
   ProductType type = 2;
   string name = 3;
   string sku = 4;                             // Empty: the service generates it (PRO-007, SER-008)
   ProductCategory category = 5 [deprecated = true];
-  string barcode = 6;                         // Products only
+  string barcode = 6;                         // Products only. No other item of the company can have it, nor in one of its units
   ProductUnit unit = 7;                       // Must match the type
   string description = 8;
   string cost = 9;                            // Without ITBIS
@@ -255,6 +264,7 @@ message CreateProductRequest {
   optional int32 warranty_months = 24;        // 1 to 120, from the date of the invoice. Only with SERIAL. Absent: none
   string category_id = 25;                    // UUID. Required, active and for that type; one it already had may be inactive
   string brand_id = 26;                       // UUID. Optional; the same about being active
+  repeated ProductUnitConversion units = 27;  // Products only. Updating replaces them; the documents already saved keep their factor
 }
 
 message ImportProductsRequest {
@@ -332,6 +342,7 @@ message ProductResponse {
   repeated ProductAttribute attributes = 39;  // Of a parent or a variant; empty in the rest
   bool has_variants = 40;                     // It is a parent: it cannot be sold, bought or stocked
   string parent_name = 41;                    // Empty like parent_id
+  repeated ProductUnitConversion units = 42;  // From the smallest to the largest
 }
 
 message ListProductsRequest {
@@ -343,8 +354,8 @@ message ListProductsRequest {
   StockStatus stock_status = 6;               // When set, excludes what does not track stock
   ProductStatus status = 7;
   ProductSort sort = 8;
-  // Optional (max. 50): exact barcode or SKU, case-insensitive. There may be several with the same barcode: it is not
-  // unique.
+  // Optional (max. 50): exact barcode, its own or of one of its units, or SKU, case-insensitive. There may be several: the repeated
+  // barcodes from before they had to be unique are still there.
   string code = 9;
   // Only what has stock worth nothing: it needs a cost before the accounting starts. Also requires PRODUCTS_COST_READ.
   bool without_cost = 10;
@@ -369,6 +380,8 @@ message ProductListItem {
   string parent_id = 14;                      // Of a variant; empty in the rest
   int32 variant_count = 15;                   // Of a parent; 0 in the rest
   repeated ProductAttribute attributes = 16;
+  ProductUnit unit = 17;
+  repeated ProductUnitConversion units = 18;
 }
 
 message PageInfo {

@@ -1,5 +1,7 @@
 package com.sanigest.purchasing.entity.embeddable;
 
+import com.sanigest.validation.format.UnitQuantity;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 
@@ -29,6 +31,14 @@ public class PurchaseLine {
     @Column(nullable = false, precision = 18, scale = 4)
     private BigDecimal quantity;
 
+    /** The one of {@code quantity} and {@code unitCost}; {@code null} in an asset and in lines from before it was stored: the product's own. */
+    @Column(length = 20)
+    private String unit;
+
+    /** How many of the product's own unit {@code unit} held in the catalog when saving. */
+    @Column(name = "unit_factor", nullable = false, precision = 16, scale = 6)
+    private BigDecimal unitFactor;
+
     @Column(name = "unit_cost", nullable = false, precision = 18, scale = 2)
     private BigDecimal unitCost;
 
@@ -53,13 +63,15 @@ public class PurchaseLine {
     protected PurchaseLine() {}
 
     public PurchaseLine(UUID productId, String productName, UUID categoryId, String description, BigDecimal quantity,
-            BigDecimal unitCost, BigDecimal discountPercent, BigDecimal itbisRate, BigDecimal subtotal, BigDecimal discount,
+            String unit, BigDecimal unitFactor, BigDecimal unitCost, BigDecimal discountPercent, BigDecimal itbisRate, BigDecimal subtotal, BigDecimal discount,
             BigDecimal itbis, BigDecimal total) {
         this.productId = productId;
         this.productName = productName;
         this.categoryId = categoryId;
         this.description = description;
         this.quantity = quantity;
+        this.unit = unit;
+        this.unitFactor = unitFactor;
         this.unitCost = unitCost;
         this.discountPercent = discountPercent;
         this.itbisRate = itbisRate;
@@ -74,6 +86,8 @@ public class PurchaseLine {
     public UUID getCategoryId() { return categoryId; }
     public String getDescription() { return description; }
     public BigDecimal getQuantity() { return quantity; }
+    public String getUnit() { return unit; }
+    public BigDecimal getUnitFactor() { return unitFactor; }
     public BigDecimal getUnitCost() { return unitCost; }
     public BigDecimal getDiscountPercent() { return discountPercent; }
     public BigDecimal getItbisRate() { return itbisRate; }
@@ -81,6 +95,11 @@ public class PurchaseLine {
     public BigDecimal getDiscount() { return discount; }
     public BigDecimal getItbis() { return itbis; }
     public BigDecimal getTotal() { return total; }
+
+    /** What it brings to the stock. */
+    public BigDecimal ownUnitQuantity() {
+        return UnitQuantity.toOwnUnit(quantity, unitFactor);
+    }
 
     /** Product name or asset description. */
     public String label() {

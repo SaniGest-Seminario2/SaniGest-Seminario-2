@@ -10,6 +10,7 @@ import { countryName } from '@/shared/lib/countries'
 import { formatTaxId } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
+import { unitLabel } from '@/services/products/units'
 import type { AuditChange, AuditLogEntry } from '@/types/audit'
 import { CATEGORY_LABELS, CUSTOMER_STATUS_LABELS, CUSTOMER_TYPE_LABELS, FISCAL_RECEIPT_LABELS, PAYMENT_TERM_LABELS } from '@/types/customers'
 import { PAYMENT_CONDITION_LABELS, PAYMENT_STATUS_LABELS, RECEIPT_TYPE_LABELS } from '@/types/documents'
@@ -17,7 +18,7 @@ import { INCOME_TYPE_LABELS } from '@/types/invoices'
 import { ROLE_LABELS } from '@/types/membership'
 import { ACCOUNT_TYPE_LABELS, type MoneyAccount } from '@/types/moneyAccounts'
 import { MOVEMENT_CATEGORIES, MOVEMENT_TAX_TYPES, TYPE_LABELS as MOVEMENT_TYPE_LABELS } from '@/types/movements'
-import { PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, SYSTEM_CATEGORY_LABELS, TRACKING_LABELS } from '@/types/products'
+import { PRODUCT_STATUS_LABELS, PRODUCT_TYPE_LABELS, PRODUCT_UNIT_LABELS, SYSTEM_CATEGORY_LABELS, TRACKING_LABELS, type ProductUnit } from '@/types/products'
 import {
   ASSET_CATEGORY_LABELS, COST_TYPE_LABELS, EXPENSE_CATEGORY_LABELS, PAYMENT_STATUS_LABELS as PURCHASE_PAYMENT_STATUS_LABELS,
   PURCHASE_TYPE_LABELS, RECEIPT_TYPE_LABELS as PURCHASE_RECEIPT_LABELS, RECEPTION_STATUS_LABELS,
@@ -49,6 +50,9 @@ const warehouse: Format = (value, names) => names.warehouse(value) ?? common('no
 const account: Format = (value, names) => names.account(value) ?? common('notAvailable')
 
 const withFormat = (format: Format, ...fields: string[]): Record<string, Format> => Object.fromEntries(fields.map((field) => [field, format]))
+
+/** `BOX: 12 (746001); PACKAGE: 6`: each unit with how many it holds and its barcode. */
+const OTHER_UNIT = new RegExp(`\\b(${Object.keys(PRODUCT_UNIT_LABELS).join('|')}): (\\d+(?:\\.\\d+)?)`, 'g')
 
 /** How each field is written; one that is not here is shown as it comes. */
 const FORMATS: Readonly<Record<string, Format>> = {
@@ -85,6 +89,7 @@ const FORMATS: Readonly<Record<string, Format>> = {
   taxType: fromLabels(labelsOf(MOVEMENT_TAX_TYPES, (code) => taxTypeLabel(code))),
   tracking: fromLabels(TRACKING_LABELS),
   unit: fromLabels(PRODUCT_UNIT_LABELS),
+  units: (value) => value.replace(OTHER_UNIT, (_, unit: ProductUnit, factor: string) => unitLabel(unit, factor)),
   warrantyMonths: (value) => products('warrantyLength', { count: Number(value) }),
 }
 

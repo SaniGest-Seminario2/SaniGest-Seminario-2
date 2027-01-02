@@ -10,5 +10,7 @@ public final class SaleReferenceErrors {
     public static final String PRODUCT_INACTIVE = "productInactive";
     public static final String PRODUCT_HAS_VARIANTS = "productHasVariants";
 
+    public static final String UNIT_NOT_SOLD = "unitNotSold";
+
     private SaleReferenceErrors() {}
 }

@@ -21,7 +21,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -145,9 +144,7 @@ public class StockSerialRepository {
         }
         String text = TextNormalizer.fold(query.text());
         if (!text.isEmpty()) {
-            where.append(" AND (").append(Stream.of("s.serial", "p.name", "p.sku", "p.barcode")
-                .map(column -> ProductSpecifications.foldedSql(column) + " LIKE :text ESCAPE '\\'")
-                .collect(Collectors.joining(" OR "))).append(')');
+            where.append(" AND ").append(ProductSpecifications.matchesTextSql("s.serial"));
             params.put("text", "%" + ProductSpecifications.escape(text) + "%");
         }
         long total = jdbc.sql("SELECT count(*) " + where).params(params).query(Long.class).single();

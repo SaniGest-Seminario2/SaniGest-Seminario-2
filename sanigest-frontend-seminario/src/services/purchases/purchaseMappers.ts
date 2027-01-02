@@ -6,6 +6,7 @@ import { itbisOf, typeDefaults, type PurchaseFormOutput, type PurchaseFormValues
 import { natureOf } from './costType'
 import { hasTaxes, taxesFormValues, taxesOf } from './purchaseTaxes'
 import { netAmount } from './purchaseTotals'
+import type { ProductUnit } from '@/types/products'
 import type { CreatePurchaseRequest, PurchaseDetail, PurchaseStatus } from '@/types/purchases'
 
 export { toApiPath } from '@/errors/fieldPaths'
@@ -41,7 +42,7 @@ export function toPurchaseRequest(values: PurchaseFormOutput, status: PurchaseSt
     case 'PURCHASE':
       return {
         ...common, type: 'PURCHASE', receptionStatus: values.receptionStatus,
-        lines: values.lines.map((line) => ({ productId: line.productId, ...toLineAmounts(line) })),
+        lines: values.lines.map((line) => ({ productId: line.productId, ...(line.unit ? { unit: line.unit as ProductUnit } : {}), ...toLineAmounts(line) })),
         ...(values.warehouse ? { warehouse: values.warehouse } : {}),
         ...(values.warehouseId ? { warehouseId: values.warehouseId } : {}),
       }
@@ -72,7 +73,7 @@ export function toPurchaseFormValues(detail: PurchaseDetail, itbisRate: string):
     notes: detail.notes ?? '',
     lines: detail.lines.length === 0 ? defaults.lines : detail.lines.map((line) => ({
       productId: line.productId ?? '', description: line.description ?? '', quantity: line.quantity, unitCost: line.unitCost,
-      discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate,
+      discountPercent: trimPercent(line.discountPercent), itbisRate: line.itbisRate, ...(line.unit ? { unit: line.unit, unitFactor: line.unitFactor } : {}),
     })),
     // An old draft may have been saved as partial: now what is partial is noted in Recepciones.
     receptionStatus: detail.receptionStatus === 'COMPLETE' ? 'COMPLETE' : 'PENDING',

@@ -12,6 +12,7 @@ import com.sanigest.contract.catalog.v1.PricedLine;
 import com.sanigest.contract.catalog.v1.ProductStatus;
 import com.sanigest.contract.catalog.v1.ProductTracking;
 import com.sanigest.contract.catalog.v1.ProductUnit;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.ReleaseStockRequest;
 import com.sanigest.contract.catalog.v1.ReserveStockRequest;
 import com.sanigest.contract.catalog.v1.ResolvePricesRequest;
@@ -35,6 +36,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -77,7 +79,9 @@ public class CatalogProductClient {
                 product.getTracking() == ProductTracking.PRODUCT_TRACKING_SERIAL,
                 product.getCategoryId().isEmpty() ? null : UUID.fromString(product.getCategoryId()),
                 product.getParentId().isEmpty() ? null : UUID.fromString(product.getParentId()),
-                product.getParentName().isEmpty() ? null : product.getParentName(), product.getHasVariants()));
+                product.getParentName().isEmpty() ? null : product.getParentName(), product.getHasVariants(),
+                product.getUnitsList().stream().filter(ProductUnitConversion::getForSale).collect(Collectors.toMap(
+                    other -> unitLabel(other.getUnit()), other -> new BigDecimal(other.getFactor())))));
         } catch (StatusRuntimeException exception) {
             if (exception.getStatus().getCode() == Status.Code.NOT_FOUND) {
                 return Optional.empty();
@@ -90,7 +94,7 @@ public class CatalogProductClient {
      * What the customer's price lists say. Fail-closed: without an answer the document is not saved with another price.
      *
      * @param date       of the document
-     * @param quantities units of each item in the whole document
+     * @param quantities of each item in the whole document, in its own unit
      * @return only the items that have a price in some list; the others keep their own one
      */
     public Map<UUID, SalePrice> findListPrices(long companyId, InvoiceCustomer customer, LocalDate date,
@@ -110,7 +114,7 @@ public class CatalogProductClient {
         }
     }
 
-    /** It is only printed: an unknown one does not prevent invoicing. */
+    /** The product's own one is only printed: an unknown one does not prevent invoicing. */
     private static String unitLabel(ProductUnit unit) {
         return switch (unit) {
             case PRODUCT_UNIT_UNSPECIFIED, UNRECOGNIZED -> null;

@@ -91,7 +91,7 @@ public class InvoiceStockOutbox {
     }
 
     private static Line toLine(InvoiceLine line, UUID warehouseId) {
-        var moved = new Line(line.getProductId(), line.getQuantity(), warehouseId);
+        var moved = new Line(line.getProductId(), line.ownUnitQuantity(), warehouseId);
         return line.getSerials().isEmpty() ? moved.ofLot(line.getLot(), null) : moved.ofSerials(line.getSerials());
     }
 

@@ -1,3 +1,4 @@
+import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { decimalsMessage, MONEY_MESSAGE } from '@/shared/forms/decimalFields'
 import { maxLengthMessage, optionalText, REQUIRED } from '@/shared/forms/fieldSchemas'
@@ -5,17 +6,23 @@ import { translator } from '@/shared/i18n'
 import { NORMALIZED_MONEY } from '@/shared/lib/money'
 import { compareQuantities, normalizeQuantity, quantityScale } from '@/shared/lib/quantity'
 import {
-  PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, TRACKINGS, unitsOf, type ProductUnit,
+  PRODUCT_STATUSES, PRODUCT_TYPES, PRODUCT_UNIT_LABELS, TAX_OPTIONS, TRACKINGS, UNITS_BY_TYPE, unitsOf, type ProductUnit,
 } from '@/types/products'
 
 const t = translator('products')
 const common = translator('common')
+const server = translator('server')
 
 export const NAME_MAX = 200
 export const SKU_MAX = 50
 export const BARCODE_MAX = 50
 export const DESCRIPTION_MAX = 1000
 export const LOCATION_MAX = 150
+/** All of them but its own. */
+export const OTHER_UNITS_MAX = UNITS_BY_TYPE.PRODUCT.length - 1
+/** Limits of `numeric(16,6)`. */
+const FACTOR_DECIMALS = 6
+const FACTOR_INTEGER_DIGITS = 10
 /** Limit of `WarrantyMonths`. */
 export const WARRANTY_MAX = 120
 
@@ -34,6 +41,16 @@ const keysOf = <K extends string>(labels: Readonly<Record<K, string>>) => Object
 const money = z.string().min(1, REQUIRED)
   .refine((value) => value === '' || NORMALIZED_MONEY.test(value), MONEY_MESSAGE)
 
+/** Another unit it is bought or sold in. */
+const unitFields = z.object({
+  unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: t('invalidUnit') }),
+  /** How many of the product's own unit it holds. */
+  factor: z.string().trim(),
+  barcode: z.string().trim(),
+  forSale: z.boolean(),
+  forPurchase: z.boolean(),
+})
+
 /** The fields that depend on the type or on the inventory tracking are validated below, only when they are in view. */
 const fieldsSchema = z.object({
   type: z.enum(PRODUCT_TYPES, { error: REQUIRED }),
@@ -44,6 +61,8 @@ const fieldsSchema = z.object({
   brandId: z.string(),
   barcode: z.string().trim(),
   unit: z.enum(keysOf<ProductUnit>(PRODUCT_UNIT_LABELS), { error: t('invalidUnit') }),
+  /** Besides `unit`. */
+  units: z.array(unitFields),
   description: optionalText(DESCRIPTION_MAX),
   cost: money,
   price: money.refine((value) => !/^0+\.00$/.test(value), PRICE_POSITIVE),
@@ -69,11 +88,25 @@ const fieldsSchema = z.object({
  */
 export const productSchema = (quantityDecimals: number) => fieldsSchema.superRefine((values, context) => {
   const addProblem = (field: keyof typeof values, message: string) => context.addIssue({ code: 'custom', path: [field], message })
+  const barcodeProblem = (barcode: string) => (barcode.length > BARCODE_MAX ? maxLengthMessage(BARCODE_MAX)
+    : barcode !== '' && !BARCODE_PATTERN.test(barcode) ? BARCODE_MESSAGE : null)
 
   if (!unitsOf(values.type).includes(values.unit)) addProblem('unit', TYPE_MISMATCH)
   if (values.type !== 'PRODUCT') return
-  if (values.barcode.length > BARCODE_MAX) addProblem('barcode', maxLengthMessage(BARCODE_MAX))
-  else if (values.barcode !== '' && !BARCODE_PATTERN.test(values.barcode)) addProblem('barcode', BARCODE_MESSAGE)
+  const invalidBarcode = barcodeProblem(values.barcode)
+  if (invalidBarcode) addProblem('barcode', invalidBarcode)
+  values.units.forEach(({ unit, factor, barcode }, index) => {
+    const addUnitProblem = (field: 'unit' | 'factor' | 'barcode', message: string) => context.addIssue({ code: 'custom', path: ['units', index, field], message })
+    const before = values.units.slice(0, index)
+    if (!unitsOf('PRODUCT').includes(unit)) addUnitProblem('unit', TYPE_MISMATCH)
+    else if ([values, ...before].some((other) => other.unit === unit)) addUnitProblem('unit', server('unitRepeated'))
+    const holds = normalizeQuantity(factor)
+    if (holds === null || holds === '0' || holds.split('.')[0].length > FACTOR_INTEGER_DIGITS) addUnitProblem('factor', common('invalidQuantity'))
+    else if (quantityScale(holds) > FACTOR_DECIMALS) addUnitProblem('factor', decimalsMessage(FACTOR_DECIMALS))
+    const invalid = barcodeProblem(barcode)
+    if (invalid) addUnitProblem('barcode', invalid)
+    else if (barcode !== '' && [values, ...before].some((other) => other.barcode.toLowerCase() === barcode.toLowerCase())) addUnitProblem('barcode', server('barcodeRepeated'))
+  })
   if (!values.trackInventory) return
 
   if (values.tracking === 'SERIAL' && values.warrantyMonths !== '' && !(/^\d{1,3}$/.test(values.warrantyMonths) && Number(values.warrantyMonths) >= 1 && Number(values.warrantyMonths) <= WARRANTY_MAX)) {
@@ -105,14 +138,17 @@ export const INVENTORY_DEFAULTS: Pick<ProductFormInput, 'trackInventory' | 'trac
   { trackInventory: true, tracking: 'NONE', warrantyMonths: '', initialStock: '0', warehouseId: '', minStock: '5', maxStock: '', location: '' }
 
 export const PRODUCT_FORM_DEFAULTS: ProductFormInput = {
-  type: 'PRODUCT', name: '', sku: '', categoryId: '', brandId: '', barcode: '', unit: 'UNIT', description: '',
+  type: 'PRODUCT', name: '', sku: '', categoryId: '', brandId: '', barcode: '', unit: 'UNIT', units: [], description: '',
   // The price starts empty: it is required and greater than 0.
   cost: '0.00', price: '', taxRate: '18.00',
   ...INVENTORY_DEFAULTS,
   mainSupplierId: '', status: 'ACTIVE', availableForSale: true, availableForPurchase: true,
 }
 
-export const PRODUCT_FORM_FIELDS = Object.keys(PRODUCT_FORM_DEFAULTS) as (keyof ProductFormInput)[]
+export const PRODUCT_FORM_FIELDS = [
+  ...Object.keys(PRODUCT_FORM_DEFAULTS),
+  ...Array.from({ length: OTHER_UNITS_MAX }, (_, index) => Object.keys(unitFields.shape).map((field) => `units.${index}.${field}`)).flat(),
+] as Path<ProductFormInput>[]
 /** In the edit there is no initial stock: a server error on that field goes to the general notice. */
 export const PRODUCT_EDIT_FIELDS = PRODUCT_FORM_FIELDS.filter((field) => field !== 'initialStock' && field !== 'warehouseId')
 

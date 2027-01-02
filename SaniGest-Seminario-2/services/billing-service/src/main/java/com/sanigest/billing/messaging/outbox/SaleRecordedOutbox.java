@@ -77,7 +77,7 @@ public class SaleRecordedOutbox {
 
     private static SaleCreditedEvent.Line toLine(CreditNoteLine line) {
         var credited = line.getCredited();
-        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, toPlainText(credited.getQuantity()),
+        return new SaleCreditedEvent.Line(line.getInvoiceLine() + 1, toPlainText(credited.ownUnitQuantity()),
             formatAmount(credited.getSubtotal()), formatAmount(credited.getDiscount()),
             formatAmount(credited.getItbis()),
             formatAmount(credited.getTotal()), SaleRecordedEvent.ItemType.valueOf(credited.getProductType().name()));
@@ -85,10 +85,15 @@ public class SaleRecordedOutbox {
 
     private static SaleRecordedEvent.Line toLine(InvoiceLine line) {
         return new SaleRecordedEvent.Line(line.getProductId(), line.getProductName(),
-            SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), toPlainText(line.getQuantity()),
-            toPlainText(line.getUnitPrice()), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
+            SaleRecordedEvent.ItemType.valueOf(line.getProductType().name()), toPlainText(line.ownUnitQuantity()),
+            toPlainText(ownUnitPrice(line)), formatAmount(line.getSubtotal()), formatAmount(line.getDiscount()),
             formatAmount(line.getItbis()), formatAmount(line.getTotal()), formatAmount(line.getItbisRate()),
             line.isItbisExempt(), line.getCategoryId(), line.getParentId(), line.getParentName());
+    }
+
+    /** The quantities of an item only add up in one unit. */
+    private static BigDecimal ownUnitPrice(InvoiceLine line) {
+        return line.getUnitPrice().divide(line.getUnitFactor(), 4, RoundingMode.HALF_UP);
     }
 
     private static SaleRecordedEvent.PaymentMethod toMethod(PaymentMethod method) {

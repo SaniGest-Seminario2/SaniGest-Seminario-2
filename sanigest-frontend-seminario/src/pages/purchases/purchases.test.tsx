@@ -10,7 +10,7 @@ import { makeStore } from '@/store/store'
 import { tokenReceived } from '@/store/slices/authSlice'
 import { companySelected } from '@/store/slices/activeCompanySlice'
 import { accountIdOf, createMovementsHandlers, resetMovementsMock } from '@/mocks/movements'
-import { createProductsHandlers, resetProductsMock } from '@/mocks/products'
+import { createProductsHandlers, resetProductsMock, setMockUnits } from '@/mocks/products'
 import { createPurchasesHandlers, resetPurchasesMock } from '@/mocks/purchases'
 import { createSuppliersHandlers, resetSuppliersMock } from '@/mocks/suppliers'
 import { apiUrl, fail, ok, permissionsHandler, server } from '@/test/server'
@@ -260,6 +260,10 @@ describe('access', () => {
   })
 })
 
+/** The one that was just registered: the first of the list. */
+const createdId = async () => ((await callApi('GET', '/purchases')).items as { id: string; number: string }[])
+  .reduce((last, purchase) => (purchase.number > last.number ? purchase : last)).id
+
 describe('form', () => {
   async function openNew(options?: Parameters<typeof setup>[1]) {
     const view = setup({ pathname: '/purchases/new', state: { from: '/purchases' } }, options)
@@ -298,6 +302,34 @@ describe('form', () => {
     expect(totalOf('Descuentos')).toBe('RD$ 250.00')
     expect(totalOf('ITBIS')).toBe('RD$ 405.00')
     expect(totalOf('Total')).toBe('RD$ 2,655.00')
+  })
+
+  it('buys by the box: the cost is that of the box and what is received, its units', async () => {
+    setMockUnits(1, '00000000-0000-4000-a000-000100000003', [
+      { unit: 'BOX', factor: '12', forSale: true, forPurchase: true }, { unit: 'UNIT', factor: '0.01', forSale: true, forPurchase: false }])
+    const { writes } = await openNew()
+    await fillPurchase()
+    const line = within(getLine(1))
+    const costField = () => line.getByLabelText<HTMLInputElement>(/^Costo unitario \(RD\$\)/)
+    const unit = await line.findByLabelText<HTMLSelectElement>(/^Unidad$/)
+    expect(optionsOf(unit)).toEqual(['Paquete', 'Caja de 12'])
+    await userEvent.selectOptions(unit, 'Caja de 12')
+    expect(costField().value).toBe('3,000.00')
+    // One typed by hand is already that of the box: it is not changed.
+    await userEvent.selectOptions(unit, 'Paquete')
+    await userEvent.clear(costField())
+    await userEvent.type(costField(), '1200')
+    await userEvent.selectOptions(unit, 'Caja de 12')
+    expect(costField().value).toBe('1,200.00')
+    await userEvent.clear(line.getByLabelText(/^Cantidad/))
+    await userEvent.type(line.getByLabelText(/^Cantidad/), '2')
+    await userEvent.type(getField(/^NCF/), 'B0100000991')
+    await userEvent.click(getButton('Registrar operación'))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: '¿Registrar la operación?' })).getByRole('button', { name: 'Registrar operación' }))
+    expect(await screen.findByRole('cell', { name: 'Caja de 12' })).toBeTruthy()
+    expect(writes[0].body.lines).toMatchObject([{ unit: 'BOX', quantity: '2', unitCost: '1200.00' }])
+    const receptions = await callApi('GET', `/purchases/${await createdId()}/receptions`)
+    expect(receptions.products).toMatchObject([{ ordered: '24', pending: '24' }])
   })
 
   it('add and remove items; without any it is not saved', async () => {

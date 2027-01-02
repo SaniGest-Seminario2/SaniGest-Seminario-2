@@ -62,7 +62,33 @@ public record SaleReferenceResolver(CustomerLookupClient customers, CatalogProdu
     }
 
     /**
-     * Price of each item, without ITBIS: the one in the customer's price lists or, if none has it, its own. The four documents take it
+     * The lines with how many of its item's own unit theirs holds, which is the catalog's: the document stores it. The items missing in
+     * {@code items} already have their error.
+     */
+    public static List<InvoiceLineCommand> withUnits(List<InvoiceLineCommand> lines, Map<UUID, CatalogItem> items, ValidationErrors errors) {
+        var complete = new ArrayList<InvoiceLineCommand>();
+        for (int i = 0; i < lines.size(); i++) {
+            var line = lines.get(i);
+            var item = items.get(line.productId());
+            if (item == null || line.unit() == null || line.unit().equals(item.unit())) {
+                complete.add(line);
+                continue;
+            }
+            var factor = item.otherUnits().get(line.unit());
+            if (factor == null) {
+                errors.reject("lines[" + i + "].unit", SaleReferenceErrors.UNIT_NOT_SOLD);
+                complete.add(line);
+                continue;
+            }
+            var converted = line.withUnit(line.unit(), factor);
+            if (converted.ownUnitQuantity().signum() == 0) errors.reject("lines[" + i + "].quantity", "greaterThan(min=0)");
+            complete.add(converted);
+        }
+        return complete;
+    }
+
+    /**
+     * Price of each item, for its own unit and without ITBIS: the one in the customer's price lists or, if none has it, its own. The four documents take it
      * from here, so they agree.
      *
      * @param date of the document

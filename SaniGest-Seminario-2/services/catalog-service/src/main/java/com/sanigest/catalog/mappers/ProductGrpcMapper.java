@@ -2,6 +2,7 @@ package com.sanigest.catalog.mappers;
 
 import static com.sanigest.catalog.mappers.ContractValues.REQUIRED;
 import static com.sanigest.catalog.mappers.ContractValues.nameOrUnspecified;
+import static com.sanigest.catalog.mappers.ContractValues.parseFactor;
 import static com.sanigest.catalog.mappers.ContractValues.parseMoney;
 import static com.sanigest.catalog.mappers.ContractValues.orEmpty;
 import static com.sanigest.catalog.mappers.ContractValues.parseUuid;
@@ -22,6 +23,7 @@ import com.sanigest.catalog.dtos.view.ProductAttribute;
 import com.sanigest.catalog.dtos.view.ProductDetail;
 import com.sanigest.catalog.dtos.view.ProductListRow;
 import com.sanigest.catalog.entity.Product;
+import com.sanigest.catalog.entity.embeddable.UnitConversion;
 import com.sanigest.catalog.enums.filter.VariantFilter;
 import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
@@ -45,6 +47,7 @@ import com.sanigest.contract.catalog.v1.PageInfo;
 import com.sanigest.contract.catalog.v1.ProductListItem;
 import com.sanigest.contract.catalog.v1.ProductResponse;
 import com.sanigest.contract.catalog.v1.ProductSummaryResponse;
+import com.sanigest.contract.catalog.v1.ProductUnitConversion;
 import com.sanigest.contract.catalog.v1.UpdateProductRequest;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.CommonErrors;
@@ -142,7 +145,8 @@ public class ProductGrpcMapper {
             request.getAvailableForSale(),
             request.getAvailableForPurchase(),
             optionalUuid(request.getWarehouseId(), "warehouseId", "warehouseNotFound", errors),
-            request.hasWarrantyMonths() ? request.getWarrantyMonths() : null);
+            request.hasWarrantyMonths() ? request.getWarrantyMonths() : null,
+            toUnits(request, errors));
         validate(command, errors);
         return command;
     }
@@ -170,6 +174,33 @@ public class ProductGrpcMapper {
             parseQuantity(request.getMinStock(), "minStock", errors));
         validate(command, errors);
         return command;
+    }
+
+    /** One without a unit or a factor has its error and is left out: {@code ProductPolicy} does not get to see it. */
+    private static List<UnitConversion> toUnits(CreateProductRequest request, ValidationErrors errors) {
+        var units = new ArrayList<UnitConversion>();
+        for (int i = 0; i < request.getUnitsCount(); i++) {
+            var other = request.getUnits(i);
+            String field = "units[" + i + "].";
+            var unit = toDomain(ProductUnit.class, other.getUnit(), "PRODUCT_UNIT_", null, field + "unit", errors);
+            if (other.getUnit() == com.sanigest.contract.catalog.v1.ProductUnit.PRODUCT_UNIT_UNSPECIFIED) errors.reject(field + "unit", REQUIRED);
+            var factor = parseFactor(other.getFactor(), field + "factor", errors);
+            checkLength(other.getBarcode(), field + "barcode", errors);
+            if (unit != null && factor != null) {
+                units.add(new UnitConversion(request.getCompanyId(), unit, factor, blankToNull(other.getBarcode()), other.getForPurchase(), other.getForSale()));
+            }
+        }
+        return units;
+    }
+
+    private static List<ProductUnitConversion> toUnits(Product product) {
+        return product.getUnits().stream().map(other -> ProductUnitConversion.newBuilder().setUnit(toUnit(other.unit()))
+            .setFactor(formatQuantity(other.factor())).setBarcode(orEmpty(other.barcode()))
+            .setForPurchase(other.forPurchase()).setForSale(other.forSale()).build()).toList();
+    }
+
+    private static com.sanigest.contract.catalog.v1.ProductUnit toUnit(ProductUnit unit) {
+        return com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + unit.name());
     }
 
     private static BigDecimal optionalMoney(String value, String field, ValidationErrors errors) {
@@ -230,6 +261,8 @@ public class ProductGrpcMapper {
             .setParentId(toText(product.getParentId()))
             .setVariantCount(row.variantCount())
             .addAllAttributes(toAttributes(product))
+            .setUnit(toUnit(product.getUnit()))
+            .addAllUnits(toUnits(product))
             .setCost(row.costVisible() ? product.getCost().toPlainString() : "")
             .setPrice(product.getPrice().toPlainString())
             .setMinStock(formatQuantity(product.getMinStock()))
@@ -272,7 +305,8 @@ public class ProductGrpcMapper {
             .setHasVariants(product.hasVariants())
             .setParentName(orEmpty(detail.parentName()))
             .setBarcode(orEmpty(product.getBarcode()))
-            .setUnit(com.sanigest.contract.catalog.v1.ProductUnit.valueOf("PRODUCT_UNIT_" + product.getUnit().name()))
+            .setUnit(toUnit(product.getUnit()))
+            .addAllUnits(toUnits(product))
             .setDescription(orEmpty(product.getDescription()))
             .setPrice(product.getPrice().toPlainString())
             .setTaxRate(product.getTaxRate().toPlainString())

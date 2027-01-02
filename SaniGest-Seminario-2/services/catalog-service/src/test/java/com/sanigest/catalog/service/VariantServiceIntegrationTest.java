@@ -17,6 +17,7 @@ import com.sanigest.catalog.enums.sort.ProductSort;
 import com.sanigest.catalog.enums.status.ProductStatus;
 import com.sanigest.catalog.enums.status.StockStatus;
 import com.sanigest.catalog.enums.type.ProductTracking;
+import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.catalog.inventory.dtos.command.AdjustStockCommand;
 import com.sanigest.catalog.inventory.enums.category.StockAdjustmentReason;
 import com.sanigest.catalog.inventory.service.StockAdjustmentService;
@@ -155,6 +156,14 @@ class VariantServiceIntegrationTest {
         assertEquals(dec("1500.00"), red.getPrice());
         assertEquals(0, red.getCurrentStock().signum());
         assertEquals(List.of("CAM-01", "ROJA-S"), variantsOf(parent).stream().map(Product::getSku).sorted().toList());
+    }
+
+    /** A box of each color has its own barcode. */
+    @Test
+    void variantsTakeTheUnitsOfTheParentWithoutTheirBarcode() {
+        var shirt = products.create(untracked(10, "Camiseta", "CAM").withUnits(List.of(holding(10, ProductUnit.UNIT, "12", "746"))), ACTOR);
+        var parent = variants.create(command(shirt, ATTRIBUTES, List.of(variant("S", "Rojo"))), ACTOR);
+        assertEquals(List.of(holding(10, ProductUnit.UNIT, "12", null)), variantsOf(parent).getFirst().getUnits());
     }
 
     /** All or nothing, and the parent stays as it was. */

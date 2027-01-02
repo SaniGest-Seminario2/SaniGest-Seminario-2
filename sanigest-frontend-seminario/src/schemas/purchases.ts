@@ -81,7 +81,7 @@ export const purchaseSchema = (quantityDecimals: number) => z.discriminatedUnion
   z.object({
     ...common,
     type: z.literal('PURCHASE'),
-    lines: linesSchema(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), ...lineAmounts(quantityDecimals) })),
+    lines: linesSchema(z.object({ productId: z.string().min(1, PRODUCT_REQUIRED), unit: z.string().optional(), ...lineAmounts(quantityDecimals) })),
     receptionStatus: z.enum(REGISTRABLE_RECEPTIONS, { error: RECEPTION_INVALID }),
     warehouse: optionalText(WAREHOUSE_MAX),
     warehouseId: z.string(),
@@ -164,6 +164,10 @@ export function registrationIssues(values: PurchaseFormOutput, today: string): {
 /** A form line: it has the purchase and asset fields, the schema keeps those of the type. */
 export type LineFormValues = {
   productId: string
+  /** The one of the quantity and the cost. Empty: the product's own. */
+  unit?: string
+  /** How many of the product's own unit it holds. It is not sent: the server has it. */
+  unitFactor?: string
   description: string
   quantity: string
   unitCost: string
@@ -238,7 +242,7 @@ export function purchaseFormDefaults(
 export const lineHasData = (line: LineFormValues) =>
   line.productId !== '' || line.description.trim() !== '' || !/^0*(?:\.0*)?$/.test(line.unitCost.replace(/,/g, ''))
 
-const LINE_KEYS = ['productId', 'description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'] as const
+const LINE_KEYS = ['productId', 'unit', 'description', 'quantity', 'unitCost', 'discountPercent', 'itbisRate'] as const
 
 /** Fields that can receive a server error; the rest goes to the general notice. */
 export const PURCHASE_FORM_FIELDS = [

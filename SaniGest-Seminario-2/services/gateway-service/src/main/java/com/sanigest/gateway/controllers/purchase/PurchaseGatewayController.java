@@ -484,7 +484,7 @@ public class PurchaseGatewayController {
             .setServicesAmount(validator.optionalText(json, "servicesAmount"));
 
         var lineProperties = new HashSet<>(LINE_AMOUNTS);
-        if (type != PurchaseType.PURCHASE_TYPE_ASSET) lineProperties.add("productId");
+        if (type != PurchaseType.PURCHASE_TYPE_ASSET) lineProperties.addAll(Set.of("productId", "unit"));
         if (type != PurchaseType.PURCHASE_TYPE_PURCHASE) lineProperties.add("description");
         var lines = validator.objectList(json, "lines", MAX_LINES);
         for (int i = 0; i < lines.size(); i++) {
@@ -496,6 +496,7 @@ public class PurchaseGatewayController {
                 .setProductId(lineValidator.optionalText(line, "productId"))
                 .setDescription(lineValidator.optionalText(line, "description"))
                 .setQuantity(lineValidator.optionalText(line, "quantity"))
+                .setUnit(lineValidator.optionalText(line, "unit"))
                 .setUnitCost(lineValidator.optionalText(line, "unitCost"))
                 .setDiscountPercent(lineValidator.optionalText(line, "discountPercent"))
                 .setItbisRate(lineValidator.optionalText(line, "itbisRate")));

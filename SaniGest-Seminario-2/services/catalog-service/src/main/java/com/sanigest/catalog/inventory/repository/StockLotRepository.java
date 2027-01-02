@@ -23,8 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
@@ -198,9 +196,7 @@ public class StockLotRepository {
         }
         String text = TextNormalizer.fold(query.text());
         if (!text.isEmpty()) {
-            where.append(" AND (").append(Stream.of("s.lot", "p.name", "p.sku", "p.barcode")
-                .map(column -> ProductSpecifications.foldedSql(column) + " LIKE :text ESCAPE '\\'")
-                .collect(Collectors.joining(" OR "))).append(')');
+            where.append(" AND ").append(ProductSpecifications.matchesTextSql("s.lot"));
             params.put("text", "%" + ProductSpecifications.escape(text) + "%");
         }
         LocalDate today = BusinessDay.of(now.toInstant());

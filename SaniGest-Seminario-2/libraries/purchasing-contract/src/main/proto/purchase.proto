@@ -143,6 +143,7 @@ message PurchaseLineInput {
   string unit_cost = 4;                       // Up to 2 decimals; > 0 when recording
   string discount_percent = 5;                // 0-100, up to 2 decimals; empty = 0
   string itbis_rate = 6;                      // 0-18, up to 2 decimals
+  string unit = 7;                            // Purchases only. Of quantity and unit_cost: one of those the product is bought in (UNIT, BOX...). Empty = the product's own
 }
 
 message ExpenseInput {
@@ -247,6 +248,8 @@ message PurchaseLine {
   string discount = 9;
   string itbis = 10;
   string total = 11;
+  string unit = 12;                           // Of quantity and unit_cost; empty in assets and in those from before it was stored
+  string unit_factor = 13;                    // How many of the product's own unit, in which its stock is counted, unit held when saved: "12"
 }
 
 message Expense {
@@ -384,7 +387,7 @@ message Reception {
   string warehouse_id = 8;                    // Empty in those from before warehouses
 }
 
-// A product of the purchase, adding up all its lines.
+// A product of the purchase, adding up all its lines. Everything that is received or returned is in the product's own unit.
 message ReceptionProduct {
   string product_id = 1;
   string product_name = 2;

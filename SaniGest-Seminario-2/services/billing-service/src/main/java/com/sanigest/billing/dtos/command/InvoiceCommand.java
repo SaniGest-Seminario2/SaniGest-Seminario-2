@@ -47,6 +47,11 @@ public record InvoiceCommand(
             status, InvoiceLineCommand.withUnitPrices(lines, prices), cashPayment, incomeType, taxes, warehouseId);
     }
 
+    public InvoiceCommand withLines(List<InvoiceLineCommand> others) {
+        return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
+            status, others, cashPayment, incomeType, taxes, warehouseId);
+    }
+
     public InvoiceCommand withWarehouse(UUID id) {
         return new InvoiceCommand(companyId, customerId, receiptType, paymentCondition, issueDate, dueDate, notes,
             status, lines, cashPayment, incomeType, taxes, id);

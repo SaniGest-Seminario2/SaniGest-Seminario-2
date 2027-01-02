@@ -14833,9 +14833,12 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "unitFactor" : {
+            "type" : "string"
           }
         },
-        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "priceListId", "priceListName", "originalPrice", "serials" ]
+        "required" : [ "productId", "productName", "productType", "quantity", "unitPrice", "discountPercent", "itbisRate", "itbisExempt", "subtotal", "discount", "itbis", "total", "unit", "lot", "priceListId", "priceListName", "originalPrice", "serials", "unitFactor" ]
       },
       "InvoiceListItemBody" : {
         "type" : "object",
@@ -17004,9 +17007,15 @@
           },
           "hasVariants" : {
             "type" : "boolean"
+          },
+          "units" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductUnitBody"
+            }
           }
         },
-        "required" : [ "id", "companyId", "type", "name", "sku", "categoryId", "brandId", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version", "parentId", "attributes", "hasVariants" ]
+        "required" : [ "id", "companyId", "type", "name", "sku", "categoryId", "brandId", "barcode", "unit", "description", "cost", "price", "taxRate", "taxExempt", "trackInventory", "tracking", "warrantyMonths", "minStock", "maxStock", "location", "mainSupplierId", "mainSupplierName", "status", "availableForSale", "availableForPurchase", "finalPrice", "grossProfit", "grossMargin", "currentStock", "inTransit", "stockStatus", "stockValue", "createdBy", "createdAt", "updatedAt", "version", "parentId", "attributes", "hasVariants", "units" ]
       },
       "ProductListItemBody" : {
         "type" : "object",
@@ -17062,9 +17071,19 @@
           "variantCount" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT" ]
+          },
+          "units" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductUnitBody"
+            }
           }
         },
-        "required" : [ "id", "sku", "name", "type", "categoryId", "brandId", "cost", "price", "minStock", "currentStock", "stockStatus", "status", "parentId", "attributes", "variantCount" ]
+        "required" : [ "id", "sku", "name", "type", "categoryId", "brandId", "cost", "price", "minStock", "currentStock", "stockStatus", "status", "parentId", "attributes", "variantCount", "unit", "units" ]
       },
       "ProductSummaryBody" : {
         "type" : "object",
@@ -17087,6 +17106,28 @@
           }
         },
         "required" : [ "total", "products", "services", "lowOrOutOfStock" ]
+      },
+      "ProductUnitBody" : {
+        "type" : "object",
+        "properties" : {
+          "unit" : {
+            "type" : "string",
+            "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT" ]
+          },
+          "factor" : {
+            "type" : "string"
+          },
+          "barcode" : {
+            "type" : [ "string", "null" ]
+          },
+          "forPurchase" : {
+            "type" : "boolean"
+          },
+          "forSale" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "unit", "factor", "barcode", "forPurchase", "forSale" ]
       },
       "PurchaseBody" : {
         "type" : "object",
@@ -17297,9 +17338,16 @@
           },
           "total" : {
             "type" : "string"
+          },
+          "unit" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "UNIT", "BOX", "PACKAGE", "POUND", "KILOGRAM", "LITER", "METER", "SERVICE", "HOUR", "DAY", "MONTH", "PROJECT", null ]
+          },
+          "unitFactor" : {
+            "type" : "string"
           }
         },
-        "required" : [ "productId", "productName", "description", "quantity", "unitCost", "discountPercent", "itbisRate", "subtotal", "discount", "itbis", "total" ]
+        "required" : [ "productId", "productName", "description", "quantity", "unitCost", "discountPercent", "itbisRate", "subtotal", "discount", "itbis", "total", "unit", "unitFactor" ]
       },
       "PurchaseListItemBody" : {
         "type" : "object",

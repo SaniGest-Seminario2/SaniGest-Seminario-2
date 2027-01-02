@@ -49,6 +49,10 @@ export const rateOf = (itbis: string) => (itbis === EXEMPT ? '0.00' : itbis)
 
 export type InvoiceLineFormValues = {
   productId: string
+  /** The one of the quantity and the price. Empty: the product's own. */
+  unit?: string
+  /** How many of the product's own unit it holds. It is not sent: the server has it. */
+  unitFactor?: string
   quantity: string
   unitPrice: string
   /** Somebody set the price by hand instead of leaving the one of the list or the catalog. */
@@ -84,6 +88,8 @@ export type InvoiceFormValues = CashPaymentValues & {
 /** Lines of an invoice or quote. */
 export const saleLinesField = (quantityDecimals: number) => z.array(z.object({
   productId: z.string().min(1, PRODUCT_REQUIRED),
+  unit: z.string().optional(),
+  unitFactor: z.string().optional(),
   quantity: quantityField(quantityDecimals),
   unitPrice: moneyField(),
   manualPrice: z.boolean().optional(),
@@ -149,7 +155,7 @@ export function invoiceFormDefaults({ issueDate, itbisRate }: { issueDate: strin
   }
 }
 
-const LINE_KEYS = ['productId', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
+const LINE_KEYS = ['productId', 'unit', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbis', 'lot', 'serials'] as const
 
 export const LINE_FORM_FIELDS = [
   'lines', ...Array.from({ length: MAX_LINES }, (_, index) => LINE_KEYS.map((key) => `lines.${index}.${key}`)).flat(),

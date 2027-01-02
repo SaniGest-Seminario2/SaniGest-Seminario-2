@@ -57,6 +57,12 @@ public record PurchaseCommand(
             servicesAmount, WithholdingCommand.NONE, PurchaseTaxes.NONE, null);
     }
 
+    public PurchaseCommand withLines(List<PurchaseLineCommand> others) {
+        return new PurchaseCommand(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf,
+            paymentCondition, dueDate, notes, status, others, receptionStatus, warehouse, assetCategory, expense,
+            cashPayment, costType, servicesAmount, withholding, taxes, warehouseId);
+    }
+
     public PurchaseCommand withWarehouse(UUID id) {
         return new PurchaseCommand(companyId, type, supplierId, documentDate, supplierInvoiceNumber, receiptType, ncf,
             paymentCondition, dueDate, notes, status, lines, receptionStatus, warehouse, assetCategory, expense,

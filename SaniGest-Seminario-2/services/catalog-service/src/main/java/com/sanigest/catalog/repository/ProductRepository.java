@@ -38,6 +38,21 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Query("SELECT LOWER(p.sku) FROM Product p WHERE p.companyId = :companyId AND LOWER(p.sku) IN :skus")
     Set<String> findExistingSkus(@Param("companyId") long companyId, @Param("skus") Collection<String> skus);
 
+    /**
+     * Of some barcodes, those that an item has, its own or that of one of its units.
+     *
+     * @param barcodes in lowercase, as it returns them
+     * @param except   item whose barcodes do not count; {@code null}: all count
+     */
+    @Query(nativeQuery = true, value = """
+        SELECT lower(p.barcode) FROM products p
+        WHERE p.company_id = :companyId AND lower(p.barcode) IN (:barcodes) AND p.id IS DISTINCT FROM CAST(:except AS uuid)
+        UNION
+        SELECT lower(u.barcode) FROM product_units u
+        WHERE u.company_id = :companyId AND lower(u.barcode) IN (:barcodes) AND u.product_id IS DISTINCT FROM CAST(:except AS uuid)""")
+    Set<String> findTakenBarcodes(@Param("companyId") long companyId, @Param("barcodes") Collection<String> barcodes,
+        @Param("except") UUID except);
+
     /** @param names in lowercase, as it returns them */
     @Query("SELECT LOWER(p.name) FROM Product p WHERE p.companyId = :companyId AND LOWER(p.name) IN :names")
     Set<String> findExistingNames(@Param("companyId") long companyId, @Param("names") Collection<String> names);

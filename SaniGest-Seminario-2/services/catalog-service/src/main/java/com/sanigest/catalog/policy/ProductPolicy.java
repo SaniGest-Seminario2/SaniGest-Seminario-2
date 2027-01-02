@@ -4,12 +4,16 @@ import com.sanigest.catalog.dtos.command.CreateProductCommand;
 import com.sanigest.catalog.entity.Product;
 import com.sanigest.catalog.enums.type.ProductTracking;
 import com.sanigest.catalog.enums.type.ProductType;
+import com.sanigest.catalog.enums.type.ProductUnit;
 import com.sanigest.errors.enums.ErrorCode;
 import com.sanigest.errors.exceptions.ServiceException;
 import com.sanigest.validation.ValidationErrors;
 
 import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
@@ -20,7 +24,8 @@ import java.util.regex.Pattern;
  *   free.</li>
  *   <li>SKU and barcode only accept the characters of a code (no spaces).</li>
  *   <li>The unit must correspond to the type. That of the category is checked by {@code CategoryService}, which reads it.</li>
- *   <li>A service has no barcode or inventory.</li>
+ *   <li>A service has no barcode, inventory or other units.</li>
+ *   <li>The other units are different from the product's own and from each other, and so are their barcodes.</li>
  *   <li>Initial stock, minimum, maximum and location only with inventory tracking; the maximum is not lower than
  *   the
  *       minimum.</li>
@@ -54,6 +59,9 @@ public final class ProductPolicy {
     static final String MAX_BELOW_MIN = "maxBelowMin";
     static final String EXEMPT_RATE = "exemptItemRate";
     static final String TYPE_LOCKED = "itemTypeLocked";
+    static final String UNIT_REPEATED = "unitRepeated";
+    static final String BARCODE_TAKEN = "barcodeTaken";
+    static final String BARCODE_REPEATED = "barcodeRepeated";
     static final String NOT_WITH_VARIANTS = "notWithVariants";
     public static final String HAS_STOCK = "itemHasStock";
 
@@ -86,6 +94,7 @@ public final class ProductPolicy {
             if (command.barcode() != null) errors.reject("barcode", ONLY_PRODUCT);
             if (command.trackInventory()) errors.reject("trackInventory", ONLY_PRODUCT);
         }
+        checkUnits(command, errors);
         var tracking = command.tracking();
         if (tracking == ProductTracking.LOT || tracking == ProductTracking.SERIAL) {
             if (!command.trackInventory()) errors.reject("tracking", ONLY_TRACKED);
@@ -110,6 +119,46 @@ public final class ProductPolicy {
             errors.reject("maxStock", MAX_BELOW_MIN);
         }
         throwIfAny(errors);
+    }
+
+    private static void checkUnits(CreateProductCommand command, ValidationErrors errors) {
+        if (command.type() == ProductType.SERVICE) {
+            if (!command.units().isEmpty()) errors.reject("units", ONLY_PRODUCT);
+            return;
+        }
+        var units = new HashSet<ProductUnit>();
+        units.add(command.unit());
+        var barcodes = new HashSet<String>();
+        if (command.barcode() != null) barcodes.add(command.barcode().toLowerCase(Locale.ROOT));
+        for (int i = 0; i < command.units().size(); i++) {
+            var other = command.units().get(i);
+            String path = "units[" + i + "].";
+            if (!other.unit().appliesTo(ProductType.PRODUCT)) errors.reject(path + "unit", TYPE_MISMATCH);
+            else if (!units.add(other.unit())) errors.reject(path + "unit", UNIT_REPEATED);
+            if (other.factor().signum() <= 0) errors.reject(path + "factor", POSITIVE);
+            if (other.barcode() == null) continue;
+            if (!BARCODE.matcher(other.barcode()).matches()) errors.reject(path + "barcode", INVALID_BARCODE);
+            else if (!barcodes.add(other.barcode().toLowerCase(Locale.ROOT))) errors.reject(path + "barcode", BARCODE_REPEATED);
+        }
+    }
+
+    /**
+     * A barcode belongs to one product of the company.
+     *
+     * @param taken those of {@code command} that another item has, in lowercase
+     * @throws ServiceException INVALID_ARGUMENT in the field of each one
+     */
+    public static void checkBarcodes(CreateProductCommand command, Set<String> taken) {
+        var errors = new ValidationErrors();
+        if (isTaken(command.barcode(), taken)) errors.reject("barcode", BARCODE_TAKEN);
+        for (int i = 0; i < command.units().size(); i++) {
+            if (isTaken(command.units().get(i).barcode(), taken)) errors.reject("units[" + i + "].barcode", BARCODE_TAKEN);
+        }
+        throwIfAny(errors);
+    }
+
+    private static boolean isTaken(String barcode, Set<String> taken) {
+        return barcode != null && taken.contains(barcode.toLowerCase(Locale.ROOT));
     }
 
     /**

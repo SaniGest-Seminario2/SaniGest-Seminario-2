@@ -3,10 +3,12 @@ import {
   creditPreview, excludesItbis, quantitiesLeft, onlyLeft, serialsLeft, type CreateCreditNoteRequest, type CreditNote,
 } from '@/services/invoices/creditNotes'
 import { agreedPrices, toInvoiceRequest } from '@/services/invoices/invoiceMappers'
+import { OWN_UNIT_FACTOR, ownUnitQuantity, priceOfUnit, toOwnUnit } from '@/services/products/units'
+import { translator } from '@/shared/i18n'
 import { EXEMPT, invoiceSchema, type InvoiceFormValues } from '@/schemas/invoices'
 import { NCF_SERIES, PAYMENT_CONDITIONS, type PaymentStatus, type ReceiptType } from '@/types/documents'
 import {
-  STATUS_FILTERS, type CreateInvoiceRequest, type CustomerPricesQuery, type InvoiceDetail, type InvoiceLine, type InvoiceStatus, type InvoiceSummary,
+  STATUS_FILTERS, type CreateInvoiceRequest, type CustomerPricesQuery, type InvoiceDetail, type InvoiceLine, type InvoiceLineInput, type InvoiceStatus, type InvoiceSummary,
   type InvoicesTotals, type IssuerDetails,
 } from '@/types/invoices'
 import {
@@ -27,7 +29,7 @@ import { QUANTITY_MAX_DECIMALS } from '@/shared/lib/quantity'
 import { findMockCustomer } from './customers'
 import { insufficientStock, linesOverStock } from '@/services/invoices/stockAvailability'
 import { findMockListPrices, pricedLine } from './priceLists'
-import { defaultWarehouseOf, findMockProduct, moveMockSerials } from './products'
+import { defaultWarehouseOf, findMockProduct, findMockUnit, moveMockSerials } from './products'
 import { isInStock, notAvailable, notInDocument, serialsError } from './serials'
 import {
   companyOf, dateParam, enumParam, normalizeText, maskedConflict, MOCK_LATENCY_MS, NOT_FOUND, queryInt, respondWith, splitVersion,
@@ -51,10 +53,11 @@ const UNKNOWN_PRODUCT = 'Producto (nombre no disponible)'
 export const EXEMPT_RATE = 'Una línea exenta debe tener tasa 0'
 export const NCF_EXHAUSTED = 'La secuencia de NCF autorizada para este comprobante está agotada'
 const NOT_ALLOWED = 'campo no permitido'
+const server = translator('server')
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const FIELDS = ['customerId', 'receiptType', 'paymentCondition', 'issueDate', 'dueDate', ...CASH_PAYMENT_FIELDS, 'notes', 'status', 'lines', 'incomeType', 'taxes', 'warehouseId']
 const TEXT_FIELDS = FIELDS.filter((field) => field !== 'lines' && field !== 'taxes')
-const LINE_FIELDS = ['productId', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot', 'serials']
+const LINE_FIELDS = ['productId', 'unit', 'quantity', 'unitPrice', 'manualPrice', 'discountPercent', 'itbisRate', 'itbisExempt', 'lot', 'serials']
 
 type StoredInvoice = {
   id: string
@@ -63,7 +66,7 @@ type StoredInvoice = {
   customerName: string
   customerTaxId: string | null
   /** Name and type of each line, stored when writing. */
-  products: { name: string; type: ProductType; unit?: ProductUnit; originalPrice?: string | null; list?: Pick<InvoiceLine, 'priceListId' | 'priceListName'> }[]
+  products: { name: string; type: ProductType; unit?: ProductUnit; unitFactor?: string; originalPrice?: string | null; list?: Pick<InvoiceLine, 'priceListId' | 'priceListName'> }[]
   ncf: string | null
   creditNotes?: CreditNote[]
   /** Quote it came from, with its prices per product. */
@@ -215,7 +218,7 @@ function toDetail(companyId: number, stored: StoredInvoice): InvoiceDetail {
     const line = { ...input, discountPercent: input.discountPercent ?? '0.00' }
     return {
       serials: line.serials ?? [], productId: line.productId, productName: stored.products[index]?.name ?? UNKNOWN_PRODUCT, productType: stored.products[index]?.type ?? 'PRODUCT',
-      unit: stored.products[index]?.unit ?? null,
+      unit: stored.products[index]?.unit ?? null, unitFactor: stored.products[index]?.unitFactor ?? OWN_UNIT_FACTOR,
       quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
       itbisExempt: line.itbisExempt === true, lot: line.lot ?? null,
       priceListId: stored.products[index]?.list?.priceListId ?? null, priceListName: stored.products[index]?.list?.priceListName ?? null,
@@ -318,7 +321,8 @@ export function validateInvoice(companyId: number, raw: unknown):
     taxes: { ...addedTaxesFormValues({ ...NO_ADDED_TAXES, ...taxes }), added: true },
     warehouseId: textOf(body.warehouseId),
     lines: rawLines.map((rawLine) => ({
-      productId: textOf(rawLine.productId), quantity: textOf(rawLine.quantity), unitPrice: textOf(rawLine.unitPrice), manualPrice: rawLine.manualPrice === true,
+      productId: textOf(rawLine.productId), unit: textOf(rawLine.unit),
+      unitFactor: findMockUnit(companyId, textOf(rawLine.productId), textOf(rawLine.unit), 'forSale')?.unitFactor, quantity: textOf(rawLine.quantity), unitPrice: textOf(rawLine.unitPrice), manualPrice: rawLine.manualPrice === true,
       discountPercent: rawLine.discountPercent === undefined ? '0' : textOf(rawLine.discountPercent),
       itbis: rawLine.itbisExempt === true ? EXEMPT : textOf(rawLine.itbisRate), lot: textOf(rawLine.lot),
       serials: Array.isArray(rawLine.serials) ? rawLine.serials.map(String) : [],
@@ -331,6 +335,7 @@ export function validateInvoice(companyId: number, raw: unknown):
   input.lines.forEach((line, index) => {
     const product = findMockProduct(companyId, line.productId)
     if (product && product.status !== 'ACTIVE') addProblem(`lines[${index}].productId`, 'Debe ser un producto o servicio activo del catálogo')
+    if (line.unitFactor === undefined) addProblem(`lines[${index}].unit`, server('unitNotSold'))
     if (line.lot && product?.tracking !== 'LOT') addProblem(`lines[${index}].lot`, 'Este producto no se controla por lote')
   })
   // Like Billing Service: issuing requires stock for the sum of each product's lines.
@@ -343,7 +348,7 @@ export function validateInvoice(companyId: number, raw: unknown):
       return [line.productId, product?.type === 'PRODUCT' ? product.currentStock ?? null : null]
     }))
     input.lines.forEach((line, index) => {
-      const problem = serialsError(line.serials, line.quantity, findMockProduct(companyId, line.productId)?.tracking === 'SERIAL',
+      const problem = serialsError(line.serials, ownUnitQuantity(line) ?? line.quantity, findMockProduct(companyId, line.productId)?.tracking === 'SERIAL',
         (serial) => (isInStock(companyId, line.productId, serial, input.warehouseId || defaultWarehouseOf(companyId)) ? null : notAvailable(serial)))
       if (problem) addProblem(`lines[${index}].serials`, problem)
     })
@@ -353,14 +358,16 @@ export function validateInvoice(companyId: number, raw: unknown):
   // Like Billing Service: the unit price is the one of the customer's list or the catalog's, not the one the form sends.
   const request = toInvoiceRequest(parsed.data, body.status as InvoiceStatus)
   if (body.paymentMethod === undefined) delete request.paymentMethod
-  const prices = normalPrices(companyId, request)
-  return { request: { ...request, lines: request.lines.map((line) => pricedLine(line, prices[line.productId])) }, customer }
+  return { request: { ...request, lines: request.lines.map((line) => pricedLine(line, normalPrice(companyId, request, line))) }, customer }
 }
 
-const normalPrices = (companyId: number, request: CreateInvoiceRequest): Record<string, string | undefined> => {
-  const listPrices = findMockListPrices(companyId, { ...request, date: request.issueDate })
-  return Object.fromEntries(request.lines.map(({ productId }) => [productId,
-    listPrices.find((price) => price.productId === productId)?.unitPrice ?? findMockProduct(companyId, productId)?.price]))
+const listPriceOf = (companyId: number, request: CreateInvoiceRequest, { productId }: InvoiceLineInput) =>
+  findMockListPrices(companyId, { ...request, date: request.issueDate }).find((price) => price.productId === productId)
+
+/** Price of the line's unit in the lists or the catalog. */
+function normalPrice(companyId: number, request: CreateInvoiceRequest, line: InvoiceLineInput): string | undefined {
+  const ownPrice = listPriceOf(companyId, request, line)?.unitPrice ?? findMockProduct(companyId, line.productId)?.price
+  return ownPrice && priceOfUnit(ownPrice, findMockUnit(companyId, line.productId, line.unit, 'forSale')?.unitFactor)
 }
 
 /** Issuing takes the units out and starts their warranty. */
@@ -394,12 +401,12 @@ function addDraft(companyId: number, source: DraftSource, origin: Pick<StoredInv
       ...(source.dueDate ? { dueDate: source.dueDate } : {}), ...(source.notes ? { notes: source.notes } : {}),
       incomeType: source.incomeType ?? 'OPERATIONS',
       lines: source.lines.map((line) => ({
-        productId: line.productId, quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
+        productId: line.productId, ...(line.unit ? { unit: line.unit } : {}), quantity: line.quantity, unitPrice: line.unitPrice, discountPercent: line.discountPercent, itbisRate: line.itbisRate,
         ...(line.itbisExempt ? { itbisExempt: true as const } : {}), ...(line.originalPrice ? { manualPrice: true as const } : {}),
       })),
     },
     customerName: source.customerName, customerTaxId: source.customerTaxId,
-    products: source.lines.map((line) => ({ name: line.productName, type: line.productType, unit: line.unit ?? undefined, originalPrice: line.originalPrice, list: line })),
+    products: source.lines.map((line) => ({ name: line.productName, type: line.productType, unit: line.unit ?? undefined, unitFactor: line.unitFactor, originalPrice: line.originalPrice, list: line })),
     ncf: null, version: 0, createdAt: now, updatedAt: now, ...origin,
   }
   current.nextNumber += 1
@@ -422,10 +429,11 @@ const invalidResponse = (errors: readonly string[]) => respondWith(400, false, '
 /** Name, type and origin of the price of each line: from the product mock if it knows it; if not (real catalog), generic. */
 const productsOf = (companyId: number, request: CreateInvoiceRequest) => request.lines.map((line) => {
   const product = findMockProduct(companyId, line.productId)
-  const list = findMockListPrices(companyId, { ...request, date: request.issueDate }).find((price) => price.productId === line.productId && price.unitPrice === line.unitPrice)
+  const list = listPriceOf(companyId, request, line)
+  const unit = findMockUnit(companyId, line.productId, line.unit, 'forSale')
   return {
-    name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, unit: product?.unit, list: line.manualPrice ? undefined : list,
-    originalPrice: line.manualPrice ? normalPrices(companyId, request)[line.productId] : null,
+    name: product?.name ?? UNKNOWN_PRODUCT, type: product?.type ?? 'PRODUCT' as const, ...unit, unit: unit?.unit, list: line.manualPrice ? undefined : list,
+    originalPrice: line.manualPrice ? normalPrice(companyId, request, line) : null,
   }
 })
 
@@ -535,7 +543,7 @@ export function createInvoicesHandlers({ latencyMs = MOCK_LATENCY_MS }: { latenc
         return input ? input.serials ?? (input.quantity === left[line] ? unsold[line] : []) : []
       }
       const serialProblems = body.lines.flatMap(({ line, quantity }, index) => {
-        const problem = serialsError(returnedSerials(line), quantity, invoice.lines[line].serials.length > 0, (serial) => (unsold[line].includes(serial) ? null : notInDocument(serial)))
+        const problem = serialsError(returnedSerials(line), toOwnUnit(quantity, invoice.lines[line].unitFactor), invoice.lines[line].serials.length > 0, (serial) => (unsold[line].includes(serial) ? null : notInDocument(serial)))
         return problem ? [`lines[${index}].serials: ${problem}`] : []
       })
       if (serialProblems.length > 0) return invalidResponse(serialProblems)

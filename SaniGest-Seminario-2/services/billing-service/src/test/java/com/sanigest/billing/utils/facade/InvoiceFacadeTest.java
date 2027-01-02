@@ -570,6 +570,81 @@ class InvoiceFacadeTest {
             status == InvoiceStatus.ISSUED ? com.sanigest.billing.support.Invoices.paid(10) : null, null, null, null), KEY);
     }
 
+    /** Units at 100.00, also sold in boxes of 12. */
+    private static CatalogItem inBoxes(String stock, boolean serialized) {
+        return new CatalogItem("Agua", ProductType.PRODUCT, true, new BigDecimal(stock), new BigDecimal("100.00"), "UNIT", false, serialized,
+            null, null, null, false, java.util.Map.of("BOX", new BigDecimal("12")));
+    }
+
+    private static InvoiceLineCommand in(String unit, String quantity) {
+        return new InvoiceLineCommand(PRODUCT, new BigDecimal(quantity), BigDecimal.ONE, BigDecimal.ZERO, new BigDecimal("18"), false)
+            .withUnit(unit, BigDecimal.ONE);
+    }
+
+    private static InvoiceCommand of(InvoiceStatus status, InvoiceLineCommand... lines) {
+        return cash(10, status).withLines(List.of(lines));
+    }
+
+    @Test
+    void aBoxCostsAndTakesWhatItHolds() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(inBoxes("27", false)));
+        facade.create(new CreateInvoiceCommand(of(InvoiceStatus.ISSUED, in("BOX", "2"), in("UNIT", "1"), in(null, "2")), KEY), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(CreateInvoiceCommand.class);
+        verify(service).create(saved.capture(), any(), any(), any(), any());
+        var lines = saved.getValue().values().lines();
+        assertEquals(List.of(new BigDecimal("1200.00"), new BigDecimal("100.00"), new BigDecimal("100.00")),
+            lines.stream().map(InvoiceLineCommand::unitPrice).toList());
+        assertEquals(List.of(new BigDecimal("12"), BigDecimal.ONE, BigDecimal.ONE), lines.stream().map(InvoiceLineCommand::unitFactor).toList());
+        // The price lists and the stock look at the 27 units.
+        var units = java.util.Map.of(PRODUCT, new BigDecimal("27.0000"));
+        verify(products).findListPrices(eq(10L), any(), any(), eq(units), eq(TOKEN));
+        verify(products).reserve(eq(10L), any(), any(), eq(java.util.Map.of(PRODUCT,
+            new com.sanigest.billing.dtos.integration.StockDemand(units.get(PRODUCT), java.util.Map.of()))), eq(TOKEN));
+    }
+
+    @Test
+    void theStockLeftIsSaidInTheUnitOfTheLine() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(inBoxes("20", false)));
+        assertEquals("lines[0].quantity: insufficientStock(available=1.6666); lines[1].quantity: insufficientStock(available=20)",
+            rejected(new CreateInvoiceCommand(of(InvoiceStatus.ISSUED, in("BOX", "2"), in("UNIT", "1")), KEY)));
+    }
+
+    @Test
+    void aBoxHasASerialNumberForEachUnit() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(inBoxes("20", true)));
+        assertEquals("lines[0].serials: serialsMustMatch(quantity=12)",
+            rejected(new CreateInvoiceCommand(of(InvoiceStatus.ISSUED, in("BOX", "1").withSerials(List.of("S1"))), KEY)));
+    }
+
+    @Test
+    void aUnitTheItemIsNotSoldInIsRejected() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(new CatalogItem("Cinta", ProductType.PRODUCT, true, null,
+            new BigDecimal("100.00"), "METER", false, false, null, null, null, false, java.util.Map.of("PACKAGE", new BigDecimal("0.1")))));
+        assertEquals("lines[0].unit: unitNotSold; lines[1].quantity: greaterThan(min=0)",
+            rejected(new CreateInvoiceCommand(of(InvoiceStatus.DRAFT, in("BOX", "1"), in("PACKAGE", "0.0001")), KEY)));
+    }
+
+    /** A quoted box keeps its price; if the draft changes it to units, they cost their part. */
+    @Test
+    void aQuotedPriceIsHonoredInEveryUnit() {
+        when(products.find(10, PRODUCT, TOKEN)).thenReturn(Optional.of(inBoxes("50", false)));
+        var quoted = com.sanigest.billing.entity.embeddable.InvoiceLine.of(
+            new InvoiceLineCommand(PRODUCT, BigDecimal.ONE, new BigDecimal("1000.00"), BigDecimal.ZERO, BigDecimal.ZERO, false)
+                .withUnit("BOX", new BigDecimal("12")), inBoxes("50", false));
+        var draft = mock(Invoice.class);
+        when(draft.getStatus()).thenReturn(InvoiceStatus.DRAFT);
+        when(draft.getQuoteId()).thenReturn(KEY);
+        when(service.get(10, ID)).thenReturn(draft);
+        when(quotes.getQuotedPrices(10, KEY)).thenReturn(com.sanigest.billing.entity.embeddable.InvoiceLine.prices(List.of(quoted)));
+
+        facade.update(new UpdateInvoiceCommand(ID, 0, of(InvoiceStatus.DRAFT, in("BOX", "1"), in("UNIT", "1"))), TOKEN);
+
+        var saved = org.mockito.ArgumentCaptor.forClass(UpdateInvoiceCommand.class);
+        verify(service).update(saved.capture(), any(), any(), any(), any());
+        assertEquals(List.of("1000.00", "83.33"), saved.getValue().values().lines().stream().map(line -> line.unitPrice().toPlainString()).toList());
+    }
+
     private static CatalogItem serialized(String stock) {
         return new CatalogItem("Laptop", ProductType.PRODUCT, true, new java.math.BigDecimal(stock),
             new java.math.BigDecimal("1000.00"), "UNIT", false, true, null);

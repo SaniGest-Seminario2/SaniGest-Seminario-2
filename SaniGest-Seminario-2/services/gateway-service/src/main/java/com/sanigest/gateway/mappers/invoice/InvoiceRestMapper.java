@@ -253,7 +253,7 @@ public final class InvoiceRestMapper {
             emptyToNull(invoiceLine.getUnit()), emptyToNull(invoiceLine.getLot()),
             emptyToNull(invoiceLine.getPriceListId()), emptyToNull(invoiceLine.getPriceListName()),
             emptyToNull(invoiceLine.getOriginalPrice()),
-            invoiceLine.getSerialsList());
+            invoiceLine.getSerialsList(), invoiceLine.getUnitFactor());
     }
 
     public static List<CustomerPriceBody> toCustomerPrices(FindListPricesResponse response) {

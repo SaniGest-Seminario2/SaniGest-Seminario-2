@@ -21,6 +21,7 @@ describe('values', () => {
     ['SUPPLIER', 'creditTermDays', '30', '30 días'],
     ['PRODUCT', 'taxRate', '18.00', '18%'],
     ['PRODUCT', 'trackInventory', 'true', 'Sí'],
+    ['PRODUCT', 'units', 'BOX: 12 (746001); PACKAGE: 6', 'Caja de 12 (746001); Paquete de 6'],
     ['PRODUCT', 'minStock', '5.0000', '5'],
     ['PRODUCT', 'warehouseId', 'w1', 'Almacén norte'],
     ['MONEY_ACCOUNT', 'name', 'PETTY_CASH', 'Caja chica'],

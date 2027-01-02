@@ -17,11 +17,12 @@ import { formatQuantity } from '@/shared/lib/quantity'
 import { Actions, Alert, Button, CheckboxField, Modal, SelectField, Spinner, TextAreaField, TextField } from '@/components/ui'
 import { useCreateCreditNoteMutation, useGetCreditNotesQuery, useGetInvoiceQuery } from '@/apis/invoices/invoicesApi'
 import {
-  creditNoteSchema, creditPreview, excludesItbis, hasItbis, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, serialsLeft, toCreditNoteRequest,
+  creditedQuantity, creditNoteSchema, creditPreview, excludesItbis, hasItbis, NOTHING_TO_CREDIT, quantitiesLeft, REASON_MAX, serialsLeft, toCreditNoteRequest,
   type CreateCreditNoteRequest, type CreditNote, type CreditNoteFormValues,
 } from '@/services/invoices/creditNotes'
 import type { InvoiceDetail } from '@/types/invoices'
 import styles from './CreditNotes.module.css'
+import { ownUnitQuantity } from '@/services/products/units'
 import { RESTOCK_LABEL, CREDIT_NOTE_CHANGED as CHANGED, CREDIT_NOTE_UNCERTAIN as UNCERTAIN, WITHOUT_ITBIS, NOTHING_LEFT } from '@/constants/invoices'
 
 const t = translator('invoices')
@@ -147,12 +148,12 @@ function CreditNoteForm({ invoice, notes, onClose, onIssued, onBusy }: BodyProps
         })}>{t('creditAll')}</Button>
       </div>
       {invoice.lines.map((line, index) => (serials[index].length > 0 ? (
-        <SerialsField key={index} label={t('creditedSerials', { name: line.productName })} value={lines[index].serials} options={serials[index]} quantity={left[index]}
+        <SerialsField key={index} label={t('creditedSerials', { name: line.productName })} value={lines[index].serials} options={serials[index]} quantity={ownUnitQuantity({ quantity: left[index], unitFactor: line.unitFactor }) ?? left[index]}
           error={errors.lines?.[index]?.serials?.message ?? errors.lines?.[index]?.quantity?.message}
           onChange={(chosen) => {
             clearErrors(`lines.${index}`)
             setValue(`lines.${index}.serials`, chosen)
-            setValue(`lines.${index}.quantity`, chosen.length === 0 ? '' : String(chosen.length), { shouldValidate: true, shouldDirty: true })
+            setValue(`lines.${index}.quantity`, chosen.length === 0 ? '' : creditedQuantity(chosen.length, line, left[index]), { shouldValidate: true, shouldDirty: true })
           }} />
       ) : (
         <TextField key={index} label={line.productName} inputMode="decimal" autoComplete="off" disabled={left[index] === '0'} placeholder="0"

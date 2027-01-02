@@ -30,6 +30,10 @@ export const UNITS_BY_TYPE = {
 } as const
 export type ProductUnit = (typeof UNITS_BY_TYPE)[ProductType][number]
 
+/** Another unit in which a product is bought or sold, besides its own, in which its stock is counted. `factor`: how many of them it holds. */
+export type UnitConversion = Schemas['ProductUnitBody']
+export type UnitConversionInput = Omit<UnitConversion, 'barcode'> & { barcode?: string }
+
 export type ProductInput = {
   type: ProductType
   name: string
@@ -40,6 +44,8 @@ export type ProductInput = {
   /** Only `PRODUCT`. */
   barcode?: string
   unit: ProductUnit
+  /** Only `PRODUCT`, and only if it has any. */
+  units?: UnitConversionInput[]
   description?: string
   /** Money without ITBIS: string with 2 decimals. */
   cost: string

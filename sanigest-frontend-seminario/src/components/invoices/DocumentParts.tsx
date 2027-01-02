@@ -8,6 +8,7 @@ import { formatTaxId, taxIdLabel } from '@/shared/lib/dominicanTaxId'
 import { formatMoney } from '@/shared/lib/money'
 import { formatQuantity } from '@/shared/lib/quantity'
 import { DataTable, type Column } from '@/components/ui'
+import { unitText } from '@/services/products/units'
 import { ISSUER } from '@/services/invoices/printedTexts'
 import { itbisLabel, taxBreakdown, type TaxedLine } from '@/services/invoices/taxBreakdown'
 import type { InvoiceLine, IssuerDetails } from '@/types/invoices'
@@ -37,12 +38,12 @@ export function DocumentHeader({ title, name, taxId, details }: HeaderProps) {
 type PrintedProps = { taxDocument?: boolean }
 
 /** A credit note does not say where its prices came from. */
-type DocumentLine = Omit<InvoiceLine, 'productId' | 'priceListId' | 'priceListName' | 'originalPrice'> & Partial<Pick<InvoiceLine, 'priceListName' | 'originalPrice'>>
+type DocumentLine = Omit<InvoiceLine, 'productId' | 'priceListId' | 'priceListName' | 'originalPrice' | 'unitFactor'> & Partial<Pick<InvoiceLine, 'priceListName' | 'originalPrice' | 'unitFactor'>>
 
 const lineColumns = (doc: DocumentTranslator): readonly Column<DocumentLine>[] => [
   { key: 'item', header: doc('item'), render: (documentLine) => <>{documentLine.productName}{documentLine.lot && <><br /><small>{doc('lotNumber', { lot: documentLine.lot })}</small></>}{documentLine.serials.length > 0 && <><br /><small>{doc('serialNumbers', { serials: documentLine.serials.join(', ') })}</small></>}</> },
   { key: 'quantity', header: doc('quantity'), align: 'end', render: (documentLine) => formatQuantity(documentLine.quantity) },
-  { key: 'unit', header: doc('unit'), render: (documentLine) => (documentLine.unit ? doc(`unit_${documentLine.unit}`) : '—') },
+  { key: 'unit', header: doc('unit'), render: (documentLine) => (documentLine.unit ? unitText(doc, documentLine.unit, documentLine.unitFactor) : '—') },
   { key: 'unitPrice', header: doc('unitPrice'), align: 'end', render: (documentLine) => <>{formatMoney(documentLine.unitPrice)}{documentLine.priceListName && <small className={`${styles.screenOnly} ${styles.priceList}`}>{documentLine.priceListName}</small>}{documentLine.originalPrice && <small className={`${styles.screenOnly} ${styles.priceList}`}>{doc('originalPrice', { price: formatMoney(documentLine.originalPrice) })}</small>}</> },
   { key: 'discount', header: doc('discount'), align: 'end', render: (documentLine) => `${trimPercent(documentLine.discountPercent)}%` },
   { key: 'rate', header: 'ITBIS', align: 'end', render: (documentLine) => `${itbisLabel(documentLine, doc)} · ${formatMoney(documentLine.itbis)}` },
